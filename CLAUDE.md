@@ -769,14 +769,22 @@ Each milestone ends with passing tests and a short Arabic summary.
   - App: `pets_hunt_screen.dart` (3 tabs: interactive Daily Hunt wave with `arrows_remaining/daily_arrows`, Pets
     roster with feed/unlock/activate, Hunt Shop); wired to `mews` building in `slot_sheet.dart`; removed `Stamina`
     from `emir_forge_screen.dart` until Phase 2.
-- Milestone 12 (Shop, VIP comfort-only, Billing fake + Google Play Service Account ready, FCM, Crashlytics hook, Delete Account, Privacy, Device Anti-Cheat): **implemented on branch `milestone-12`** on 2026-12-21 (pending verification on desktop).
-  - Server: `config/game/shop.php` (`billing_mode = fake|google_play`, comfort-only VIP 0..7 with zero combat stats,
-    non-P2W SKUs with monthly caps), `config/game/anti_cheat.php` (`enforce_by_ip = false`, `max_accounts_per_device = 3`,
-    passive IP audit flags only). Migration `create_shop_vip_notifications_and_anticheat_tables`; models `UserVip`,
-    `Purchase`, `DeviceToken`, `AntiCheatAuditLog`; `GooglePlayReceiptVerifier`, `ShopVipService`, `AntiCheatService`,
-    `NotificationService`, `php artisan game:progression`; `ShopVipController` & `AccountComplianceController`
+- Milestone 12 (Shop, VIP comfort-only, Billing fake + Google Play Service Account ready, FCM/Crashlytics scaffolds, Blade Privacy/Delete pages, Alliance-safe Account Deletion, Device Anti-Cheat): **implemented on branch `milestone-12`** on 2026-12-21 (pending verification on desktop).
+  - Server: `config/game/shop.php` (`billing_mode = fake|google_play`, `fake` strictly rejected when `APP_ENV=production`;
+    comfort-only VIP 0..7 with free finish time, extra loadout slots, auto-help & cosmetic frames — zero combat stats
+    and zero extra hunt arrows; non-P2W SKUs with monthly caps), `config/game/anti_cheat.php` (`enforce_by_ip = false`,
+    `max_accounts_per_device = 3`, passive IP audit flags only). Migration `create_shop_vip_notifications_and_anticheat_tables`
+    (+ `account_deletion_requests`); models `UserVip`, `Purchase`, `DeviceToken`, `AntiCheatAuditLog`, `AccountDeletionRequest`;
+    `GooglePlayReceiptVerifier`, `ShopVipService`, `AntiCheatService`, `AccountDeletionService` (transfers Alliance R5
+    leadership & anonymizes audit PII), `NotificationService`, `php artisan game:progression`; Blade HTML web pages
+    `/privacy` & `/account/delete` (Arabic + English, web deletion form even after uninstall); API endpoints
     (`/api/v1/shop*`, `/api/v1/vip*`, `/api/v1/devices/fcm-token`, `/api/v1/privacy`, `DELETE /api/v1/account`);
     device/email-based `auth-device` rate limiter. Feature tests in `ShopVipComplianceTest`.
+  - **FCM & Crashlytics status (SCAFFOLD ONLY — not yet connected to Firebase):** `NotificationService` (server) and
+    `CrashReporter` (`app/lib/core/telemetry/crash_reporter.dart`) are ready integration hooks only. To activate live
+    Crashlytics & FCM before Closed Beta: create a Firebase project, place `google-services.json` in `app/android/app/`,
+    add `firebase_core`, `firebase_messaging`, `firebase_crashlytics` to `app/pubspec.yaml`, forward `CrashReporter.recordError`
+    to `FirebaseCrashlytics`, and set `FCM_ENABLED=true`, `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` in `server/.env`.
   - App: `CrashReporter` (`main.dart`), `shop_vip_screen.dart` (Shop / VIP & Cosmetics / Account & Privacy + Delete
     My Account), wired to `_TopBar` shop button. Testing guide in `docs/TESTING-milestone-12.md`.
 
