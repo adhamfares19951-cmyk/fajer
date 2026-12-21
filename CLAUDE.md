@@ -286,7 +286,7 @@ common lvl 50 ★5 = 518 (+8.6%); legendary lvl 50 ★1 = 503 (+8.4%); legendary
 - Profile: power, enemy kill points, level bar, Energy (الهمة), Stamina (الحيوية),
   equipped title, medals, buttons to equipment, skills, rankings, achievements, settings.
 - **Energy (الهمة — Phase 1, activated with World Map):** cap `100`, lazy regen `+1` every `6 min` (`10/h`, computed from `energy_at` like resources). Spent on PvE world-map actions: attacking bandits & the 7 themed enemies (`10` energy/attack), ruins exploration, and map events. Refillable with energy items from quests/events; prevents infinite bot farming.
-- **Stamina (الحيوية — Phase 2):** cap `100`, separate lazy regen pool reserved for the historical **Campaign** stages (crossing of 711, Córdoba, Zallaqa...) and Arena/Boss challenges so solo campaign progress never competes with world-map hunting.
+- **Stamina (الحيوية — Phase 2, hidden in UI during Phase 1):** cap `100`, separate lazy regen pool reserved strictly for the historical **Campaign** stages (crossing of 711, Córdoba, Zallaqa...) and Arena/Boss challenges so solo campaign progress never competes with world-map hunting. **Daily Hunt (`mews`) does NOT consume Energy or Stamina** — it uses its own daily free arrows counter (resetting at 00:00 in kingdom timezone). Hide the Stamina bar from the UI in Milestone 11 until Campaign/Arena launches.
 
 ### 9.2 Equipment: 8 slots
 Head (عمامة/خوذة), chest (جبّة/درع), weapon (سلاح), gloves (قفاز), boots (حذاء/خف), 3 accessories (خاتم/سوار).
@@ -759,6 +759,36 @@ Each milestone ends with passing tests and a short Arabic summary.
     through existing core services. Feature tests in `EventsTest`.
   - App: `events_screen.dart` with 4 tabs (Daily Quests + Chests, 7-Day Sign-In, Achievements + Equippable Titles,
     Weekly Race + Seasonal Calendar); wired directly to the HUD `tasks`, `gifts`, and `events` side buttons.
+
+### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
+
+#### Approved Build Order (Milestones 11–14)
+1. **Milestone 11 — Pets & Daily Hunt (الحيوانات والصيد اليومي):**
+   - Building `mews` (بيت الطيور / المربط) + Andalusian pets (levels 1–60, 1 active at a time).
+   - Pet stat bonuses MUST flow through `BonusResolver::petBonuses()` under the `pets` cap (**10%**).
+   - Daily Hunt uses **its own free daily arrows counter** (e.g. 10 arrows/day resetting at 00:00 in kingdom TZ) — **never Energy and never Stamina**.
+   - **Hide `Stamina` (الحيوية) from the UI** until Phase 2 Campaign/Arena ships.
+2. **Milestone 12 — Shop, VIP, Notifications, Crashlytics & Anti-Cheat:**
+   - Shop (time/cosmetics/monthly subscription only — no pay-to-win power) + VIP + Google Play Billing with server receipt verification.
+   - FCM push notifications (finished timers, incoming marches, daily gifts) + Firebase Crashlytics.
+   - Google Play mandatory compliance: **Delete My Account** flow + Privacy Policy link + `php artisan game:progression` check.
+   - **Anti-Cheat Policy (CRITICAL for Gaza / shared-internet players):**
+     - **NEVER ban or limit account creation by IP address** (players in Gaza, refugee camps, cafes, universities, and mobile CGNAT share public IPs).
+     - Enforce account limits strictly by **device identifier (`device_id` + Play Integrity)**.
+     - Use IP **only as an audit/monitoring signal** (flag accounts sharing an IP that repeatedly loot/transfer resources between each other for manual review — never auto-ban).
+     - Base auth rate limiting (`throttle`) on `device_id` / `email`, not IP alone.
+3. **Milestone 13 — Guided New-Player Tutorial (الشرح التفاعلي للاعب الجديد):**
+   - Built AFTER Milestones 11–12 so it targets the final UI screens: step-by-step guided first 5 minutes (build/upgrade → train → recruit hero → march on bandits).
+4. **Milestone 14 — Realistic Art Overhaul (Gemini), Production Infra & Closed Beta:**
+   - **Realistic Art Pipeline (`gemini-nano-banana-3` via Gemini Developer API):**
+     - Key is stored locally in `server/.env` as `GEMINI_API_KEY` (gitignored — NEVER commit keys).
+     - Unified **Andalusian realistic cinematic style** (warm Cordoba/Alhambra golden light, stone/marble/brass textures, no text).
+     - Resize & compress generated outputs to mobile-friendly PNG/WebP (~80–150 KB each) in `app/assets/`.
+     - **Batch 1 (7 remaining heroes):** `tariq_ibn_ziyad`, `al_mansur`, `yusuf_ibn_tashfin`, `abd_al_rahman_iii`, `ziryab`, `archer_captain`, `caravan_sheikh` (matching existing `abd_al_rahman_i`, `musa_ibn_nusayr`, `abbas_ibn_firnas`).
+     - **Batch 2 (City buildings & ground):** all 16 buildings in consistent `isometric 3/4` view with transparent background (`--background transparent`) + realistic city ground map.
+     - **Batch 3:** Emir portrait, pets, equipment/material/gem icons, world-map tiles, and Google Play Store Listing (final name, icon, screenshots, descriptions).
+   - **Production Server:** VPS + MySQL (replacing dev SQLite) + Redis queues/cache + automated daily backups + error monitoring + load testing (especially `lockForUpdate` under concurrent marches/helps).
+   - **Google Play Closed Testing:** mandatory **12 testers for 14 continuous days** before production release.
 
 ---
 
