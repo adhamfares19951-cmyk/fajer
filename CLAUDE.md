@@ -803,6 +803,12 @@ Each milestone ends with passing tests and a short Arabic summary.
   - Infra & Load Testing: `server/Dockerfile` (PHP 8.4-FPM + OPcache + Redis + pdo_mysql), `docker/nginx/default.conf`,
     `docker-compose.yml` (app, nginx, mysql 8, redis 7, worker, scheduler), `server/.env.production.example` (no real
     secrets), `loadtest/fajer-500-users.js` (k6 500-VU core loop), `docs/DEPLOY.md`, and `docs/TESTING-milestone-14.md`.
+- Milestone 15 (Read-only Bonus Breakdown + Original vs Boosted Durations + Hero Lore Draft): **implemented on branch `milestone-15`** on 2026-12-21 (pending verification on desktop; zero changes to `BonusResolver.php`, battles, map, alliance, or billing).
+  - Server: `BonusBreakdownService` (extends `BonusResolver` read-only without modifying it) + `GET /api/v1/city/bonuses`
+    (`BonusController`), additive `base_seconds` / `build_base_seconds` fields on building & research payloads, and `BonusBreakdownTest`.
+  - App: `bonus_breakdown_screen.dart` wired from `emir_forge_screen.dart`, original → boosted duration display in
+    `slot_sheet.dart`, `research_sheet.dart`, and `army_sheet.dart`. Draft hero bios in `docs/HEROES-LORE-DRAFT.md` and
+    guide in `docs/TESTING-milestone-15.md`.
 
 ### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
 
