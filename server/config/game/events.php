@@ -107,24 +107,34 @@ return [
         ],
     ],
 
-    // Date-driven seasonal events (admin-editable dates ±1 day for moon sighting, CLAUDE.md §14.6).
+    // Hijri seasonal events — computed dynamically via PHP IntlCalendar (islamic-umalqura).
+    // moon_offset_days (±1) allows admin adjustment for moon sighting (CLAUDE.md §14.6).
     'seasonal_events' => [
         'ramadan' => [
             'enabled' => true,
-            'starts_at' => '2026-02-18',
-            'ends_at' => '2026-03-19',
+            'calendar' => 'hijri',
+            'hijri_month' => 9, // Ramadan (1-based: 1=Muharram .. 9=Ramadan .. 12=Dhu al-Hijjah)
+            'hijri_day' => 1,
+            'full_hijri_month' => true, // Automatically 29 or 30 days depending on Hijri year
+            'moon_offset_days' => 0,
             'daily_gift' => ['resources' => ['wheat' => 3000, 'dinar' => 1500], 'materials' => 2, 'gold' => 40],
         ],
         'eid_al_fitr' => [
             'enabled' => true,
-            'starts_at' => '2026-03-20',
-            'ends_at' => '2026-03-23',
+            'calendar' => 'hijri',
+            'hijri_month' => 10, // Shawwal
+            'hijri_day' => 1,
+            'duration_days' => 3, // 1–3 Shawwal
+            'moon_offset_days' => 0,
             'daily_gift' => ['resources' => ['dinar' => 2500], 'universal_shards' => 1, 'gems' => 1],
         ],
         'eid_al_adha' => [
             'enabled' => true,
-            'starts_at' => '2026-05-27',
-            'ends_at' => '2026-05-30',
+            'calendar' => 'hijri',
+            'hijri_month' => 12, // Dhu al-Hijjah
+            'hijri_day' => 10,
+            'duration_days' => 4, // 10–13 Dhu al-Hijjah
+            'moon_offset_days' => 0,
             'daily_gift' => ['resources' => ['dinar' => 2500], 'materials' => 3, 'universal_shards' => 1],
         ],
     ],

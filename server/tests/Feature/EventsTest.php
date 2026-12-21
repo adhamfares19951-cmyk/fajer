@@ -141,10 +141,46 @@ class EventsTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'event_not_active');
 
-        // Move to Eid al-Fitr (2026-03-20) -> Eid al-Fitr is active, Ramadan ended
+        // Move to Eid al-Fitr 1447 (2026-03-20) -> Eid al-Fitr is active, Ramadan ended
         Carbon::setTestNow(Carbon::create(2026, 3, 20, 10, 0, 0, 'UTC'));
         $this->postJson('/api/v1/events/seasonal/claim', ['event_key' => 'eid_al_fitr'])->assertOk();
         $this->postJson('/api/v1/events/seasonal/claim', ['event_key' => 'ramadan'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'event_not_active');
+
+        Carbon::setTestNow();
+    }
+
+    public function test_hijri_ramadan_and_eid_dates_shift_automatically_across_two_different_years(): void
+    {
+        [$user, $city] = $this->createPlayer('hijri2y@andalus.test');
+
+        // Year 1: 2026 (Hijri 1447) — Ramadan starts 2026-02-18, Eid al-Fitr 2026-03-20, Eid al-Adha 2026-05-27.
+        Carbon::setTestNow(Carbon::create(2026, 2, 18, 10, 0, 0, 'UTC'));
+        $y2026 = collect($this->getJson('/api/v1/events')->assertOk()->json('seasonal'))->keyBy('key');
+        $this->assertSame('2026-02-18', $y2026['ramadan']['starts_at']);
+        $this->assertSame(1447, $y2026['ramadan']['hijri_year']);
+        $this->assertTrue($y2026['ramadan']['active']);
+        $this->assertSame('2026-03-20', $y2026['eid_al_fitr']['starts_at']);
+        $this->assertSame('2026-05-27', $y2026['eid_al_adha']['starts_at']);
+        $this->postJson('/api/v1/events/seasonal/claim', ['event_key' => 'ramadan'])->assertOk();
+
+        // Year 2: 2027 (Hijri 1448) — Ramadan shifts ~10 days earlier to 2027-02-08, Eid al-Fitr 2027-03-09, Eid al-Adha 2027-05-16.
+        Carbon::setTestNow(Carbon::create(2027, 2, 8, 10, 0, 0, 'UTC'));
+        $y2027 = collect($this->getJson('/api/v1/events')->assertOk()->json('seasonal'))->keyBy('key');
+        $this->assertSame('2027-02-08', $y2027['ramadan']['starts_at']);
+        $this->assertSame(1448, $y2027['ramadan']['hijri_year']);
+        $this->assertTrue($y2027['ramadan']['active']);
+        $this->assertSame('2027-03-09', $y2027['eid_al_fitr']['starts_at']);
+        $this->assertSame('2027-05-16', $y2027['eid_al_adha']['starts_at']);
+        $this->postJson('/api/v1/events/seasonal/claim', ['event_key' => 'ramadan'])->assertOk();
+
+        // 2027-03-09 is Eid al-Fitr 1448 -> active; whereas 2027-03-20 (last year's date) is NOT active!
+        Carbon::setTestNow(Carbon::create(2027, 3, 9, 10, 0, 0, 'UTC'));
+        $this->postJson('/api/v1/events/seasonal/claim', ['event_key' => 'eid_al_fitr'])->assertOk();
+
+        Carbon::setTestNow(Carbon::create(2027, 3, 20, 10, 0, 0, 'UTC'));
+        $this->postJson('/api/v1/events/seasonal/claim', ['event_key' => 'eid_al_fitr'])
             ->assertStatus(422)
             ->assertJsonPath('code', 'event_not_active');
 

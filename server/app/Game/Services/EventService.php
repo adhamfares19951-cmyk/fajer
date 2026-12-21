@@ -257,9 +257,12 @@ class EventService
         }
 
         $ev = $cfg[$eventKey];
+        $now ??= now();
+        $tz = $city->kingdom?->timezone ?? GameConfig::map()['timezone'] ?? 'Asia/Riyadh';
         $day = $this->kingdomDay($city, $now);
+        $window = $this->resolveSeasonalWindow($ev, $now, $tz);
 
-        if (! ($ev['enabled'] ?? false) || $day < $ev['starts_at'] || $day > $ev['ends_at']) {
+        if (! ($ev['enabled'] ?? false) || $day < $window['starts_at'] || $day > $window['ends_at']) {
             throw new GameRuleViolation('event_not_active', 'This seasonal event is not active today.');
         }
 
@@ -390,15 +393,19 @@ class EventService
             ];
         }
 
+        $now ??= now();
+        $tz = $city->kingdom?->timezone ?? GameConfig::map()['timezone'] ?? 'Asia/Riyadh';
         $seasonalClaimed = $daily->seasonal_claimed ?? [];
         $seasonal = [];
         foreach ($cfg['seasonal_events'] as $key => $ev) {
-            $active = (bool) ($ev['enabled'] ?? false) && $day >= $ev['starts_at'] && $day <= $ev['ends_at'];
+            $window = $this->resolveSeasonalWindow($ev, $now, $tz);
+            $active = (bool) ($ev['enabled'] ?? false) && $day >= $window['starts_at'] && $day <= $window['ends_at'];
             $seasonal[] = [
                 'key' => $key,
                 'enabled' => (bool) ($ev['enabled'] ?? false),
-                'starts_at' => $ev['starts_at'],
-                'ends_at' => $ev['ends_at'],
+                'starts_at' => $window['starts_at'],
+                'ends_at' => $window['ends_at'],
+                'hijri_year' => $window['hijri_year'],
                 'active' => $active,
                 'claimed_today' => in_array($key, $seasonalClaimed, true),
                 'daily_gift' => $ev['daily_gift'] ?? [],
@@ -494,6 +501,85 @@ class EventService
         }
 
         return $granted;
+    }
+
+    /**
+     * Resolve start/end Gregorian dates (YYYY-MM-DD in $tz) for a seasonal event.
+     * For Hijri events (Ramadan, Eid al-Fitr, Eid al-Adha), uses PHP IntlCalendar (islamic-umalqura)
+     * plus optional admin `moon_offset_days` (±1 day).
+     *
+     * @param  array<string, mixed>  $ev
+     * @return array{starts_at: string, ends_at: string, hijri_year: int|null}
+     */
+    public function resolveSeasonalWindow(array $ev, Carbon $now, string $tz): array
+    {
+        if (($ev['calendar'] ?? 'gregorian') !== 'hijri') {
+            return [
+                'starts_at' => (string) ($ev['starts_at'] ?? '1970-01-01'),
+                'ends_at' => (string) ($ev['ends_at'] ?? '1970-01-01'),
+                'hijri_year' => null,
+            ];
+        }
+
+        $localNow = $now->copy()->setTimezone($tz);
+        $today = $localNow->format('Y-m-d');
+
+        $cal = \IntlCalendar::createInstance($tz, 'en_US@calendar=islamic-umalqura');
+        $cal->setTime((float) $localNow->getTimestamp() * 1000.0);
+        $currentHijriYear = (int) $cal->get(\IntlCalendar::FIELD_YEAR);
+
+        // Check current, previous, and next Hijri year so cross-boundary or upcoming displays are always exact.
+        $candidates = [];
+        foreach ([$currentHijriYear - 1, $currentHijriYear, $currentHijriYear + 1] as $hy) {
+            $win = $this->hijriEventDatesForYear($ev, $hy, $tz);
+            if ($today >= $win['starts_at'] && $today <= $win['ends_at']) {
+                return $win;
+            }
+            $candidates[] = $win;
+        }
+
+        // Not currently active: return the next upcoming window (or current Hijri year's window as fallback).
+        foreach ($candidates as $win) {
+            if ($win['starts_at'] > $today) {
+                return $win;
+            }
+        }
+
+        return $candidates[1];
+    }
+
+    /**
+     * Compute exact Gregorian start/end dates for a given Hijri year using IntlCalendar (islamic-umalqura).
+     *
+     * @param  array<string, mixed>  $ev
+     * @return array{starts_at: string, ends_at: string, hijri_year: int}
+     */
+    private function hijriEventDatesForYear(array $ev, int $hijriYear, string $tz): array
+    {
+        $cal = \IntlCalendar::createInstance($tz, 'en_US@calendar=islamic-umalqura');
+        $monthZeroBased = ((int) $ev['hijri_month']) - 1; // IntlCalendar months are 0-based (Ramadan=8, Shawwal=9, Dhu al-Hijjah=11)
+        $day = (int) $ev['hijri_day'];
+        $offset = (int) ($ev['moon_offset_days'] ?? 0);
+
+        $cal->set($hijriYear, $monthZeroBased, $day, 12, 0, 0);
+        $start = Carbon::createFromTimestamp((int) round($cal->getTime() / 1000.0), $tz)->addDays($offset);
+
+        if (! empty($ev['full_hijri_month'])) {
+            // End on the day before the 1st of the next Hijri month (handles 29 vs 30 days automatically).
+            $nextMonth = ($monthZeroBased + 1) % 12;
+            $nextYear = $monthZeroBased === 11 ? $hijriYear + 1 : $hijriYear;
+            $cal->set($nextYear, $nextMonth, 1, 12, 0, 0);
+            $end = Carbon::createFromTimestamp((int) round($cal->getTime() / 1000.0), $tz)->addDays($offset - 1);
+        } else {
+            $duration = max(1, (int) ($ev['duration_days'] ?? 1));
+            $end = $start->copy()->addDays($duration - 1);
+        }
+
+        return [
+            'starts_at' => $start->format('Y-m-d'),
+            'ends_at' => $end->format('Y-m-d'),
+            'hijri_year' => $hijriYear,
+        ];
     }
 
     /** @param array<string, int> $progress */

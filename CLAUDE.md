@@ -752,7 +752,8 @@ Each milestone ends with passing tests and a short Arabic summary.
   - Server: `config/game/events.php` (6 daily quests resetting in kingdom TZ + 5 milestone chests 20/40/60/80/100,
     7-day rolling sign-in, 6 achievements unlocking 6 equippable Andalusian titles flowing through `BonusResolver`
     under `titles` cap `10%`, weekly Race of Emirs with Andalusian weekday names + 3 daily milestones 50/150/300,
-    and date-toggled seasonal events `ramadan`, `eid_al_fitr`, `eid_al_adha`). Migration `add_alliance_guards_and_events_tables`;
+    and dynamic Hijri seasonal events `ramadan`, `eid_al_fitr`, `eid_al_adha` computed automatically via PHP
+    `IntlCalendar` (`islamic-umalqura`) with admin `moon_offset_days` (±1 day)). Migration `add_alliance_guards_and_events_tables`;
     models `DailyState`, `SignInState`, `PlayerAchievement`, `PlayerTitle`; `EventService` & `EventController` (7 endpoints
     under `/api/v1/events*`), progress hooks wired into building/alliance/march services; all rewards granted exclusively
     through existing core services. Feature tests in `EventsTest`.
