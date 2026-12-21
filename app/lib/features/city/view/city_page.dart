@@ -86,6 +86,10 @@ class CityPage extends StatelessWidget {
                     onEventsTap: (tab) =>
                         showEventsScreen(context, initialTab: tab),
                     onShopTap: () => showShopVipScreen(context),
+                    onTutorialClaim: (stepKey) =>
+                        context.read<CityCubit>().claimTutorialStep(stepKey),
+                    onTutorialSkip: () =>
+                        context.read<CityCubit>().skipTutorial(),
                   ),
                 ),
               ],

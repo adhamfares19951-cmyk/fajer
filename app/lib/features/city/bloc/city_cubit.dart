@@ -618,6 +618,11 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<void> claimTutorialStep(String stepKey) =>
+      _act(() => _repository.claimTutorialStep(stepKey));
+
+  Future<void> skipTutorial() => _act(() => _repository.skipTutorial());
+
   Future<void> trainTroops({
     required String type,
     required int tier,

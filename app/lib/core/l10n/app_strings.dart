@@ -643,6 +643,18 @@ class AppStrings {
       'err_device_account_limit': 'تم الوصول للحد الأقصى للحسابات على هذا الجهاز.',
       'err_invalid_password': 'كلمة المرور غير صحيحة.',
       'err_cosmetic_locked': 'هذا المظهر غير مفتوح بعد.',
+      'tut_header': 'دليل الأمير الجديد',
+      'tut_skip': 'تخطي',
+      'tut_claim': 'استلام المكافأة',
+      'tut_go': 'انتقال',
+      'tut_welcome_palace': 'طوّر القصر أو أي مبنى إلى المستوى 2',
+      'tut_train_first_troops': 'درّب 10 جنود في الثكنة',
+      'tut_build_warehouse': 'ابنِ المخزن لحماية مواردك',
+      'tut_start_first_research': 'ابنِ بيت الحكمة أو ابدأ أول بحث',
+      'tut_recruit_first_hero': 'جنّد أول بطل أندلسي من قاعة الأبطال',
+      'tut_first_world_march': 'أرسل أول حملة على الخريطة العالمية',
+      'err_tutorial_step_not_ready': 'أكمل هدف هذه الخطوة أولاً.',
+      'err_tutorial_skipped': 'تم تخطي الشرح مسبقاً.',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1270,6 +1282,18 @@ class AppStrings {
       'err_device_account_limit': 'Maximum accounts reached on this device.',
       'err_invalid_password': 'Incorrect password.',
       'err_cosmetic_locked': 'This cosmetic is not unlocked yet.',
+      'tut_header': 'New Emir Guide',
+      'tut_skip': 'Skip',
+      'tut_claim': 'Claim Reward',
+      'tut_go': 'Go',
+      'tut_welcome_palace': 'Upgrade Palace or any building to Level 2',
+      'tut_train_first_troops': 'Train 10 troops in the Barracks',
+      'tut_build_warehouse': 'Build the Warehouse to protect resources',
+      'tut_start_first_research': 'Build House of Wisdom or start research',
+      'tut_recruit_first_hero': 'Recruit your first Andalusian Hero',
+      'tut_first_world_march': 'Send your first march on the World Map',
+      'err_tutorial_step_not_ready': 'Complete this tutorial objective first.',
+      'err_tutorial_skipped': 'Tutorial was already skipped.',
     },
   };
 
@@ -1498,6 +1522,11 @@ class AppStrings {
   String get deleteAccountWarn => get('delete_account_warn');
   String get confirmDelete => get('confirm_delete');
   String productName(String id) => get('prod_$id');
+  String get tutHeader => get('tut_header');
+  String get tutSkip => get('tut_skip');
+  String get tutClaim => get('tut_claim');
+  String get tutGo => get('tut_go');
+  String tutorialStepTitle(String key) => get('tut_$key');
 
   String get upgrade => get('upgrade');
   String get build => get('build');

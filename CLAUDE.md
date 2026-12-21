@@ -779,6 +779,13 @@ Each milestone ends with passing tests and a short Arabic summary.
     device/email-based `auth-device` rate limiter. Feature tests in `ShopVipComplianceTest`.
   - App: `CrashReporter` (`main.dart`), `shop_vip_screen.dart` (Shop / VIP & Cosmetics / Account & Privacy + Delete
     My Account), wired to `_TopBar` shop button. Testing guide in `docs/TESTING-milestone-12.md`.
+- Milestone 13 (Guided New-Player Tutorial — 6 steps, skippable, starter rewards): **implemented on branch `milestone-13`** on 2026-12-21 (pending verification on desktop).
+  - Server: `config/game/tutorial.php` (6 ordered first-15-min steps + completion bonus, `skippable = true`),
+    migration `create_tutorial_states_table`, model `TutorialState`, `TutorialService` & `TutorialController`
+    (`GET /api/v1/tutorial`, `POST /api/v1/tutorial/claim`, `POST /api/v1/tutorial/skip`), embedded in `CityResource`.
+    Feature tests in `TutorialTest`.
+  - App: `tutorial_banner.dart` floating skippable banner on `CityHud` with one-tap navigation & reward claim.
+    Testing guide in `docs/TESTING-milestone-13.md`.
 
 ### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
 

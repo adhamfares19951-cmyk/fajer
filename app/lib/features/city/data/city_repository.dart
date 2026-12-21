@@ -554,6 +554,12 @@ class CityRepository {
     await _api.delete('/account', {'password': password});
   }
 
+  Future<City> claimTutorialStep(String stepKey) async =>
+      _read(await _api.post('/tutorial/claim', {'step_key': stepKey}));
+
+  Future<City> skipTutorial() async =>
+      _read(await _api.post('/tutorial/skip'));
+
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);
     _clock.sync(city.serverTime);

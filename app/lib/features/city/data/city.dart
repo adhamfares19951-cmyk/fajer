@@ -1636,6 +1636,7 @@ class City extends Equatable {
     this.marches = const [],
     this.maxMarches = 1,
     this.alliance,
+    this.tutorial,
     this.rules = const GameRules(),
   });
 
@@ -1675,6 +1676,9 @@ class City extends Equatable {
       alliance: json['alliance'] is Map<String, dynamic>
           ? AllianceSummary.fromJson(json['alliance'] as Map<String, dynamic>)
           : null,
+      tutorial: json['tutorial'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(json['tutorial'] as Map)
+          : null,
       rules: GameRules.fromJson(json['rules'] as Map<String, dynamic>?),
       serverTime: DateTime.parse(json['server_time'] as String),
     );
@@ -1705,6 +1709,7 @@ class City extends Equatable {
   final List<MarchInfo> marches;
   final int maxMarches;
   final AllianceSummary? alliance;
+  final Map<String, dynamic>? tutorial;
   final GameRules rules;
 
   /// When the server computed `resources`.
@@ -1795,6 +1800,7 @@ class City extends Equatable {
         marches,
         maxMarches,
         alliance,
+        tutorial,
         shieldUntil,
         rules,
         serverTime,
