@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
+use App\Game\Services\AccountDeletionService;
 use App\Game\Services\NotificationService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -55,7 +55,7 @@ class AccountComplianceController extends Controller
     }
 
     /** DELETE /api/v1/account — Google Play mandatory Delete My Account flow. */
-    public function deleteAccount(Request $request): JsonResponse
+    public function deleteAccount(Request $request, AccountDeletionService $deletion): JsonResponse
     {
         $data = $request->validate([
             'password' => ['required', 'string'],
@@ -66,10 +66,7 @@ class AccountComplianceController extends Controller
             throw new GameRuleViolation('invalid_password', 'Incorrect password.');
         }
 
-        DB::transaction(function () use ($user) {
-            $user->tokens()->delete();
-            $user->delete();
-        });
+        $deletion->deleteUser($user);
 
         return response()->json(['deleted' => true]);
     }

@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Milestone 12 — Shop & VIP (CLAUDE.md §16 & §19c).
  *
- * VIP is strictly comfort & cosmetics (free finish threshold, extra daily hunt arrows,
- * auto-help, cosmetic frames/skins) — NEVER combat power.
+ * VIP is strictly comfort, slots & cosmetics (free finish threshold, extra loadout slots,
+ * auto-help, cosmetic frames/skins) — NEVER combat power or extra hunt arrows.
  */
 class ShopVipService
 {
@@ -53,7 +53,7 @@ class ShopVipService
         return $levels[$level] ?? $levels[0] ?? [
             'points' => 0,
             'free_finish_seconds' => GameConfig::freeFinishSeconds(),
-            'extra_daily_arrows' => 0,
+            'extra_loadout_slots' => 0,
             'auto_help' => false,
             'frame' => null,
         ];
@@ -280,6 +280,7 @@ class ShopVipService
         return [
             'billing_mode' => (string) ($cfg['billing_mode'] ?? 'fake'),
             'privacy_policy_url' => (string) ($cfg['privacy_policy_url'] ?? ''),
+            'account_delete_url' => (string) ($cfg['account_delete_url'] ?? ''),
             'terms_url' => (string) ($cfg['terms_url'] ?? ''),
             'vip' => [
                 'level' => (int) $vip->level,

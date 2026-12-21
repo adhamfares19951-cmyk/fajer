@@ -278,7 +278,7 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
               ),
               Text(
-                '${s.vipExtraArrows}: +${perks['extra_daily_arrows'] ?? 0}',
+                '${s.vipExtraLoadouts}: +${perks['extra_loadout_slots'] ?? 0}',
                 style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
               ),
               const SizedBox(height: 12),

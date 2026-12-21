@@ -24,22 +24,23 @@ return [
         'service_account_json' => env('FCM_SERVICE_ACCOUNT_JSON', ''),
     ],
 
-    // Google Play mandatory compliance links.
-    'privacy_policy_url' => env('GAME_PRIVACY_POLICY_URL', 'https://fajr-andalus.example/privacy'),
-    'terms_url' => env('GAME_TERMS_URL', 'https://fajr-andalus.example/terms'),
+    // Google Play mandatory compliance links (served as Blade HTML pages).
+    'privacy_policy_url' => env('GAME_PRIVACY_POLICY_URL', rtrim((string) env('APP_URL', 'https://fajr-andalus.example'), '/') . '/privacy'),
+    'account_delete_url' => env('GAME_ACCOUNT_DELETE_URL', rtrim((string) env('APP_URL', 'https://fajr-andalus.example'), '/') . '/account/delete'),
+    'terms_url' => env('GAME_TERMS_URL', rtrim((string) env('APP_URL', 'https://fajr-andalus.example'), '/') . '/privacy#terms'),
 
-    // VIP levels 0..10 — strictly comfort & cosmetics (zero combat stats).
+    // VIP levels 0..7 — strictly comfort, slots & cosmetics (ZERO combat power, ZERO extra hunt arrows).
     'vip' => [
         'daily_login_points' => 25,
         'levels' => [
-            0 => ['points' => 0, 'free_finish_seconds' => 180, 'extra_daily_arrows' => 0, 'auto_help' => false, 'frame' => null],
-            1 => ['points' => 100, 'free_finish_seconds' => 240, 'extra_daily_arrows' => 1, 'auto_help' => false, 'frame' => null],
-            2 => ['points' => 300, 'free_finish_seconds' => 300, 'extra_daily_arrows' => 1, 'auto_help' => false, 'frame' => 'bronze_andalus'],
-            3 => ['points' => 600, 'free_finish_seconds' => 360, 'extra_daily_arrows' => 2, 'auto_help' => false, 'frame' => 'bronze_andalus'],
-            4 => ['points' => 1200, 'free_finish_seconds' => 420, 'extra_daily_arrows' => 2, 'auto_help' => true, 'frame' => 'silver_cordoba'],
-            5 => ['points' => 2000, 'free_finish_seconds' => 480, 'extra_daily_arrows' => 3, 'auto_help' => true, 'frame' => 'silver_cordoba'],
-            6 => ['points' => 3500, 'free_finish_seconds' => 540, 'extra_daily_arrows' => 4, 'auto_help' => true, 'frame' => 'gold_alhambra'],
-            7 => ['points' => 6000, 'free_finish_seconds' => 600, 'extra_daily_arrows' => 5, 'auto_help' => true, 'frame' => 'gold_alhambra'],
+            0 => ['points' => 0, 'free_finish_seconds' => 180, 'extra_loadout_slots' => 0, 'auto_help' => false, 'frame' => null],
+            1 => ['points' => 100, 'free_finish_seconds' => 240, 'extra_loadout_slots' => 0, 'auto_help' => false, 'frame' => null],
+            2 => ['points' => 300, 'free_finish_seconds' => 300, 'extra_loadout_slots' => 0, 'auto_help' => false, 'frame' => 'bronze_andalus'],
+            3 => ['points' => 600, 'free_finish_seconds' => 360, 'extra_loadout_slots' => 1, 'auto_help' => false, 'frame' => 'bronze_andalus'],
+            4 => ['points' => 1200, 'free_finish_seconds' => 420, 'extra_loadout_slots' => 1, 'auto_help' => true, 'frame' => 'silver_cordoba'],
+            5 => ['points' => 2000, 'free_finish_seconds' => 480, 'extra_loadout_slots' => 1, 'auto_help' => true, 'frame' => 'silver_cordoba'],
+            6 => ['points' => 3500, 'free_finish_seconds' => 540, 'extra_loadout_slots' => 2, 'auto_help' => true, 'frame' => 'gold_alhambra'],
+            7 => ['points' => 6000, 'free_finish_seconds' => 600, 'extra_loadout_slots' => 2, 'auto_help' => true, 'frame' => 'gold_alhambra'],
         ],
     ],
 

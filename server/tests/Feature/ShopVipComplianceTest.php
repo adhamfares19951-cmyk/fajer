@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Game\Services\AntiCheatService;
+use App\Models\Alliance;
+use App\Models\AllianceMember;
 use App\Models\AntiCheatAuditLog;
 use App\Models\Kingdom;
 use App\Models\User;
@@ -207,5 +209,112 @@ class ShopVipComplianceTest extends TestCase
 
         // Progression sanity command passes.
         $this->artisan('game:progression')->assertExitCode(0);
+    }
+
+    public function test_fake_billing_is_strictly_forbidden_in_production(): void
+    {
+        [$res, $user] = $this->registerPlayer('إنتاج', 'prod@andalus.test', 'dev-prod-1');
+        $res->assertCreated();
+        Sanctum::actingAs($user);
+
+        config()->set('game.shop.billing_mode', 'fake');
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+
+        try {
+            $this->postJson('/api/v1/shop/verify', [
+                'product_id' => 'gold_pouch_100',
+                'purchase_token' => 'fake_prod_attempt_1',
+            ])->assertStatus(422)
+                ->assertJsonPath('code', 'fake_billing_forbidden_in_production');
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+    }
+
+    public function test_blade_privacy_and_account_delete_web_pages_and_alliance_leadership_transfer(): void
+    {
+        // Bilingual HTML pages for Google Play Store listing (work even without login / after uninstall).
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('سياسة الخصوصية')
+            ->assertSee('Privacy Policy');
+
+        $this->get('/account/delete')
+            ->assertOk()
+            ->assertSee('طلب حذف الحساب')
+            ->assertSee('7 days');
+
+        $this->post('/account/delete', [
+            'email' => 'uninstalled@andalus.test',
+            'player_name' => 'أمير محذوف',
+            'reason' => 'No longer playing',
+        ])->assertRedirect(route('compliance.account-delete'));
+
+        $this->assertDatabaseHas('account_deletion_requests', [
+            'email' => 'uninstalled@andalus.test',
+            'player_name' => 'أمير محذوف',
+            'status' => 'pending',
+        ]);
+
+        // Deleting an Alliance R5 leader transfers leadership to the next R4 member & anonymizes audit PII.
+        [$r1, $leader] = $this->registerPlayer('قائد التحالف', 'leader@andalus.test', 'dev-lead-1', '203.0.113.77');
+        [$r2, $officer] = $this->registerPlayer('نائب القائد', 'officer@andalus.test', 'dev-off-1', '203.0.113.77');
+        $r1->assertCreated();
+        $r2->assertCreated();
+
+        $leaderCity = $leader->currentCity();
+        $officerCity = $officer->currentCity();
+
+        $alliance = Alliance::create([
+            'kingdom_id' => $leaderCity->kingdom_id,
+            'name' => 'فرسان قرطبة',
+            'tag' => 'CRD',
+            'emblem' => 'crescent',
+            'join_mode' => 'open',
+            'leader_city_id' => $leaderCity->id,
+            'power' => $leaderCity->power + $officerCity->power,
+        ]);
+
+        AllianceMember::create([
+            'alliance_id' => $alliance->id,
+            'city_id' => $leaderCity->id,
+            'rank' => AllianceMember::RANK_R5,
+            'last_active_at' => now(),
+            'joined_at' => now()->subDays(5),
+        ]);
+        AllianceMember::create([
+            'alliance_id' => $alliance->id,
+            'city_id' => $officerCity->id,
+            'rank' => AllianceMember::RANK_R4,
+            'last_active_at' => now(),
+            'joined_at' => now()->subDays(3),
+        ]);
+
+        $log = AntiCheatAuditLog::create([
+            'user_id' => $leader->id,
+            'device_id' => 'dev-lead-1',
+            'ip_address' => '203.0.113.77',
+            'event_type' => 'pvp_loot',
+            'severity' => AntiCheatAuditLog::SEVERITY_INFO,
+        ]);
+
+        Sanctum::actingAs($leader);
+        $this->deleteJson('/api/v1/account', ['password' => 'password123'])
+            ->assertOk()
+            ->assertJsonPath('deleted', true);
+
+        // Alliance leadership cleanly transferred to officerCity (R5).
+        $this->assertSame($officerCity->id, (int) $alliance->fresh()->leader_city_id);
+        $this->assertSame(
+            AllianceMember::RANK_R5,
+            (int) AllianceMember::where('city_id', $officerCity->id)->value('rank'),
+        );
+
+        // Audit log PII stripped.
+        $log->refresh();
+        $this->assertNull($log->user_id);
+        $this->assertNull($log->device_id);
+        $this->assertNull($log->ip_address);
     }
 }

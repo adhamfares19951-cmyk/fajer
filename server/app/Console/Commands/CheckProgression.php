@@ -30,14 +30,19 @@ class CheckProgression extends Command
             $errors[] = 'Titles cap exceeds 10%.';
         }
 
-        // Verify VIP has zero combat stat keys.
-        $combatKeys = ['all_attack', 'all_defense', 'infantry_attack', 'archer_attack', 'cavalry_attack'];
+        // Verify VIP has zero combat stats and zero extra hunt arrows (no P2W).
+        $forbiddenVipKeys = ['all_attack', 'all_defense', 'infantry_attack', 'archer_attack', 'cavalry_attack', 'extra_daily_arrows'];
         foreach (GameConfig::shopConfig()['vip']['levels'] ?? [] as $lvl => $def) {
-            foreach ($combatKeys as $ck) {
-                if (isset($def[$ck])) {
-                    $errors[] = "VIP level {$lvl} contains forbidden combat stat [{$ck}].";
+            foreach ($forbiddenVipKeys as $fk) {
+                if (isset($def[$fk])) {
+                    $errors[] = "VIP level {$lvl} contains forbidden non-comfort perk [{$fk}].";
                 }
             }
+        }
+
+        // Verify fake billing is never enabled in production.
+        if (app()->isProduction() && (GameConfig::shopConfig()['billing_mode'] ?? 'fake') === 'fake') {
+            $errors[] = 'Fake billing mode is forbidden when APP_ENV=production.';
         }
 
         // Verify Gaza / shared-IP anti-cheat policy.

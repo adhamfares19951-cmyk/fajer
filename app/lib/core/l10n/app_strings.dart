@@ -625,7 +625,7 @@ class AppStrings {
       'vip_daily_claim': 'استلام نقاط VIP اليومية',
       'vip_comfort_note': 'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
       'vip_free_finish': 'إنهاء مجاني للبناء حتى',
-      'vip_extra_arrows': 'أسهم صيد إضافية يومياً',
+      'vip_extra_loadouts': 'خانات أطقم إضافية (راحة)',
       'privacy_policy': 'سياسة الخصوصية',
       'delete_account': 'حذف حسابي نهائياً',
       'delete_account_warn': 'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
@@ -1264,7 +1264,7 @@ class AppStrings {
       'vip_daily_claim': 'Claim Daily VIP Points',
       'vip_comfort_note': 'VIP grants comfort & cosmetics only — never combat power.',
       'vip_free_finish': 'Free build finish up to',
-      'vip_extra_arrows': 'Extra daily hunt arrows',
+      'vip_extra_loadouts': 'Extra loadout slots (comfort)',
       'privacy_policy': 'Privacy Policy',
       'delete_account': 'Delete My Account',
       'delete_account_warn': 'Your account and city will be permanently deleted. Enter your password to confirm.',
@@ -1516,7 +1516,7 @@ class AppStrings {
   String get vipDailyClaim => get('vip_daily_claim');
   String get vipComfortNote => get('vip_comfort_note');
   String get vipFreeFinish => get('vip_free_finish');
-  String get vipExtraArrows => get('vip_extra_arrows');
+  String get vipExtraLoadouts => get('vip_extra_loadouts');
   String get privacyPolicy => get('privacy_policy');
   String get deleteAccount => get('delete_account');
   String get deleteAccountWarn => get('delete_account_warn');
