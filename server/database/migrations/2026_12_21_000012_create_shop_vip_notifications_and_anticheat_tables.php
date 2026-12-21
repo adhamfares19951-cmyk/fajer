@@ -66,10 +66,21 @@ return new class extends Migration
             $table->timestamp('reviewed_at')->nullable();
             $table->timestamps();
         });
+
+        Schema::create('account_deletion_requests', function (Blueprint $table) {
+            $table->id();
+            $table->string('email', 255)->index();
+            $table->string('player_name', 60);
+            $table->string('reason', 300)->nullable();
+            $table->string('status', 20)->default('pending'); // pending | completed
+            $table->timestamp('processed_at')->nullable();
+            $table->timestamps();
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('account_deletion_requests');
         Schema::dropIfExists('anti_cheat_audit_logs');
         Schema::dropIfExists('device_tokens');
         Schema::dropIfExists('purchases');
