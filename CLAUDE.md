@@ -794,6 +794,15 @@ Each milestone ends with passing tests and a short Arabic summary.
     Feature tests in `TutorialTest`.
   - App: `tutorial_banner.dart` floating skippable banner on `CityHud` with one-tap navigation & reward claim.
     Testing guide in `docs/TESTING-milestone-13.md`.
+- Milestone 14 (Production Server Readiness — MySQL 8, Redis, Docker stack, Health Check, 14-day Backups & Logs, k6 Load Test, VPS Deploy Guide): **implemented on branch `milestone-14`** on 2026-12-21 (pending verification on desktop/VPS).
+  - Server: audited migrations for MySQL 8 (`account_deletion_requests.email` indexed at 191 chars) + added
+    `server/phpunit.mysql.xml` for MySQL 8 test runs; `GET /api/v1/health` (`HealthController`) checking DB,
+    Redis/Cache, and Queue; `php artisan game:backup-db --keep=14` (`BackupDatabase`) scheduled daily at 03:00
+    alongside `game:finish-actions` every minute in `routes/console.php`; daily rotating logs (14 days);
+    feature tests in `ProductionReadinessTest`.
+  - Infra & Load Testing: `server/Dockerfile` (PHP 8.4-FPM + OPcache + Redis + pdo_mysql), `docker/nginx/default.conf`,
+    `docker-compose.yml` (app, nginx, mysql 8, redis 7, worker, scheduler), `server/.env.production.example` (no real
+    secrets), `loadtest/fajer-500-users.js` (k6 500-VU core loop), `docs/DEPLOY.md`, and `docs/TESTING-milestone-14.md`.
 
 ### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
 
