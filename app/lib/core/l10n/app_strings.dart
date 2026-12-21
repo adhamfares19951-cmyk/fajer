@@ -526,6 +526,52 @@ class AppStrings {
       'err_help_limit_reached': 'وصل هذا المؤقّت للحد الأقصى (10 مساعدات).',
       'err_already_helped': 'لقد ساعدت هذا المؤقّت مسبقاً.',
       'err_weekly_shop_limit': 'وصلت للحد الأسبوعي لشراء هذا العنصر.',
+      'err_alliance_cooldown': 'يجب الانتظار 24 ساعة بعد الخروج أو الطرد قبل الانضمام لتحالف آخر.',
+      'events_title': 'المهام والأحداث',
+      'tab_daily': 'اليومية',
+      'tab_sign_in': 'التسجيل',
+      'tab_titles': 'الألقاب',
+      'tab_calendar': 'التقويم',
+      'dq_daily_login': 'تسجيل الدخول اليومي',
+      'dq_upgrade_building': 'ترقية أو بناء مبنى',
+      'dq_train_troops': 'تدريب جنود في الثكنة',
+      'dq_start_research': 'بدء بحث في بيت الحكمة',
+      'dq_alliance_action': 'مساعدة أو تبرع للتحالف',
+      'dq_map_march': 'إرسال حملة على الخريطة',
+      'ach_palace_builder': 'باني القصر (مستوى 5)',
+      'ach_lord_of_hosts': 'قائد الجيوش (100 جندي)',
+      'ach_wisdom_seeker': 'طالب الحكمة (3 مستويات بحث)',
+      'ach_hero_commander': 'جامع الأبطال (بطلان)',
+      'ach_forge_master': 'شيخ الصناعة (قطعة عتاد)',
+      'ach_brotherhood_pillar': 'ركن التحالف (الانضمام لتحالف)',
+      'title_architect_of_zahra': 'معمار الزهراء (+4% بناء)',
+      'title_sword_of_andalus': 'سيف الأندلس (+4% هجوم)',
+      'title_scholar_of_cordoba': 'عالم قرطبة (+4% بحث)',
+      'title_banner_bearer': 'حامل الراية (+4% دفاع)',
+      'title_master_smith': 'شيخ الصناعة (+5% صناعة)',
+      'title_ally_of_honor': 'حليف الشرف (+4% قمح ودينار)',
+      'race_title': 'سباق الأمراء الأسبوعي',
+      'race_zahra_architecture': 'الإثنين — عمارة الزهراء',
+      'race_toledo_councils': 'الثلاثاء — مجالس طليطلة',
+      'race_cordoba_knights': 'الأربعاء — فرسان قرطبة',
+      'race_thughur_camps': 'الخميس — معسكرات الثغور',
+      'race_cordoba_market': 'الجمعة — سوق قرطبة',
+      'race_day_of_march': 'السبت — يوم الزحف',
+      'race_grand_citadel': 'الأحد — معقل الثوار الكبير',
+      'seasonal_title': 'الأحداث الموسمية',
+      'seas_ramadan': 'شهر رمضان المبارك',
+      'seas_eid_al_fitr': 'عيد الفطر السعيد',
+      'seas_eid_al_adha': 'عيد الأضحى المبارك',
+      'day_n': 'اليوم {n}',
+      'points_n': '{n} نقطة',
+      'active_badge': 'نشط الآن',
+      'upcoming_badge': 'مجدول',
+      'err_already_claimed': 'تم استلام هذه المكافأة مسبقاً.',
+      'err_already_signed_in': 'تم استلام هدية التسجيل اليومي لهذا اليوم.',
+      'err_not_enough_points': 'النقاط غير كافية بعد.',
+      'err_achievement_not_ready': 'لم يكتمل شرط الإنجاز بعد.',
+      'err_title_locked': 'افتح هذا اللقب من الإنجازات أولاً.',
+      'err_event_not_active': 'هذا الحدث الموسمي غير نشط اليوم.',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1036,6 +1082,52 @@ class AppStrings {
       'err_help_limit_reached': 'Timer reached the 10-help maximum.',
       'err_already_helped': 'You already helped this timer.',
       'err_weekly_shop_limit': 'Weekly purchase limit reached.',
+      'err_alliance_cooldown': 'Wait 24 hours after leaving or being kicked before joining another alliance.',
+      'events_title': 'Quests & Events',
+      'tab_daily': 'Daily',
+      'tab_sign_in': 'Sign-In',
+      'tab_titles': 'Titles',
+      'tab_calendar': 'Calendar',
+      'dq_daily_login': 'Daily Login',
+      'dq_upgrade_building': 'Build or Upgrade',
+      'dq_train_troops': 'Train Troops',
+      'dq_start_research': 'Start Research',
+      'dq_alliance_action': 'Alliance Help or Donate',
+      'dq_map_march': 'Dispatch a World March',
+      'ach_palace_builder': 'Palace Builder (Lv 5)',
+      'ach_lord_of_hosts': 'Lord of Hosts (100 Troops)',
+      'ach_wisdom_seeker': 'Wisdom Seeker (3 Research Lvls)',
+      'ach_hero_commander': 'Hero Commander (2 Heroes)',
+      'ach_forge_master': 'Forge Master (1 Gear Piece)',
+      'ach_brotherhood_pillar': 'Brotherhood Pillar (Join Alliance)',
+      'title_architect_of_zahra': 'Architect of Zahra (+4% Build)',
+      'title_sword_of_andalus': 'Sword of al-Andalus (+4% Atk)',
+      'title_scholar_of_cordoba': 'Scholar of Cordoba (+4% Research)',
+      'title_banner_bearer': 'Banner Bearer (+4% Def)',
+      'title_master_smith': 'Master Smith (+5% Forge)',
+      'title_ally_of_honor': 'Ally of Honor (+4% Wheat & Dinar)',
+      'race_title': 'Weekly Race of Emirs',
+      'race_zahra_architecture': 'Mon — Zahra Architecture',
+      'race_toledo_councils': 'Tue — Toledo Councils',
+      'race_cordoba_knights': 'Wed — Cordoba Knights',
+      'race_thughur_camps': 'Thu — Thughur Camps',
+      'race_cordoba_market': 'Fri — Cordoba Market',
+      'race_day_of_march': 'Sat — Day of March',
+      'race_grand_citadel': 'Sun — Grand Citadel',
+      'seasonal_title': 'Seasonal Events',
+      'seas_ramadan': 'Blessed Ramadan',
+      'seas_eid_al_fitr': 'Eid al-Fitr',
+      'seas_eid_al_adha': 'Eid al-Adha',
+      'day_n': 'Day {n}',
+      'points_n': '{n} pts',
+      'active_badge': 'Active',
+      'upcoming_badge': 'Scheduled',
+      'err_already_claimed': 'Reward already claimed.',
+      'err_already_signed_in': 'Today sign-in reward already claimed.',
+      'err_not_enough_points': 'Not enough points yet.',
+      'err_achievement_not_ready': 'Achievement requirement not met yet.',
+      'err_title_locked': 'Unlock this title via achievements first.',
+      'err_event_not_active': 'This seasonal event is not active today.',
     },
   };
 
@@ -1211,6 +1303,22 @@ class AppStrings {
   String donationsTodayLabel(int used, int cap) => get('donations_today_label')
       .replaceAll('{used}', '$used')
       .replaceAll('{cap}', '$cap');
+  String get eventsTitle => get('events_title');
+  String get tabDaily => get('tab_daily');
+  String get tabSignIn => get('tab_sign_in');
+  String get tabTitles => get('tab_titles');
+  String get tabCalendar => get('tab_calendar');
+  String get raceTitle => get('race_title');
+  String get seasonalTitle => get('seasonal_title');
+  String get activeBadge => get('active_badge');
+  String get upcomingBadge => get('upcoming_badge');
+  String dailyQuestName(String key) => get('dq_$key');
+  String achievementName(String key) => get('ach_$key');
+  String titleName(String key) => get('title_$key');
+  String raceDayName(String key) => get('race_$key');
+  String seasonalName(String key) => get('seas_$key');
+  String dayLabel(int n) => fill('day_n', n);
+  String pointsLabel(int n) => fill('points_n', n);
 
   String get upgrade => get('upgrade');
   String get build => get('build');

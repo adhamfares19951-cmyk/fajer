@@ -566,14 +566,15 @@ The reference game reaches +120% from equipment alone; ours stays lower on purpo
 
 | Resource | Sources (من وين بيجي) | Sinks (وين بينصرف) | Balance / Current Status |
 | --- | --- | --- | --- |
-| **Wheat (قمح)** | Farms, world-map gathering, Bayt al-Mal skill, quests/events | Building upgrades, research, troop training, hospital healing, **hourly troop upkeep** | Continuous sink via upkeep prevents infinite hoarding; hitting 0 triggers Hungry (−20% attack, no training). |
-| **Wood (خشب)** | Sawmills, world-map gathering, Bayt al-Mal skill, quests/events | Building upgrades, research, troop training, hospital healing | Balanced early-to-late sink across buildings and army. |
-| **Stone (حجر)** | Quarries (Palace 3), world-map gathering, Bayt al-Mal skill, quests/events | Higher buildings, walls, research, **Forge crafting** | Becomes critical from Palace 3+ and Forge crafting (grey→gold). |
-| **Dinar (دينار)** | Market (Palace 5), starting grant (1,000), Bayt al-Mal skill, quests/bandits/events | Research, **Hero level-up**, **Forge crafting**, alliance donations | **Watch closely:** high demand across 3 systems (Research + Heroes + Forge) while Market unlocks at Palace 5 — bandits/quests on the Map must drop Dinars reliably, or Market can unlock earlier if playtesting feels tight. |
-| **Gold (ذهب)** | Starting grant (500), quests, achievements, events, VIP/shop purchases | Timer speed-ups (1g/min), hero pulls (**capped at 30/month**), extra loadout slots (3rd/4th), early skill reset, cosmetics/shields | Strictly buys time/comfort/cosmetics; monthly pull cap prevents pay-to-win hero rushing. |
-| **Materials (المواد)** | **Temp:** Starter chest (12) + 24h daily chest (8). **Final:** 7 themed map enemies/ruins/caravans, dismantling gear (50% return) | Forge crafting (4 materials of quality Q per piece), merging `4→1` (sinks excess low-tier mats) | Clean sink via `4→1` pyramid (gold piece needs 256 grey-equivalent per material). |
-| **Gems (الأحجار)** | **Temp:** Starter chest (6 grade-1). **Final:** bandits, rebel fortresses, events, alliance store | Merging `3→1` (grade 1→5), socketing into 4 slots/item (free removal) | **Current gap:** only starter chest drops gems right now; add gem drops to daily chest or map bandits in Milestone 7. |
-| **Hero Shards & Universal Shards (بطاقات الأبطال والشاملة)** | Free basic (24h) & advanced (72h) pulls, gold pulls (max 30/mo), duplicate conversions, 10 starter universal shards, future events/races/alliance store | Hero recruitment (10 shards), star promotion `★2–★5` (90 / 180 / 270 total by rarity), 1:1 universal conversion | Strong long-term progression sink; universal shards prevent dead pulls from feeling wasted. |
+| **Wheat (قمح)** | Farms, world-map gathering, Bayt al-Mal skill, **daily quests (20pt chest), 7-day sign-in (day 1), weekly race, Ramadan gifts, achievements, alliance shop** | Building upgrades, research, troop training, hospital healing, **hourly troop upkeep**, alliance donations | Continuous sink via upkeep prevents infinite hoarding; hitting 0 triggers Hungry (−20% attack, no training). |
+| **Wood (خشب)** | Sawmills, world-map gathering, Bayt al-Mal skill, **daily quests (20pt chest), 7-day sign-in (day 1), weekly race** | Building upgrades, research, troop training, hospital healing, alliance donations | Balanced early-to-late sink across buildings and army. |
+| **Stone (حجر)** | Quarries (Palace 3), world-map gathering, Bayt al-Mal skill, **daily quests (40pt chest), 7-day sign-in (day 2)** | Higher buildings, walls, research, **Forge crafting**, alliance donations | Becomes critical from Palace 3+ and Forge crafting (grey→gold). |
+| **Dinar (دينار)** | Market (Palace 5), starting grant (1,000), Bayt al-Mal skill, **map bandits & 7 enemies, daily quests (40/80pt), sign-in (day 2/4), weekly race, Ramadan/Eid gifts, achievements, alliance shop** | Research, **Hero level-up**, **Forge crafting**, **alliance creation (500)**, alliance donations | Strong early-to-late flow now supplied steadily by daily quests, sign-in, map PvE, and achievements even before Palace 5 Market. |
+| **Gold (ذهب)** | Starting grant (500), **daily quests (100pt: 50g), 7-day sign-in (day 4: 30g, day 7: 100g), Ramadan daily gift (40g)**, future VIP/shop | Timer speed-ups (1g/min), hero pulls (**capped at 30/month**), extra loadout slots (3rd/4th), early skill reset, shields | Strictly buys time/comfort/cosmetics; monthly pull cap prevents pay-to-win hero rushing. |
+| **Materials (المواد)** | Starter chest (12), 24h daily chest (8), **7 themed map enemies**, dismantling gear (50% return), **daily quests (60pt), sign-in (day 3/6), weekly race, achievements, Ramadan/Eid gifts, alliance shop** | Forge crafting (4 materials of quality Q per piece), merging `4→1` (sinks excess low-tier mats) | Clean sink via `4→1` pyramid (gold piece needs 256 grey-equivalent per material). |
+| **Gems (الأحجار)** | Starter chest (6 grade-1), **24h daily chest (1/day)**, **map enemies**, **daily quests (80pt), sign-in (day 5/7), weekly race, Eid al-Fitr gift, alliance shop** | Merging `3→1` (grade 1→5), socketing into 4 slots/item (free removal) | Gap closed: steady daily + weekly + map + alliance shop flow with `3→1` upgrade sink. |
+| **Hero Shards & Universal Shards (بطاقات الأبطال والشاملة)** | Free basic (24h) & advanced (72h) pulls, gold pulls (max 30/mo), duplicate conversions, 10 starter universal shards, **daily quests (100pt: +1), 7-day sign-in (day 7: +2), weekly race (300pt: +1), achievements (+1), Eid gifts (+1), alliance shop (5/week)** | Hero recruitment (10 shards), star promotion `★2–★5` (90 / 180 / 270 total by rarity), 1:1 universal conversion | Strong long-term progression sink; universal shards earned reliably by free active players. |
+| **Alliance Honor (نقاط التحالف)** | Helping ally timers (`+25`, **capped at 500/day**), alliance tech donations (`+50..+80`, 10/day) | **Alliance Shop only** (8h shield, materials, gem, universal shards 5/wk, wheat, dinar — never gold) | Purely cooperative currency; daily help cap prevents infinite farming. |
 
 ---
 
@@ -736,16 +737,27 @@ Each milestone ends with passing tests and a short Arabic summary.
     wired to the bottom menu Map button in `city_hud.dart` & `city_page.dart`.
 - Milestone 9 (Alliances — creation, R1–R5 ranks, 7-day auto leadership transfer, help, donations & tech, honor-only shop): **done** on 2026-12-21.
   - Server: `config/game/alliance.php` (dinar-only creation `500` dinar, 3-char unique tag, 6 Andalusian emblems,
-    `open` / `approval` join modes, R1–R5 permissions, 7-day inactive leader auto-transfer to most active R4,
-    timer help `-1%` or `60s` max 10 helps/action + `+25` honor, daily resource donations `10/day` for 4 alliance
-    techs flowing through `BonusResolver` under `alliance` cap `10%`, honor-only Alliance Shop with 6 items including
-    `5/week` universal hero shards). Migration `create_alliances_tables`; 6 models (`Alliance`, `AllianceMember`,
+    `open` / `approval` join modes, R1–R5 permissions, **24-hour rejoin cooldown** after leaving or being kicked,
+    **7-day inactive leader auto-transfer** cascading strictly `R4 → R3 → R2 → R1` where "most active" is defined
+    explicitly as latest `last_active_at` login/activity — not donations, timer help `-1%` or `60s` max 10 helps/action
+    with `+25` honor **capped at 500 honor/day**, daily resource donations `10/day` for 4 alliance techs flowing through
+    `BonusResolver` under `alliance` cap `10%`, honor-only Alliance Shop with 6 items including `5/week` universal hero shards). Migration `create_alliances_tables`; 6 models (`Alliance`, `AllianceMember`,
     `AllianceJoinRequest`, `AllianceHelp`, `AllianceTech`, `AllianceEvent`); `AllianceService` & `AllianceController`
     with 13 endpoints under `/api/v1/alliances*` and `/api/v1/alliance*`; wired into `BonusResolver`, `CityResource`,
     and `game:finish-actions`. Feature tests in `AllianceTest` + cap test in `BonusResolverTest`.
   - App: `AllianceSummary` in `city.dart`, repository/cubit actions, full `alliance_screen.dart` (Browse/Search &
     Create when unaligned; 4 tabs Members+Requests+Activity, Help+Help All, Tech+Donate, Honor Shop when aligned),
     wired to bottom menu Alliance button in `city_hud.dart` & `city_page.dart`.
+- Milestone 10 (Daily quests, 7-day sign-in, achievements, titles ≤10% via `BonusResolver`, weekly Race of Emirs, Ramadan/Eid calendar): **done** on 2026-12-21.
+  - Server: `config/game/events.php` (6 daily quests resetting in kingdom TZ + 5 milestone chests 20/40/60/80/100,
+    7-day rolling sign-in, 6 achievements unlocking 6 equippable Andalusian titles flowing through `BonusResolver`
+    under `titles` cap `10%`, weekly Race of Emirs with Andalusian weekday names + 3 daily milestones 50/150/300,
+    and date-toggled seasonal events `ramadan`, `eid_al_fitr`, `eid_al_adha`). Migration `add_alliance_guards_and_events_tables`;
+    models `DailyState`, `SignInState`, `PlayerAchievement`, `PlayerTitle`; `EventService` & `EventController` (7 endpoints
+    under `/api/v1/events*`), progress hooks wired into building/alliance/march services; all rewards granted exclusively
+    through existing core services. Feature tests in `EventsTest`.
+  - App: `events_screen.dart` with 4 tabs (Daily Quests + Chests, 7-Day Sign-In, Achievements + Equippable Titles,
+    Weekly Race + Seasonal Calendar); wired directly to the HUD `tasks`, `gifts`, and `events` side buttons.
 
 ---
 

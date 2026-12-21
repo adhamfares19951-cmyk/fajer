@@ -163,7 +163,7 @@ class MarchService
             $travelSeconds = $this->travelSeconds($city->x, $city->y, $toX, $toY);
             $now = now();
 
-            return March::create([
+            $march = March::create([
                 'city_id' => $city->id,
                 'hero_id' => $validHeroId,
                 'target_tile_id' => $tile->id,
@@ -181,6 +181,10 @@ class MarchService
                 'returns_at' => null,
                 'status' => March::STATUS_MARCHING,
             ]);
+
+            app(EventService::class)->recordProgress($city, 'map_march', 1, 60);
+
+            return $march;
         });
     }
 

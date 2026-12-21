@@ -13,6 +13,7 @@ import 'army_sheet.dart';
 import 'city_hud.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
+import 'events_screen.dart';
 import 'heroes_screen.dart';
 import 'research_sheet.dart';
 import 'slot_sheet.dart';
@@ -81,6 +82,8 @@ class CityPage extends StatelessWidget {
                     ),
                     onMapTap: () => showWorldMapScreen(context),
                     onAllianceTap: () => showAllianceScreen(context),
+                    onEventsTap: (tab) =>
+                        showEventsScreen(context, initialTab: tab),
                   ),
                 ),
               ],

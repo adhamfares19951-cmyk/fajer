@@ -22,6 +22,8 @@ class AllianceMember extends Model
         'city_id',
         'rank',
         'honor_points',
+        'help_honor_today',
+        'help_honor_day',
         'total_donated',
         'donations_today',
         'donations_day',
@@ -36,6 +38,7 @@ class AllianceMember extends Model
         return [
             'rank' => 'integer',
             'honor_points' => 'integer',
+            'help_honor_today' => 'integer',
             'total_donated' => 'integer',
             'donations_today' => 'integer',
             'weekly_shard_buys' => 'integer',

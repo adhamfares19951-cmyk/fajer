@@ -70,6 +70,7 @@ class CityResource extends JsonResource
             'power' => $this->power,
             'hungry' => $this->hungry,
             'shield_until' => $this->shield_until?->toIso8601String(),
+            'equipped_title' => $this->equipped_title,
             'kingdom' => [
                 'id' => $this->kingdom->id,
                 'name' => $this->kingdom->name,

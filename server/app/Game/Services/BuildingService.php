@@ -108,7 +108,10 @@ class BuildingService
 
             $this->pay($city, $next['cost'], $building);
 
-            return $this->startTimer($city, $building, $next['level'], $this->secondsFor($building->type, $next['level']));
+            $action = $this->startTimer($city, $building, $next['level'], $this->secondsFor($building->type, $next['level']));
+            app(EventService::class)->recordProgress($city, 'upgrade_building', 1, 60);
+
+            return $action;
         });
     }
 
@@ -136,7 +139,10 @@ class BuildingService
             $building = Building::create(['city_id' => $city->id, 'type' => $type, 'plot' => $plotValue, 'level' => 0]);
             $this->pay($city, $cost, $building);
 
-            return $this->startTimer($city, $building, 1, $this->secondsFor($type, 1));
+            $action = $this->startTimer($city, $building, 1, $this->secondsFor($type, 1));
+            app(EventService::class)->recordProgress($city, 'upgrade_building', 1, 60);
+
+            return $action;
         });
     }
 

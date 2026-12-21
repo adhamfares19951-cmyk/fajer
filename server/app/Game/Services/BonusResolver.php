@@ -170,7 +170,7 @@ class BonusResolver
     /** @return array<string, float> */
     protected function titleBonuses(City $city): array
     {
-        return [];
+        return app(EventService::class)->titleBonusesFor($city);
     }
 
     /** @return array<string, float> */

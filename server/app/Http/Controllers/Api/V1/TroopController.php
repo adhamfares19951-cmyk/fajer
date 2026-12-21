@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Game\Services\BuildingService;
+use App\Game\Services\EventService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\TroopService;
 use App\Http\Controllers\Controller;
@@ -28,6 +29,7 @@ class TroopController extends Controller
         $buildings->finishDue($city);
         $research->finishDue($city);
         $troops->train($city, $data['type'], (int) $data['tier'], (int) $data['count']);
+        app(EventService::class)->recordProgress($city, 'train_troops', 1, 60);
 
         return CityController::present($city);
     }

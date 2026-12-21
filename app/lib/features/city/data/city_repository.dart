@@ -382,6 +382,74 @@ class CityRepository {
     );
   }
 
+  Future<Map<String, dynamic>> fetchEvents() async =>
+      await _api.get('/events');
+
+  Future<({City city, Map<String, dynamic> events})> claimDailyQuestChest(
+    int threshold,
+  ) async {
+    final json =
+        await _api.post('/events/daily/chest', {'threshold': threshold});
+    return (
+      city: _read(json),
+      events: (json['events'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> events})> claimSignIn() async {
+    final json = await _api.post('/events/sign-in');
+    return (
+      city: _read(json),
+      events: (json['events'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> events})> claimAchievement(
+    String achievementKey,
+  ) async {
+    final json = await _api.post('/events/achievements/claim', {
+      'achievement_key': achievementKey,
+    });
+    return (
+      city: _read(json),
+      events: (json['events'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> events})> equipTitle(
+    String? titleKey,
+  ) async {
+    final json = await _api.post('/events/titles/equip', {
+      'title_key': titleKey,
+    });
+    return (
+      city: _read(json),
+      events: (json['events'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> events})> claimRaceMilestone(
+    int milestone,
+  ) async {
+    final json =
+        await _api.post('/events/race/claim', {'milestone': milestone});
+    return (
+      city: _read(json),
+      events: (json['events'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> events})> claimSeasonalEvent(
+    String eventKey,
+  ) async {
+    final json =
+        await _api.post('/events/seasonal/claim', {'event_key': eventKey});
+    return (
+      city: _read(json),
+      events: (json['events'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);
     _clock.sync(city.serverTime);

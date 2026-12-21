@@ -476,6 +476,41 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<Map<String, dynamic>> fetchEvents() => _repository.fetchEvents();
+
+  Future<Map<String, dynamic>?> _eventOp(
+    Future<({City city, Map<String, dynamic> events})> Function() op,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await op();
+      _show(res.city);
+      return res.events;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> claimDailyQuestChest(int threshold) =>
+      _eventOp(() => _repository.claimDailyQuestChest(threshold));
+
+  Future<Map<String, dynamic>?> claimSignIn() =>
+      _eventOp(_repository.claimSignIn);
+
+  Future<Map<String, dynamic>?> claimAchievement(String key) =>
+      _eventOp(() => _repository.claimAchievement(key));
+
+  Future<Map<String, dynamic>?> equipTitle(String? titleKey) =>
+      _eventOp(() => _repository.equipTitle(titleKey));
+
+  Future<Map<String, dynamic>?> claimRaceMilestone(int milestone) =>
+      _eventOp(() => _repository.claimRaceMilestone(milestone));
+
+  Future<Map<String, dynamic>?> claimSeasonalEvent(String key) =>
+      _eventOp(() => _repository.claimSeasonalEvent(key));
+
   Future<void> trainTroops({
     required String type,
     required int tier,

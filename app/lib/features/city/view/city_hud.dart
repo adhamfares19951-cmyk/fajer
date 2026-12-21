@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'army_sheet.dart';
+import 'events_screen.dart';
 import 'slot_sheet.dart';
 
 /// Everything that floats over the city: the emir, power and gold on top,
@@ -23,6 +24,7 @@ class CityHud extends StatelessWidget {
     required this.onForgeTap,
     required this.onMapTap,
     required this.onAllianceTap,
+    required this.onEventsTap,
   });
 
   final CityState state;
@@ -35,6 +37,7 @@ class CityHud extends StatelessWidget {
   final VoidCallback onForgeTap;
   final VoidCallback onMapTap;
   final VoidCallback onAllianceTap;
+  final void Function(EventsTab tab) onEventsTap;
 
   void _soon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -109,19 +112,19 @@ class CityHud extends StatelessWidget {
                     icon: Icons.card_giftcard,
                     label: s.menu('gifts'),
                     color: const Color(0xFFB23A2E),
-                    onTap: () => _soon(context)),
+                    onTap: () => onEventsTap(EventsTab.signIn)),
                 const SizedBox(height: 10),
                 _RoundButton(
                     icon: Icons.assignment_turned_in,
                     label: s.menu('tasks'),
                     color: const Color(0xFF2F6E8E),
-                    onTap: () => _soon(context)),
+                    onTap: () => onEventsTap(EventsTab.daily)),
                 const SizedBox(height: 10),
                 _RoundButton(
                     icon: Icons.celebration,
                     label: s.menu('events'),
                     color: const Color(0xFF7A4FA0),
-                    onTap: () => _soon(context)),
+                    onTap: () => onEventsTap(EventsTab.calendar)),
               ],
             ),
           ),

@@ -11,6 +11,7 @@ return [
     'tag_length' => 3,
     'max_members' => 50,
     'leader_inactive_days' => 7,
+    'rejoin_cooldown_hours' => 24,
 
     'emblems' => [
         'crescent',
@@ -23,12 +24,13 @@ return [
 
     'join_modes' => ['open', 'approval'],
 
-    // Help rules: -1% of original duration or 60s (larger), max 10 helps per timer.
+    // Help rules: -1% of original duration or 60s (larger), max 10 helps per timer, daily honor cap 500.
     'help' => [
         'max_per_action' => 10,
         'percent' => 0.01,
         'min_seconds' => 60,
         'honor_reward' => 25,
+        'daily_honor_cap' => 500,
         'eligible_types' => ['building_upgrade', 'research', 'troop_heal', 'forge_craft'],
     ],
 

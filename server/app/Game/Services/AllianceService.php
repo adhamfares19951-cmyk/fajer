@@ -106,6 +106,10 @@ class AllianceService
                 throw new GameRuleViolation('already_in_alliance', 'You are already in an alliance.');
             }
 
+            if ($city->alliance_cooldown_until !== null && $city->alliance_cooldown_until->isFuture()) {
+                throw new GameRuleViolation('alliance_cooldown', 'You must wait 24 hours after leaving or being kicked before founding an alliance.');
+            }
+
             if (Alliance::query()->where('kingdom_id', $city->kingdom_id)->where('tag', $tag)->exists()) {
                 throw new GameRuleViolation('tag_taken', 'That 3-letter tag is already taken.');
             }
@@ -179,6 +183,10 @@ class AllianceService
                 throw new GameRuleViolation('already_in_alliance', 'You are already in an alliance.');
             }
 
+            if ($city->alliance_cooldown_until !== null && $city->alliance_cooldown_until->isFuture()) {
+                throw new GameRuleViolation('alliance_cooldown', 'You must wait 24 hours after leaving or being kicked before joining another alliance.');
+            }
+
             if ($alliance->members()->count() >= $maxMembers) {
                 throw new GameRuleViolation('alliance_full', 'This alliance is full.');
             }
@@ -244,6 +252,9 @@ class AllianceService
             if (AllianceMember::query()->where('city_id', $applicant->id)->exists()) {
                 $req->delete();
                 throw new GameRuleViolation('already_in_alliance', 'Player already joined another alliance.');
+            }
+            if ($applicant->alliance_cooldown_until !== null && $applicant->alliance_cooldown_until->isFuture()) {
+                throw new GameRuleViolation('alliance_cooldown', 'Applicant is still on a 24-hour alliance rejoin cooldown.');
             }
 
             AllianceMember::create([
@@ -311,12 +322,15 @@ class AllianceService
                 throw new GameRuleViolation('insufficient_rank', 'Cannot kick a member of equal or higher rank.');
             }
 
-            $targetCity = City::query()->find($target->city_id);
+            $targetCity = City::query()->lockForUpdate()->find($target->city_id);
             $target->delete();
             $this->touchActive($actorMember);
             $this->syncAlliancePower($alliance);
 
             if ($targetCity !== null) {
+                $cooldownHours = (int) (GameConfig::allianceConfig()['rejoin_cooldown_hours'] ?? 24);
+                $targetCity->alliance_cooldown_until = now()->addHours($cooldownHours);
+                $targetCity->save();
                 $this->resources->recalculate($targetCity);
             }
             $this->logEvent($alliance, 'kicked', $targetCity?->name ?? 'Member');
@@ -360,17 +374,23 @@ class AllianceService
     public function leave(City $city): void
     {
         DB::transaction(function () use ($city) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
             $member = $this->requireMember($city, lock: true);
             $alliance = Alliance::query()->lockForUpdate()->findOrFail($member->alliance_id);
             $wasLeader = $member->rank === AllianceMember::RANK_R5;
 
             $member->delete();
 
+            $cooldownHours = (int) (GameConfig::allianceConfig()['rejoin_cooldown_hours'] ?? 24);
+            $city->alliance_cooldown_until = now()->addHours($cooldownHours);
+            $city->save();
+
+            // Pick successor strictly by highest rank (R4 -> R3 -> R2 -> R1), then most recently active (last_active_at).
             $remaining = AllianceMember::query()
                 ->where('alliance_id', $alliance->id)
                 ->orderByDesc('rank')
                 ->orderByDesc('last_active_at')
-                ->orderByDesc('honor_points')
+                ->orderBy('id')
                 ->first();
 
             if ($remaining === null) {
@@ -392,7 +412,10 @@ class AllianceService
 
     /**
      * Auto-transfer leadership if the R5 leader has been inactive for >= 7 days.
-     * Transfers to the most active R4 (or highest-ranked active member if no R4 exists).
+     *
+     * Successor rule (CLAUDE.md §13): highest rank first (R4 -> R3 -> R2 -> R1),
+     * and within that rank the MOST ACTIVE member defined strictly by `last_active_at DESC`
+     * (most recent login/action — NOT donation total), with `id ASC` as deterministic tie-breaker.
      */
     public function checkInactiveLeader(Alliance $alliance, ?Carbon $now = null): bool
     {
@@ -409,24 +432,14 @@ class AllianceService
             return false;
         }
 
-        // Prefer the most recently active R4; if no R4 exists, fall back to highest rank then most active.
+        // Strict rank cascade (R4 -> R3 -> R2 -> R1), most recently active by last_active_at.
         $successor = AllianceMember::query()
             ->where('alliance_id', $alliance->id)
             ->where('id', '!=', $leader->id)
-            ->where('rank', AllianceMember::RANK_R4)
+            ->orderByDesc('rank')
             ->orderByDesc('last_active_at')
-            ->orderByDesc('honor_points')
+            ->orderBy('id')
             ->first();
-
-        if ($successor === null) {
-            $successor = AllianceMember::query()
-                ->where('alliance_id', $alliance->id)
-                ->where('id', '!=', $leader->id)
-                ->orderByDesc('rank')
-                ->orderByDesc('last_active_at')
-                ->orderByDesc('honor_points')
-                ->first();
-        }
 
         if ($successor === null) {
             return false;
@@ -544,8 +557,17 @@ class AllianceService
                 'seconds_reduced' => $reduction,
             ]);
 
-            $honorGain = (int) $cfg['honor_reward'];
+            $dailyCap = (int) ($cfg['daily_honor_cap'] ?? 500);
+            $today = now($helper->kingdom->timezone)->format('Y-m-d');
+            if ($helperMember->help_honor_day !== $today) {
+                $helperMember->help_honor_day = $today;
+                $helperMember->help_honor_today = 0;
+            }
+            $remainingCap = max(0, $dailyCap - (int) $helperMember->help_honor_today);
+            $honorGain = min((int) $cfg['honor_reward'], $remainingCap);
+
             $helperMember->honor_points += $honorGain;
+            $helperMember->help_honor_today += $honorGain;
             $helperMember->last_active_at = $now;
             $helperMember->save();
 
@@ -557,6 +579,8 @@ class AllianceService
                     'seconds' => $reduction,
                 ]);
             }
+
+            app(EventService::class)->recordProgress($helper, 'alliance_action', 1, 50);
 
             return ['seconds_reduced' => $reduction, 'honor_gained' => $honorGain];
         });
@@ -704,6 +728,8 @@ class AllianceService
                     $this->resources->recalculate($mCity);
                 }
             }
+
+            app(EventService::class)->recordProgress($city, 'alliance_action', 1, 50);
 
             return [
                 'tech_key' => $techKey,

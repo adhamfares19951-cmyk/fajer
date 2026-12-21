@@ -362,4 +362,10 @@ final class GameConfig
     {
         return config('game.alliance');
     }
+
+    /** @return array<string, mixed> */
+    public static function eventsConfig(): array
+    {
+        return config('game.events');
+    }
 }

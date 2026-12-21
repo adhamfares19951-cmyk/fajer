@@ -242,4 +242,141 @@ class AllianceTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'not_enough_honor');
     }
+
+    public function test_daily_help_honor_is_capped_at_500_while_still_speeding_up_mate_timers(): void
+    {
+        [$u1, $c1] = $this->createPlayer('OwnerOne', 'owner1@andalus.test');
+        [$u2, $c2] = $this->createPlayer('HelperOne', 'helper1@andalus.test');
+
+        Sanctum::actingAs($u1);
+        $this->postJson('/api/v1/alliances', [
+            'name' => 'أهل العون',
+            'tag' => 'AWN',
+            'emblem' => 'palm',
+            'join_mode' => 'open',
+        ])->assertCreated();
+        $alliance = Alliance::firstOrFail();
+
+        Sanctum::actingAs($u2);
+        $this->postJson("/api/v1/alliances/{$alliance->id}/join")->assertOk();
+
+        // Pre-seed helper near daily cap: 475 / 500 honor from help today.
+        $m2 = AllianceMember::where('city_id', $c2->id)->firstOrFail();
+        $today = now($c2->kingdom->timezone)->format('Y-m-d');
+        $m2->update(['honor_points' => 475, 'help_honor_today' => 475, 'help_honor_day' => $today]);
+
+        $a1 = TimedAction::create([
+            'city_id' => $c1->id,
+            'type' => 'building_upgrade',
+            'payload' => ['building_type' => 'palace', 'to_level' => 2],
+            'started_at' => now(),
+            'finishes_at' => now()->addSeconds(3600),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+        $a2 = TimedAction::create([
+            'city_id' => $c1->id,
+            'type' => 'research',
+            'payload' => ['tech_key' => 'agriculture', 'to_level' => 1],
+            'started_at' => now(),
+            'finishes_at' => now()->addSeconds(3600),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+
+        // First help grants final 25 honor (reaches 500/500 cap).
+        $this->postJson("/api/v1/alliance/help/{$a1->id}")
+            ->assertOk()
+            ->assertJsonPath('help.honor_gained', 25);
+
+        // Second help still speeds up mate's timer by 60s, but grants 0 honor because daily cap (500) is reached.
+        $before = $a2->fresh()->finishes_at->copy();
+        $this->postJson("/api/v1/alliance/help/{$a2->id}")
+            ->assertOk()
+            ->assertJsonPath('help.honor_gained', 0);
+        $this->assertTrue($a2->fresh()->finishes_at->lt($before));
+        $this->assertSame(500, (int) $m2->fresh()->honor_points);
+    }
+
+    public function test_leave_or_kick_enforces_24_hour_rejoin_cooldown(): void
+    {
+        [$u1, $c1] = $this->createPlayer('LeaderA', 'la@andalus.test');
+        [$u2, $c2] = $this->createPlayer('LeaderB', 'lb@andalus.test');
+        [$u3, $c3] = $this->createPlayer('NomadPlayer', 'nomad@andalus.test');
+
+        Sanctum::actingAs($u1);
+        $this->postJson('/api/v1/alliances', [
+            'name' => 'تحالف الشرق',
+            'tag' => 'EST',
+            'emblem' => 'crescent',
+            'join_mode' => 'open',
+        ])->assertCreated();
+        $a1 = Alliance::where('tag', 'EST')->firstOrFail();
+
+        Sanctum::actingAs($u2);
+        $this->postJson('/api/v1/alliances', [
+            'name' => 'تحالف الغرب',
+            'tag' => 'WST',
+            'emblem' => 'sword',
+            'join_mode' => 'open',
+        ])->assertCreated();
+        $a2 = Alliance::where('tag', 'WST')->firstOrFail();
+
+        // Player 3 joins A1 then leaves -> blocked from joining A2 for 24 hours.
+        Sanctum::actingAs($u3);
+        $this->postJson("/api/v1/alliances/{$a1->id}/join")->assertOk();
+        $this->postJson('/api/v1/alliance/leave')->assertOk();
+
+        $this->postJson("/api/v1/alliances/{$a2->id}/join")
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'alliance_cooldown');
+
+        // After 24h + 1 min -> can join A2.
+        Carbon::setTestNow(now()->addHours(24)->addMinute());
+        $this->postJson("/api/v1/alliances/{$a2->id}/join")->assertOk();
+
+        // Leader B kicks Player 3 -> blocked again for 24 hours.
+        $m3 = AllianceMember::where('city_id', $c3->id)->firstOrFail();
+        Sanctum::actingAs($u2);
+        $this->postJson("/api/v1/alliance/members/{$m3->id}/kick")->assertOk();
+
+        Sanctum::actingAs($u3);
+        $this->postJson("/api/v1/alliances/{$a1->id}/join")
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'alliance_cooldown');
+
+        Carbon::setTestNow();
+    }
+
+    public function test_inactive_leader_cascades_r4_to_r3_using_last_active_at_not_donations(): void
+    {
+        [$u1, $c1] = $this->createPlayer('GoneLeader', 'gone@andalus.test');
+        [$u2, $c2] = $this->createPlayer('RichButStaleR3', 'stale@andalus.test');
+        [$u3, $c3] = $this->createPlayer('ActiveR3', 'active@andalus.test');
+        [$u4, $c4] = $this->createPlayer('SuperActiveR2', 'r2@andalus.test');
+
+        Sanctum::actingAs($u1);
+        $this->postJson('/api/v1/alliances', [
+            'name' => 'حرس الثغور',
+            'tag' => 'THG',
+            'emblem' => 'castle',
+            'join_mode' => 'open',
+        ])->assertCreated();
+        $alliance = Alliance::firstOrFail();
+
+        foreach ([$u2, $u3, $u4] as $u) {
+            Sanctum::actingAs($u);
+            $this->postJson("/api/v1/alliances/{$alliance->id}/join")->assertOk();
+        }
+
+        // No R4 exists! Two R3s (one has huge donations but older login; the other has 0 donations but newer login) + one R2 who logged in 1s ago.
+        AllianceMember::where('city_id', $c1->id)->update(['last_active_at' => now()->subDays(8)]);
+        AllianceMember::where('city_id', $c2->id)->update(['rank' => 3, 'total_donated' => 99999, 'honor_points' => 9999, 'last_active_at' => now()->subHours(5)]);
+        AllianceMember::where('city_id', $c3->id)->update(['rank' => 3, 'total_donated' => 0, 'honor_points' => 0, 'last_active_at' => now()->subMinutes(15)]);
+        AllianceMember::where('city_id', $c4->id)->update(['rank' => 2, 'last_active_at' => now()]);
+
+        app(AllianceService::class)->checkAllInactiveLeaders();
+
+        // Must pick ActiveR3 (highest available rank R3, then most recent last_active_at — NOT donations, NOT lower-rank R2).
+        $this->assertSame($c3->id, $alliance->fresh()->leader_city_id);
+        $this->assertSame(5, (int) AllianceMember::where('city_id', $c3->id)->value('rank'));
+    }
 }
