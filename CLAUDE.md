@@ -628,9 +628,11 @@ Each milestone ends with passing tests and a short Arabic summary.
 12. Hunting and pets (Flame mini-game).
 13. Events engine + weekly race + alliance boss + pirate raid night + yearly calendar.
 14. Shop and VIP with Google Play Billing + server receipt checks; FCM push notifications; internal test track on Google Play.
-15. Phase 2: kingdom war season, Glory quality, siege and traps, caravans, alliance duel, arena,
+15. Phase 2: kingdom war season, Glory quality, traps, caravans, alliance duel, arena,
     campaign (historical stages: the crossing of 711, Córdoba, Zallaqa...), ruins exploration,
     hero synergies (historical pairs; Tariq and Musa had a known falling-out — use as flavour).
+16. Siege Engines (`siege`) full 4th troop type (moved up from Phase 2; implemented after 11–15 merge to `main`).
+17. Hero Roster Expansion: 20 army heroes (5 per troop type: 1 L / 2 R / 2 C) + 6 city heroes.
 
 ---
 
@@ -803,12 +805,12 @@ Each milestone ends with passing tests and a short Arabic summary.
   - Infra & Load Testing: `server/Dockerfile` (PHP 8.4-FPM + OPcache + Redis + pdo_mysql), `docker/nginx/default.conf`,
     `docker-compose.yml` (app, nginx, mysql 8, redis 7, worker, scheduler), `server/.env.production.example` (no real
     secrets), `loadtest/fajer-500-users.js` (k6 500-VU core loop), `docs/DEPLOY.md`, and `docs/TESTING-milestone-14.md`.
-- Milestone 15 (Read-only Bonus Breakdown + Original vs Boosted Durations + Hero Lore Draft): **implemented on branch `milestone-15`** on 2026-12-21 (pending verification on desktop; zero changes to `BonusResolver.php`, battles, map, alliance, or billing).
-  - Server: `BonusBreakdownService` (extends `BonusResolver` read-only without modifying it) + `GET /api/v1/city/bonuses`
-    (`BonusController`), additive `base_seconds` / `build_base_seconds` fields on building & research payloads, and `BonusBreakdownTest`.
+- Milestone 15 (Read-only Bonus Breakdown + Original vs Boosted Durations + Hero Lore Draft): **implemented on branch `milestone-15`** on 2026-12-21 (composition over `BonusResolver` with read-only `breakdown()` / `sourceCap()` / `clampSourceValue()`; zero calculation changes).
+  - Server: `BonusBreakdownService` (composition over `BonusResolver`) + `GET /api/v1/city/bonuses`
+    (`BonusController`), additive `base_seconds` / `build_base_seconds` fields on building & research payloads, and `BonusBreakdownTest` (including `401` auth + 2-player isolation + sum parity).
   - App: `bonus_breakdown_screen.dart` wired from `emir_forge_screen.dart`, original → boosted duration display in
-    `slot_sheet.dart`, `research_sheet.dart`, and `army_sheet.dart`. Draft hero bios in `docs/HEROES-LORE-DRAFT.md` and
-    guide in `docs/TESTING-milestone-15.md`.
+    `slot_sheet.dart`, `research_sheet.dart`, and `army_sheet.dart`. Draft hero bios in `docs/HEROES-LORE-DRAFT.md`,
+    Google Play listing/Data Safety in `docs/STORE-LISTING.md`, and guide in `docs/TESTING-milestone-15.md`.
 
 ### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
 
@@ -839,6 +841,28 @@ Each milestone ends with passing tests and a short Arabic summary.
      - **Batch 3:** Emir portrait, pets, equipment/material/gem icons, world-map tiles, and Google Play Store Listing (final name, icon, screenshots, descriptions).
    - **Production Server:** VPS + MySQL (replacing dev SQLite) + Redis queues/cache + automated daily backups + error monitoring + load testing (especially `lockForUpdate` under concurrent marches/helps).
    - **Google Play Closed Testing:** mandatory **12 testers for 14 continuous days** before production release.
+
+#### Approved Post-Merge Roadmap (Milestones 16–17 — after 11–15 are tested & merged into `main`)
+1. **Milestone 16 — Siege Engines (`siege`, full 4th troop type):**
+   - 5 tiers: `battering_ram`, `arrada`, `light_mangonel`, `heavy_mangonel`, `siege_tower`. Highest raw attack, lowest defense & HP, slows march speed by `25–30%` proportional to siege share, higher load & cost.
+   - Stays **outside the 3-way counter triangle** (`infantry > cavalry > archers > infantry` remains untouched).
+   - Backline bombardment in rounds `1–2`. Takes `×1.5` damage if frontline falls below config threshold or collapses; after frontline collapse any troop type hits siege directly. `spearhead` gets a small advantage against siege (average win rate strictly `≤ 65%`).
+   - Against cities & citadels: reduces `wall_defense` up to a config cap. Traps stay Phase 2, but siege code is structured to read trap hooks cleanly.
+   - Trained in Barracks via a dedicated tab unlocked by research; includes full research branch, dedicated gem, and Emir gear set matching the power of existing troop types.
+   - **`game:simulate` mandatory gates (all Section 20 rules untouched + 4 new siege invariants):**
+     - `90%` siege vs balanced army of equal power: loses `≥ 70%`.
+     - Pure siege alone in field battle: loses `≥ 85%`.
+     - `20–25%` siege vs equal-power army without siege in field battle: `50–60%` win rate.
+     - Same army against a high-wall city: clearly higher win rate than without siege.
+2. **Milestone 17 — Hero Roster Expansion (`20` Army Heroes + `6` City Heroes):**
+   - `5` army heroes per troop type (`1` Legendary, `2` Rare, `2` Common):
+     - **Infantry:** `tariq_ibn_ziyad` (L), `yusuf_ibn_tashfin` (R → `infantry_defense`), `al_samh_ibn_malik` (R), `standard_bearer` (C), `frontier_guard_sheikh` (C).
+     - **Cavalry:** `al_mansur` (L), `abd_al_rahman_al_ghafiqi` (R), `ghalib_al_nasiri` (R), `tarif_ibn_malik` (C), `desert_rider` (C).
+     - **Archers:** `yaqub_al_mansur_muwahhidi` (L), `granada_archer_captain` (R), `fleet_archer` (R), `archer_captain` (C), `mountain_hunter` (C).
+     - **Siege:** `abd_al_mumin_ibn_ali` (L), `siege_master` (R), `mangonel_sheikh` (R), `ram_crew_chief` (C), `tower_builder` (C).
+   - **City (`scope = city`, unchanged):** `abd_al_rahman_i`, `musa_ibn_nusayr`, `abd_al_rahman_iii`, `abbas_ibn_firnas`, `ziryab`, `caravan_sheikh`.
+   - Equal-rarity army heroes across all 4 troop types stay within `±3%` power parity.
+   - **F2P progression simulation gate:** time for a free player to reach `★5` on a hero must NOT increase by more than `25%` (if it does, tune free pull/shard sources — never paid packs). Pulls remain in-game currency only with visible odds. Draft bios in `docs/HEROES-LORE-DRAFT.md`.
 
 ---
 
