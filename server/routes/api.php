@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ResearchController;
 use App\Http\Controllers\Api\V1\ShopVipController;
 use App\Http\Controllers\Api\V1\TimeController;
 use App\Http\Controllers\Api\V1\TroopController;
+use App\Http\Controllers\Api\V1\TutorialController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -103,5 +104,8 @@ Route::prefix('v1')->group(function () {
         Route::post('vip/cosmetics/equip', [ShopVipController::class, 'equipCosmetic']);
         Route::post('devices/fcm-token', [AccountComplianceController::class, 'registerFcmToken']);
         Route::delete('account', [AccountComplianceController::class, 'deleteAccount']);
+        Route::get('tutorial', [TutorialController::class, 'show']);
+        Route::post('tutorial/claim', [TutorialController::class, 'claim']);
+        Route::post('tutorial/skip', [TutorialController::class, 'skip']);
     });
 });

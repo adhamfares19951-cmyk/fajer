@@ -151,6 +151,12 @@ class City extends Model
         return $this->hasMany(HuntRun::class);
     }
 
+    /** @return HasOne<TutorialState, $this> */
+    public function tutorialState(): HasOne
+    {
+        return $this->hasOne(TutorialState::class);
+    }
+
     public function hasShield(): bool
     {
         return $this->shield_until !== null && $this->shield_until->isFuture();

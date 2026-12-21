@@ -386,4 +386,10 @@ final class GameConfig
     {
         return config('game.anti_cheat');
     }
+
+    /** @return array<string, mixed> */
+    public static function tutorialConfig(): array
+    {
+        return config('game.tutorial');
+    }
 }
