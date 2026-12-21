@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountComplianceController;
 use App\Http\Controllers\Api\V1\AllianceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BattleController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Api\V1\HeroController;
 use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
 use App\Http\Controllers\Api\V1\ResearchController;
+use App\Http\Controllers\Api\V1\ShopVipController;
 use App\Http\Controllers\Api\V1\TimeController;
 use App\Http\Controllers\Api\V1\TroopController;
 use Illuminate\Support\Facades\Route;
@@ -22,8 +24,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('time', TimeController::class)->middleware('throttle:120,1');
+    Route::get('privacy', [AccountComplianceController::class, 'privacy'])->middleware('throttle:120,1');
 
-    Route::middleware('throttle:10,1')->group(function () {
+    Route::middleware('throttle:auth-device')->group(function () {
         Route::post('auth/register', [AuthController::class, 'register']);
         Route::post('auth/login', [AuthController::class, 'login']);
     });
@@ -94,5 +97,11 @@ Route::prefix('v1')->group(function () {
         Route::post('pets/{petKey}/unlock', [PetHuntController::class, 'unlock']);
         Route::post('pets/{petKey}/activate', [PetHuntController::class, 'activate']);
         Route::post('pets/{petKey}/feed', [PetHuntController::class, 'feed']);
+        Route::get('shop', [ShopVipController::class, 'show']);
+        Route::post('shop/verify', [ShopVipController::class, 'verifyPurchase']);
+        Route::post('vip/daily', [ShopVipController::class, 'claimDailyVip']);
+        Route::post('vip/cosmetics/equip', [ShopVipController::class, 'equipCosmetic']);
+        Route::post('devices/fcm-token', [AccountComplianceController::class, 'registerFcmToken']);
+        Route::delete('account', [AccountComplianceController::class, 'deleteAccount']);
     });
 });
