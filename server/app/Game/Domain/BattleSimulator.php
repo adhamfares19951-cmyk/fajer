@@ -66,6 +66,8 @@ final class BattleSimulator
         $wallBonus = (float) ($defender['wall_bonus'] ?? 0.0);
 
         $roundLog = [];
+        $atkCarry = array_fill_keys(array_keys($atkUnits), 0.0);
+        $defCarry = array_fill_keys(array_keys($defUnits), 0.0);
 
         for ($r = 1; $r <= $rounds; $r++) {
             $atkAliveTotal = self::totalCount($atkUnits);
@@ -94,6 +96,7 @@ final class BattleSimulator
                 $roundFactor,
                 $atkRng * $atkMomentum * $atkFormCounter,
                 $config,
+                $defCarry,
             );
 
             $atkLosses = self::strike(
@@ -109,6 +112,7 @@ final class BattleSimulator
                 $roundFactor,
                 $defRng * $defMomentum * $defFormCounter,
                 $config,
+                $atkCarry,
             );
 
             foreach ($defLosses as $k => $lost) {
@@ -131,9 +135,22 @@ final class BattleSimulator
 
         $atkPower = self::remainingPower($atkUnits);
         $defPower = self::remainingPower($defUnits);
+        $atkInitPower = self::remainingPower($atkInitial);
+        $defInitPower = self::remainingPower($defInitial);
 
-        // Winner = more remaining power after round 6 (equal power = draw; wall/defense grants defender advantage).
-        $winner = $atkPower > $defPower ? 'attacker' : ($defPower > $atkPower ? 'defender' : 'draw');
+        // Winner: wiping out the opponent wins immediately; otherwise higher surviving power ratio wins (ties = draw).
+        if ($atkPower <= 0 && $defPower <= 0) {
+            $winner = 'draw';
+        } elseif ($atkPower <= 0) {
+            $winner = 'defender';
+        } elseif ($defPower <= 0) {
+            $winner = 'attacker';
+        } else {
+            $atkRatio = $atkPower / max(1, $atkInitPower);
+            $defRatio = $defPower / max(1, $defInitPower);
+            $diff = round($atkRatio - $defRatio, 5);
+            $winner = $diff > 0 ? 'attacker' : ($diff < 0 ? 'defender' : 'draw');
+        }
 
         $atkLossSplit = self::splitLosses(
             $atkInitial,
@@ -248,6 +265,7 @@ final class BattleSimulator
         float $roundFactor,
         float $rngFactor,
         array $config,
+        array &$dmgCarry,
     ): array {
         $totalDefHp = 0.0;
         foreach ($defenders as $d) {
@@ -260,6 +278,17 @@ final class BattleSimulator
         $counterBonus = (float) ($config['counter_bonus'] ?? 1.25);
         $counterPenalty = (float) ($config['counter_penalty'] ?? 0.80);
         $hungryPenalty = $atkHungry ? (float) ($config['hungry_attack_penalty'] ?? 0.20) : 0.0;
+
+        // Relative battlefield frontage: when both sides have equal power, scale is 1.0.
+        // A larger army engages with (minPower / ownPower)^(1 - frontage_exponent) so headcount
+        // doesn't snowball quadratically and drown out heroes, gear, counters, and formations.
+        $frontageExp = (float) ($config['frontage_exponent'] ?? 1.0);
+        $atkPow = self::remainingPower($attackers);
+        $defPow = self::remainingPower($defenders);
+        $minPow = min($atkPow, $defPow);
+        $frontageScale = ($frontageExp < 1.0 && $atkPow > $minPow && $minPow > 0)
+            ? (($minPow / $atkPow) ** (1.0 - $frontageExp))
+            : 1.0;
 
         $damageByDefKey = array_fill_keys(array_keys($defenders), 0.0);
 
@@ -296,7 +325,7 @@ final class BattleSimulator
                     $defBonus += (float) ($defForm['infantry_defense'] ?? 0.0);
                 }
 
-                $raw = $a['count'] * $a['attack'] * $counter * $atkMult * $rngFactor;
+                $raw = ($a['count'] * $frontageScale) * $a['attack'] * $counter * $atkMult * $rngFactor;
                 $effDef = $d['defense'] * max(0.1, 1.0 + $defBonus);
                 $mitigation = $a['attack'] / ($a['attack'] + $effDef);
 
@@ -314,7 +343,13 @@ final class BattleSimulator
 
         $losses = [];
         foreach ($defenders as $dKey => $d) {
-            $lost = (int) floor($damageByDefKey[$dKey] / $d['hp']);
+            if ($d['count'] <= 0) {
+                $losses[$dKey] = 0;
+                continue;
+            }
+            $totalDmg = $damageByDefKey[$dKey] + ($dmgCarry[$dKey] ?? 0.0);
+            $lost = (int) floor($totalDmg / $d['hp']);
+            $dmgCarry[$dKey] = $totalDmg - ($lost * $d['hp']);
             $losses[$dKey] = min($d['count'], max(0, $lost));
         }
 

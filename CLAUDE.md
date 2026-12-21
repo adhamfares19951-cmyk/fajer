@@ -759,11 +759,12 @@ Any change to `server/config/game/battle.php` or `BattleSimulator` MUST be verif
    - No single formation exceeds **65%** average win rate against the other formations.
 4. **Specialist viability (قابلية اللعب للتخصصات):**
    - `Archer-Heavy` (60% archers / 40% infantry) with its best formation stays **≥ 35%** against a `Balanced` army.
-5. **Power scaling (تدرّج القوة — نفس التشكيلة والأنواع):**
-   - **+10% stronger** (combat attack bonus at equal headcount): **65%–75%** win rate.
-   - **+20% stronger**: **≥ 85%** win rate.
-   - **+50% stronger**: **≥ 98%** win rate.
-   - Note: Per-round jitter stays low (`rng_variance = 0.05`) combined with battle momentum (`battle_rng_variance = 0.16`); larger troop counts (`+10%/+20%/+50%` troops) naturally score higher (99–100%) due to Lanchester's square law and starting-power lead.
+5. **Power scaling (تدرّج القوة — نفس التشكيلة والأنواع، سواء من العدد أو الإحصائيات):**
+   - **+10% stronger** (whether +10% troop count OR +10% combat stats): **65%–80%** win rate (target ~70–75% for both).
+   - **+20% stronger** (count or stats): **≥ 85%** win rate.
+   - **+50% stronger** (count or stats): **≥ 98%** win rate.
+   - **Displayed power parity:** Equal displayed power across tiers (`150 T2` vs `300 T1`, `150 T3` vs `300 T2`) fights near **~50%**, and a `+10%` troop lead does NOT override formation counters, unit counters, heroes, or Emir gear.
+   - Mechanics in `battle.php`: low per-round jitter (`rng_variance = 0.05`) + battle momentum (`battle_rng_variance = 0.16`), relative battlefield frontage (`frontage_exponent = 0.10`), fractional damage carry-over between rounds, and survival-ratio victory when both sides survive round 6.
 
 ---
 

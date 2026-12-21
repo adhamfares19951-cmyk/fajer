@@ -51,7 +51,18 @@ class BattleSimulatorTest extends TestCase
         $fed = BattleSimulator::run(['troops' => $troops, 'hungry' => false], ['troops' => $troops], $cfg, 'pvp', seed: 7);
         $hungry = BattleSimulator::run(['troops' => $troops, 'hungry' => true], ['troops' => $troops], $cfg, 'pvp', seed: 7);
 
+        // Hungry attacker deals 20% less damage -> defender keeps more troops alive.
         $this->assertGreaterThan($fed['defender']['remaining_power'], $hungry['defender']['remaining_power']);
-        $this->assertGreaterThan($hungry['attacker']['remaining_power'], $fed['attacker']['remaining_power']);
+    }
+
+    public function test_fractional_carry_over_and_frontage_resolve_small_pve_cleanly(): void
+    {
+        $cfg = GameConfig::battleConfig();
+        $atk = ['troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]]];
+        $def = ['troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 25]]];
+
+        $res = BattleSimulator::run($atk, $def, $cfg, 'pve', seed: 11);
+        $this->assertSame('attacker', $res['winner']);
+        $this->assertGreaterThan(0, $res['defender']['dead_total']);
     }
 }

@@ -10,6 +10,7 @@ return [
     'round_factor' => 0.18,
     'rng_variance' => 0.05,        // ±5% per-round variance
     'battle_rng_variance' => 0.16, // ±16% battle momentum (one seeded roll per side per battle)
+    'frontage_exponent' => 0.10,   // Limits extra-headcount Lanchester snowball so +10% troops ≈ +10% stats
     'hungry_attack_penalty' => 0.20,
 
     // Counter triangle: infantry > cavalry > archer > infantry.
@@ -35,9 +36,9 @@ return [
     'tier_stat_mult' => [
         1 => 1.0,
         2 => 1.6,
-        3 => 2.5,
-        4 => 3.8,
-        5 => 5.6,
+        3 => 2.56,
+        4 => 4.10,
+        5 => 6.55,
     ],
 
     // Formations (free, chosen per march; effects stay within ±15%).
