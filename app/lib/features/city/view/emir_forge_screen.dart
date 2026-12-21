@@ -188,7 +188,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Emir Level / XP / Energy / Stamina card
+          // Emir Level / XP / Energy card (Stamina hidden until Phase 2 Campaign/Arena)
           Container(
             padding: const EdgeInsetsDirectional.all(12),
             decoration: _box(),
@@ -236,14 +236,6 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         icon: Icons.flash_on,
                         label: s.emirEnergy,
                         value: '${emir.energy}',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _MiniStat(
-                        icon: Icons.favorite,
-                        label: s.emirStamina,
-                        value: '${emir.stamina}',
                       ),
                     ),
                   ],

@@ -511,6 +511,62 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>?> claimSeasonalEvent(String key) =>
       _eventOp(() => _repository.claimSeasonalEvent(key));
 
+  Future<Map<String, dynamic>> fetchPets() => _repository.fetchPets();
+
+  Future<Map<String, dynamic>?> _petOp(
+    Future<({City city, Map<String, dynamic> petsDetail})> Function() op,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await op();
+      _show(res.city);
+      return res.petsDetail;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> unlockPet(String petKey) =>
+      _petOp(() => _repository.unlockPet(petKey));
+
+  Future<Map<String, dynamic>?> activatePet(String petKey) =>
+      _petOp(() => _repository.activatePet(petKey));
+
+  Future<Map<String, dynamic>?> feedPet(String petKey) =>
+      _petOp(() => _repository.feedPet(petKey));
+
+  Future<Map<String, dynamic>?> buyHuntShopItem(String itemKey) =>
+      _petOp(() => _repository.buyHuntShopItem(itemKey));
+
+  Future<Map<String, dynamic>?> startHunt() async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final wave = await _repository.startHunt();
+      emit(state.copyWith(busy: false));
+      return wave;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<({Map<String, dynamic> huntResult, Map<String, dynamic> petsDetail})?>
+      finishHunt(int runId, List<Map<String, int>> shots) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.finishHunt(runId, shots);
+      _show(res.city);
+      return (huntResult: res.huntResult, petsDetail: res.petsDetail);
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
   Future<void> trainTroops({
     required String type,
     required int tier,

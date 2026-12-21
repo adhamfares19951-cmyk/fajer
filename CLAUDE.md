@@ -759,6 +759,16 @@ Each milestone ends with passing tests and a short Arabic summary.
     through existing core services. Feature tests in `EventsTest`.
   - App: `events_screen.dart` with 4 tabs (Daily Quests + Chests, 7-Day Sign-In, Achievements + Equippable Titles,
     Weekly Race + Seasonal Calendar); wired directly to the HUD `tasks`, `gifts`, and `events` side buttons.
+- Milestone 11 (Pets & Daily Hunt + hide Stamina from UI): **implemented on branch `milestone-11`** on 2026-12-21 (pending PHPUnit / Flutter verification on desktop).
+  - Server: `config/game/pets.php` (`daily_arrows = 20` configurable, `mews_required_level = 1`, 5 Andalusian pets
+    levels `1..60` with skills at `10/30/60`, 5 hunt animals including rare `white_oryx`, token-only Hunt Shop).
+    Migration `create_pets_and_hunt_tables` (`city_pet_states`, `player_pets`, `hunt_runs`); models `CityPetState`,
+    `PlayerPet`, `HuntRun`; `PetHuntService` & `PetHuntController` (7 endpoints under `/api/v1/pets*`, server-authoritative
+    seeded hunt scoring from `seed` + `tap_ms`, kingdom-TZ daily reset, never consumes Energy/Stamina); wired into
+    `BonusResolver::petBonuses()` (strict `10%` `pets` cap) and `CityResource`. Feature tests in `PetsHuntTest`.
+  - App: `pets_hunt_screen.dart` (3 tabs: interactive Daily Hunt wave with `arrows_remaining/daily_arrows`, Pets
+    roster with feed/unlock/activate, Hunt Shop); wired to `mews` building in `slot_sheet.dart`; removed `Stamina`
+    from `emir_forge_screen.dart` until Phase 2.
 
 ### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
 

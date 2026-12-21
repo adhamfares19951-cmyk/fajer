@@ -164,7 +164,7 @@ class BonusResolver
     /** @return array<string, float> */
     protected function petBonuses(City $city): array
     {
-        return [];
+        return app(PetHuntService::class)->petBonusesFor($city);
     }
 
     /** @return array<string, float> */

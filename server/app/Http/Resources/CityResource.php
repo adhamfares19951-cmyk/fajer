@@ -10,6 +10,7 @@ use App\Game\Services\EmirSkillService;
 use App\Game\Services\ForgeService;
 use App\Game\Services\HeroService;
 use App\Game\Services\MarchService;
+use App\Game\Services\PetHuntService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\ResourceService;
 use App\Game\Services\TroopService;
@@ -39,6 +40,7 @@ class CityResource extends JsonResource
         $emirSkillService = app(EmirSkillService::class);
         $forgeService = app(ForgeService::class);
         $marchService = app(MarchService::class);
+        $petHuntService = app(PetHuntService::class);
         $gemsCfg = GameConfig::gemsConfig();
         $skillsCfg = GameConfig::emirSkillsConfig();
         $skillLevels = $emirSkillService->levelsOf($this->resource);
@@ -373,6 +375,7 @@ class CityResource extends JsonResource
                 'rank' => (int) $this->allianceMember->rank,
                 'honor_points' => (int) $this->allianceMember->honor_points,
             ],
+            'pets' => $petHuntService->summaryForCity($this->resource, $now),
             'rules' => [
                 'builder_queues' => GameConfig::builderQueues(),
                 'free_finish_seconds' => GameConfig::freeFinishSeconds(),

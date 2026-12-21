@@ -572,6 +572,49 @@ class AppStrings {
       'err_achievement_not_ready': 'لم يكتمل شرط الإنجاز بعد.',
       'err_title_locked': 'افتح هذا اللقب من الإنجازات أولاً.',
       'err_event_not_active': 'هذا الحدث الموسمي غير نشط اليوم.',
+      'pets_hunt_title': 'دار الصقور والصيد',
+      'tab_hunt': 'الصيد اليومي',
+      'tab_pets': 'الحيوانات',
+      'tab_hunt_shop': 'متجر الصيد',
+      'daily_arrows_label': 'الأسهم اليومية',
+      'pet_food_label': 'طعام الحيوانات',
+      'hunt_tokens_label': 'عملات الصيد',
+      'weekly_hunt_points': 'نقاط الصيد الأسبوعية',
+      'start_hunt': 'ابدأ جولة صيد',
+      'tap_to_shoot': 'اضغط على الطريدة لإطلاق الصقر!',
+      'hunt_summary': 'نتيجة جولة الصيد',
+      'bullseye_label': 'إصابة دقيقة',
+      'hit_label': 'إصابة',
+      'miss_label': 'أخطأت',
+      'feed_pet': 'إطعام ({n})',
+      'activate_pet': 'تفعيل',
+      'unlock_pet': 'فتح ({n} شظية)',
+      'active_pet_badge': 'الحيوان النشط',
+      'pet_saker_falcon': 'صقر الشاهين',
+      'pet_arabian_horse': 'الحصان العربي',
+      'pet_saluki': 'السلوقي',
+      'pet_andalusian_lynx': 'الوشق الأندلسي',
+      'pet_desert_eagle': 'عقاب الصحراء',
+      'animal_hare': 'أرنب بري',
+      'animal_partridge': 'حجل',
+      'animal_gazelle': 'غزال',
+      'animal_boar': 'خنزير بري',
+      'animal_white_oryx': 'المها البيضاء',
+      'hshop_pet_food_pack': 'حزمة طعام حيوانات (+30)',
+      'hshop_shard_arabian_horse': 'شظايا الحصان العربي (×2)',
+      'hshop_shard_saluki': 'شظايا السلوقي (×2)',
+      'hshop_shard_andalusian_lynx': 'شظايا الوشق الأندلسي (×2)',
+      'hshop_shard_desert_eagle': 'شظايا عقاب الصحراء (×2)',
+      'hshop_gem_chest': 'صندوق حجر كريم (رتبة 1)',
+      'stat_scouting_speed': 'سرعة الاستطلاع',
+      'err_mews_required': 'ابنِ دار الصقور أولاً (تفتح عند القصر مستوى 8).',
+      'err_no_arrows_left': 'نفدت أسهم الصيد اليومية، تعود الساعة 00:00.',
+      'err_pet_locked': 'افتح هذا الحيوان أولاً.',
+      'err_pet_max_level': 'وصل الحيوان إلى أعلى مستوى (60).',
+      'err_not_enough_pet_food': 'طعام الحيوانات غير كافٍ.',
+      'err_not_enough_hunt_tokens': 'عملات الصيد غير كافية.',
+      'err_invalid_hunt_run': 'جولة الصيد غير صالحة أو مكتملة مسبقاً.',
+      'err_hunt_run_expired': 'انتهت صلاحية جولة الصيد مع بداية اليوم الجديد.',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1128,6 +1171,49 @@ class AppStrings {
       'err_achievement_not_ready': 'Achievement requirement not met yet.',
       'err_title_locked': 'Unlock this title via achievements first.',
       'err_event_not_active': 'This seasonal event is not active today.',
+      'pets_hunt_title': 'Mews & Daily Hunt',
+      'tab_hunt': 'Daily Hunt',
+      'tab_pets': 'Pets',
+      'tab_hunt_shop': 'Hunt Shop',
+      'daily_arrows_label': 'Daily Arrows',
+      'pet_food_label': 'Pet Food',
+      'hunt_tokens_label': 'Hunt Tokens',
+      'weekly_hunt_points': 'Weekly Hunt Points',
+      'start_hunt': 'Start Hunt Wave',
+      'tap_to_shoot': 'Tap a passing animal to strike!',
+      'hunt_summary': 'Hunt Wave Results',
+      'bullseye_label': 'Bullseye',
+      'hit_label': 'Hit',
+      'miss_label': 'Miss',
+      'feed_pet': 'Feed ({n})',
+      'activate_pet': 'Activate',
+      'unlock_pet': 'Unlock ({n} shards)',
+      'active_pet_badge': 'Active Pet',
+      'pet_saker_falcon': 'Saker Falcon',
+      'pet_arabian_horse': 'Arabian Horse',
+      'pet_saluki': 'Saluki',
+      'pet_andalusian_lynx': 'Andalusian Lynx',
+      'pet_desert_eagle': 'Desert Eagle',
+      'animal_hare': 'Wild Hare',
+      'animal_partridge': 'Partridge',
+      'animal_gazelle': 'Gazelle',
+      'animal_boar': 'Wild Boar',
+      'animal_white_oryx': 'White Oryx',
+      'hshop_pet_food_pack': 'Pet Food Pack (+30)',
+      'hshop_shard_arabian_horse': 'Arabian Horse Shards (×2)',
+      'hshop_shard_saluki': 'Saluki Shards (×2)',
+      'hshop_shard_andalusian_lynx': 'Andalusian Lynx Shards (×2)',
+      'hshop_shard_desert_eagle': 'Desert Eagle Shards (×2)',
+      'hshop_gem_chest': 'Gem Chest (Grade 1)',
+      'stat_scouting_speed': 'Scouting Speed',
+      'err_mews_required': 'Build the Mews first (unlocks at Palace Lv 8).',
+      'err_no_arrows_left': 'No daily arrows left; resets at 00:00 kingdom time.',
+      'err_pet_locked': 'Unlock this pet first.',
+      'err_pet_max_level': 'Pet is already at max level (60).',
+      'err_not_enough_pet_food': 'Not enough pet food.',
+      'err_not_enough_hunt_tokens': 'Not enough hunt tokens.',
+      'err_invalid_hunt_run': 'Hunt run is invalid or already completed.',
+      'err_hunt_run_expired': 'This hunt run expired with the daily reset.',
     },
   };
 
@@ -1319,6 +1405,27 @@ class AppStrings {
   String seasonalName(String key) => get('seas_$key');
   String dayLabel(int n) => fill('day_n', n);
   String pointsLabel(int n) => fill('points_n', n);
+  String get petsHuntTitle => get('pets_hunt_title');
+  String get tabHunt => get('tab_hunt');
+  String get tabPets => get('tab_pets');
+  String get tabHuntShop => get('tab_hunt_shop');
+  String get dailyArrowsLabel => get('daily_arrows_label');
+  String get petFoodLabel => get('pet_food_label');
+  String get huntTokensLabel => get('hunt_tokens_label');
+  String get weeklyHuntPoints => get('weekly_hunt_points');
+  String get startHunt => get('start_hunt');
+  String get tapToShoot => get('tap_to_shoot');
+  String get huntSummary => get('hunt_summary');
+  String get bullseyeLabel => get('bullseye_label');
+  String get hitLabel => get('hit_label');
+  String get missLabel => get('miss_label');
+  String get activatePetLabel => get('activate_pet');
+  String get activePetBadge => get('active_pet_badge');
+  String feedPetLabel(int cost) => fill('feed_pet', cost);
+  String unlockPetLabel(int shards) => fill('unlock_pet', shards);
+  String petName(String key) => get('pet_$key');
+  String animalName(String key) => get('animal_$key');
+  String huntShopName(String key) => get('hshop_$key');
 
   String get upgrade => get('upgrade');
   String get build => get('build');

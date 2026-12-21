@@ -450,6 +450,68 @@ class CityRepository {
     );
   }
 
+  Future<Map<String, dynamic>> fetchPets() async => await _api.get('/pets');
+
+  Future<({City city, Map<String, dynamic> petsDetail})> unlockPet(
+    String petKey,
+  ) async {
+    final json = await _api.post('/pets/$petKey/unlock');
+    return (
+      city: _read(json),
+      petsDetail: (json['pets_detail'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> petsDetail})> activatePet(
+    String petKey,
+  ) async {
+    final json = await _api.post('/pets/$petKey/activate');
+    return (
+      city: _read(json),
+      petsDetail: (json['pets_detail'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> petsDetail})> feedPet(
+    String petKey,
+  ) async {
+    final json = await _api.post('/pets/$petKey/feed');
+    return (
+      city: _read(json),
+      petsDetail: (json['pets_detail'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<Map<String, dynamic>> startHunt() async =>
+      await _api.post('/pets/hunt/start');
+
+  Future<
+      ({
+        City city,
+        Map<String, dynamic> huntResult,
+        Map<String, dynamic> petsDetail,
+      })> finishHunt(int runId, List<Map<String, int>> shots) async {
+    final json = await _api.post('/pets/hunt/finish', {
+      'run_id': runId,
+      'shots': shots,
+    });
+    return (
+      city: _read(json),
+      huntResult: (json['hunt_result'] as Map<String, dynamic>?) ?? const {},
+      petsDetail: (json['pets_detail'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> petsDetail})> buyHuntShopItem(
+    String itemKey,
+  ) async {
+    final json = await _api.post('/pets/shop/buy', {'item_key': itemKey});
+    return (
+      city: _read(json),
+      petsDetail: (json['pets_detail'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);
     _clock.sync(city.serverTime);

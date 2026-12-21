@@ -133,6 +133,24 @@ class City extends Model
         return $this->hasOne(AllianceMember::class);
     }
 
+    /** @return HasOne<CityPetState, $this> */
+    public function petState(): HasOne
+    {
+        return $this->hasOne(CityPetState::class);
+    }
+
+    /** @return HasMany<PlayerPet, $this> */
+    public function pets(): HasMany
+    {
+        return $this->hasMany(PlayerPet::class);
+    }
+
+    /** @return HasMany<HuntRun, $this> */
+    public function huntRuns(): HasMany
+    {
+        return $this->hasMany(HuntRun::class);
+    }
+
     public function hasShield(): bool
     {
         return $this->shield_until !== null && $this->shield_until->isFuture();

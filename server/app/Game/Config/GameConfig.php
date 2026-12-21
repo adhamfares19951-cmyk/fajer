@@ -368,4 +368,10 @@ final class GameConfig
     {
         return config('game.events');
     }
+
+    /** @return array<string, mixed> */
+    public static function petsConfig(): array
+    {
+        return config('game.pets');
+    }
 }

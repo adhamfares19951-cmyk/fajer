@@ -11,6 +11,7 @@ import 'building_sprite.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
 import 'heroes_screen.dart';
+import 'pets_hunt_screen.dart';
 import 'research_sheet.dart';
 
 IconData resourceIcon(String type) => switch (type) {
@@ -231,6 +232,19 @@ class _BuildingDetails extends StatelessWidget {
           icon: Icons.handyman,
           label: s.forgeTab,
           gradient: const [Color(0xFFC97A2B), Color(0xFF7D4512)],
+          foreground: Colors.white,
+        ),
+      ],
+      if (building.type == 'mews' && building.level > 0) ...[
+        const SizedBox(height: 12),
+        _OrnateButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+            showPetsHuntScreen(hostContext);
+          },
+          icon: Icons.pets,
+          label: s.petsHuntTitle,
+          gradient: const [Color(0xFF2E8B6E), Color(0xFF195240)],
           foreground: Colors.white,
         ),
       ],
