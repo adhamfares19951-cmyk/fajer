@@ -567,6 +567,57 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<Map<String, dynamic>> fetchShop() => _repository.fetchShop();
+
+  Future<Map<String, dynamic>?> _shopOp(
+    Future<({City city, Map<String, dynamic> shop})> Function() op,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await op();
+      _show(res.city);
+      return res.shop;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> verifyPurchase({
+    required String productId,
+    required String purchaseToken,
+  }) =>
+      _shopOp(() => _repository.verifyPurchase(
+            productId: productId,
+            purchaseToken: purchaseToken,
+          ));
+
+  Future<Map<String, dynamic>?> claimDailyVip() =>
+      _shopOp(() => _repository.claimDailyVip());
+
+  Future<Map<String, dynamic>?> equipCosmetic({
+    String? frame,
+    String? castleSkin,
+  }) =>
+      _shopOp(() => _repository.equipCosmetic(
+            frame: frame,
+            castleSkin: castleSkin,
+          ));
+
+  Future<bool> deleteAccount(String password) async {
+    if (state.busy) return false;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      await _repository.deleteAccount(password);
+      emit(state.copyWith(busy: false));
+      return true;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return false;
+    }
+  }
+
   Future<void> trainTroops({
     required String type,
     required int tier,

@@ -769,6 +769,16 @@ Each milestone ends with passing tests and a short Arabic summary.
   - App: `pets_hunt_screen.dart` (3 tabs: interactive Daily Hunt wave with `arrows_remaining/daily_arrows`, Pets
     roster with feed/unlock/activate, Hunt Shop); wired to `mews` building in `slot_sheet.dart`; removed `Stamina`
     from `emir_forge_screen.dart` until Phase 2.
+- Milestone 12 (Shop, VIP comfort-only, Billing fake + Google Play Service Account ready, FCM, Crashlytics hook, Delete Account, Privacy, Device Anti-Cheat): **implemented on branch `milestone-12`** on 2026-12-21 (pending verification on desktop).
+  - Server: `config/game/shop.php` (`billing_mode = fake|google_play`, comfort-only VIP 0..7 with zero combat stats,
+    non-P2W SKUs with monthly caps), `config/game/anti_cheat.php` (`enforce_by_ip = false`, `max_accounts_per_device = 3`,
+    passive IP audit flags only). Migration `create_shop_vip_notifications_and_anticheat_tables`; models `UserVip`,
+    `Purchase`, `DeviceToken`, `AntiCheatAuditLog`; `GooglePlayReceiptVerifier`, `ShopVipService`, `AntiCheatService`,
+    `NotificationService`, `php artisan game:progression`; `ShopVipController` & `AccountComplianceController`
+    (`/api/v1/shop*`, `/api/v1/vip*`, `/api/v1/devices/fcm-token`, `/api/v1/privacy`, `DELETE /api/v1/account`);
+    device/email-based `auth-device` rate limiter. Feature tests in `ShopVipComplianceTest`.
+  - App: `CrashReporter` (`main.dart`), `shop_vip_screen.dart` (Shop / VIP & Cosmetics / Account & Privacy + Delete
+    My Account), wired to `_TopBar` shop button. Testing guide in `docs/TESTING-milestone-12.md`.
 
 ### 19c. Next Milestones, Anti-Cheat Policy & Art Pipeline (خطة ما تبقى قبل الإطلاق)
 

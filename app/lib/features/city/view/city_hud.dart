@@ -25,6 +25,7 @@ class CityHud extends StatelessWidget {
     required this.onMapTap,
     required this.onAllianceTap,
     required this.onEventsTap,
+    required this.onShopTap,
   });
 
   final CityState state;
@@ -38,6 +39,7 @@ class CityHud extends StatelessWidget {
   final VoidCallback onMapTap;
   final VoidCallback onAllianceTap;
   final void Function(EventsTab tab) onEventsTap;
+  final VoidCallback onShopTap;
 
   void _soon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -65,7 +67,7 @@ class CityHud extends StatelessWidget {
                 _TopBar(
                     city: city,
                     onAvatar: onAvatar,
-                    onShop: () => _soon(context)),
+                    onShop: onShopTap),
                 const SizedBox(height: 6),
                 _ResourceRow(state: state),
                 if (city.hungry) ...[

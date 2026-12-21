@@ -615,6 +615,34 @@ class AppStrings {
       'err_not_enough_hunt_tokens': 'عملات الصيد غير كافية.',
       'err_invalid_hunt_run': 'جولة الصيد غير صالحة أو مكتملة مسبقاً.',
       'err_hunt_run_expired': 'انتهت صلاحية جولة الصيد مع بداية اليوم الجديد.',
+      'shop_vip_title': 'المتجر وVIP',
+      'tab_shop': 'المتجر',
+      'tab_vip': 'VIP والمظاهر',
+      'tab_account': 'الحساب والخصوصية',
+      'billing_fake_banner': 'وضع تجربة الدفع (للتطوير فقط — بدون خصم حقيقي)',
+      'buy_test_button': 'شراء تجريبي',
+      'buy_button': 'شراء',
+      'vip_daily_claim': 'استلام نقاط VIP اليومية',
+      'vip_comfort_note': 'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
+      'vip_free_finish': 'إنهاء مجاني للبناء حتى',
+      'vip_extra_arrows': 'أسهم صيد إضافية يومياً',
+      'privacy_policy': 'سياسة الخصوصية',
+      'delete_account': 'حذف حسابي نهائياً',
+      'delete_account_warn': 'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
+      'confirm_delete': 'تأكيد الحذف',
+      'prod_gold_pouch_100': 'كيس ذهب (100 ذهب)',
+      'prod_gold_chest_500': 'صندوق ذهب (550 ذهب)',
+      'prod_monthly_andalus_pass': 'بطاقة الأندلس الشهرية (30 يوماً)',
+      'prod_speedup_bundle_small': 'حزمة التسريع (250 ذهب)',
+      'prod_frame_alhambra_gold': 'إطار الحمراء الذهبي',
+      'prod_castle_skin_zahra': 'مظهر قلعة الزهراء الرخامي',
+      'err_duplicate_receipt': 'تمت معالجة هذا الإيصال مسبقاً.',
+      'err_invalid_receipt': 'إيصال الشراء غير صالح.',
+      'err_monthly_cap_reached': 'وصلت للحد الشهري لهذه الحزمة.',
+      'err_google_play_not_configured': 'بوابة Google Play غير مفعّلة بعد على الخادم.',
+      'err_device_account_limit': 'تم الوصول للحد الأقصى للحسابات على هذا الجهاز.',
+      'err_invalid_password': 'كلمة المرور غير صحيحة.',
+      'err_cosmetic_locked': 'هذا المظهر غير مفتوح بعد.',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1214,6 +1242,34 @@ class AppStrings {
       'err_not_enough_hunt_tokens': 'Not enough hunt tokens.',
       'err_invalid_hunt_run': 'Hunt run is invalid or already completed.',
       'err_hunt_run_expired': 'This hunt run expired with the daily reset.',
+      'shop_vip_title': 'Shop & VIP',
+      'tab_shop': 'Shop',
+      'tab_vip': 'VIP & Cosmetics',
+      'tab_account': 'Account & Privacy',
+      'billing_fake_banner': 'Dev Fake Billing Mode — No real charge',
+      'buy_test_button': 'Test Buy',
+      'buy_button': 'Buy',
+      'vip_daily_claim': 'Claim Daily VIP Points',
+      'vip_comfort_note': 'VIP grants comfort & cosmetics only — never combat power.',
+      'vip_free_finish': 'Free build finish up to',
+      'vip_extra_arrows': 'Extra daily hunt arrows',
+      'privacy_policy': 'Privacy Policy',
+      'delete_account': 'Delete My Account',
+      'delete_account_warn': 'Your account and city will be permanently deleted. Enter your password to confirm.',
+      'confirm_delete': 'Confirm Delete',
+      'prod_gold_pouch_100': 'Gold Pouch (100 Gold)',
+      'prod_gold_chest_500': 'Gold Chest (550 Gold)',
+      'prod_monthly_andalus_pass': 'Monthly Andalus Pass (30d)',
+      'prod_speedup_bundle_small': 'Speed-Up Bundle (250 Gold)',
+      'prod_frame_alhambra_gold': 'Alhambra Gold Frame',
+      'prod_castle_skin_zahra': 'Zahra Marble Castle Skin',
+      'err_duplicate_receipt': 'This purchase receipt was already processed.',
+      'err_invalid_receipt': 'Invalid purchase receipt.',
+      'err_monthly_cap_reached': 'Monthly purchase cap reached.',
+      'err_google_play_not_configured': 'Google Play Billing is not enabled on the server yet.',
+      'err_device_account_limit': 'Maximum accounts reached on this device.',
+      'err_invalid_password': 'Incorrect password.',
+      'err_cosmetic_locked': 'This cosmetic is not unlocked yet.',
     },
   };
 
@@ -1426,6 +1482,22 @@ class AppStrings {
   String petName(String key) => get('pet_$key');
   String animalName(String key) => get('animal_$key');
   String huntShopName(String key) => get('hshop_$key');
+  String get shopVipTitle => get('shop_vip_title');
+  String get tabShop => get('tab_shop');
+  String get tabVip => get('tab_vip');
+  String get tabAccount => get('tab_account');
+  String get billingFakeBanner => get('billing_fake_banner');
+  String get buyTestButton => get('buy_test_button');
+  String get buyButton => get('buy_button');
+  String get vipDailyClaim => get('vip_daily_claim');
+  String get vipComfortNote => get('vip_comfort_note');
+  String get vipFreeFinish => get('vip_free_finish');
+  String get vipExtraArrows => get('vip_extra_arrows');
+  String get privacyPolicy => get('privacy_policy');
+  String get deleteAccount => get('delete_account');
+  String get deleteAccountWarn => get('delete_account_warn');
+  String get confirmDelete => get('confirm_delete');
+  String productName(String id) => get('prod_$id');
 
   String get upgrade => get('upgrade');
   String get build => get('build');

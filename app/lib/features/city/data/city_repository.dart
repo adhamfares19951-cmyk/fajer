@@ -512,6 +512,48 @@ class CityRepository {
     );
   }
 
+  Future<Map<String, dynamic>> fetchShop() async => await _api.get('/shop');
+
+  Future<({City city, Map<String, dynamic> shop})> verifyPurchase({
+    required String productId,
+    required String purchaseToken,
+  }) async {
+    final json = await _api.post('/shop/verify', {
+      'product_id': productId,
+      'purchase_token': purchaseToken,
+    });
+    return (
+      city: _read(json),
+      shop: (json['shop'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> shop})> claimDailyVip() async {
+    final json = await _api.post('/vip/daily');
+    return (
+      city: _read(json),
+      shop: (json['shop'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<({City city, Map<String, dynamic> shop})> equipCosmetic({
+    String? frame,
+    String? castleSkin,
+  }) async {
+    final json = await _api.post('/vip/cosmetics/equip', {
+      'frame': frame,
+      'castle_skin': castleSkin,
+    });
+    return (
+      city: _read(json),
+      shop: (json['shop'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<void> deleteAccount(String password) async {
+    await _api.delete('/account', {'password': password});
+  }
+
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);
     _clock.sync(city.serverTime);
