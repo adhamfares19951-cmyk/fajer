@@ -3,17 +3,20 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
 
 /**
  * Daily compressed database backup retaining the latest N backups (default 14) with zero extra packages.
  * Supports MySQL 8 (via mysqldump) and SQLite (for local/testing verification).
+ * Uploads each backup to an S3-compatible disk when `BACKUP_DISK` is configured; warns in logs without failing if unset.
  */
 class BackupDatabase extends Command
 {
     protected $signature = 'game:backup-db {--keep=14 : Number of latest backups to retain} {--dir= : Optional custom backup directory}';
 
-    protected $description = 'Create a gzipped database backup and prune older backups beyond retention count';
+    protected $description = 'Create a gzipped database backup, upload to BACKUP_DISK if configured, and prune older backups';
 
     public function handle(): int
     {
@@ -32,10 +35,12 @@ class BackupDatabase extends Command
         $stamp = now()->format('Y-m-d_H-i-s');
 
         if ($driver === 'mysql' || $driver === 'mariadb') {
-            $target = "{$dir}/fajer-{$stamp}.sql.gz";
+            $filename = "fajer-{$stamp}.sql.gz";
+            $target = "{$dir}/{$filename}";
             $ok = $this->backupMysql($cfg, $target);
         } elseif ($driver === 'sqlite') {
-            $target = "{$dir}/fajer-{$stamp}.sqlite.gz";
+            $filename = "fajer-{$stamp}.sqlite.gz";
+            $target = "{$dir}/{$filename}";
             $ok = $this->backupSqlite($cfg, $target);
         } else {
             $this->error("Unsupported database driver [{$driver}] for game:backup-db.");
@@ -48,9 +53,57 @@ class BackupDatabase extends Command
         }
 
         $pruned = $this->pruneOldBackups($dir, $keep);
-        $this->info("Backup created: {$target} (pruned {$pruned} old backup(s), keeping latest {$keep}).");
+        $this->uploadOffsite($target, $filename, $keep);
+
+        $this->info("Backup created: {$target} (pruned {$pruned} old local backup(s), keeping latest {$keep}).");
 
         return self::SUCCESS;
+    }
+
+    private function uploadOffsite(string $localPath, string $filename, int $keep): void
+    {
+        $diskName = trim((string) config('filesystems.backup_disk', ''));
+
+        if ($diskName === '') {
+            Log::warning('game:backup-db: BACKUP_DISK is not configured; backup stored locally only.', [
+                'file' => $localPath,
+            ]);
+            $this->warn('BACKUP_DISK not configured; skipped off-site upload.');
+
+            return;
+        }
+
+        try {
+            $disk = Storage::disk($diskName);
+            $remotePath = "backups/{$filename}";
+            $stream = fopen($localPath, 'rb');
+            if ($stream === false) {
+                throw new \RuntimeException("Unable to open [{$localPath}] for off-site upload.");
+            }
+
+            try {
+                $disk->put($remotePath, $stream);
+            } finally {
+                fclose($stream);
+            }
+
+            // Prune remote backups beyond retention count (sorted descending by filename timestamp).
+            $remoteFiles = array_values(array_filter(
+                $disk->files('backups'),
+                fn (string $p) => str_ends_with($p, '.gz'),
+            ));
+            rsort($remoteFiles);
+            foreach (array_slice($remoteFiles, $keep) as $oldRemote) {
+                $disk->delete($oldRemote);
+            }
+
+            $this->info("Uploaded off-site backup to disk [{$diskName}]: {$remotePath}");
+        } catch (\Throwable $e) {
+            Log::warning("game:backup-db: off-site upload to disk [{$diskName}] failed; local backup preserved.", [
+                'error' => $e->getMessage(),
+            ]);
+            $this->warn("Off-site backup upload failed ({$e->getMessage()}); local backup was kept.");
+        }
     }
 
     /** @param array<string, mixed> $cfg */
