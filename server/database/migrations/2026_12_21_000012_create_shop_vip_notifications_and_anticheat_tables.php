@@ -69,7 +69,7 @@ return new class extends Migration
 
         Schema::create('account_deletion_requests', function (Blueprint $table) {
             $table->id();
-            $table->string('email', 255)->index();
+            $table->string('email', 191)->index();
             $table->string('player_name', 60);
             $table->string('reason', 300)->nullable();
             $table->string('status', 20)->default('pending'); // pending | completed

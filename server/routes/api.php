@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\EmirController;
 use App\Http\Controllers\Api\V1\EmirExtrasController;
 use App\Http\Controllers\Api\V1\EventController;
+use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HeroController;
 use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('time', TimeController::class)->middleware('throttle:120,1');
+    Route::get('health', HealthController::class)->middleware('throttle:120,1');
     Route::get('privacy', [AccountComplianceController::class, 'privacy'])->middleware('throttle:120,1');
 
     Route::middleware('throttle:auth-device')->group(function () {
