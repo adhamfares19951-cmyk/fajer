@@ -113,6 +113,7 @@ class CityResource extends JsonResource
                 'unlock_palace' => GameConfig::building($type)['unlock'],
                 'on_plot' => in_array($type, GameConfig::plotTypes(), true),
                 'build_cost' => $builder->costFor($type, 1),
+                'build_base_seconds' => $builder->secondsFor($type, 1),
                 'build_seconds' => $builder->secondsFor($type, 1, $this->resource),
             ])->values(),
             'gold' => (int) ($this->user?->wallet?->gold ?? 0),

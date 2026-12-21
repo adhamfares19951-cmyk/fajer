@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AccountComplianceController;
 use App\Http\Controllers\Api\V1\AllianceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BattleController;
+use App\Http\Controllers\Api\V1\BonusController;
 use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\EmirController;
@@ -38,6 +39,7 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
         Route::get('city', [CityController::class, 'show']);
+        Route::get('city/bonuses', [BonusController::class, 'show']);
         Route::post('city/buildings', [BuildingController::class, 'store']);
         Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
         Route::post('city/actions/{action}/speedup', [BuildingController::class, 'speedup']);
