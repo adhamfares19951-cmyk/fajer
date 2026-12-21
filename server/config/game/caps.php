@@ -15,6 +15,7 @@ return [
         'pets' => 0.10,
         'titles' => 0.10,
         'buffs' => 0.20,
+        'alliance' => 0.10,
     ],
 
     'global' => 1.00,

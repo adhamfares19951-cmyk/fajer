@@ -126,6 +126,12 @@ class City extends Model
         return $this->hasMany(March::class);
     }
 
+    /** @return HasOne<AllianceMember, $this> */
+    public function allianceMember(): HasOne
+    {
+        return $this->hasOne(AllianceMember::class);
+    }
+
     public function hasShield(): bool
     {
         return $this->shield_until !== null && $this->shield_until->isFuture();

@@ -113,6 +113,7 @@ class BonusResolver
             'pets' => $this->petBonuses($city),
             'titles' => $this->titleBonuses($city),
             'buffs' => $this->buffBonuses($city),
+            'alliance' => $this->allianceBonuses($city),
         ];
     }
 
@@ -176,5 +177,11 @@ class BonusResolver
     protected function buffBonuses(City $city): array
     {
         return app(EmirSkillService::class)->activeBuffBonusesFor($city);
+    }
+
+    /** @return array<string, float> */
+    protected function allianceBonuses(City $city): array
+    {
+        return app(AllianceService::class)->techBonusesFor($city);
     }
 }

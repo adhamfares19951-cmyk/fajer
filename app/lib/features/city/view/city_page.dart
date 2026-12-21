@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import 'alliance_screen.dart';
 import 'army_sheet.dart';
 import 'city_hud.dart';
 import 'city_scene.dart';
@@ -79,6 +80,7 @@ class CityPage extends StatelessWidget {
                       onCityInfo: () => _showCityInfo(context, city),
                     ),
                     onMapTap: () => showWorldMapScreen(context),
+                    onAllianceTap: () => showAllianceScreen(context),
                   ),
                 ),
               ],

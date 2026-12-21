@@ -364,6 +364,14 @@ class CityResource extends JsonResource
                     'battle_report_id' => $m->battle_report_id,
                 ]),
             'max_marches' => $marchService->maxMarches($this->resource),
+            'alliance' => $this->allianceMember?->alliance === null ? null : [
+                'id' => $this->allianceMember->alliance->id,
+                'name' => $this->allianceMember->alliance->name,
+                'tag' => $this->allianceMember->alliance->tag,
+                'emblem' => $this->allianceMember->alliance->emblem,
+                'rank' => (int) $this->allianceMember->rank,
+                'honor_points' => (int) $this->allianceMember->honor_points,
+            ],
             'rules' => [
                 'builder_queues' => GameConfig::builderQueues(),
                 'free_finish_seconds' => GameConfig::freeFinishSeconds(),

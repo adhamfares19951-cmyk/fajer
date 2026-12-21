@@ -461,6 +461,71 @@ class AppStrings {
       'err_invalid_target': 'الهدف غير صالح أو اختفى من الخريطة.',
       'err_cannot_attack_self': 'لا يمكنك مهاجمة مدينتك.',
       'err_cannot_scout_self': 'لا يمكنك التجسس على مدينتك.',
+      'alliance_title': 'التحالف',
+      'alliance_browse': 'تصفح التحالفات',
+      'alliance_create': 'إنشاء تحالف',
+      'alliance_name': 'اسم التحالف',
+      'alliance_tag': 'الاختصار (3 حروف)',
+      'alliance_emblem': 'الشعار',
+      'alliance_join_mode': 'طريقة الانضمام',
+      'join_open': 'مفتوح',
+      'join_approval': 'بطلب موافقة',
+      'join_now': 'انضمام',
+      'request_join': 'طلب انضمام',
+      'request_sent': 'تم الإرسال',
+      'leave_alliance': 'مغادرة التحالف',
+      'tab_members': 'الأعضاء',
+      'tab_help': 'المساعدة',
+      'tab_alliance_tech': 'الأبحاث',
+      'tab_alliance_shop': 'المتجر',
+      'honor_points': 'نقاط التحالف',
+      'help_all': 'مساعدة الكل',
+      'help_one': 'مساعدة',
+      'no_helps_now': 'لا توجد مؤقّتات تحتاج مساعدة الآن.',
+      'pending_requests': 'طلبات الانضمام',
+      'approve': 'قبول',
+      'reject': 'رفض',
+      'promote_r4': 'ترقية R4',
+      'demote_r1': 'خفض R1',
+      'kick': 'طرد',
+      'transfer_leader': 'نقل القيادة',
+      'recent_events': 'آخر الأحداث',
+      'donate': 'تبرع',
+      'donations_today_label': 'تبرعات اليوم: {used} / {cap}',
+      'buy': 'شراء',
+      'no_alliances_found': 'لا توجد تحالفات بعد. أنشئ أول تحالف!',
+      'at_collective_builders': 'البناء الجماعي',
+      'at_scholars_guild': 'رابطة العلماء',
+      'at_brotherhood_steel': 'أخوّة السلاح',
+      'at_united_granaries': 'مخازن التحالف',
+      'ashop_shield_8h': 'درع 8 ساعات',
+      'ashop_material_chest': 'صندوق 3 مواد',
+      'ashop_gem_pouch': 'كيس حجر درجة 1',
+      'ashop_universal_shard': 'بطاقة بطل شاملة',
+      'ashop_wheat_crate': 'صندوق قمح (2,500)',
+      'ashop_dinar_pouch': 'كيس دينار (1,500)',
+      'aev_created': 'أسّس التحالف',
+      'aev_joined': 'انضم إلى التحالف',
+      'aev_left': 'غادر التحالف',
+      'aev_kicked': 'تم طرده من التحالف',
+      'aev_promoted': 'تم تعديل رتبته',
+      'aev_leader_transferred': 'تسلّم قيادة التحالف',
+      'aev_helped': 'ساعد زميلاً في مؤقّته',
+      'aev_donated': 'تبرع لأبحاث التحالف',
+      'aev_tech_leveled': 'ارتقى بمستوى بحث للتحالف',
+      'err_invalid_tag': 'الاختصار يجب أن يكون 3 حروف بالضبط.',
+      'err_tag_taken': 'هذا الاختصار مستخدم بالفعل.',
+      'err_name_taken': 'اسم التحالف مستخدم بالفعل.',
+      'err_already_in_alliance': 'أنت بالفعل في تحالف.',
+      'err_not_in_alliance': 'أنت لست في تحالف.',
+      'err_alliance_full': 'التحالف مكتمل العدد.',
+      'err_insufficient_rank': 'رتبتك لا تسمح بهذا الإجراء.',
+      'err_not_enough_honor': 'نقاط التحالف غير كافية.',
+      'err_daily_donation_limit': 'وصلت للحد اليومي للتبرع.',
+      'err_tech_max_level': 'وصل بحث التحالف لأعلى مستوى.',
+      'err_help_limit_reached': 'وصل هذا المؤقّت للحد الأقصى (10 مساعدات).',
+      'err_already_helped': 'لقد ساعدت هذا المؤقّت مسبقاً.',
+      'err_weekly_shop_limit': 'وصلت للحد الأسبوعي لشراء هذا العنصر.',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -906,6 +971,71 @@ class AppStrings {
       'err_invalid_target': 'Invalid or missing target.',
       'err_cannot_attack_self': 'Cannot attack your own city.',
       'err_cannot_scout_self': 'Cannot scout your own city.',
+      'alliance_title': 'Alliance',
+      'alliance_browse': 'Browse',
+      'alliance_create': 'Create Alliance',
+      'alliance_name': 'Alliance Name',
+      'alliance_tag': 'Tag (3 letters)',
+      'alliance_emblem': 'Emblem',
+      'alliance_join_mode': 'Join Mode',
+      'join_open': 'Open',
+      'join_approval': 'Approval',
+      'join_now': 'Join',
+      'request_join': 'Request',
+      'request_sent': 'Requested',
+      'leave_alliance': 'Leave Alliance',
+      'tab_members': 'Members',
+      'tab_help': 'Help',
+      'tab_alliance_tech': 'Tech',
+      'tab_alliance_shop': 'Shop',
+      'honor_points': 'Honor Points',
+      'help_all': 'Help All',
+      'help_one': 'Help',
+      'no_helps_now': 'No ally timers need help right now.',
+      'pending_requests': 'Join Requests',
+      'approve': 'Approve',
+      'reject': 'Reject',
+      'promote_r4': 'Promote R4',
+      'demote_r1': 'Demote R1',
+      'kick': 'Kick',
+      'transfer_leader': 'Transfer R5',
+      'recent_events': 'Recent Activity',
+      'donate': 'Donate',
+      'donations_today_label': 'Donations today: {used} / {cap}',
+      'buy': 'Buy',
+      'no_alliances_found': 'No alliances yet. Found the first one!',
+      'at_collective_builders': 'Collective Builders',
+      'at_scholars_guild': 'Scholars Guild',
+      'at_brotherhood_steel': 'Brotherhood of Steel',
+      'at_united_granaries': 'United Granaries',
+      'ashop_shield_8h': '8h Shield',
+      'ashop_material_chest': '3x Materials Chest',
+      'ashop_gem_pouch': 'Grade-1 Gem Pouch',
+      'ashop_universal_shard': 'Universal Hero Shard',
+      'ashop_wheat_crate': 'Wheat Crate (2,500)',
+      'ashop_dinar_pouch': 'Dinar Pouch (1,500)',
+      'aev_created': 'founded the alliance',
+      'aev_joined': 'joined the alliance',
+      'aev_left': 'left the alliance',
+      'aev_kicked': 'was removed from the alliance',
+      'aev_promoted': 'had their rank updated',
+      'aev_leader_transferred': 'became the new R5 leader',
+      'aev_helped': 'helped an ally timer',
+      'aev_donated': 'donated to alliance tech',
+      'aev_tech_leveled': 'leveled up an alliance tech',
+      'err_invalid_tag': 'Alliance tag must be exactly 3 characters.',
+      'err_tag_taken': 'That tag is already taken.',
+      'err_name_taken': 'That alliance name is already taken.',
+      'err_already_in_alliance': 'You are already in an alliance.',
+      'err_not_in_alliance': 'You are not in an alliance.',
+      'err_alliance_full': 'This alliance is full.',
+      'err_insufficient_rank': 'Your rank does not allow this action.',
+      'err_not_enough_honor': 'Not enough honor points.',
+      'err_daily_donation_limit': 'Daily donation limit reached.',
+      'err_tech_max_level': 'Alliance tech is already at max level.',
+      'err_help_limit_reached': 'Timer reached the 10-help maximum.',
+      'err_already_helped': 'You already helped this timer.',
+      'err_weekly_shop_limit': 'Weekly purchase limit reached.',
     },
   };
 
@@ -1043,6 +1173,44 @@ class AppStrings {
   String marchPurpose(String key) => get('march_$key');
   String marchStatus(String key) => get('status_$key');
   String shieldTier(String key) => get('shield_$key');
+  String get allianceTitle => get('alliance_title');
+  String get allianceBrowse => get('alliance_browse');
+  String get allianceCreate => get('alliance_create');
+  String get allianceName => get('alliance_name');
+  String get allianceTag => get('alliance_tag');
+  String get allianceEmblem => get('alliance_emblem');
+  String get allianceJoinMode => get('alliance_join_mode');
+  String get joinOpen => get('join_open');
+  String get joinApproval => get('join_approval');
+  String get joinNow => get('join_now');
+  String get requestJoin => get('request_join');
+  String get requestSent => get('request_sent');
+  String get leaveAlliance => get('leave_alliance');
+  String get tabMembers => get('tab_members');
+  String get tabHelp => get('tab_help');
+  String get tabAllianceTech => get('tab_alliance_tech');
+  String get tabAllianceShop => get('tab_alliance_shop');
+  String get honorPoints => get('honor_points');
+  String get helpAll => get('help_all');
+  String get helpOne => get('help_one');
+  String get noHelpsNow => get('no_helps_now');
+  String get pendingRequests => get('pending_requests');
+  String get approve => get('approve');
+  String get reject => get('reject');
+  String get promoteR4 => get('promote_r4');
+  String get demoteR1 => get('demote_r1');
+  String get kick => get('kick');
+  String get transferLeader => get('transfer_leader');
+  String get recentEvents => get('recent_events');
+  String get donate => get('donate');
+  String get buy => get('buy');
+  String get noAlliancesFound => get('no_alliances_found');
+  String allianceTechName(String key) => get('at_$key');
+  String allianceShopName(String key) => get('ashop_$key');
+  String allianceEventLabel(String key) => get('aev_$key');
+  String donationsTodayLabel(int used, int cap) => get('donations_today_label')
+      .replaceAll('{used}', '$used')
+      .replaceAll('{cap}', '$cap');
 
   String get upgrade => get('upgrade');
   String get build => get('build');

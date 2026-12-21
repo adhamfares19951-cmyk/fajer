@@ -19,6 +19,7 @@ class BonusResolverTest extends TestCase
             'pets' => 0.10,
             'titles' => 0.10,
             'buffs' => 0.20,
+            'alliance' => 0.10,
         ];
 
         foreach ($expected as $source => $cap) {

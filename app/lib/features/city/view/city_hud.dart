@@ -22,6 +22,7 @@ class CityHud extends StatelessWidget {
     required this.onBagTap,
     required this.onForgeTap,
     required this.onMapTap,
+    required this.onAllianceTap,
   });
 
   final CityState state;
@@ -33,6 +34,7 @@ class CityHud extends StatelessWidget {
   final VoidCallback onBagTap;
   final VoidCallback onForgeTap;
   final VoidCallback onMapTap;
+  final VoidCallback onAllianceTap;
 
   void _soon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -170,6 +172,8 @@ class CityHud extends StatelessWidget {
                 _BottomMenu(onTap: (key) {
                   if (key == 'map') {
                     onMapTap();
+                  } else if (key == 'alliance') {
+                    onAllianceTap();
                   } else if (key == 'army') {
                     onArmyTap(ArmyTab.overview);
                   } else if (key == 'heroes') {

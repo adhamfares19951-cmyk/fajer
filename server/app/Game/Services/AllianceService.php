@@ -1,0 +1,1047 @@
+<?php
+
+namespace App\Game\Services;
+
+use App\Game\Config\GameConfig;
+use App\Game\Exceptions\GameRuleViolation;
+use App\Models\Alliance;
+use App\Models\AllianceEvent;
+use App\Models\AllianceHelp;
+use App\Models\AllianceJoinRequest;
+use App\Models\AllianceMember;
+use App\Models\AllianceTech;
+use App\Models\City;
+use App\Models\HeroRecruitState;
+use App\Models\TimedAction;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Alliance system: creation (dinar), R1-R5 ranks + 7-day auto leadership transfer,
+ * timer help (1% or 60s, max 10), donations + alliance tech (via BonusResolver),
+ * and honor-only Alliance Shop (CLAUDE.md §13).
+ */
+class AllianceService
+{
+    public function __construct(
+        private readonly ResourceService $resources,
+        private readonly EmirService $emir,
+        private readonly GemService $gems,
+    ) {}
+
+    /**
+     * Search / list alliances in the city's kingdom.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listAlliances(City $city, ?string $search = null): array
+    {
+        $query = Alliance::query()
+            ->where('kingdom_id', $city->kingdom_id)
+            ->withCount('members')
+            ->orderByDesc('power')
+            ->limit(40);
+
+        if ($search !== null && trim($search) !== '') {
+            $term = trim($search);
+            $query->where(function ($q) use ($term) {
+                $q->where('name', 'like', "%{$term}%")
+                    ->orWhere('tag', 'like', "%{$term}%");
+            });
+        }
+
+        $pendingIds = AllianceJoinRequest::query()
+            ->where('city_id', $city->id)
+            ->where('status', AllianceJoinRequest::STATUS_PENDING)
+            ->pluck('alliance_id')
+            ->all();
+
+        $maxMembers = (int) GameConfig::allianceConfig()['max_members'];
+
+        return $query->get()->map(fn (Alliance $a) => [
+            'id' => $a->id,
+            'name' => $a->name,
+            'tag' => $a->tag,
+            'emblem' => $a->emblem,
+            'join_mode' => $a->join_mode,
+            'description' => $a->description,
+            'power' => (int) $a->power,
+            'members_count' => (int) $a->members_count,
+            'max_members' => $maxMembers,
+            'requested' => in_array($a->id, $pendingIds, true),
+        ])->values()->all();
+    }
+
+    /** Create a new alliance using dinar (never gold). */
+    public function create(
+        City $city,
+        string $name,
+        string $tag,
+        string $emblem,
+        string $joinMode = Alliance::JOIN_OPEN,
+        ?string $description = null,
+    ): Alliance {
+        $cfg = GameConfig::allianceConfig();
+        $name = trim($name);
+        $tag = mb_strtoupper(trim($tag));
+
+        if (mb_strlen($tag) !== (int) $cfg['tag_length']) {
+            throw new GameRuleViolation('invalid_tag', 'Alliance tag must be exactly 3 characters.');
+        }
+
+        if (! in_array($emblem, $cfg['emblems'], true)) {
+            throw new GameRuleViolation('invalid_emblem', 'Unknown alliance emblem.');
+        }
+
+        if (! in_array($joinMode, $cfg['join_modes'], true)) {
+            throw new GameRuleViolation('invalid_join_mode', 'Invalid join mode.');
+        }
+
+        $costDinar = (int) $cfg['create_cost_dinar'];
+
+        return DB::transaction(function () use ($city, $name, $tag, $emblem, $joinMode, $description, $costDinar, $cfg) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+            if (AllianceMember::query()->where('city_id', $city->id)->exists()) {
+                throw new GameRuleViolation('already_in_alliance', 'You are already in an alliance.');
+            }
+
+            if (Alliance::query()->where('kingdom_id', $city->kingdom_id)->where('tag', $tag)->exists()) {
+                throw new GameRuleViolation('tag_taken', 'That 3-letter tag is already taken.');
+            }
+
+            if (Alliance::query()->where('kingdom_id', $city->kingdom_id)->where('name', $name)->exists()) {
+                throw new GameRuleViolation('name_taken', 'That alliance name is already taken.');
+            }
+
+            $live = $this->resources->current($city);
+            if (($live['dinar']['amount'] ?? 0.0) < $costDinar) {
+                throw new GameRuleViolation('not_enough_resources', 'Not enough dinar to found an alliance.');
+            }
+
+            $this->resources->change($city, 'dinar', -$costDinar, 'alliance_create');
+
+            $alliance = Alliance::create([
+                'kingdom_id' => $city->kingdom_id,
+                'name' => $name,
+                'tag' => $tag,
+                'emblem' => $emblem,
+                'join_mode' => $joinMode,
+                'leader_city_id' => $city->id,
+                'description' => $description !== null ? trim($description) : null,
+                'power' => $city->power,
+            ]);
+
+            AllianceMember::create([
+                'alliance_id' => $alliance->id,
+                'city_id' => $city->id,
+                'rank' => AllianceMember::RANK_R5,
+                'honor_points' => 0,
+                'last_active_at' => now(),
+                'joined_at' => now(),
+            ]);
+
+            foreach (array_keys($cfg['techs']) as $techKey) {
+                AllianceTech::create([
+                    'alliance_id' => $alliance->id,
+                    'tech_key' => $techKey,
+                    'level' => 0,
+                    'xp' => 0,
+                ]);
+            }
+
+            AllianceJoinRequest::query()->where('city_id', $city->id)->delete();
+
+            $this->logEvent($alliance, 'created', $city->name, ['tag' => $tag]);
+
+            return $alliance;
+        });
+    }
+
+    /**
+     * Join an open alliance immediately, or submit a join request for an approval alliance.
+     *
+     * @return array{status: string, alliance_id: int}
+     */
+    public function join(City $city, Alliance $alliance): array
+    {
+        if ((int) $alliance->kingdom_id !== (int) $city->kingdom_id) {
+            throw new GameRuleViolation('different_kingdom', 'Alliance is in another kingdom.');
+        }
+
+        $maxMembers = (int) GameConfig::allianceConfig()['max_members'];
+
+        return DB::transaction(function () use ($city, $alliance, $maxMembers) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($alliance->id);
+
+            if (AllianceMember::query()->where('city_id', $city->id)->exists()) {
+                throw new GameRuleViolation('already_in_alliance', 'You are already in an alliance.');
+            }
+
+            if ($alliance->members()->count() >= $maxMembers) {
+                throw new GameRuleViolation('alliance_full', 'This alliance is full.');
+            }
+
+            if ($alliance->join_mode === Alliance::JOIN_APPROVAL) {
+                AllianceJoinRequest::query()->updateOrCreate(
+                    ['alliance_id' => $alliance->id, 'city_id' => $city->id],
+                    ['status' => AllianceJoinRequest::STATUS_PENDING],
+                );
+
+                return ['status' => 'requested', 'alliance_id' => $alliance->id];
+            }
+
+            AllianceMember::create([
+                'alliance_id' => $alliance->id,
+                'city_id' => $city->id,
+                'rank' => AllianceMember::RANK_R1,
+                'honor_points' => 0,
+                'last_active_at' => now(),
+                'joined_at' => now(),
+            ]);
+
+            AllianceJoinRequest::query()->where('city_id', $city->id)->delete();
+            $this->syncAlliancePower($alliance);
+            $this->resources->recalculate($city);
+            $this->logEvent($alliance, 'joined', $city->name);
+
+            return ['status' => 'joined', 'alliance_id' => $alliance->id];
+        });
+    }
+
+    /** Approve or reject a pending join request (requires R4 or R5). */
+    public function respondRequest(City $actor, AllianceJoinRequest $request, bool $approve): void
+    {
+        $maxMembers = (int) GameConfig::allianceConfig()['max_members'];
+
+        DB::transaction(function () use ($actor, $request, $approve, $maxMembers) {
+            $actorMember = $this->requireMember($actor, lock: true);
+            if ($actorMember->rank < AllianceMember::RANK_R4) {
+                throw new GameRuleViolation('insufficient_rank', 'Requires R4 or R5 rank.');
+            }
+
+            $req = AllianceJoinRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ((int) $req->alliance_id !== (int) $actorMember->alliance_id || $req->status !== AllianceJoinRequest::STATUS_PENDING) {
+                throw new GameRuleViolation('invalid_request', 'Join request is no longer pending.');
+            }
+
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($actorMember->alliance_id);
+            $this->touchActive($actorMember);
+
+            if (! $approve) {
+                $req->status = AllianceJoinRequest::STATUS_REJECTED;
+                $req->save();
+
+                return;
+            }
+
+            if ($alliance->members()->count() >= $maxMembers) {
+                throw new GameRuleViolation('alliance_full', 'This alliance is full.');
+            }
+
+            $applicant = City::query()->lockForUpdate()->findOrFail($req->city_id);
+            if (AllianceMember::query()->where('city_id', $applicant->id)->exists()) {
+                $req->delete();
+                throw new GameRuleViolation('already_in_alliance', 'Player already joined another alliance.');
+            }
+
+            AllianceMember::create([
+                'alliance_id' => $alliance->id,
+                'city_id' => $applicant->id,
+                'rank' => AllianceMember::RANK_R1,
+                'honor_points' => 0,
+                'last_active_at' => now(),
+                'joined_at' => now(),
+            ]);
+
+            AllianceJoinRequest::query()->where('city_id', $applicant->id)->delete();
+            $this->syncAlliancePower($alliance);
+            $this->resources->recalculate($applicant);
+            $this->logEvent($alliance, 'joined', $applicant->name);
+        });
+    }
+
+    /** Change a member's rank (R1..R4). Requires R5. */
+    public function setRank(City $actor, AllianceMember $target, int $newRank): void
+    {
+        if ($newRank < AllianceMember::RANK_R1 || $newRank > AllianceMember::RANK_R4) {
+            throw new GameRuleViolation('invalid_rank', 'Rank must be between R1 and R4 (use transfer-leadership for R5).');
+        }
+
+        DB::transaction(function () use ($actor, $target, $newRank) {
+            $actorMember = $this->requireMember($actor, lock: true);
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($actorMember->alliance_id);
+            $this->checkInactiveLeader($alliance);
+            $actorMember->refresh();
+
+            if ($actorMember->rank < AllianceMember::RANK_R5) {
+                throw new GameRuleViolation('insufficient_rank', 'Only the R5 leader can change member ranks.');
+            }
+
+            $target = AllianceMember::query()->lockForUpdate()->findOrFail($target->id);
+            if ((int) $target->alliance_id !== (int) $alliance->id || (int) $target->id === (int) $actorMember->id) {
+                throw new GameRuleViolation('invalid_target', 'Invalid target member.');
+            }
+
+            $target->rank = $newRank;
+            $target->save();
+            $this->touchActive($actorMember);
+
+            $targetCity = City::query()->find($target->city_id);
+            $this->logEvent($alliance, 'promoted', $targetCity?->name ?? 'Member', ['rank' => $newRank]);
+        });
+    }
+
+    /** Kick a lower-ranked member (requires R4 or R5, and actor rank > target rank). */
+    public function kick(City $actor, AllianceMember $target): void
+    {
+        DB::transaction(function () use ($actor, $target) {
+            $actorMember = $this->requireMember($actor, lock: true);
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($actorMember->alliance_id);
+            $this->checkInactiveLeader($alliance);
+            $actorMember->refresh();
+
+            if ($actorMember->rank < AllianceMember::RANK_R4) {
+                throw new GameRuleViolation('insufficient_rank', 'Requires R4 or R5 rank to kick members.');
+            }
+
+            $target = AllianceMember::query()->lockForUpdate()->findOrFail($target->id);
+            if ((int) $target->alliance_id !== (int) $alliance->id || $actorMember->rank <= $target->rank) {
+                throw new GameRuleViolation('insufficient_rank', 'Cannot kick a member of equal or higher rank.');
+            }
+
+            $targetCity = City::query()->find($target->city_id);
+            $target->delete();
+            $this->touchActive($actorMember);
+            $this->syncAlliancePower($alliance);
+
+            if ($targetCity !== null) {
+                $this->resources->recalculate($targetCity);
+            }
+            $this->logEvent($alliance, 'kicked', $targetCity?->name ?? 'Member');
+        });
+    }
+
+    /** Transfer R5 leadership to another member (current leader becomes R4). */
+    public function transferLeadership(City $actor, AllianceMember $target): void
+    {
+        DB::transaction(function () use ($actor, $target) {
+            $actorMember = $this->requireMember($actor, lock: true);
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($actorMember->alliance_id);
+            $this->checkInactiveLeader($alliance);
+            $actorMember->refresh();
+
+            if ($actorMember->rank < AllianceMember::RANK_R5) {
+                throw new GameRuleViolation('insufficient_rank', 'Only the R5 leader can transfer leadership.');
+            }
+
+            $target = AllianceMember::query()->lockForUpdate()->findOrFail($target->id);
+            if ((int) $target->alliance_id !== (int) $alliance->id || (int) $target->id === (int) $actorMember->id) {
+                throw new GameRuleViolation('invalid_target', 'Select another member of your alliance.');
+            }
+
+            $actorMember->rank = AllianceMember::RANK_R4;
+            $actorMember->last_active_at = now();
+            $actorMember->save();
+
+            $target->rank = AllianceMember::RANK_R5;
+            $target->save();
+
+            $alliance->leader_city_id = $target->city_id;
+            $alliance->save();
+
+            $targetCity = City::query()->find($target->city_id);
+            $this->logEvent($alliance, 'leader_transferred', $targetCity?->name ?? 'Member', ['reason' => 'manual']);
+        });
+    }
+
+    /** Leave current alliance (auto-transfers leadership if R5 leaves, or disbands if last member). */
+    public function leave(City $city): void
+    {
+        DB::transaction(function () use ($city) {
+            $member = $this->requireMember($city, lock: true);
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($member->alliance_id);
+            $wasLeader = $member->rank === AllianceMember::RANK_R5;
+
+            $member->delete();
+
+            $remaining = AllianceMember::query()
+                ->where('alliance_id', $alliance->id)
+                ->orderByDesc('rank')
+                ->orderByDesc('last_active_at')
+                ->orderByDesc('honor_points')
+                ->first();
+
+            if ($remaining === null) {
+                $alliance->delete();
+            } else {
+                if ($wasLeader) {
+                    $remaining->rank = AllianceMember::RANK_R5;
+                    $remaining->save();
+                    $alliance->leader_city_id = $remaining->city_id;
+                    $alliance->save();
+                }
+                $this->syncAlliancePower($alliance);
+                $this->logEvent($alliance, 'left', $city->name);
+            }
+
+            $this->resources->recalculate($city);
+        });
+    }
+
+    /**
+     * Auto-transfer leadership if the R5 leader has been inactive for >= 7 days.
+     * Transfers to the most active R4 (or highest-ranked active member if no R4 exists).
+     */
+    public function checkInactiveLeader(Alliance $alliance, ?Carbon $now = null): bool
+    {
+        $now ??= now();
+        $days = (int) GameConfig::allianceConfig()['leader_inactive_days'];
+        $cutoff = $now->copy()->subDays($days);
+
+        $leader = AllianceMember::query()
+            ->where('alliance_id', $alliance->id)
+            ->where('rank', AllianceMember::RANK_R5)
+            ->first();
+
+        if ($leader === null || $leader->last_active_at === null || $leader->last_active_at->gt($cutoff)) {
+            return false;
+        }
+
+        // Prefer the most recently active R4; if no R4 exists, fall back to highest rank then most active.
+        $successor = AllianceMember::query()
+            ->where('alliance_id', $alliance->id)
+            ->where('id', '!=', $leader->id)
+            ->where('rank', AllianceMember::RANK_R4)
+            ->orderByDesc('last_active_at')
+            ->orderByDesc('honor_points')
+            ->first();
+
+        if ($successor === null) {
+            $successor = AllianceMember::query()
+                ->where('alliance_id', $alliance->id)
+                ->where('id', '!=', $leader->id)
+                ->orderByDesc('rank')
+                ->orderByDesc('last_active_at')
+                ->orderByDesc('honor_points')
+                ->first();
+        }
+
+        if ($successor === null) {
+            return false;
+        }
+
+        $leader->rank = AllianceMember::RANK_R4;
+        $leader->save();
+
+        $successor->rank = AllianceMember::RANK_R5;
+        $successor->save();
+
+        $alliance->leader_city_id = $successor->city_id;
+        $alliance->save();
+
+        $successorCity = City::query()->find($successor->city_id);
+        $this->logEvent($alliance, 'leader_transferred', $successorCity?->name ?? 'Member', ['reason' => 'inactive_7d']);
+
+        return true;
+    }
+
+    /** Safety-net check across all alliances (called by game:finish-actions). */
+    public function checkAllInactiveLeaders(?Carbon $now = null): int
+    {
+        $now ??= now();
+        $days = (int) GameConfig::allianceConfig()['leader_inactive_days'];
+        $cutoff = $now->copy()->subDays($days);
+
+        $allianceIds = AllianceMember::query()
+            ->where('rank', AllianceMember::RANK_R5)
+            ->where('last_active_at', '<=', $cutoff)
+            ->pluck('alliance_id');
+
+        $transferred = 0;
+        foreach (Alliance::query()->whereIn('id', $allianceIds)->get() as $alliance) {
+            DB::transaction(function () use ($alliance, $now, &$transferred) {
+                $locked = Alliance::query()->lockForUpdate()->find($alliance->id);
+                if ($locked !== null && $this->checkInactiveLeader($locked, $now)) {
+                    $transferred++;
+                }
+            });
+        }
+
+        return $transferred;
+    }
+
+    /**
+     * Help an alliance mate's timed action: reduces finishes_at by max(1% of original duration, 60s),
+     * capped at 10 helps per timer, and awards honor points to the helper.
+     *
+     * @return array{seconds_reduced: int, honor_gained: int}
+     */
+    public function helpAction(City $helper, TimedAction $action): array
+    {
+        $cfg = GameConfig::allianceConfig()['help'];
+
+        return DB::transaction(function () use ($helper, $action, $cfg) {
+            $helperMember = $this->requireMember($helper, lock: true);
+            $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
+
+            if ($action->status !== TimedAction::STATUS_PENDING || ! $action->finishes_at->isFuture()) {
+                throw new GameRuleViolation('action_not_pending', 'This timer has already finished.');
+            }
+
+            if ((int) $action->city_id === (int) $helper->id) {
+                throw new GameRuleViolation('cannot_help_self', 'You cannot help your own timer.');
+            }
+
+            if (! in_array($action->type, $cfg['eligible_types'], true)) {
+                throw new GameRuleViolation('action_not_helpable', 'This action type cannot be helped.');
+            }
+
+            $ownerMember = AllianceMember::query()
+                ->where('alliance_id', $helperMember->alliance_id)
+                ->where('city_id', $action->city_id)
+                ->first();
+
+            if ($ownerMember === null) {
+                throw new GameRuleViolation('not_same_alliance', 'Player is not in your alliance.');
+            }
+
+            $alreadyHelped = AllianceHelp::query()
+                ->where('timed_action_id', $action->id)
+                ->where('helper_city_id', $helper->id)
+                ->exists();
+
+            if ($alreadyHelped) {
+                throw new GameRuleViolation('already_helped', 'You already helped this timer.');
+            }
+
+            $helpCount = AllianceHelp::query()
+                ->where('timed_action_id', $action->id)
+                ->count();
+
+            if ($helpCount >= (int) $cfg['max_per_action']) {
+                throw new GameRuleViolation('help_limit_reached', 'This timer has reached the maximum number of helps.');
+            }
+
+            $originalSeconds = max(1, (int) $action->started_at->diffInSeconds($action->finishes_at));
+            $percentSeconds = (int) round($originalSeconds * (float) $cfg['percent']);
+            $reduction = max((int) $cfg['min_seconds'], $percentSeconds);
+
+            $now = now();
+            $newFinish = $action->finishes_at->copy()->subSeconds($reduction);
+            if ($newFinish->lt($now)) {
+                $newFinish = $now->copy();
+            }
+
+            $action->finishes_at = $newFinish;
+            $action->save();
+
+            AllianceHelp::create([
+                'alliance_id' => $helperMember->alliance_id,
+                'timed_action_id' => $action->id,
+                'helper_city_id' => $helper->id,
+                'seconds_reduced' => $reduction,
+            ]);
+
+            $honorGain = (int) $cfg['honor_reward'];
+            $helperMember->honor_points += $honorGain;
+            $helperMember->last_active_at = $now;
+            $helperMember->save();
+
+            $alliance = Alliance::query()->find($helperMember->alliance_id);
+            if ($alliance !== null) {
+                $ownerCity = City::query()->find($action->city_id);
+                $this->logEvent($alliance, 'helped', $helper->name, [
+                    'target' => $ownerCity?->name ?? '',
+                    'seconds' => $reduction,
+                ]);
+            }
+
+            return ['seconds_reduced' => $reduction, 'honor_gained' => $honorGain];
+        });
+    }
+
+    /**
+     * Help all eligible alliance mates' pending timers in one click.
+     *
+     * @return array{helped_count: int, honor_gained: int}
+     */
+    public function helpAll(City $helper): array
+    {
+        $member = $this->requireMember($helper);
+        $cfg = GameConfig::allianceConfig()['help'];
+        $maxHelps = (int) $cfg['max_per_action'];
+
+        $mateCityIds = AllianceMember::query()
+            ->where('alliance_id', $member->alliance_id)
+            ->where('city_id', '!=', $helper->id)
+            ->pluck('city_id');
+
+        $alreadyHelpedIds = AllianceHelp::query()
+            ->where('helper_city_id', $helper->id)
+            ->pluck('timed_action_id')
+            ->all();
+
+        $actions = TimedAction::query()
+            ->whereIn('city_id', $mateCityIds)
+            ->whereIn('type', $cfg['eligible_types'])
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '>', now())
+            ->whereNotIn('id', $alreadyHelpedIds)
+            ->get();
+
+        $helpedCount = 0;
+        $honorGained = 0;
+
+        foreach ($actions as $action) {
+            if (AllianceHelp::query()->where('timed_action_id', $action->id)->count() >= $maxHelps) {
+                continue;
+            }
+            try {
+                $res = $this->helpAction($helper, $action);
+                $helpedCount++;
+                $honorGained += $res['honor_gained'];
+            } catch (GameRuleViolation) {
+                // Skip if race condition finished or maxed out this timer.
+            }
+        }
+
+        return ['helped_count' => $helpedCount, 'honor_gained' => $honorGained];
+    }
+
+    /**
+     * Donate a resource to an alliance tech; awards XP to the tech and honor points to the player.
+     *
+     * @return array{tech_key: string, level: int, xp: int, honor_gained: int, leveled_up: bool}
+     */
+    public function donate(City $city, string $techKey, string $resource): array
+    {
+        $cfg = GameConfig::allianceConfig();
+        if (! isset($cfg['techs'][$techKey])) {
+            throw new GameRuleViolation('unknown_alliance_tech', "Unknown alliance tech [{$techKey}].");
+        }
+        if (! isset($cfg['donations'][$resource])) {
+            throw new GameRuleViolation('invalid_donation_resource', "Cannot donate [{$resource}].");
+        }
+
+        $donDef = $cfg['donations'][$resource];
+        $techDef = $cfg['techs'][$techKey];
+        $dailyCap = (int) $cfg['daily_donations_cap'];
+
+        return DB::transaction(function () use ($city, $techKey, $resource, $donDef, $techDef, $dailyCap) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $member = $this->requireMember($city, lock: true);
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($member->alliance_id);
+
+            $today = now($city->kingdom->timezone)->format('Y-m-d');
+            if ($member->donations_day !== $today) {
+                $member->donations_day = $today;
+                $member->donations_today = 0;
+            }
+
+            if ($member->donations_today >= $dailyCap) {
+                throw new GameRuleViolation('daily_donation_limit', 'Daily donation limit reached.');
+            }
+
+            $tech = AllianceTech::query()->lockForUpdate()->firstOrCreate(
+                ['alliance_id' => $alliance->id, 'tech_key' => $techKey],
+                ['level' => 0, 'xp' => 0],
+            );
+
+            $maxLevel = (int) $techDef['max_level'];
+            if ($tech->level >= $maxLevel) {
+                throw new GameRuleViolation('tech_max_level', 'This alliance tech is already at max level.');
+            }
+
+            $amount = (int) $donDef['amount'];
+            $live = $this->resources->current($city);
+            if (($live[$resource]['amount'] ?? 0.0) < $amount) {
+                throw new GameRuleViolation('not_enough_resources', "Not enough {$resource}.");
+            }
+
+            $this->resources->change($city, $resource, -$amount, "alliance_donate:{$techKey}");
+
+            $tech->xp += (int) $donDef['xp'];
+            $leveledUp = false;
+            while ($tech->level < $maxLevel) {
+                $needed = $this->techXpNeeded($tech->level);
+                if ($tech->xp < $needed) {
+                    break;
+                }
+                $tech->xp -= $needed;
+                $tech->level += 1;
+                $leveledUp = true;
+            }
+            if ($tech->level >= $maxLevel) {
+                $tech->xp = 0;
+            }
+            $tech->save();
+
+            $honorGain = (int) $donDef['honor'];
+            $member->honor_points += $honorGain;
+            $member->total_donated += $amount;
+            $member->donations_today += 1;
+            $member->last_active_at = now();
+            $member->save();
+
+            $this->logEvent($alliance, 'donated', $city->name, [
+                'tech_key' => $techKey,
+                'resource' => $resource,
+                'amount' => $amount,
+            ]);
+
+            if ($leveledUp) {
+                $this->logEvent($alliance, 'tech_leveled', $city->name, [
+                    'tech_key' => $techKey,
+                    'level' => $tech->level,
+                ]);
+                // Recalculate resource rates for alliance members (e.g. united_granaries).
+                $memberCityIds = AllianceMember::query()
+                    ->where('alliance_id', $alliance->id)
+                    ->pluck('city_id');
+                foreach (City::query()->whereIn('id', $memberCityIds)->get() as $mCity) {
+                    $this->resources->recalculate($mCity);
+                }
+            }
+
+            return [
+                'tech_key' => $techKey,
+                'level' => (int) $tech->level,
+                'xp' => (int) $tech->xp,
+                'honor_gained' => $honorGain,
+                'leveled_up' => $leveledUp,
+            ];
+        });
+    }
+
+    /** Buy an item from the Alliance Shop using honor points only (never gold). */
+    public function buyShopItem(City $city, string $itemKey): array
+    {
+        $shop = GameConfig::allianceConfig()['shop'];
+        if (! isset($shop[$itemKey])) {
+            throw new GameRuleViolation('unknown_shop_item', "Unknown alliance shop item [{$itemKey}].");
+        }
+
+        $def = $shop[$itemKey];
+        $costHonor = (int) $def['honor'];
+
+        return DB::transaction(function () use ($city, $itemKey, $def, $costHonor) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $member = $this->requireMember($city, lock: true);
+
+            if ($member->honor_points < $costHonor) {
+                throw new GameRuleViolation('not_enough_honor', 'Not enough alliance honor points.');
+            }
+
+            if (isset($def['weekly_cap'])) {
+                $week = now($city->kingdom->timezone)->format('o-W');
+                if ($member->weekly_shard_week !== $week) {
+                    $member->weekly_shard_week = $week;
+                    $member->weekly_shard_buys = 0;
+                }
+                if ($member->weekly_shard_buys >= (int) $def['weekly_cap']) {
+                    throw new GameRuleViolation('weekly_shop_limit', 'Weekly purchase limit reached for this item.');
+                }
+                $member->weekly_shard_buys += 1;
+            }
+
+            $member->honor_points -= $costHonor;
+            $member->last_active_at = now();
+            $member->save();
+
+            $reward = [];
+            switch ($def['reward_type']) {
+                case 'shield':
+                    $base = ($city->shield_until !== null && $city->shield_until->isFuture())
+                        ? $city->shield_until->copy()
+                        : now();
+                    $city->shield_until = $base->addHours((int) $def['hours']);
+                    $city->newbie_shield = false;
+                    $city->save();
+                    $reward = ['shield_hours' => (int) $def['hours']];
+                    break;
+
+                case 'materials':
+                    $families = GameConfig::materialFamilies();
+                    $granted = [];
+                    for ($i = 0; $i < (int) $def['count']; $i++) {
+                        $mat = $families[random_int(0, count($families) - 1)];
+                        $qual = random_int(1, 100) <= 25 ? 'green' : 'grey';
+                        $this->emir->grantMaterial($city, $mat, $qual, 1);
+                        $granted[] = ['material_key' => $mat, 'quality' => $qual, 'quantity' => 1];
+                    }
+                    $reward = ['materials' => $granted];
+                    break;
+
+                case 'gem':
+                    $gemTypes = array_keys(GameConfig::gemsConfig()['types']);
+                    $gemKey = $gemTypes[random_int(0, count($gemTypes) - 1)];
+                    $this->gems->grantGem($city, $gemKey, (int) $def['grade'], 1);
+                    $reward = ['gem_key' => $gemKey, 'grade' => (int) $def['grade']];
+                    break;
+
+                case 'universal_shard':
+                    $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
+                        ['city_id' => $city->id],
+                        ['advanced_pity' => 0, 'monthly_gold_pulls' => 0, 'universal_shards' => 0],
+                    );
+                    $state->universal_shards += (int) $def['count'];
+                    $state->save();
+                    $reward = ['universal_shards' => (int) $def['count']];
+                    break;
+
+                case 'resource':
+                    $this->resources->change($city, (string) $def['resource'], (int) $def['amount'], "alliance_shop:{$itemKey}");
+                    $reward = [(string) $def['resource'] => (int) $def['amount']];
+                    break;
+            }
+
+            return ['item_key' => $itemKey, 'honor_spent' => $costHonor, 'reward' => $reward];
+        });
+    }
+
+    /**
+     * Raw (uncapped) alliance tech bonuses for BonusResolver::allianceBonuses().
+     *
+     * @return array<string, float>
+     */
+    public function techBonusesFor(City $city): array
+    {
+        $member = $city->relationLoaded('allianceMember')
+            ? $city->allianceMember
+            : $city->allianceMember()->first();
+
+        if ($member === null) {
+            return [];
+        }
+
+        $techDefs = GameConfig::allianceConfig()['techs'];
+        $rows = AllianceTech::query()
+            ->where('alliance_id', $member->alliance_id)
+            ->where('level', '>', 0)
+            ->get();
+
+        $totals = [];
+        foreach ($rows as $row) {
+            $effects = $techDefs[$row->tech_key]['effects'] ?? [];
+            foreach ($effects as $stat => $perLevel) {
+                $totals[$stat] = ($totals[$stat] ?? 0.0) + ($row->level * (float) $perLevel);
+            }
+        }
+
+        return $totals;
+    }
+
+    public function techXpNeeded(int $currentLevel): int
+    {
+        $cfg = GameConfig::allianceConfig();
+
+        return (int) round((int) $cfg['tech_xp_base'] * ((float) $cfg['tech_xp_growth'] ** max(0, $currentLevel)));
+    }
+
+    /**
+     * Full payload for the Alliance screen (members, pending requests, helpable timers, techs, shop, events).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function presentAlliance(City $city): ?array
+    {
+        $member = AllianceMember::query()->where('city_id', $city->id)->first();
+        if ($member === null) {
+            return null;
+        }
+
+        $alliance = Alliance::query()->find($member->alliance_id);
+        if ($alliance === null) {
+            return null;
+        }
+
+        $this->checkInactiveLeader($alliance);
+        $this->touchActive($member);
+        $member->refresh();
+        $alliance->refresh();
+
+        $cfg = GameConfig::allianceConfig();
+        $helpCfg = $cfg['help'];
+        $maxHelps = (int) $helpCfg['max_per_action'];
+
+        $members = AllianceMember::query()
+            ->where('alliance_id', $alliance->id)
+            ->with('city')
+            ->orderByDesc('rank')
+            ->orderByDesc('honor_points')
+            ->get();
+
+        $requests = [];
+        if ($member->rank >= AllianceMember::RANK_R4) {
+            $requests = AllianceJoinRequest::query()
+                ->where('alliance_id', $alliance->id)
+                ->where('status', AllianceJoinRequest::STATUS_PENDING)
+                ->with('city')
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn (AllianceJoinRequest $r) => [
+                    'id' => $r->id,
+                    'city_id' => $r->city_id,
+                    'city_name' => $r->city?->name ?? '',
+                    'power' => (int) ($r->city?->power ?? 0),
+                    'palace_level' => (int) ($r->city?->palace_level ?? 1),
+                ])
+                ->values()
+                ->all();
+        }
+
+        // Eligible pending actions of alliance mates that this player hasn't helped yet.
+        $mateCityIds = $members->where('city_id', '!=', $city->id)->pluck('city_id');
+        $alreadyHelpedIds = AllianceHelp::query()
+            ->where('helper_city_id', $city->id)
+            ->pluck('timed_action_id')
+            ->all();
+
+        $helpActions = TimedAction::query()
+            ->whereIn('city_id', $mateCityIds)
+            ->whereIn('type', $helpCfg['eligible_types'])
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '>', now())
+            ->with('city')
+            ->orderBy('finishes_at')
+            ->get()
+            ->map(function (TimedAction $a) use ($alreadyHelpedIds, $maxHelps) {
+                $count = AllianceHelp::query()->where('timed_action_id', $a->id)->count();
+
+                return [
+                    'id' => $a->id,
+                    'city_name' => $a->city?->name ?? '',
+                    'type' => $a->type,
+                    'label_key' => $a->payload['building_type']
+                        ?? $a->payload['tech_key']
+                        ?? $a->payload['troop_type']
+                        ?? $a->payload['set_key']
+                        ?? $a->type,
+                    'helps' => $count,
+                    'max_helps' => $maxHelps,
+                    'can_help' => $count < $maxHelps && ! in_array($a->id, $alreadyHelpedIds, true),
+                    'finishes_at' => $a->finishes_at->toIso8601String(),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $techRows = AllianceTech::query()->where('alliance_id', $alliance->id)->get()->keyBy('tech_key');
+        $techs = [];
+        foreach ($cfg['techs'] as $key => $def) {
+            $row = $techRows->get($key);
+            $lvl = (int) ($row?->level ?? 0);
+            $maxLvl = (int) $def['max_level'];
+            $techs[] = [
+                'key' => $key,
+                'level' => $lvl,
+                'max_level' => $maxLvl,
+                'xp' => (int) ($row?->xp ?? 0),
+                'xp_next' => $lvl >= $maxLvl ? 0 : $this->techXpNeeded($lvl),
+                'effects' => (object) $def['effects'],
+            ];
+        }
+
+        $today = now($city->kingdom->timezone)->format('Y-m-d');
+        $donationsToday = $member->donations_day === $today ? (int) $member->donations_today : 0;
+
+        $week = now($city->kingdom->timezone)->format('o-W');
+        $weeklyShardBuys = $member->weekly_shard_week === $week ? (int) $member->weekly_shard_buys : 0;
+
+        $shop = collect($cfg['shop'])->map(fn (array $item, string $key) => [
+            'key' => $key,
+            'honor' => (int) $item['honor'],
+            'reward_type' => $item['reward_type'],
+            'weekly_cap' => isset($item['weekly_cap']) ? (int) $item['weekly_cap'] : null,
+            'weekly_bought' => isset($item['weekly_cap']) ? $weeklyShardBuys : null,
+        ])->values()->all();
+
+        $events = AllianceEvent::query()
+            ->where('alliance_id', $alliance->id)
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get()
+            ->map(fn (AllianceEvent $e) => [
+                'id' => $e->id,
+                'type' => $e->type,
+                'actor_name' => $e->actor_name,
+                'data' => (object) ($e->data ?? []),
+                'created_at' => $e->created_at->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'id' => $alliance->id,
+            'name' => $alliance->name,
+            'tag' => $alliance->tag,
+            'emblem' => $alliance->emblem,
+            'join_mode' => $alliance->join_mode,
+            'description' => $alliance->description,
+            'power' => (int) $alliance->power,
+            'max_members' => (int) $cfg['max_members'],
+            'my_rank' => (int) $member->rank,
+            'my_honor' => (int) $member->honor_points,
+            'donations_today' => $donationsToday,
+            'daily_donations_cap' => (int) $cfg['daily_donations_cap'],
+            'donations' => $cfg['donations'],
+            'members' => $members->map(fn (AllianceMember $m) => [
+                'id' => $m->id,
+                'city_id' => $m->city_id,
+                'city_name' => $m->city?->name ?? '',
+                'power' => (int) ($m->city?->power ?? 0),
+                'palace_level' => (int) ($m->city?->palace_level ?? 1),
+                'rank' => (int) $m->rank,
+                'honor_points' => (int) $m->honor_points,
+                'total_donated' => (int) $m->total_donated,
+                'is_me' => (int) $m->city_id === (int) $city->id,
+                'last_active_at' => $m->last_active_at?->toIso8601String(),
+            ])->values()->all(),
+            'requests' => $requests,
+            'helps' => $helpActions,
+            'techs' => $techs,
+            'shop' => $shop,
+            'events' => $events,
+        ];
+    }
+
+    private function requireMember(City $city, bool $lock = false): AllianceMember
+    {
+        $query = AllianceMember::query()->where('city_id', $city->id);
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $member = $query->first();
+        if ($member === null) {
+            throw new GameRuleViolation('not_in_alliance', 'You are not in an alliance.');
+        }
+
+        return $member;
+    }
+
+    private function touchActive(AllianceMember $member): void
+    {
+        $member->last_active_at = now();
+        $member->save();
+    }
+
+    private function syncAlliancePower(Alliance $alliance): void
+    {
+        $cityIds = AllianceMember::query()->where('alliance_id', $alliance->id)->pluck('city_id');
+        $alliance->power = (int) City::query()->whereIn('id', $cityIds)->sum('power');
+        $alliance->save();
+    }
+
+    /** @param array<string, mixed> $data */
+    private function logEvent(Alliance $alliance, string $type, string $actorName, array $data = []): void
+    {
+        AllianceEvent::create([
+            'alliance_id' => $alliance->id,
+            'type' => $type,
+            'actor_name' => $actorName,
+            'data' => $data,
+        ]);
+    }
+}

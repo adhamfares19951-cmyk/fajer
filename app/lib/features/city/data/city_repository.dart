@@ -264,6 +264,124 @@ class CityRepository {
   Future<City> activateShield(String tier) async =>
       _read(await _api.post('/city/shield', {'tier': tier}));
 
+  Future<Map<String, dynamic>> fetchAlliances({String? q}) async {
+    final query = (q != null && q.trim().isNotEmpty)
+        ? '?q=${Uri.encodeQueryComponent(q.trim())}'
+        : '';
+    return await _api.get('/alliances$query');
+  }
+
+  Future<Map<String, dynamic>?> fetchMyAlliance() async {
+    final res = await _api.get('/alliance');
+    return res['alliance'] as Map<String, dynamic>?;
+  }
+
+  Future<({City city, Map<String, dynamic>? detail})> createAlliance({
+    required String name,
+    required String tag,
+    required String emblem,
+    required String joinMode,
+    String? description,
+  }) async {
+    final json = await _api.post('/alliances', {
+      'name': name,
+      'tag': tag,
+      'emblem': emblem,
+      'join_mode': joinMode,
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
+    });
+    return (
+      city: _read(json),
+      detail: json['alliance_detail'] as Map<String, dynamic>?,
+    );
+  }
+
+  Future<({City city, String status, Map<String, dynamic>? detail})>
+      joinAlliance(int allianceId) async {
+    final json = await _api.post('/alliances/$allianceId/join');
+    final jr = (json['join_result'] as Map<String, dynamic>?) ?? const {};
+    return (
+      city: _read(json),
+      status: (jr['status'] as String?) ?? 'joined',
+      detail: json['alliance_detail'] as Map<String, dynamic>?,
+    );
+  }
+
+  Future<City> leaveAlliance() async =>
+      _read(await _api.post('/alliance/leave'));
+
+  Future<Map<String, dynamic>?> respondAllianceRequest(
+    int requestId, {
+    required bool approve,
+  }) async {
+    final json = await _api.post('/alliance/requests/$requestId/respond', {
+      'approve': approve,
+    });
+    return json['alliance'] as Map<String, dynamic>?;
+  }
+
+  Future<Map<String, dynamic>?> setAllianceMemberRank(
+    int memberId,
+    int rank,
+  ) async {
+    final json =
+        await _api.post('/alliance/members/$memberId/rank', {'rank': rank});
+    return json['alliance'] as Map<String, dynamic>?;
+  }
+
+  Future<Map<String, dynamic>?> kickAllianceMember(int memberId) async {
+    final json = await _api.post('/alliance/members/$memberId/kick');
+    return json['alliance'] as Map<String, dynamic>?;
+  }
+
+  Future<Map<String, dynamic>?> transferAllianceLeadership(int memberId) async {
+    final json = await _api.post('/alliance/transfer-leadership', {
+      'member_id': memberId,
+    });
+    return json['alliance'] as Map<String, dynamic>?;
+  }
+
+  Future<Map<String, dynamic>?> helpAllianceAction(int actionId) async {
+    final json = await _api.post('/alliance/help/$actionId');
+    return json['alliance'] as Map<String, dynamic>?;
+  }
+
+  Future<({int helpedCount, int honorGained, Map<String, dynamic>? alliance})>
+      helpAllAllianceActions() async {
+    final json = await _api.post('/alliance/help-all');
+    final help = (json['help'] as Map<String, dynamic>?) ?? const {};
+    return (
+      helpedCount: (help['helped_count'] as num?)?.toInt() ?? 0,
+      honorGained: (help['honor_gained'] as num?)?.toInt() ?? 0,
+      alliance: json['alliance'] as Map<String, dynamic>?,
+    );
+  }
+
+  Future<({City city, Map<String, dynamic>? detail})> donateAllianceTech({
+    required String techKey,
+    required String resource,
+  }) async {
+    final json = await _api.post('/alliance/donate', {
+      'tech_key': techKey,
+      'resource': resource,
+    });
+    return (
+      city: _read(json),
+      detail: json['alliance_detail'] as Map<String, dynamic>?,
+    );
+  }
+
+  Future<({City city, Map<String, dynamic>? detail})> buyAllianceShopItem(
+    String itemKey,
+  ) async {
+    final json = await _api.post('/alliance/shop/buy', {'item_key': itemKey});
+    return (
+      city: _read(json),
+      detail: json['alliance_detail'] as Map<String, dynamic>?,
+    );
+  }
+
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);
     _clock.sync(city.serverTime);

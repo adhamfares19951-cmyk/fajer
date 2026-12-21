@@ -339,6 +339,143 @@ class CityCubit extends Cubit<CityState> {
   Future<void> activateShield(String tier) =>
       _act(() => _repository.activateShield(tier));
 
+  Future<Map<String, dynamic>> fetchAlliances({String? q}) =>
+      _repository.fetchAlliances(q: q);
+
+  Future<Map<String, dynamic>?> fetchMyAlliance() =>
+      _repository.fetchMyAlliance();
+
+  Future<Map<String, dynamic>?> createAlliance({
+    required String name,
+    required String tag,
+    required String emblem,
+    required String joinMode,
+    String? description,
+  }) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.createAlliance(
+        name: name,
+        tag: tag,
+        emblem: emblem,
+        joinMode: joinMode,
+        description: description,
+      );
+      _show(res.city);
+      return res.detail;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<({String status, Map<String, dynamic>? detail})?> joinAlliance(
+    int allianceId,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.joinAlliance(allianceId);
+      _show(res.city);
+      return (status: res.status, detail: res.detail);
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<bool> leaveAlliance() async {
+    if (state.busy) return false;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      _show(await _repository.leaveAlliance());
+      return true;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _allianceOp(
+    Future<Map<String, dynamic>?> Function() op,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final detail = await op();
+      emit(state.copyWith(busy: false));
+      return detail;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> respondAllianceRequest(
+    int requestId, {
+    required bool approve,
+  }) =>
+      _allianceOp(() =>
+          _repository.respondAllianceRequest(requestId, approve: approve));
+
+  Future<Map<String, dynamic>?> setAllianceMemberRank(int memberId, int rank) =>
+      _allianceOp(() => _repository.setAllianceMemberRank(memberId, rank));
+
+  Future<Map<String, dynamic>?> kickAllianceMember(int memberId) =>
+      _allianceOp(() => _repository.kickAllianceMember(memberId));
+
+  Future<Map<String, dynamic>?> transferAllianceLeadership(int memberId) =>
+      _allianceOp(() => _repository.transferAllianceLeadership(memberId));
+
+  Future<Map<String, dynamic>?> helpAllianceAction(int actionId) =>
+      _allianceOp(() => _repository.helpAllianceAction(actionId));
+
+  Future<Map<String, dynamic>?> helpAllAllianceActions() async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.helpAllAllianceActions();
+      emit(state.copyWith(busy: false));
+      return res.alliance;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> donateAllianceTech({
+    required String techKey,
+    required String resource,
+  }) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.donateAllianceTech(
+        techKey: techKey,
+        resource: resource,
+      );
+      _show(res.city);
+      return res.detail;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> buyAllianceShopItem(String itemKey) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.buyAllianceShopItem(itemKey);
+      _show(res.city);
+      return res.detail;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
   Future<void> trainTroops({
     required String type,
     required int tier,

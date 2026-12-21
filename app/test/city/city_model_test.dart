@@ -482,4 +482,22 @@ void main() {
     expect(city.hasDueTimer(DateTime.utc(2026, 12, 13, 10, 0, 10)), isFalse);
     expect(city.hasDueTimer(DateTime.utc(2026, 12, 13, 10, 0, 15)), isTrue);
   });
+
+  test('parses alliance summary on city payload', () {
+    final withAlliance = Map<String, dynamic>.of(json)
+      ..['alliance'] = {
+        'id': 7,
+        'name': 'صقور الأندلس',
+        'tag': 'AND',
+        'emblem': 'falcon',
+        'rank': 5,
+        'honor_points': 420,
+      };
+
+    final city = City.fromJson(withAlliance);
+    expect(city.alliance, isNotNull);
+    expect(city.alliance!.tag, 'AND');
+    expect(city.alliance!.rank, 5);
+    expect(city.alliance!.honorPoints, 420);
+  });
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AllianceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BattleController;
 use App\Http\Controllers\Api\V1\BuildingController;
@@ -64,5 +65,18 @@ Route::prefix('v1')->group(function () {
         Route::post('map/march', [MapController::class, 'march']);
         Route::post('map/scout', [MapController::class, 'scout']);
         Route::post('city/shield', [MapController::class, 'shield']);
+        Route::get('alliances', [AllianceController::class, 'index']);
+        Route::post('alliances', [AllianceController::class, 'store']);
+        Route::post('alliances/{alliance}/join', [AllianceController::class, 'join']);
+        Route::get('alliance', [AllianceController::class, 'show']);
+        Route::post('alliance/leave', [AllianceController::class, 'leave']);
+        Route::post('alliance/requests/{joinRequest}/respond', [AllianceController::class, 'respondRequest']);
+        Route::post('alliance/members/{member}/rank', [AllianceController::class, 'setRank']);
+        Route::post('alliance/members/{member}/kick', [AllianceController::class, 'kick']);
+        Route::post('alliance/transfer-leadership', [AllianceController::class, 'transferLeadership']);
+        Route::post('alliance/help/{action}', [AllianceController::class, 'help']);
+        Route::post('alliance/help-all', [AllianceController::class, 'helpAll']);
+        Route::post('alliance/donate', [AllianceController::class, 'donate']);
+        Route::post('alliance/shop/buy', [AllianceController::class, 'buyShopItem']);
     });
 });

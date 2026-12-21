@@ -1577,6 +1577,37 @@ class MarchInfo extends Equatable {
       ];
 }
 
+class AllianceSummary extends Equatable {
+  const AllianceSummary({
+    required this.id,
+    required this.name,
+    required this.tag,
+    required this.emblem,
+    required this.rank,
+    required this.honorPoints,
+  });
+
+  factory AllianceSummary.fromJson(Map<String, dynamic> json) =>
+      AllianceSummary(
+        id: (json['id'] as num).toInt(),
+        name: json['name'] as String,
+        tag: json['tag'] as String,
+        emblem: (json['emblem'] as String?) ?? 'crescent',
+        rank: (json['rank'] as num?)?.toInt() ?? 1,
+        honorPoints: (json['honor_points'] as num?)?.toInt() ?? 0,
+      );
+
+  final int id;
+  final String name;
+  final String tag;
+  final String emblem;
+  final int rank;
+  final int honorPoints;
+
+  @override
+  List<Object?> get props => [id, name, tag, emblem, rank, honorPoints];
+}
+
 class City extends Equatable {
   const City({
     required this.id,
@@ -1604,6 +1635,7 @@ class City extends Equatable {
     this.forge = const ForgeInfo(),
     this.marches = const [],
     this.maxMarches = 1,
+    this.alliance,
     this.rules = const GameRules(),
   });
 
@@ -1640,6 +1672,9 @@ class City extends Equatable {
       forge: ForgeInfo.fromJson(json['forge'] as Map<String, dynamic>?),
       marches: list('marches', MarchInfo.fromJson),
       maxMarches: (json['max_marches'] as num?)?.toInt() ?? 1,
+      alliance: json['alliance'] is Map<String, dynamic>
+          ? AllianceSummary.fromJson(json['alliance'] as Map<String, dynamic>)
+          : null,
       rules: GameRules.fromJson(json['rules'] as Map<String, dynamic>?),
       serverTime: DateTime.parse(json['server_time'] as String),
     );
@@ -1669,6 +1704,7 @@ class City extends Equatable {
   final ForgeInfo forge;
   final List<MarchInfo> marches;
   final int maxMarches;
+  final AllianceSummary? alliance;
   final GameRules rules;
 
   /// When the server computed `resources`.
@@ -1758,6 +1794,7 @@ class City extends Equatable {
         forge,
         marches,
         maxMarches,
+        alliance,
         shieldUntil,
         rules,
         serverTime,

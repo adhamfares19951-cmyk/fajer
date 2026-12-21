@@ -734,6 +734,18 @@ Each milestone ends with passing tests and a short Arabic summary.
     `CityCubit`, interactive `world_map_screen.dart` (zoom/pan 13×13 grid, directional pad, "My City" re-center, Energy
     pill, Shield dialog, active marches bar with live countdowns, tile action sheet for Gather / PvE / Scout / PvP),
     wired to the bottom menu Map button in `city_hud.dart` & `city_page.dart`.
+- Milestone 9 (Alliances — creation, R1–R5 ranks, 7-day auto leadership transfer, help, donations & tech, honor-only shop): **done** on 2026-12-21.
+  - Server: `config/game/alliance.php` (dinar-only creation `500` dinar, 3-char unique tag, 6 Andalusian emblems,
+    `open` / `approval` join modes, R1–R5 permissions, 7-day inactive leader auto-transfer to most active R4,
+    timer help `-1%` or `60s` max 10 helps/action + `+25` honor, daily resource donations `10/day` for 4 alliance
+    techs flowing through `BonusResolver` under `alliance` cap `10%`, honor-only Alliance Shop with 6 items including
+    `5/week` universal hero shards). Migration `create_alliances_tables`; 6 models (`Alliance`, `AllianceMember`,
+    `AllianceJoinRequest`, `AllianceHelp`, `AllianceTech`, `AllianceEvent`); `AllianceService` & `AllianceController`
+    with 13 endpoints under `/api/v1/alliances*` and `/api/v1/alliance*`; wired into `BonusResolver`, `CityResource`,
+    and `game:finish-actions`. Feature tests in `AllianceTest` + cap test in `BonusResolverTest`.
+  - App: `AllianceSummary` in `city.dart`, repository/cubit actions, full `alliance_screen.dart` (Browse/Search &
+    Create when unaligned; 4 tabs Members+Requests+Activity, Help+Help All, Tech+Donate, Honor Shop when aligned),
+    wired to bottom menu Alliance button in `city_hud.dart` & `city_page.dart`.
 
 ---
 
