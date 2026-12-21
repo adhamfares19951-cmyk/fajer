@@ -6,13 +6,17 @@ use App\Game\Config\GameConfig;
 use App\Models\City;
 
 /**
- * Milestone 15 — Read-only bonus breakdown service.
+ * Milestone 15 — Read-only bonus breakdown service using composition over BonusResolver.
  *
- * Extends BonusResolver purely to read `collectBySource()` and `all()` without
- * modifying BonusResolver.php or changing any calculation formula.
+ * Delegates all source collection, per-source clamping, and global aggregation
+ * directly to BonusResolver so UI numbers are guaranteed identical to gameplay math.
  */
-class BonusBreakdownService extends BonusResolver
+class BonusBreakdownService
 {
+    public function __construct(
+        private readonly BonusResolver $bonuses,
+    ) {}
+
     /**
      * Present every active stat with per-source raw %, cap %, effective %, and final total vs global cap.
      *
@@ -20,10 +24,10 @@ class BonusBreakdownService extends BonusResolver
      */
     public function present(City $city): array
     {
-        $bySource = $this->collectBySource($city);
+        $bySource = $this->bonuses->breakdown($city);
         $sourceCaps = GameConfig::bonusSourceCaps();
         $globalCap = GameConfig::bonusGlobalCap();
-        $totals = $this->aggregate($bySource);
+        $totals = $this->bonuses->aggregate($bySource);
 
         // Collect all stat keys that have any positive raw contribution.
         $statKeys = [];
@@ -48,8 +52,8 @@ class BonusBreakdownService extends BonusResolver
                     continue;
                 }
 
-                $cap = (float) ($sourceCaps[$source] ?? $globalCap);
-                $effective = round(min($cap, $raw), 4);
+                $cap = $this->bonuses->sourceCap($source);
+                $effective = round($this->bonuses->clampSourceValue($source, $raw), 4);
                 $sumEffective += $effective;
 
                 $sources[] = [
