@@ -623,6 +623,9 @@ class CityCubit extends Cubit<CityState> {
 
   Future<void> skipTutorial() => _act(() => _repository.skipTutorial());
 
+  Future<Map<String, dynamic>> fetchBonusBreakdown() =>
+      _repository.fetchBonusBreakdown();
+
   Future<void> trainTroops({
     required String type,
     required int tier,

@@ -655,6 +655,17 @@ class AppStrings {
       'tut_first_world_march': 'أرسل أول حملة على الخريطة العالمية',
       'err_tutorial_step_not_ready': 'أكمل هدف هذه الخطوة أولاً.',
       'err_tutorial_skipped': 'تم تخطي الشرح مسبقاً.',
+      'bonus_breakdown_title': 'تفاصيل التعزيزات',
+      'bonus_empty': 'لا توجد تعزيزات نشطة بعد. طوّر الأبحاث أو جهّز عتاد الأمير والألقاب.',
+      'bonus_cap_label': 'السقف',
+      'src_research': 'بيت الحكمة (الأبحاث)',
+      'src_hero': 'الأبطال',
+      'src_emir_gear': 'عتاد الأمير والأحجار',
+      'src_emir_skills': 'مهارات الأمير',
+      'src_pets': 'الحيوانات الأندلسية',
+      'src_titles': 'الألقاب',
+      'src_buffs': 'التأثيرات المؤقتة',
+      'src_alliance': 'تقنيات التحالف',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1294,6 +1305,17 @@ class AppStrings {
       'tut_first_world_march': 'Send your first march on the World Map',
       'err_tutorial_step_not_ready': 'Complete this tutorial objective first.',
       'err_tutorial_skipped': 'Tutorial was already skipped.',
+      'bonus_breakdown_title': 'Bonus Breakdown',
+      'bonus_empty': 'No active bonuses yet. Upgrade research or equip Emir gear and titles.',
+      'bonus_cap_label': 'Cap',
+      'src_research': 'Research',
+      'src_hero': 'Heroes',
+      'src_emir_gear': 'Emir Gear & Gems',
+      'src_emir_skills': 'Emir Skills',
+      'src_pets': 'Pets',
+      'src_titles': 'Titles',
+      'src_buffs': 'Active Buffs',
+      'src_alliance': 'Alliance Tech',
     },
   };
 
@@ -1527,6 +1549,10 @@ class AppStrings {
   String get tutClaim => get('tut_claim');
   String get tutGo => get('tut_go');
   String tutorialStepTitle(String key) => get('tut_$key');
+  String get bonusBreakdownTitle => get('bonus_breakdown_title');
+  String get bonusEmpty => get('bonus_empty');
+  String get bonusCapLabel => get('bonus_cap_label');
+  String bonusSourceName(String key) => get('src_$key');
 
   String get upgrade => get('upgrade');
   String get build => get('build');

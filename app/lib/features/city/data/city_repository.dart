@@ -560,6 +560,9 @@ class CityRepository {
   Future<City> skipTutorial() async =>
       _read(await _api.post('/tutorial/skip'));
 
+  Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
+      await _api.get('/city/bonuses');
+
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);
     _clock.sync(city.serverTime);

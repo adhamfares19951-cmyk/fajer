@@ -530,7 +530,15 @@ class _ArmySheetState extends State<ArmySheet> {
           _RowFact(
             icon: Icons.schedule,
             label: s.duration,
-            value: AppStrings.clock(Duration(seconds: seconds)),
+            value: () {
+              final bonus = city.bonuses['training_speed'] ?? 0.0;
+              final boosted = bonus > 0
+                  ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+                  : seconds;
+              return boosted < seconds
+                  ? '${AppStrings.clock(Duration(seconds: seconds))} → ${AppStrings.clock(Duration(seconds: boosted))}'
+                  : AppStrings.clock(Duration(seconds: seconds));
+            }(),
             ltr: true,
           ),
           if (selectedTierInfo != null) ...[
@@ -725,7 +733,15 @@ class _ArmySheetState extends State<ArmySheet> {
                   _RowFact(
                     icon: Icons.schedule,
                     label: s.duration,
-                    value: AppStrings.clock(Duration(seconds: seconds)),
+                    value: () {
+                      final bonus = city.bonuses['healing_speed'] ?? 0.0;
+                      final boosted = bonus > 0
+                          ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+                          : seconds;
+                      return boosted < seconds
+                          ? '${AppStrings.clock(Duration(seconds: seconds))} → ${AppStrings.clock(Duration(seconds: boosted))}'
+                          : AppStrings.clock(Duration(seconds: seconds));
+                    }(),
                     ltr: true,
                   ),
                   if (!afford) _SmallWarning(text: s.notEnough),

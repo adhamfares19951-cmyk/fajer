@@ -334,7 +334,9 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: AppStrings.clock(Duration(seconds: next.seconds)),
+            value: (next.baseSeconds != null && next.baseSeconds! > next.seconds)
+                ? '${AppStrings.clock(Duration(seconds: next.baseSeconds!))} → ${AppStrings.clock(Duration(seconds: next.seconds))}'
+                : AppStrings.clock(Duration(seconds: next.seconds)),
             ltr: true),
         _InfoRow(
             icon: Icons.shield,
@@ -497,7 +499,10 @@ class _BuildOption extends StatelessWidget {
           _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: AppStrings.clock(Duration(seconds: entry.buildSeconds)),
+            value: (entry.buildBaseSeconds != null &&
+                    entry.buildBaseSeconds! > entry.buildSeconds)
+                ? '${AppStrings.clock(Duration(seconds: entry.buildBaseSeconds!))} → ${AppStrings.clock(Duration(seconds: entry.buildSeconds))}'
+                : AppStrings.clock(Duration(seconds: entry.buildSeconds)),
             ltr: true,
           ),
           if (city.builderBusy) _Warning(text: s.buildersBusy),

@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import 'bonus_breakdown_screen.dart';
 import 'slot_sheet.dart';
 
 enum EmirForgeTab { emir, skills, forge, inventory }
@@ -236,6 +237,21 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         icon: Icons.flash_on,
                         label: s.emirEnergy,
                         value: '${emir.energy}',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => showBonusBreakdownScreen(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.gold,
+                        side: const BorderSide(color: AppTheme.gold),
+                        padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 10, vertical: 8),
+                      ),
+                      icon: const Icon(Icons.bar_chart, size: 16),
+                      label: Text(
+                        s.bonusBreakdownTitle,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],

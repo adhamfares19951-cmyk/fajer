@@ -55,6 +55,7 @@ class NextLevel extends Equatable {
     required this.level,
     required this.cost,
     required this.seconds,
+    this.baseSeconds,
     required this.powerGain,
     required this.requiresPalace,
   });
@@ -63,6 +64,7 @@ class NextLevel extends Equatable {
         level: json['level'] as int,
         cost: _costFrom(json['cost']),
         seconds: (json['seconds'] as num).toInt(),
+        baseSeconds: (json['base_seconds'] as num?)?.toInt(),
         powerGain: (json['power_gain'] as num).toInt(),
         requiresPalace: json['requires_palace'] as int?,
       );
@@ -70,13 +72,15 @@ class NextLevel extends Equatable {
   final int level;
   final Map<String, int> cost;
   final int seconds;
+  final int? baseSeconds;
   final int powerGain;
 
   /// Palace level needed first, or null.
   final int? requiresPalace;
 
   @override
-  List<Object?> get props => [level, cost, seconds, powerGain, requiresPalace];
+  List<Object?> get props =>
+      [level, cost, seconds, baseSeconds, powerGain, requiresPalace];
 }
 
 class BuildingInfo extends Equatable {
@@ -192,6 +196,7 @@ class CatalogEntry extends Equatable {
     required this.onPlot,
     required this.buildCost,
     required this.buildSeconds,
+    this.buildBaseSeconds,
   });
 
   factory CatalogEntry.fromJson(Map<String, dynamic> json) => CatalogEntry(
@@ -201,6 +206,7 @@ class CatalogEntry extends Equatable {
         onPlot: json['on_plot'] as bool,
         buildCost: _costFrom(json['build_cost']),
         buildSeconds: (json['build_seconds'] as num).toInt(),
+        buildBaseSeconds: (json['build_base_seconds'] as num?)?.toInt(),
       );
 
   final String type;
@@ -209,10 +215,18 @@ class CatalogEntry extends Equatable {
   final bool onPlot;
   final Map<String, int> buildCost;
   final int buildSeconds;
+  final int? buildBaseSeconds;
 
   @override
-  List<Object?> get props =>
-      [type, maxLevel, unlockPalace, onPlot, buildCost, buildSeconds];
+  List<Object?> get props => [
+        type,
+        maxLevel,
+        unlockPalace,
+        onPlot,
+        buildCost,
+        buildSeconds,
+        buildBaseSeconds,
+      ];
 }
 
 class GameRules extends Equatable {
@@ -536,6 +550,7 @@ class NextResearchLevel extends Equatable {
     required this.level,
     required this.cost,
     required this.seconds,
+    this.baseSeconds,
     required this.powerGain,
     required this.requiresHouse,
     this.missingPrereqs = const {},
@@ -546,6 +561,7 @@ class NextResearchLevel extends Equatable {
         level: (json['level'] as num).toInt(),
         cost: _costFrom(json['cost']),
         seconds: (json['seconds'] as num).toInt(),
+        baseSeconds: (json['base_seconds'] as num?)?.toInt(),
         powerGain: (json['power_gain'] as num).toInt(),
         requiresHouse: (json['requires_house'] as num).toInt(),
         missingPrereqs: _costFrom(json['missing_prereqs']),
@@ -554,13 +570,21 @@ class NextResearchLevel extends Equatable {
   final int level;
   final Map<String, int> cost;
   final int seconds;
+  final int? baseSeconds;
   final int powerGain;
   final int requiresHouse;
   final Map<String, int> missingPrereqs;
 
   @override
-  List<Object?> get props =>
-      [level, cost, seconds, powerGain, requiresHouse, missingPrereqs];
+  List<Object?> get props => [
+        level,
+        cost,
+        seconds,
+        baseSeconds,
+        powerGain,
+        requiresHouse,
+        missingPrereqs,
+      ];
 }
 
 class ResearchTech extends Equatable {
