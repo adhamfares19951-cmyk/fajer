@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Game\Services;
+
+use App\Game\Config\GameConfig;
+use App\Game\Exceptions\GameRuleViolation;
+use App\Models\City;
+use App\Models\Kingdom;
+use App\Models\MapTile;
+use App\Models\March;
+use App\Models\UserWallet;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * World Map (500x500 sparse tiles, Andalusian regions, lazy population, scouting, shields) — CLAUDE.md §11.
+ */
+class MapService
+{
+    public function __construct(private readonly ResourceService $resources) {}
+
+    /** Andalusian region name for coordinates (x, y). */
+    public function regionAt(int $x, int $y, int $size = 500): string
+    {
+        $centre = intdiv($size, 2);
+        $distSq = ($x - $centre) ** 2 + ($y - $centre) ** 2;
+        if ($distSq <= 65 ** 2) {
+            return 'cordoba';
+        }
+        if ($y < intdiv($size, 3)) {
+            return 'mountains';
+        }
+        if ($y > intdiv($size * 2, 3)) {
+            return 'coasts';
+        }
+
+        return 'plains';
+    }
+
+    /**
+     * Fetch a sparse chunk centered on ($cx, $cy), lazily populating empty space with
+     * resource nodes, bandits, and themed enemies if needed.
+     *
+     * @return array<string, mixed>
+     */
+    public function chunk(City $city, int $cx, int $cy): array
+    {
+        $cfg = GameConfig::map();
+        $size = (int) $cfg['size'];
+        $radius = (int) ($cfg['chunk_radius'] ?? 6);
+        $cx = max($radius, min($size - 1 - $radius, $cx));
+        $cy = max($radius, min($size - 1 - $radius, $cy));
+
+        $minX = $cx - $radius;
+        $maxX = $cx + $radius;
+        $minY = $cy - $radius;
+        $maxY = $cy + $radius;
+
+        $this->ensureChunkPopulated($city->kingdom, $minX, $maxX, $minY, $maxY);
+
+        $tiles = MapTile::query()
+            ->where('kingdom_id', $city->kingdom_id)
+            ->whereBetween('x', [$minX, $maxX])
+            ->whereBetween('y', [$minY, $maxY])
+            ->with('ownerCity')
+            ->get();
+
+        $marches = March::query()
+            ->where('city_id', $city->id)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+            ->orderBy('arrives_at')
+            ->get();
+
+        return [
+            'center_x' => $cx,
+            'center_y' => $cy,
+            'radius' => $radius,
+            'region' => $this->regionAt($cx, $cy, $size),
+            'tiles' => $tiles->map(fn (MapTile $t) => [
+                'id' => $t->id,
+                'x' => $t->x,
+                'y' => $t->y,
+                'type' => $t->type,
+                'level' => $t->level,
+                'remaining' => $t->remaining,
+                'data' => $t->data ?? (object) [],
+                'city' => $t->ownerCity === null ? null : [
+                    'id' => $t->ownerCity->id,
+                    'name' => $t->ownerCity->name,
+                    'palace_level' => $t->ownerCity->palace_level,
+                    'power' => $t->ownerCity->power,
+                    'is_mine' => (int) $t->ownerCity->id === (int) $city->id,
+                    'shielded' => $t->ownerCity->hasShield(),
+                ],
+            ])->values(),
+            'marches' => $marches->map(fn (March $m) => [
+                'id' => $m->id,
+                'purpose' => $m->purpose,
+                'status' => $m->status,
+                'from_x' => $m->from_x,
+                'from_y' => $m->from_y,
+                'to_x' => $m->to_x,
+                'to_y' => $m->to_y,
+                'departs_at' => $m->departs_at->toIso8601String(),
+                'arrives_at' => $m->arrives_at->toIso8601String(),
+                'returns_at' => $m->returns_at?->toIso8601String(),
+            ])->values(),
+        ];
+    }
+
+    /** Activate a city shield (8h / 24h / 3d) using gold. */
+    public function activateShield(City $city, string $tier): City
+    {
+        $shields = GameConfig::map()['shields'];
+        if (! isset($shields[$tier])) {
+            throw new GameRuleViolation('unknown_shield', "Unknown shield tier [{$tier}].");
+        }
+
+        $def = $shields[$tier];
+
+        return DB::transaction(function () use ($city, $def) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
+
+            if ($wallet->gold < (int) $def['gold']) {
+                throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
+            }
+
+            $wallet->decrement('gold', (int) $def['gold']);
+            $base = ($city->shield_until !== null && $city->shield_until->isFuture())
+                ? $city->shield_until->copy()
+                : now();
+            $city->shield_until = $base->addHours((int) $def['hours']);
+            $city->newbie_shield = false;
+            $city->save();
+
+            return $city;
+        });
+    }
+
+    /**
+     * Scout a target city tile. Ends the scouter's own shield (CLAUDE.md §10.6).
+     *
+     * @return array<string, mixed>
+     */
+    public function scout(City $city, MapTile $tile): array
+    {
+        if ((int) $tile->kingdom_id !== (int) $city->kingdom_id || $tile->type !== MapTile::TYPE_CITY || $tile->owner_city_id === null) {
+            throw new GameRuleViolation('invalid_target', 'Only player cities can be scouted.');
+        }
+
+        if ((int) $tile->owner_city_id === (int) $city->id) {
+            throw new GameRuleViolation('cannot_scout_self', 'Cannot scout your own city.');
+        }
+
+        $target = City::query()->with(['troops', 'buildings'])->findOrFail($tile->owner_city_id);
+
+        if ($target->hasShield()) {
+            throw new GameRuleViolation('target_shielded', 'This city is protected by a shield.');
+        }
+
+        // Scouting drops the scouter's own shield (including newbie shield).
+        if ($city->hasShield() || $city->newbie_shield) {
+            $city->shield_until = null;
+            $city->newbie_shield = false;
+            $city->save();
+        }
+
+        $watchtowerLvl = (int) ($city->buildings()->where('type', 'watchtower')->value('level') ?? 0);
+        $liveResources = $this->resources->current($target);
+
+        return [
+            'city_name' => $target->name,
+            'x' => $target->x,
+            'y' => $target->y,
+            'palace_level' => $target->palace_level,
+            'power' => $target->power,
+            'total_troops' => (int) $target->troops->sum('count'),
+            'resources' => array_map(fn ($r) => (int) floor($r['amount']), $liveResources),
+            'troops_detail' => $watchtowerLvl >= 3
+                ? $target->troops->map(fn ($t) => ['type' => $t->type, 'tier' => $t->tier, 'count' => $t->count])->values()->all()
+                : null,
+        ];
+    }
+
+    private function ensureChunkPopulated(Kingdom $kingdom, int $minX, int $maxX, int $minY, int $maxY): void
+    {
+        $cfg = GameConfig::map();
+        $minTiles = (int) ($cfg['min_tiles_per_chunk'] ?? 16);
+
+        $existingCount = MapTile::query()
+            ->where('kingdom_id', $kingdom->id)
+            ->whereBetween('x', [$minX, $maxX])
+            ->whereBetween('y', [$minY, $maxY])
+            ->where('type', '!=', MapTile::TYPE_CITY)
+            ->count();
+
+        if ($existingCount >= $minTiles) {
+            return;
+        }
+
+        $needed = $minTiles - $existingCount;
+        $maxAttempts = $needed * 5;
+        $region = $this->regionAt(intdiv($minX + $maxX, 2), intdiv($minY + $maxY, 2), (int) $kingdom->map_size);
+        $enemyTypes = array_keys($cfg['enemies']);
+        $resTypes = array_keys($cfg['resource_nodes']);
+
+        $attempts = 0;
+        while ($needed > 0 && $attempts < $maxAttempts) {
+            $attempts++;
+            $x = random_int($minX, $maxX);
+            $y = random_int($minY, $maxY);
+
+            $isEnemy = random_int(1, 100) <= 55;
+            $level = $region === 'cordoba' ? random_int(3, 6) : random_int(1, 4);
+
+            try {
+                if ($isEnemy) {
+                    $enemyKey = $this->pickRegionEnemy($region, $enemyTypes);
+                    MapTile::create([
+                        'kingdom_id' => $kingdom->id,
+                        'x' => $x,
+                        'y' => $y,
+                        'type' => 'enemy',
+                        'level' => $level,
+                        'remaining' => null,
+                        'data' => ['enemy_key' => $enemyKey],
+                    ]);
+                } else {
+                    $resKey = $this->pickRegionResource($region, $resTypes);
+                    $baseStock = (int) $cfg['resource_nodes'][$resKey]['base_stock'];
+                    MapTile::create([
+                        'kingdom_id' => $kingdom->id,
+                        'x' => $x,
+                        'y' => $y,
+                        'type' => 'resource',
+                        'level' => $level,
+                        'remaining' => $baseStock * $level,
+                        'data' => ['resource' => $resKey],
+                    ]);
+                }
+                $needed--;
+            } catch (QueryException) {
+                // Tile already occupied; try another spot.
+            }
+        }
+    }
+
+    /** @param list<string> $all */
+    private function pickRegionEnemy(string $region, array $all): string
+    {
+        if (random_int(1, 100) <= 45) {
+            return match ($region) {
+                'mountains' => 'mountain_raiders',
+                'coasts' => 'coastal_pirates',
+                'cordoba' => 'rebel_fortresses',
+                default => 'bandits',
+            };
+        }
+
+        return $all[random_int(0, count($all) - 1)];
+    }
+
+    /** @param list<string> $all */
+    private function pickRegionResource(string $region, array $all): string
+    {
+        if (random_int(1, 100) <= 50) {
+            return match ($region) {
+                'mountains' => 'stone',
+                'coasts' => 'dinar',
+                default => random_int(0, 1) === 0 ? 'wheat' : 'wood',
+            };
+        }
+
+        return $all[random_int(0, count($all) - 1)];
+    }
+}

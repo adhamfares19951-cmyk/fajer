@@ -1,0 +1,76 @@
+<?php
+
+/*
+| Buildings (CLAUDE.md §5.2–5.3). All numbers are tunable.
+|
+| cost(n)  = base_cost × cost_growth^(n−1)
+| time(n)  = base_time × time_growth^(n−1)   (seconds)
+| power(n) = base_power × n²
+| production_per_hour(n) = production_base × n × production_growth^(n−1)
+*/
+
+return [
+
+    'cost_growth' => 1.35,
+    'time_growth' => 1.45,
+    'production_base' => 100,
+    'production_growth' => 1.12,
+
+    // Upgrades shorter than this finish for free.
+    'free_finish_seconds' => 180,
+
+    // How many buildings can be under construction at the same time.
+    'builder_queues' => 1,
+
+    // Gold to finish a timer now, per started minute left (money buys time, never power).
+    'speedup_gold_per_minute' => 1,
+
+    // Resource plots (outside the wall). Index = plot number, value = palace level that opens it.
+    'plots' => [1 => 1, 2 => 1, 3 => 1, 4 => 1, 5 => 5, 6 => 10, 7 => 15, 8 => 20],
+
+    // Buildings that must stand on a plot. Every other building is unique per city.
+    'plot_types' => ['farm', 'sawmill', 'quarry'],
+
+    'types' => [
+        'palace' => ['max' => 25, 'unlock' => 0, 'base_time' => 120, 'base_power' => 50,
+            'base_cost' => ['wheat' => 600, 'wood' => 600, 'stone' => 300, 'dinar' => 0]],
+        'farm' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 5,
+            'base_cost' => ['wheat' => 50, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
+        'sawmill' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 5,
+            'base_cost' => ['wheat' => 120, 'wood' => 50, 'stone' => 0, 'dinar' => 0]],
+        'quarry' => ['max' => 25, 'unlock' => 3, 'base_time' => 30, 'base_power' => 5,
+            'base_cost' => ['wheat' => 120, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
+        'market' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 8,
+            'base_cost' => ['wheat' => 200, 'wood' => 200, 'stone' => 100, 'dinar' => 0]],
+        'warehouse' => ['max' => 25, 'unlock' => 2, 'base_time' => 60, 'base_power' => 6,
+            'base_cost' => ['wheat' => 150, 'wood' => 250, 'stone' => 100, 'dinar' => 0]],
+        'barracks' => ['max' => 25, 'unlock' => 0, 'base_time' => 60, 'base_power' => 10,
+            'base_cost' => ['wheat' => 250, 'wood' => 250, 'stone' => 50, 'dinar' => 0]],
+        'drill_ground' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 10,
+            'base_cost' => ['wheat' => 250, 'wood' => 300, 'stone' => 100, 'dinar' => 0]],
+        'hospital' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 8,
+            'base_cost' => ['wheat' => 300, 'wood' => 250, 'stone' => 100, 'dinar' => 0]],
+        'house_of_wisdom' => ['max' => 25, 'unlock' => 3, 'base_time' => 60, 'base_power' => 10,
+            'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 100, 'dinar' => 50]],
+        'wall' => ['max' => 25, 'unlock' => 6, 'base_time' => 60, 'base_power' => 12,
+            'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 400, 'dinar' => 0]],
+        'hero_hall' => ['max' => 25, 'unlock' => 2, 'base_time' => 60, 'base_power' => 10,
+            'base_cost' => ['wheat' => 300, 'wood' => 300, 'stone' => 100, 'dinar' => 100]],
+        'forge' => ['max' => 25, 'unlock' => 6, 'base_time' => 60, 'base_power' => 10,
+            'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 400, 'dinar' => 100]],
+        'embassy' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 6,
+            'base_cost' => ['wheat' => 250, 'wood' => 250, 'stone' => 150, 'dinar' => 50]],
+        'watchtower' => ['max' => 25, 'unlock' => 7, 'base_time' => 60, 'base_power' => 6,
+            'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 200, 'dinar' => 0]],
+        'mews' => ['max' => 25, 'unlock' => 8, 'base_time' => 60, 'base_power' => 6,
+            'base_cost' => ['wheat' => 300, 'wood' => 300, 'stone' => 100, 'dinar' => 100]],
+    ],
+
+    // What a new city gets on sign-up: [type, plot (null = inside the wall), level].
+    'starting_buildings' => [
+        ['palace', null, 1],
+        ['barracks', null, 1],
+        ['farm', 1, 1],
+        ['sawmill', 2, 1],
+    ],
+];

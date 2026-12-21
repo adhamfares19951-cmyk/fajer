@@ -1,0 +1,387 @@
+<?php
+
+namespace App\Game\Services;
+
+use App\Game\Config\GameConfig;
+use App\Game\Domain\Formulas;
+use App\Game\Exceptions\GameRuleViolation;
+use App\Models\Building;
+use App\Models\City;
+use App\Models\CityResource;
+use App\Models\TimedAction;
+use App\Models\UserWallet;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Building and upgrading with timers (CLAUDE.md §5.2, milestone 2).
+ *
+ * Flow: the player pays up front, a `building_upgrade` timed action starts, and the level
+ * goes up when the timer ends. Timers are finished lazily on every city request and by
+ * the `game:finish-actions` command once a minute, so nothing depends on a queue worker.
+ */
+class BuildingService
+{
+    public const ACTION_TYPE = 'building_upgrade';
+
+    public function __construct(
+        private readonly ResourceService $resources,
+        private readonly BonusResolver $bonuses,
+    ) {}
+
+    /** @return array<string, int> resource => amount to reach $level */
+    public function costFor(string $type, int $level): array
+    {
+        $growth = GameConfig::costGrowth();
+
+        return array_map(
+            fn ($base) => $base > 0 ? Formulas::cost($base, $level, $growth) : 0,
+            GameConfig::building($type)['base_cost'],
+        );
+    }
+
+    public function secondsFor(string $type, int $level, ?City $city = null): int
+    {
+        $base = Formulas::time(GameConfig::building($type)['base_time'], $level, GameConfig::timeGrowth());
+
+        if ($city === null) {
+            return $base;
+        }
+
+        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'construction_speed'));
+    }
+
+    /**
+     * What the next level costs and gives, or null at max level.
+     *
+     * @return array{level: int, cost: array<string, int>, seconds: int, power_gain: int, requires_palace: int|null}|null
+     */
+    public function nextLevel(Building $building, ?City $city = null): ?array
+    {
+        $definition = GameConfig::building($building->type);
+        $next = $building->level + 1;
+
+        if ($next > $definition['max']) {
+            return null;
+        }
+
+        $currentPower = $building->level > 0 ? Formulas::power($definition['base_power'], $building->level) : 0;
+
+        return [
+            'level' => $next,
+            'cost' => $this->costFor($building->type, $next),
+            'seconds' => $this->secondsFor($building->type, $next, $city),
+            'power_gain' => Formulas::power($definition['base_power'], $next) - $currentPower,
+            'requires_palace' => $this->palaceNeededFor($building->type, $next),
+        ];
+    }
+
+    /** @return Collection<int, TimedAction> */
+    public function pendingActions(City $city): Collection
+    {
+        return $city->timedActions()
+            ->where('type', self::ACTION_TYPE)
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->orderBy('finishes_at')
+            ->get();
+    }
+
+    /** Start upgrading an existing building to the next level. */
+    public function upgrade(City $city, Building $building): TimedAction
+    {
+        abort_if((int) $building->city_id !== (int) $city->id, 404);
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city, $building) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $building->refresh();
+
+            $next = $this->nextLevel($building)
+                ?? throw new GameRuleViolation('max_level', 'This building is at its highest level.');
+
+            $this->assertBuilderFree($city, $building);
+
+            if ($next['requires_palace'] !== null && $city->palace_level < $next['requires_palace']) {
+                throw new GameRuleViolation('palace_too_low', "Upgrade the palace to level {$next['requires_palace']} first.");
+            }
+
+            $this->pay($city, $next['cost'], $building);
+
+            return $this->startTimer($city, $building, $next['level'], $this->secondsFor($building->type, $next['level']));
+        });
+    }
+
+    /** Start a new building: inside the wall ($plot null) or on a resource plot. */
+    public function build(City $city, string $type, ?int $plot): TimedAction
+    {
+        if (! in_array($type, GameConfig::buildingTypes(), true)) {
+            throw new GameRuleViolation('unknown_type', "Unknown building [{$type}].");
+        }
+
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city, $type, $plot) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $definition = GameConfig::building($type);
+
+            if ($city->palace_level < $definition['unlock']) {
+                throw new GameRuleViolation('locked', "Needs palace level {$definition['unlock']}.");
+            }
+
+            $plotValue = $this->checkPlace($city, $type, $plot);
+            $this->assertBuilderFree($city);
+
+            $cost = $this->costFor($type, 1);
+            $building = Building::create(['city_id' => $city->id, 'type' => $type, 'plot' => $plotValue, 'level' => 0]);
+            $this->pay($city, $cost, $building);
+
+            return $this->startTimer($city, $building, 1, $this->secondsFor($type, 1));
+        });
+    }
+
+    /**
+     * Finish a timer early: `free` when little time is left, or `gold`.
+     * Gold only buys time: the level reached is exactly the one paid for.
+     */
+    public function speedup(City $city, TimedAction $action, string $mode): void
+    {
+        abort_if((int) $action->city_id !== (int) $city->id, 404);
+
+        DB::transaction(function () use ($city, $action, $mode) {
+            $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
+
+            if ($action->status !== TimedAction::STATUS_PENDING) {
+                throw new GameRuleViolation('action_done', 'This timer has already finished.');
+            }
+
+            $now = now();
+            $left = max(0, $now->diffInSeconds($action->finishes_at, false));
+
+            if ($mode === 'free') {
+                if ($left > GameConfig::freeFinishSeconds()) {
+                    throw new GameRuleViolation('not_free_yet', 'Free finish opens in the last minutes.');
+                }
+            } else {
+                $price = $this->speedupPrice((int) ceil($left));
+                $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
+
+                if ($wallet->gold < $price) {
+                    throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
+                }
+
+                $wallet->decrement('gold', $price);
+            }
+
+            $action->finishes_at = $now;
+            $action->save();
+        });
+
+        $this->finishDue($city);
+        app(TroopService::class)->finishDue($city);
+        app(ResearchService::class)->finishDue($city);
+        app(ForgeService::class)->finishDue($city);
+    }
+
+    /** Gold to finish a timer that has $seconds left. */
+    public function speedupPrice(int $seconds): int
+    {
+        if ($seconds <= GameConfig::freeFinishSeconds()) {
+            return 0;
+        }
+
+        return (int) ceil($seconds / 60) * GameConfig::speedupGoldPerMinute();
+    }
+
+    /** Finish every timer of this city whose time has come. Returns how many finished. */
+    public function finishDue(City $city, ?Carbon $now = null): int
+    {
+        $now ??= now();
+        $done = 0;
+
+        $due = $city->timedActions()
+            ->where('type', self::ACTION_TYPE)
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '<=', $now)
+            ->orderBy('finishes_at')
+            ->get();
+
+        foreach ($due as $action) {
+            $done += $this->finish($action) ? 1 : 0;
+        }
+
+        if ($done > 0) {
+            $city->refresh();
+            $city->unsetRelation('buildings');
+        }
+
+        return $done;
+    }
+
+    /** For the once-a-minute command: every city with a due timer. */
+    public function finishAllDue(?Carbon $now = null): int
+    {
+        $now ??= now();
+        $cityIds = TimedAction::query()
+            ->where('type', self::ACTION_TYPE)
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '<=', $now)
+            ->distinct()
+            ->pluck('city_id');
+
+        $done = 0;
+        foreach (City::query()->whereIn('id', $cityIds)->get() as $city) {
+            $done += $this->finishDue($city, $now);
+        }
+
+        return $done;
+    }
+
+    private function finish(TimedAction $action): bool
+    {
+        return DB::transaction(function () use ($action) {
+            $action = TimedAction::query()->lockForUpdate()->find($action->id);
+
+            if ($action === null || $action->status !== TimedAction::STATUS_PENDING) {
+                return false; // another request finished it first
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($action->city_id);
+            $building = Building::query()->find($action->payload['building_id'] ?? 0);
+
+            $action->status = TimedAction::STATUS_DONE;
+            $action->save();
+
+            if ($building === null) {
+                return true;
+            }
+
+            $building->level = max($building->level, (int) $action->payload['to_level']);
+            $building->save();
+
+            if ($building->type === 'palace') {
+                $city->palace_level = $building->level;
+                $dropAt = (int) (GameConfig::map()['newbie_shield']['drop_palace_level'] ?? 6);
+                if ($city->newbie_shield && $city->palace_level >= $dropAt) {
+                    $city->shield_until = null;
+                    $city->newbie_shield = false;
+                }
+            }
+
+            $city->power = $this->powerOf($city)
+                + app(TroopService::class)->troopPower($city)
+                + app(ResearchService::class)->researchPower($city)
+                + app(HeroService::class)->heroPower($city)
+                + app(EmirService::class)->emirPower($city);
+            $city->save();
+
+            // New production starts when the timer ended, not when someone looked.
+            $this->resources->recalculate($city, $this->settleMoment($city, $action->finishes_at));
+
+            return true;
+        });
+    }
+
+    public function powerOf(City $city): int
+    {
+        return (int) $city->buildings()->where('level', '>', 0)->get()->sum(
+            fn (Building $b) => Formulas::power(GameConfig::building($b->type)['base_power'], $b->level),
+        );
+    }
+
+    /** A building other than the palace can't go above the palace level. */
+    private function palaceNeededFor(string $type, int $level): ?int
+    {
+        return $type === 'palace' || $level <= 1 ? null : $level;
+    }
+
+    private function assertBuilderFree(City $city, ?Building $building = null): void
+    {
+        $pending = $this->pendingActions($city);
+
+        if ($building !== null && $pending->contains(fn ($a) => (int) ($a->payload['building_id'] ?? 0) === (int) $building->id)) {
+            throw new GameRuleViolation('already_upgrading', 'This building is already being upgraded.');
+        }
+
+        if ($pending->count() >= GameConfig::builderQueues()) {
+            throw new GameRuleViolation('builder_busy', 'The builders are busy. Wait or speed up.');
+        }
+    }
+
+    /** Validates where a new building goes and returns the plot column value. */
+    private function checkPlace(City $city, string $type, ?int $plot): int
+    {
+        $onPlot = in_array($type, GameConfig::plotTypes(), true);
+
+        if (! $onPlot) {
+            if ($city->buildings()->where('type', $type)->exists()) {
+                throw new GameRuleViolation('already_built', 'This building already stands in the city.');
+            }
+
+            return Building::INSIDE_WALL;
+        }
+
+        $plots = GameConfig::plots();
+
+        if ($plot === null || ! isset($plots[$plot])) {
+            throw new GameRuleViolation('plot_required', 'Choose a free plot outside the wall.');
+        }
+
+        if ($city->palace_level < $plots[$plot]) {
+            throw new GameRuleViolation('plot_locked', "This plot opens at palace level {$plots[$plot]}.");
+        }
+
+        if ($city->buildings()->where('plot', $plot)->exists()) {
+            throw new GameRuleViolation('plot_taken', 'This plot is already used.');
+        }
+
+        return $plot;
+    }
+
+    /** @param array<string, int> $cost */
+    private function pay(City $city, array $cost, Building $building): void
+    {
+        $live = $this->resources->current($city);
+
+        foreach ($cost as $resource => $amount) {
+            if ($amount > 0 && ($live[$resource]['amount'] ?? 0) < $amount) {
+                throw new GameRuleViolation('not_enough_resources', "Not enough {$resource}.");
+            }
+        }
+
+        foreach ($cost as $resource => $amount) {
+            if ($amount > 0) {
+                $this->resources->change($city, $resource, -$amount, 'building_upgrade', $building);
+            }
+        }
+    }
+
+    private function startTimer(City $city, Building $building, int $toLevel, int $baseSeconds): TimedAction
+    {
+        $now = now();
+        $snapshot = $this->bonuses->snapshot($city, ['construction_speed']);
+        $seconds = $this->bonuses->applySpeed($baseSeconds, $snapshot['construction_speed'] ?? 0.0);
+
+        return TimedAction::create([
+            'city_id' => $city->id,
+            'type' => self::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $building->id,
+                'building_type' => $building->type,
+                'to_level' => $toLevel,
+            ],
+            'bonus_snapshot' => $snapshot,
+            'started_at' => $now,
+            'finishes_at' => $now->copy()->addSeconds($seconds),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+    }
+
+    /** Settle at the end of the timer, but never before the last settle (no double counting). */
+    private function settleMoment(City $city, Carbon $finishedAt): Carbon
+    {
+        $lastSettled = CityResource::query()->where('city_id', $city->id)->max('settled_at');
+
+        return $lastSettled !== null ? $finishedAt->copy()->max(Carbon::parse($lastSettled)) : $finishedAt->copy();
+    }
+}

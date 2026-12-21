@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class City extends Model
+{
+    protected $fillable = ['user_id', 'kingdom_id', 'name', 'x', 'y', 'palace_level', 'power', 'shield_until', 'newbie_shield', 'hungry'];
+
+    protected function casts(): array
+    {
+        return [
+            'x' => 'integer',
+            'y' => 'integer',
+            'palace_level' => 'integer',
+            'power' => 'integer',
+            'shield_until' => 'datetime',
+            'newbie_shield' => 'boolean',
+            'hungry' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Kingdom, $this> */
+    public function kingdom(): BelongsTo
+    {
+        return $this->belongsTo(Kingdom::class);
+    }
+
+    /** @return HasMany<Building, $this> */
+    public function buildings(): HasMany
+    {
+        return $this->hasMany(Building::class);
+    }
+
+    /** @return HasMany<CityResource, $this> */
+    public function resources(): HasMany
+    {
+        return $this->hasMany(CityResource::class);
+    }
+
+    /** @return HasMany<TimedAction, $this> */
+    public function timedActions(): HasMany
+    {
+        return $this->hasMany(TimedAction::class);
+    }
+
+    /** @return HasMany<Troop, $this> */
+    public function troops(): HasMany
+    {
+        return $this->hasMany(Troop::class);
+    }
+
+    /** @return HasMany<Research, $this> */
+    public function research(): HasMany
+    {
+        return $this->hasMany(Research::class);
+    }
+
+    /** @return HasMany<PlayerHero, $this> */
+    public function heroes(): HasMany
+    {
+        return $this->hasMany(PlayerHero::class);
+    }
+
+    /** @return HasOne<HeroRecruitState, $this> */
+    public function heroRecruitState(): HasOne
+    {
+        return $this->hasOne(HeroRecruitState::class);
+    }
+
+    /** @return HasOne<Emir, $this> */
+    public function emir(): HasOne
+    {
+        return $this->hasOne(Emir::class);
+    }
+
+    /** @return HasMany<EmirItem, $this> */
+    public function emirItems(): HasMany
+    {
+        return $this->hasMany(EmirItem::class);
+    }
+
+    /** @return HasMany<Material, $this> */
+    public function materials(): HasMany
+    {
+        return $this->hasMany(Material::class);
+    }
+
+    /** @return HasMany<Gem, $this> */
+    public function gems(): HasMany
+    {
+        return $this->hasMany(Gem::class);
+    }
+
+    /** @return HasMany<EmirLoadout, $this> */
+    public function emirLoadouts(): HasMany
+    {
+        return $this->hasMany(EmirLoadout::class);
+    }
+
+    /** @return HasMany<EmirSkill, $this> */
+    public function emirSkills(): HasMany
+    {
+        return $this->hasMany(EmirSkill::class);
+    }
+
+    /** @return HasMany<EmirSkillCooldown, $this> */
+    public function emirSkillCooldowns(): HasMany
+    {
+        return $this->hasMany(EmirSkillCooldown::class);
+    }
+
+    /** @return HasMany<March, $this> */
+    public function marches(): HasMany
+    {
+        return $this->hasMany(March::class);
+    }
+
+    public function hasShield(): bool
+    {
+        return $this->shield_until !== null && $this->shield_until->isFuture();
+    }
+}

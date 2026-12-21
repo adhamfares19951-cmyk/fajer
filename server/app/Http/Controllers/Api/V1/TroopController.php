@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Game\Services\BuildingService;
+use App\Game\Services\ResearchService;
+use App\Game\Services\TroopService;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\CityResource;
+use Illuminate\Http\Request;
+
+class TroopController extends Controller
+{
+    /** POST /api/v1/city/troops/train */
+    public function train(
+        Request $request,
+        BuildingService $buildings,
+        TroopService $troops,
+        ResearchService $research,
+    ): CityResource {
+        $data = $request->validate([
+            'type' => ['required', 'string'],
+            'tier' => ['required', 'integer', 'min:1', 'max:5'],
+            'count' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $buildings->finishDue($city);
+        $research->finishDue($city);
+        $troops->train($city, $data['type'], (int) $data['tier'], (int) $data['count']);
+
+        return CityController::present($city);
+    }
+
+    /** POST /api/v1/city/troops/heal */
+    public function heal(
+        Request $request,
+        BuildingService $buildings,
+        TroopService $troops,
+        ResearchService $research,
+    ): CityResource {
+        $data = $request->validate([
+            'type' => ['required', 'string'],
+            'tier' => ['required', 'integer', 'min:1', 'max:5'],
+            'count' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $buildings->finishDue($city);
+        $research->finishDue($city);
+        $troops->heal($city, $data['type'], (int) $data['tier'], (int) $data['count']);
+
+        return CityController::present($city);
+    }
+}

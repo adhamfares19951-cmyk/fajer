@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../auth/bloc/auth_cubit.dart';
+import '../bloc/city_cubit.dart';
+import '../data/city.dart';
+import 'army_sheet.dart';
+import 'city_hud.dart';
+import 'city_scene.dart';
+import 'emir_forge_screen.dart';
+import 'heroes_screen.dart';
+import 'research_sheet.dart';
+import 'slot_sheet.dart';
+import 'world_map_screen.dart';
+
+/// The city screen: the whole screen is the city, with the game interface floating on top.
+class CityPage extends StatelessWidget {
+  const CityPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF465F2A),
+        body: BlocBuilder<CityCubit, CityState>(
+          builder: (context, state) {
+            final city = state.city;
+
+            if (city == null && state.error != null) {
+              return _ErrorView(
+                message:
+                    s.error(state.error!.code, network: state.error!.isNetwork),
+                onRetry: () => context.read<CityCubit>().load(),
+              );
+            }
+
+            if (city == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: CityScene(
+                    state: state,
+                    onTapSlot: (slot) => showSlotSheet(context, slot),
+                  ),
+                ),
+                Positioned.fill(
+                  child: CityHud(
+                    state: state,
+                    onAvatar: () => showEmirForgeScreen(
+                      context,
+                      initialTab: EmirForgeTab.emir,
+                      onCityInfo: () => _showCityInfo(context, city),
+                    ),
+                    onBuilderTap: (action) {
+                      final slot = _slotOf(city, action);
+                      if (slot != null) showSlotSheet(context, slot);
+                    },
+                    onArmyTap: (tab) => showArmySheet(context, initialTab: tab),
+                    onResearchTap: () => showResearchSheet(context),
+                    onHeroesTap: () => showHeroesScreen(context),
+                    onBagTap: () => showEmirForgeScreen(
+                      context,
+                      initialTab: EmirForgeTab.inventory,
+                      onCityInfo: () => _showCityInfo(context, city),
+                    ),
+                    onForgeTap: () => showEmirForgeScreen(
+                      context,
+                      initialTab: EmirForgeTab.forge,
+                      onCityInfo: () => _showCityInfo(context, city),
+                    ),
+                    onMapTap: () => showWorldMapScreen(context),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  CitySlot? _slotOf(City city, BuildAction action) {
+    for (final building in city.buildings) {
+      if (building.id != action.buildingId) continue;
+      for (final slot in CityLayout.slots) {
+        if (building.plot != null
+            ? slot.plot == building.plot
+            : slot.type == building.type) return slot;
+      }
+    }
+    return null;
+  }
+
+  void _showCityInfo(BuildContext context, City city) {
+    final s = AppStrings.of(context);
+
+    Widget fact(String label, String value) => Padding(
+          padding: const EdgeInsetsDirectional.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(
+                  child: Text(label,
+                      style: const TextStyle(color: AppTheme.sand))),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+        );
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.panel,
+        title: Text(city.name, style: const TextStyle(color: AppTheme.gold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            fact(s.kingdom, city.kingdomName),
+            fact(s.palaceLevel, '${city.palaceLevel}'),
+            fact(s.power, NumberFormat.decimalPattern('en').format(city.power)),
+            fact(s.coordinates, 'X ${city.x} · Y ${city.y}'),
+            fact(s.gold, '${city.gold}'),
+          ],
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              context.read<AuthCubit>().logout();
+            },
+            icon: const Icon(Icons.logout),
+            label: Text(s.logout),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: onRetry, child: Text(s.retry)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

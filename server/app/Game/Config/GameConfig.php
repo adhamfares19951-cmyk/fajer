@@ -1,0 +1,359 @@
+<?php
+
+namespace App\Game\Config;
+
+/**
+ * Typed access to config/game/*.php (CLAUDE.md §3.5). Every game number is read through here.
+ */
+final class GameConfig
+{
+    /** @return list<string> */
+    public static function resourceTypes(): array
+    {
+        return config('game.resources.types');
+    }
+
+    /** @return array<string, int> */
+    public static function startingResources(): array
+    {
+        return config('game.resources.starting_amounts');
+    }
+
+    public static function startingGold(): int
+    {
+        return (int) config('game.resources.starting_gold');
+    }
+
+    public static function capacity(int $warehouseLevel): int
+    {
+        return (int) config('game.resources.base_capacity')
+            + max(0, $warehouseLevel) * (int) config('game.resources.capacity_per_warehouse_level');
+    }
+
+    /** @return array<string, string> building type => resource it produces */
+    public static function producers(): array
+    {
+        return config('game.resources.producers');
+    }
+
+    /** @return array<string, mixed> */
+    public static function building(string $type): array
+    {
+        $definition = config("game.buildings.types.{$type}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown building type [{$type}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return list<string> */
+    public static function buildingTypes(): array
+    {
+        return array_keys(config('game.buildings.types'));
+    }
+
+    /** @return list<array{0: string, 1: int|null, 2: int}> */
+    public static function startingBuildings(): array
+    {
+        return config('game.buildings.starting_buildings');
+    }
+
+    public static function productionBase(): float
+    {
+        return (float) config('game.buildings.production_base');
+    }
+
+    public static function productionGrowth(): float
+    {
+        return (float) config('game.buildings.production_growth');
+    }
+
+    public static function costGrowth(): float
+    {
+        return (float) config('game.buildings.cost_growth');
+    }
+
+    public static function timeGrowth(): float
+    {
+        return (float) config('game.buildings.time_growth');
+    }
+
+    /** @return array<string, mixed> */
+    public static function map(): array
+    {
+        return config('game.map');
+    }
+
+    public static function freeFinishSeconds(): int
+    {
+        return (int) config('game.buildings.free_finish_seconds');
+    }
+
+    public static function builderQueues(): int
+    {
+        return (int) config('game.buildings.builder_queues');
+    }
+
+    public static function speedupGoldPerMinute(): int
+    {
+        return (int) config('game.buildings.speedup_gold_per_minute');
+    }
+
+    /** @return array<int, int> plot number => palace level that opens it */
+    public static function plots(): array
+    {
+        return config('game.buildings.plots');
+    }
+
+    /** @return list<string> */
+    public static function plotTypes(): array
+    {
+        return config('game.buildings.plot_types');
+    }
+
+    /** @return list<string> */
+    public static function troopTypes(): array
+    {
+        return array_keys(config('game.troops.types'));
+    }
+
+    /** @return array<string, mixed> */
+    public static function troop(string $type): array
+    {
+        $definition = config("game.troops.types.{$type}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown troop type [{$type}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public static function troopTiers(): array
+    {
+        return config('game.troops.tiers');
+    }
+
+    /** @return array<string, mixed> */
+    public static function troopTier(int $tier): array
+    {
+        $definition = config("game.troops.tiers.{$tier}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown troop tier [{$tier}].");
+        }
+
+        return $definition;
+    }
+
+    public static function trainingBatchCap(int $barracksLevel): int
+    {
+        return (int) config('game.troops.batch_base')
+            + max(0, $barracksLevel) * (int) config('game.troops.batch_per_barracks_level');
+    }
+
+    public static function hospitalCapacity(int $hospitalLevel): int
+    {
+        return (int) config('game.troops.hospital_base')
+            + max(0, $hospitalLevel) * (int) config('game.troops.hospital_per_level');
+    }
+
+    public static function trainingQueues(): int
+    {
+        return (int) config('game.troops.training_queues');
+    }
+
+    public static function healingQueues(): int
+    {
+        return (int) config('game.troops.healing_queues');
+    }
+
+    public static function healCostFactor(): float
+    {
+        return (float) config('game.troops.heal_cost_factor');
+    }
+
+    public static function healTimeFactor(): float
+    {
+        return (float) config('game.troops.heal_time_factor');
+    }
+
+    /** @return array<string, float> source => max fraction */
+    public static function bonusSourceCaps(): array
+    {
+        return config('game.caps.sources');
+    }
+
+    public static function bonusGlobalCap(): float
+    {
+        return (float) config('game.caps.global');
+    }
+
+    public static function researchQueues(): int
+    {
+        return (int) config('game.research.queues');
+    }
+
+    public static function researchCostGrowth(): float
+    {
+        return (float) config('game.research.cost_growth');
+    }
+
+    public static function researchTimeGrowth(): float
+    {
+        return (float) config('game.research.time_growth');
+    }
+
+    /** @return list<string> */
+    public static function researchBranches(): array
+    {
+        return config('game.research.branches');
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public static function researchTechs(): array
+    {
+        return config('game.research.techs');
+    }
+
+    /** @return array<string, mixed> */
+    public static function researchTech(string $key): array
+    {
+        $definition = config("game.research.techs.{$key}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown research tech [{$key}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return array<string, mixed> */
+    public static function heroesConfig(): array
+    {
+        return config('game.heroes');
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public static function heroRoster(): array
+    {
+        return config('game.heroes.roster');
+    }
+
+    /** @return array<string, mixed> */
+    public static function heroDef(string $key): array
+    {
+        $definition = config("game.heroes.roster.{$key}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown hero [{$key}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return array<string, mixed> */
+    public static function heroRarity(string $rarity): array
+    {
+        $definition = config("game.heroes.rarities.{$rarity}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown hero rarity [{$rarity}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public static function heroBanners(): array
+    {
+        return config('game.heroes.banners');
+    }
+
+    /** @return array<string, mixed> */
+    public static function heroBanner(string $banner): array
+    {
+        $definition = config("game.heroes.banners.{$banner}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown hero banner [{$banner}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return array<string, mixed> */
+    public static function forgeConfig(): array
+    {
+        return config('game.forge');
+    }
+
+    /** @return array<string, string> slot_name => slot_type */
+    public static function emirSlots(): array
+    {
+        return config('game.forge.slots');
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public static function forgeQualities(): array
+    {
+        return config('game.forge.qualities');
+    }
+
+    /** @return array<string, mixed> */
+    public static function forgeQuality(string $quality): array
+    {
+        $definition = config("game.forge.qualities.{$quality}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown quality [{$quality}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return list<string> */
+    public static function materialFamilies(): array
+    {
+        return config('game.forge.materials');
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public static function forgeSets(): array
+    {
+        return config('game.forge.sets');
+    }
+
+    /** @return array<string, mixed> */
+    public static function forgeSet(string $setKey): array
+    {
+        $definition = config("game.forge.sets.{$setKey}");
+
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Unknown set [{$setKey}].");
+        }
+
+        return $definition;
+    }
+
+    /** @return array<string, mixed> */
+    public static function gemsConfig(): array
+    {
+        return config('game.gems');
+    }
+
+    /** @return array<string, mixed> */
+    public static function emirSkillsConfig(): array
+    {
+        return config('game.emir_skills');
+    }
+
+    /** @return array<string, mixed> */
+    public static function battleConfig(): array
+    {
+        return config('game.battle');
+    }
+}

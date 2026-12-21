@@ -1,0 +1,407 @@
+import 'dart:async';
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/api/api_exception.dart';
+import '../../../core/clock/server_clock.dart';
+import '../data/city.dart';
+import '../data/city_repository.dart';
+
+class CityState extends Equatable {
+  const CityState(
+      {this.city,
+      this.loading = false,
+      this.busy = false,
+      this.error,
+      this.actionError,
+      this.now});
+
+  final City? city;
+
+  /// Loading the city itself.
+  final bool loading;
+
+  /// A build / upgrade / speed-up request is on its way.
+  final bool busy;
+
+  /// The city could not be loaded.
+  final ApiException? error;
+
+  /// A player action was refused (shown as a message, the city stays on screen).
+  final ApiException? actionError;
+
+  /// Server-corrected "now", ticking every second so counters and timers move.
+  final DateTime? now;
+
+  /// Live amount of one resource right now.
+  double amountOf(ResourceStock stock) {
+    final city = this.city;
+    if (city == null || now == null) return stock.amount;
+    return stock.amountAfter(now!.difference(city.serverTime.toUtc()));
+  }
+
+  double amountOfType(String type) {
+    final city = this.city;
+    if (city == null) return 0;
+    for (final stock in city.resources) {
+      if (stock.type == type) return amountOf(stock);
+    }
+    return 0;
+  }
+
+  /// True when every resource of [cost] is in stock right now.
+  bool canAfford(Map<String, int> cost) =>
+      cost.entries.every((e) => e.value <= 0 || amountOfType(e.key) >= e.value);
+
+  CityState copyWith({
+    City? city,
+    bool? loading,
+    bool? busy,
+    ApiException? error,
+    ApiException? actionError,
+    DateTime? now,
+    bool clearErrors = false,
+  }) =>
+      CityState(
+        city: city ?? this.city,
+        loading: loading ?? this.loading,
+        busy: busy ?? this.busy,
+        error: clearErrors ? null : (error ?? this.error),
+        actionError: clearErrors ? null : (actionError ?? this.actionError),
+        now: now ?? this.now,
+      );
+
+  @override
+  List<Object?> get props => [city, loading, busy, error, actionError, now];
+}
+
+class CityCubit extends Cubit<CityState> {
+  CityCubit({required CityRepository repository, required ServerClock clock})
+      : _repository = repository,
+        _clock = clock,
+        super(const CityState());
+
+  final CityRepository _repository;
+  final ServerClock _clock;
+  Timer? _ticker;
+  bool _refreshingForTimer = false;
+  DateTime? _lastTimerRefresh;
+
+  Future<void> load() async {
+    emit(state.copyWith(loading: true, clearErrors: true));
+    try {
+      _show(await _repository.fetch());
+    } on ApiException catch (e) {
+      emit(state.copyWith(loading: false, error: e));
+    }
+  }
+
+  Future<void> upgrade(BuildingInfo building) =>
+      _act(() => _repository.upgrade(building.id));
+
+  Future<void> build(String type, {int? plot}) =>
+      _act(() => _repository.build(type, plot: plot));
+
+  Future<void> speedup(BuildAction action, {required bool withGold}) =>
+      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+
+  Future<void> speedupTroop(TroopAction action, {required bool withGold}) =>
+      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+
+  Future<void> speedupResearch(ResearchAction action,
+          {required bool withGold}) =>
+      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+
+  Future<void> startResearch(String techKey) =>
+      _act(() => _repository.startResearch(techKey));
+
+  Future<HeroPullResult?> pullHero({
+    required String banner,
+    required bool free,
+  }) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final result = await _repository.pullHero(banner: banner, free: free);
+      _show(result.city);
+      return result.pull;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<void> recruitHero(String heroKey) =>
+      _act(() => _repository.recruitHero(heroKey));
+
+  Future<void> levelUpHero(String heroKey) =>
+      _act(() => _repository.levelUpHero(heroKey));
+
+  Future<void> starUpHero(String heroKey) =>
+      _act(() => _repository.starUpHero(heroKey));
+
+  Future<void> convertUniversalShards({
+    required String heroKey,
+    required int count,
+  }) =>
+      _act(() => _repository.convertUniversalShards(
+            heroKey: heroKey,
+            count: count,
+          ));
+
+  Future<void> speedupForge(ForgeAction action, {required bool withGold}) =>
+      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+
+  Future<void> claimDailyChest() => _act(_repository.claimDailyChest);
+
+  Future<void> claimStarterChest() => _act(_repository.claimStarterChest);
+
+  Future<void> equipItem(int itemId, {String? slot}) =>
+      _act(() => _repository.equipItem(itemId, slot: slot));
+
+  Future<void> unequipItem(int itemId) =>
+      _act(() => _repository.unequipItem(itemId));
+
+  Future<void> craftItem({
+    required String setKey,
+    required String slotType,
+    required String quality,
+    int? baseItemId,
+  }) =>
+      _act(() => _repository.craftItem(
+            setKey: setKey,
+            slotType: slotType,
+            quality: quality,
+            baseItemId: baseItemId,
+          ));
+
+  Future<void> dismantleItem(int itemId) =>
+      _act(() => _repository.dismantleItem(itemId));
+
+  Future<void> mergeMaterial({
+    required String materialKey,
+    required String quality,
+    int times = 1,
+  }) =>
+      _act(() => _repository.mergeMaterial(
+            materialKey: materialKey,
+            quality: quality,
+            times: times,
+          ));
+
+  Future<void> splitMaterial({
+    required String materialKey,
+    required String quality,
+    int times = 1,
+  }) =>
+      _act(() => _repository.splitMaterial(
+            materialKey: materialKey,
+            quality: quality,
+            times: times,
+          ));
+
+  Future<void> mergeGem({
+    required String gemKey,
+    required int grade,
+    int times = 1,
+  }) =>
+      _act(() => _repository.mergeGem(
+            gemKey: gemKey,
+            grade: grade,
+            times: times,
+          ));
+
+  Future<void> socketGem({
+    required int itemId,
+    required int socket,
+    required String gemKey,
+    required int grade,
+  }) =>
+      _act(() => _repository.socketGem(
+            itemId: itemId,
+            socket: socket,
+            gemKey: gemKey,
+            grade: grade,
+          ));
+
+  Future<void> unsocketGem({required int itemId, required int socket}) =>
+      _act(() => _repository.unsocketGem(itemId: itemId, socket: socket));
+
+  Future<void> saveLoadout({required int slotIndex, required String name}) =>
+      _act(() => _repository.saveLoadout(slotIndex: slotIndex, name: name));
+
+  Future<void> applyLoadout(int slotIndex) =>
+      _act(() => _repository.applyLoadout(slotIndex));
+
+  Future<void> unlockLoadout() => _act(_repository.unlockLoadout);
+
+  Future<void> upgradeEmirSkill(String nodeKey) =>
+      _act(() => _repository.upgradeEmirSkill(nodeKey));
+
+  Future<void> activateEmirSkill(String skillKey) =>
+      _act(() => _repository.activateEmirSkill(skillKey));
+
+  Future<void> resetEmirSkills({bool useGold = false}) =>
+      _act(() => _repository.resetEmirSkills(useGold: useGold));
+
+  Future<Map<String, dynamic>?> simulateBattle({
+    required List<Map<String, dynamic>> troops,
+    required String formation,
+    required String presetKey,
+    int? heroId,
+  }) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final sim = await _repository.simulateBattle(
+        troops: troops,
+        formation: formation,
+        presetKey: presetKey,
+        heroId: heroId,
+      );
+      emit(state.copyWith(busy: false));
+      return sim;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> practiceBattle({
+    required List<Map<String, dynamic>> troops,
+    required String formation,
+    required String presetKey,
+    int? heroId,
+  }) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.practiceBattle(
+        troops: troops,
+        formation: formation,
+        presetKey: presetKey,
+        heroId: heroId,
+      );
+      _show(res.city);
+      return res.report;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchBattleReports() =>
+      _repository.fetchBattleReports();
+
+  Future<Map<String, dynamic>> fetchMapChunk({int? x, int? y}) =>
+      _repository.fetchMapChunk(x: x, y: y);
+
+  Future<bool> dispatchMarch({
+    required int toX,
+    required int toY,
+    required String purpose,
+    required List<Map<String, dynamic>> troops,
+    String formation = 'balanced',
+    int? heroId,
+  }) async {
+    if (state.busy) return false;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      _show(await _repository.dispatchMarch(
+        toX: toX,
+        toY: toY,
+        purpose: purpose,
+        troops: troops,
+        formation: formation,
+        heroId: heroId,
+      ));
+      return true;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> scoutTile(int tileId) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.scoutTile(tileId);
+      _show(res.city);
+      return res.scout;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<void> activateShield(String tier) =>
+      _act(() => _repository.activateShield(tier));
+
+  Future<void> trainTroops({
+    required String type,
+    required int tier,
+    required int count,
+  }) =>
+      _act(() => _repository.trainTroops(type: type, tier: tier, count: count));
+
+  Future<void> healTroops({
+    required String type,
+    required int tier,
+    required int count,
+  }) =>
+      _act(() => _repository.healTroops(type: type, tier: tier, count: count));
+
+  void clearActionError() => emit(state.copyWith(clearErrors: true));
+
+  Future<void> _act(Future<City> Function() request) async {
+    if (state.busy) return;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      _show(await request());
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+    }
+  }
+
+  void _show(City city) {
+    if (isClosed) return;
+    emit(CityState(city: city, now: _clock.now()));
+    _startTicker();
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      final city = state.city;
+      if (isClosed || city == null) return;
+
+      final now = _clock.now();
+      emit(state.copyWith(now: now));
+
+      // A timer just ended: ask the server, which finishes it and sends the fresh state.
+      final due = city.hasDueTimer(now);
+      final last = _lastTimerRefresh;
+      final waited =
+          last == null || now.difference(last) >= const Duration(seconds: 3);
+      if (due && waited && !_refreshingForTimer && !state.busy) {
+        _refreshingForTimer = true;
+        _lastTimerRefresh = now;
+        _repository
+            .fetch()
+            .then(_show)
+            .catchError((Object _) {})
+            .whenComplete(() {
+          _refreshingForTimer = false;
+        });
+      }
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _ticker?.cancel();
+    return super.close();
+  }
+}

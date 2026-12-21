@@ -1,0 +1,116 @@
+<?php
+
+/*
+| Battle simulator, formations, counter triangle, and loss rules (CLAUDE.md §10).
+*/
+
+return [
+
+    'rounds' => 6,
+    'round_factor' => 0.18,
+    'rng_variance' => 0.05,        // ±5% per-round variance
+    'battle_rng_variance' => 0.16, // ±16% battle momentum (one seeded roll per side per battle)
+    'hungry_attack_penalty' => 0.20,
+
+    // Counter triangle: infantry > cavalry > archer > infantry.
+    'counter_bonus' => 1.045,
+    'counter_penalty' => 0.955,
+
+    // Formation triangle: spearhead > skirmish > shield_wall > spearhead.
+    'formation_counter_bonus' => 1.045,
+    'formation_counter_penalty' => 0.955,
+    'formation_beats' => [
+        'spearhead' => 'skirmish',
+        'skirmish' => 'shield_wall',
+        'shield_wall' => 'spearhead',
+    ],
+
+    // Base stats per troop type at Tier 1 (multiplied by tier_stat_mult[tier]).
+    'unit_stats' => [
+        'infantry' => ['attack' => 12.0, 'defense' => 14.0, 'hp' => 23.8],
+        'archer' => ['attack' => 15.2, 'defense' => 10.0, 'hp' => 19.7],
+        'cavalry' => ['attack' => 13.5, 'defense' => 11.8, 'hp' => 21.8],
+    ],
+
+    'tier_stat_mult' => [
+        1 => 1.0,
+        2 => 1.6,
+        3 => 2.5,
+        4 => 3.8,
+        5 => 5.6,
+    ],
+
+    // Formations (free, chosen per march; effects stay within ±15%).
+    'formations' => [
+        'balanced' => [
+            'infantry_defense' => 0.0,
+            'archer_damage_taken' => 0.0,
+            'cavalry_attack_r12' => 0.0,
+            'cavalry_damage_taken' => 0.0,
+            'damage_dealt' => 0.0,
+            'damage_taken' => 0.0,
+        ],
+        'shield_wall' => [
+            'infantry_defense' => 0.10,
+            'archer_damage_taken' => -0.05,
+            'cavalry_attack_r12' => 0.0,
+            'cavalry_damage_taken' => 0.0,
+            'damage_dealt' => -0.025,
+            'damage_taken' => 0.0,
+        ],
+        'spearhead' => [
+            'infantry_defense' => 0.0,
+            'archer_damage_taken' => 0.0,
+            'cavalry_attack_r12' => 0.14,
+            'cavalry_damage_taken' => 0.04,
+            'damage_dealt' => 0.02,
+            'damage_taken' => 0.02,
+        ],
+        'skirmish' => [
+            'infantry_defense' => 0.0,
+            'archer_damage_taken' => 0.0,
+            'cavalry_attack_r12' => 0.0,
+            'cavalry_damage_taken' => 0.0,
+            'damage_dealt' => -0.08,
+            'damage_taken' => -0.08,
+        ],
+    ],
+
+    // Loss rules (CLAUDE.md §10.4).
+    'loss_rules' => [
+        'pve' => ['attacker_dead' => 0.0, 'defender_dead' => 1.0],
+        'pvp' => ['attacker_dead' => 0.30, 'defender_excess_dead' => 0.50],
+        'kingdom_war' => ['attacker_dead' => 0.0, 'defender_dead' => 0.0],
+    ],
+
+    // Practice PvE presets (usable from the simulator before the world map is added).
+    'practice_presets' => [
+        'bandits_1' => [
+            'xp_reward' => 40,
+            'formation' => 'skirmish',
+            'troops' => [
+                ['type' => 'infantry', 'tier' => 1, 'count' => 15],
+                ['type' => 'archer', 'tier' => 1, 'count' => 10],
+            ],
+        ],
+        'bandits_5' => [
+            'xp_reward' => 110,
+            'formation' => 'shield_wall',
+            'troops' => [
+                ['type' => 'infantry', 'tier' => 1, 'count' => 50],
+                ['type' => 'archer', 'tier' => 1, 'count' => 35],
+                ['type' => 'cavalry', 'tier' => 1, 'count' => 25],
+            ],
+        ],
+        'bandits_10' => [
+            'xp_reward' => 240,
+            'formation' => 'spearhead',
+            'troops' => [
+                ['type' => 'infantry', 'tier' => 2, 'count' => 70],
+                ['type' => 'archer', 'tier' => 2, 'count' => 50],
+                ['type' => 'cavalry', 'tier' => 2, 'count' => 60],
+            ],
+        ],
+    ],
+
+];

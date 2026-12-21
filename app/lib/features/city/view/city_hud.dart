@@ -1,0 +1,870 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
+import '../bloc/city_cubit.dart';
+import '../data/city.dart';
+import 'army_sheet.dart';
+import 'slot_sheet.dart';
+
+/// Everything that floats over the city: the emir, power and gold on top,
+/// resources under them, event buttons on the side, the main menu at the bottom.
+class CityHud extends StatelessWidget {
+  const CityHud({
+    super.key,
+    required this.state,
+    required this.onAvatar,
+    required this.onBuilderTap,
+    required this.onArmyTap,
+    required this.onResearchTap,
+    required this.onHeroesTap,
+    required this.onBagTap,
+    required this.onForgeTap,
+    required this.onMapTap,
+  });
+
+  final CityState state;
+  final VoidCallback onAvatar;
+  final void Function(BuildAction action) onBuilderTap;
+  final void Function(ArmyTab tab) onArmyTap;
+  final VoidCallback onResearchTap;
+  final VoidCallback onHeroesTap;
+  final VoidCallback onBagTap;
+  final VoidCallback onForgeTap;
+  final VoidCallback onMapTap;
+
+  void _soon(BuildContext context) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(AppStrings.of(context).comingSoon),
+          duration: const Duration(seconds: 1)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final city = state.city!;
+    final s = AppStrings.of(context);
+
+    return SafeArea(
+      child: Stack(
+        children: [
+          // ---- top
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Column(
+              children: [
+                _TopBar(
+                    city: city,
+                    onAvatar: onAvatar,
+                    onShop: () => _soon(context)),
+                const SizedBox(height: 6),
+                _ResourceRow(state: state),
+                if (city.hungry) ...[
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: () => onArmyTap(ArmyTab.overview),
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 12, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xE68F251F),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFFF9A90)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.warning_amber_rounded,
+                              size: 15, color: Color(0xFFFFD6D1)),
+                          const SizedBox(width: 5),
+                          Text(
+                            s.hungryBadge,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          // ---- events on the side
+          PositionedDirectional(
+            top: 120,
+            end: 8,
+            child: Column(
+              children: [
+                _RoundButton(
+                    icon: Icons.card_giftcard,
+                    label: s.menu('gifts'),
+                    color: const Color(0xFFB23A2E),
+                    onTap: () => _soon(context)),
+                const SizedBox(height: 10),
+                _RoundButton(
+                    icon: Icons.assignment_turned_in,
+                    label: s.menu('tasks'),
+                    color: const Color(0xFF2F6E8E),
+                    onTap: () => _soon(context)),
+                const SizedBox(height: 10),
+                _RoundButton(
+                    icon: Icons.celebration,
+                    label: s.menu('events'),
+                    color: const Color(0xFF7A4FA0),
+                    onTap: () => _soon(context)),
+              ],
+            ),
+          ),
+          // ---- bottom
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (city.forge.actions.isNotEmpty) ...[
+                  _ForgePill(
+                    action: city.forge.actions.first,
+                    now: state.now ?? DateTime.now().toUtc(),
+                    onTap: onForgeTap,
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                if (city.research.actions.isNotEmpty) ...[
+                  _ResearchPill(
+                    action: city.research.actions.first,
+                    now: state.now ?? DateTime.now().toUtc(),
+                    onTap: onResearchTap,
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                if (city.army.trainActions.isNotEmpty) ...[
+                  _TroopPill(
+                    action: city.army.trainActions.first,
+                    now: state.now ?? DateTime.now().toUtc(),
+                    icon: Icons.military_tech,
+                    onTap: () => onArmyTap(ArmyTab.train),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                if (city.army.healActions.isNotEmpty) ...[
+                  _TroopPill(
+                    action: city.army.healActions.first,
+                    now: state.now ?? DateTime.now().toUtc(),
+                    icon: Icons.local_hospital,
+                    onTap: () => onArmyTap(ArmyTab.heal),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                _BuilderPill(state: state, onTap: onBuilderTap),
+                const SizedBox(height: 8),
+                _BottomMenu(onTap: (key) {
+                  if (key == 'map') {
+                    onMapTap();
+                  } else if (key == 'army') {
+                    onArmyTap(ArmyTab.overview);
+                  } else if (key == 'heroes') {
+                    onHeroesTap();
+                  } else if (key == 'bag') {
+                    onBagTap();
+                  } else {
+                    _soon(context);
+                  }
+                }),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar(
+      {required this.city, required this.onAvatar, required this.onShop});
+
+  final City city;
+  final VoidCallback onAvatar;
+  final VoidCallback onShop;
+
+  static const _goldBright = Color(0xFFF3CF7A);
+  static const _goldRim = Color(0xFFD9A441);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 8),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xF00B141E), Color(0xA60B141E), Color(0x000B141E)],
+        ),
+      ),
+      child: Row(
+        children: [
+          // Emir portrait framed in a brushed-gold ring with the palace level.
+          GestureDetector(
+            onTap: onAvatar,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [_goldBright, _goldRim, Color(0xFF7D5413)],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Color(0x99000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 3)),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/city/emir_avatar.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(
+                        color: Color(0xFF1A283A),
+                        child:
+                            Icon(Icons.person, color: AppTheme.ivory, size: 34),
+                      ),
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: -3,
+                  start: -3,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      gradient:
+                          const LinearGradient(colors: [_goldBright, _goldRim]),
+                      borderRadius: BorderRadius.circular(9),
+                      border:
+                          Border.all(color: const Color(0xFF4A3109), width: 1),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x77000000), blurRadius: 4)
+                      ],
+                    ),
+                    child: Text(
+                      '${city.palaceLevel}',
+                      style: const TextStyle(
+                          color: Color(0xFF1A1205),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  city.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppTheme.ivory,
+                    shadows: [
+                      Shadow(
+                          color: Colors.black,
+                          blurRadius: 6,
+                          offset: Offset(0, 1))
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _Pill(
+                  icon: Icons.shield,
+                  iconColor: const Color(0xFF8EC5FF),
+                  text: formatAmount(city.power),
+                ),
+              ],
+            ),
+          ),
+          // Ornate gold shop pill.
+          GestureDetector(
+            onTap: onShop,
+            child: Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 13, 5),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFE9BA58), Color(0xFFA86F16)],
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFFFEDC2), width: 1.4),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x88000000),
+                      blurRadius: 6,
+                      offset: Offset(0, 2)),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.storefront,
+                      color: Color(0xFF281A04), size: 19),
+                  const SizedBox(width: 4),
+                  Text(
+                    s.menu('shop'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF281A04),
+                        fontSize: 13),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 16,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    color: const Color(0x55281A04),
+                  ),
+                  const Icon(Icons.monetization_on,
+                      color: Color(0xFFFFF7D1), size: 18),
+                  const SizedBox(width: 3),
+                  Text(
+                    NumberFormat.decimalPattern('en').format(city.gold),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      shadows: [
+                        Shadow(color: Color(0xAA000000), blurRadius: 3)
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResourceRow extends StatelessWidget {
+  const _ResourceRow({required this.state});
+
+  final CityState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final city = state.city!;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          for (final stock in city.resources)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 2),
+                child: _Pill(
+                  icon: resourceIcon(stock.type),
+                  iconColor: AppTheme.gold,
+                  text: formatAmount(state.amountOf(stock)),
+                  full: state.amountOf(stock) >= stock.capacity,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(
+      {required this.icon,
+      required this.iconColor,
+      required this.text,
+      this.full = false});
+
+  final IconData icon;
+  final Color iconColor;
+  final String text;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 8, 4),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xDE162536), Color(0xDE0C1520)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: full ? const Color(0xFFE05A52) : const Color(0x99D9A441),
+          width: 1.1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 1))
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: iconColor),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                  color: AppTheme.ivory),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton(
+      {required this.icon,
+      required this.label,
+      required this.color,
+      required this.onTap,
+      this.size = 52});
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            padding: const EdgeInsets.all(2.2),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFF6D98B),
+                  Color(0xFFC68E2D),
+                  Color(0xFF754E10)
+                ],
+              ),
+              boxShadow: [
+                BoxShadow(
+                    color: Color(0x99000000),
+                    blurRadius: 6,
+                    offset: Offset(0, 3))
+              ],
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  center: const Alignment(-0.3, -0.35),
+                  radius: 0.9,
+                  colors: [
+                    Color.lerp(color, Colors.white, .28)!,
+                    color,
+                    Color.lerp(color, Colors.black, .35)!
+                  ],
+                ),
+                border: Border.all(color: const Color(0x6612100A), width: 1),
+              ),
+              child: Icon(
+                icon,
+                color: const Color(0xFFFFF8E8),
+                size: size * .48,
+                shadows: const [
+                  Shadow(
+                      color: Color(0x99000000),
+                      blurRadius: 3,
+                      offset: Offset(0, 1))
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  colors: [Color(0xDE162536), Color(0xDE0C1520)]),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: const Color(0x77D9A441), width: 0.8),
+              boxShadow: const [
+                BoxShadow(color: Color(0x66000000), blurRadius: 3)
+              ],
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ivory),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ForgePill extends StatelessWidget {
+  const _ForgePill({
+    required this.action,
+    required this.now,
+    required this.onTap,
+  });
+
+  final ForgeAction action;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 14, 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xEB2F1F12), Color(0xEB1A1109)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFE9A825), width: 1.2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.handyman, size: 16, color: Color(0xFFF3CF7A)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '${s.setName(action.setKey)} · ${s.slotName(action.slotType)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ivory,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              AppStrings.clock(action.leftAt(now)),
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(
+                color: Color(0xFFF3CF7A),
+                fontWeight: FontWeight.w900,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ResearchPill extends StatelessWidget {
+  const _ResearchPill({
+    required this.action,
+    required this.now,
+    required this.onTap,
+  });
+
+  final ResearchAction action;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 14, 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xEB152A40), Color(0xEB0B1726)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFF7CB9E8), width: 1.2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.science, size: 16, color: Color(0xFF7CB9E8)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '${s.tech(action.techKey)} → ${s.level} ${action.toLevel}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ivory,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              AppStrings.clock(action.leftAt(now)),
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(
+                color: Color(0xFF7CB9E8),
+                fontWeight: FontWeight.w900,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TroopPill extends StatelessWidget {
+  const _TroopPill({
+    required this.action,
+    required this.now,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final TroopAction action;
+  final DateTime now;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 14, 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xEB2A1C1A), Color(0xEB170E0D)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFF3CF7A), width: 1.2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: const Color(0xFFF3CF7A)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '${formatAmount(action.count)} ${s.troop(action.troopType)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ivory,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              AppStrings.clock(action.leftAt(now)),
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(
+                color: Color(0xFFF3CF7A),
+                fontWeight: FontWeight.w900,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BuilderPill extends StatelessWidget {
+  const _BuilderPill({required this.state, required this.onTap});
+
+  final CityState state;
+  final void Function(BuildAction action) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final city = state.city!;
+    final action = city.actions.isEmpty ? null : city.actions.first;
+    final now = state.now ?? DateTime.now().toUtc();
+
+    return GestureDetector(
+      onTap: action == null ? null : () => onTap(action),
+      child: Container(
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 14, 6),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xEB172738), Color(0xEB0D1621)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: action == null
+                ? const Color(0xAA8FCB92)
+                : const Color(0xFFF3CF7A),
+            width: 1.4,
+          ),
+          boxShadow: [
+            const BoxShadow(
+                color: Color(0x88000000), blurRadius: 8, offset: Offset(0, 3)),
+            if (action != null)
+              const BoxShadow(color: Color(0x44D9A441), blurRadius: 10),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: action == null
+                      ? const [Color(0xFF539A5B), Color(0xFF2F6335)]
+                      : const [Color(0xFFE3AE4B), Color(0xFF9C6613)],
+                ),
+                border: Border.all(color: const Color(0x88FFFFFF), width: 0.9),
+              ),
+              child: const Icon(Icons.handyman, size: 15, color: Colors.white),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                action == null
+                    ? s.buildersIdle
+                    : '${s.building(action.buildingType)} → ${s.level} ${action.toLevel}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ivory,
+                    fontSize: 13),
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                AppStrings.clock(action.leftAt(now)),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                    color: Color(0xFFF3CF7A), fontWeight: FontWeight.w900),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomMenu extends StatelessWidget {
+  const _BottomMenu({required this.onTap});
+
+  final void Function(String key) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    const items = [
+      ('heroes', Icons.military_tech, Color(0xFFB3741A)),
+      ('army', Icons.shield, Color(0xFF9E3328)),
+      ('map', Icons.public, Color(0xFF2D769C)),
+      ('alliance', Icons.groups, Color(0xFF3E8347)),
+      ('bag', Icons.backpack, Color(0xFF7253AD)),
+    ];
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 10, 8, 8),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Color(0xF50A131D), Color(0xC20E1824), Color(0x000E1824)],
+        ),
+        border: Border(
+          top: BorderSide(color: Color(0x33D9A441), width: 1),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          for (final (key, icon, color) in items)
+            _RoundButton(
+                icon: icon,
+                label: s.menu(key),
+                color: color,
+                onTap: () => onTap(key),
+                size: 52),
+        ],
+      ),
+    );
+  }
+}

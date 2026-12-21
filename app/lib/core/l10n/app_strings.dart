@@ -1,0 +1,1147 @@
+import 'package:flutter/widgets.dart';
+
+/// App texts, Arabic first. Use: `AppStrings.of(context).login`.
+///
+/// Kept as plain Dart maps for milestone 1 so the project builds with no
+/// code generation; can move to ARB files later without touching screens.
+class AppStrings {
+  const AppStrings(this.locale);
+
+  final Locale locale;
+
+  static const supportedLocales = [Locale('ar'), Locale('en')];
+
+  static AppStrings of(BuildContext context) =>
+      Localizations.of<AppStrings>(context, AppStrings) ??
+      const AppStrings(Locale('ar'));
+
+  static const LocalizationsDelegate<AppStrings> delegate =
+      _AppStringsDelegate();
+
+  static const Map<String, Map<String, String>> _values = {
+    'ar': {
+      'app_title': 'فجر الأندلس',
+      'tagline': 'ابنِ مدينتك، اجمع أبطالك، واصنع مجد الأندلس',
+      'login': 'تسجيل الدخول',
+      'register': 'حساب جديد',
+      'logout': 'تسجيل الخروج',
+      'email': 'البريد الإلكتروني',
+      'password': 'كلمة المرور',
+      'player_name': 'اسم الأمير',
+      'city_name': 'اسم المدينة (اختياري)',
+      'have_account': 'عندي حساب، سجّل دخولي',
+      'no_account': 'ما عندي حساب، أنشئ حساباً جديداً',
+      'required': 'هذا الحقل مطلوب',
+      'invalid_email': 'البريد غير صحيح',
+      'password_short': 'كلمة المرور 8 أحرف على الأقل',
+      'name_length': 'الاسم من 3 إلى 20 حرفاً',
+      'error_network': 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت وحاول مجدداً.',
+      'error_unknown': 'حدث خطأ غير متوقّع. حاول مجدداً.',
+      'error_no_kingdom': 'لا توجد مملكة مفتوحة الآن. حاول لاحقاً.',
+      'retry': 'إعادة المحاولة',
+      'my_city': 'مدينتي',
+      'power': 'القوة',
+      'palace_level': 'مستوى القصر',
+      'kingdom': 'المملكة',
+      'coordinates': 'الإحداثيات',
+      'buildings': 'المباني',
+      'level': 'مستوى',
+      'per_hour': '/س',
+      'plot': 'قطعة',
+      'gold': 'ذهب',
+      'res_wheat': 'قمح',
+      'res_wood': 'خشب',
+      'res_stone': 'حجر',
+      'res_dinar': 'دينار',
+      'b_palace': 'القصر',
+      'b_farm': 'المزرعة',
+      'b_sawmill': 'المنشرة',
+      'b_quarry': 'المحجر',
+      'b_market': 'السوق',
+      'b_warehouse': 'المخزن',
+      'b_barracks': 'الثكنة',
+      'b_drill_ground': 'ساحة التدريب',
+      'b_hospital': 'دار الشفاء',
+      'b_house_of_wisdom': 'بيت الحكمة',
+      'b_wall': 'السور',
+      'b_hero_hall': 'دار الأبطال',
+      'b_forge': 'دار الصناعة',
+      'b_embassy': 'دار السفراء',
+      'b_watchtower': 'برج المراقبة',
+      'b_mews': 'دار الصقور',
+      'upgrade': 'ترقية',
+      'build': 'بناء',
+      'upgrade_to': 'ترقية إلى المستوى {n}',
+      'build_title': 'بناء {n}',
+      'cost': 'التكلفة',
+      'duration': 'المدة',
+      'power_gain': 'القوة',
+      'production': 'الإنتاج',
+      'max_level': 'وصل هذا المبنى لأعلى مستوى',
+      'needs_palace': 'يحتاج القصر مستوى {n}',
+      'builders_busy': 'البنّاؤون مشغولون بمبنى آخر',
+      'builders_idle': 'البنّاؤون جاهزون',
+      'builders': 'البنّاؤون',
+      'finish_free': 'إنهاء مجاني',
+      'finish_gold': 'إنهاء الآن · {n} ذهب',
+      'under_construction': 'قيد البناء',
+      'upgrading': 'جارٍ الترقية',
+      'locked': 'مقفل',
+      'opens_at_palace': 'يفتح مع القصر {n}',
+      'empty_plot': 'قطعة فارغة',
+      'empty_slot': 'أرض فارغة',
+      'choose_building': 'اختر ما تبنيه هنا',
+      'not_enough': 'الموارد لا تكفي',
+      'city_info': 'معلومات المدينة',
+      'tap_hint': 'اضغط على أي مبنى لترقيته',
+      'desc_palace': 'قلب المدينة. كل المباني تتبع مستواه.',
+      'desc_farm': 'تنتج القمح لإطعام الجيش.',
+      'desc_sawmill': 'تنتج الخشب للبناء.',
+      'desc_quarry': 'ينتج الحجر للأسوار والمباني الكبيرة.',
+      'desc_market': 'ينتج الدينار ويفتح التجارة.',
+      'desc_warehouse': 'يرفع سعة تخزين الموارد.',
+      'desc_barracks': 'تدريب الجنود.',
+      'desc_drill_ground': 'يرفع عدد الجنود في كل مسيرة.',
+      'desc_hospital': 'يعالج الجرحى بعد المعارك.',
+      'desc_house_of_wisdom': 'الأبحاث والعلوم.',
+      'desc_wall': 'يحمي المدينة من الهجمات.',
+      'desc_hero_hall': 'استدعاء الأبطال وتطويرهم.',
+      'desc_forge': 'صناعة عتاد الأمير.',
+      'desc_embassy': 'مساعدة الحلفاء وتعزيزاتهم.',
+      'desc_watchtower': 'يكشف الجيوش القادمة.',
+      'desc_mews': 'تربية الصقور للصيد.',
+      'err_not_enough_resources': 'الموارد لا تكفي لهذه الترقية.',
+      'err_builder_busy': 'البنّاؤون مشغولون. انتظر أو سرّع المبنى الحالي.',
+      'err_already_upgrading': 'هذا المبنى قيد الترقية.',
+      'err_palace_too_low': 'ارفع مستوى القصر أولاً.',
+      'err_max_level': 'وصل المبنى لأعلى مستوى.',
+      'err_locked': 'هذا المبنى يُفتح مع مستوى قصر أعلى.',
+      'err_plot_locked': 'هذه القطعة تُفتح مع مستوى قصر أعلى.',
+      'err_plot_taken': 'هذه القطعة مستخدمة.',
+      'err_plot_required': 'اختر قطعة فارغة خارج السور.',
+      'err_already_built': 'هذا المبنى موجود في المدينة.',
+      'err_not_free_yet': 'الإنهاء المجاني متاح في آخر 3 دقائق.',
+      'err_not_enough_gold': 'الذهب لا يكفي.',
+      'err_action_done': 'انتهى هذا المؤقّت.',
+      'menu_heroes': 'الأبطال',
+      'menu_army': 'الجيش',
+      'menu_map': 'الخريطة',
+      'menu_alliance': 'التحالف',
+      'menu_bag': 'الحقيبة',
+      'menu_gifts': 'الهدايا',
+      'menu_tasks': 'المهام',
+      'menu_events': 'الأحداث',
+      'menu_shop': 'المتجر',
+      'coming_soon': 'قريباً',
+      'troop_infantry': 'مشاة',
+      'troop_archer': 'رماة',
+      'troop_cavalry': 'فرسان',
+      'army_overview': 'الجيش',
+      'train_troops': 'تدريب الجنود',
+      'heal_troops': 'علاج الجرحى',
+      'total_troops': 'إجمالي الجنود',
+      'wounded_troops': 'الجرحى',
+      'upkeep': 'الإعالة',
+      'hungry_badge': 'المدينة جائعة',
+      'hungry_warning': 'نفد القمح! لا يمكن التدريب، والهجوم أضعف بـ 20%.',
+      'tier': 'رتبة',
+      'count': 'العدد',
+      'max': 'أقصى',
+      'training_in_progress': 'جارٍ التدريب',
+      'healing_in_progress': 'جارٍ العلاج',
+      'no_troops_yet': 'لا يوجد جنود بعد. ابدأ التدريب من الثكنة.',
+      'no_wounded': 'لا يوجد جرحى حالياً.',
+      'beats': 'قوي ضد',
+      'weak_to': 'ضعيف ضد',
+      'needs_barracks': 'يحتاج الثكنة مستوى {n}',
+      'needs_hospital': 'ابنِ دار الشفاء أولاً لعلاج الجرحى.',
+      'hospital_capacity': 'سعة دار الشفاء',
+      'batch_cap': 'الحد الأقصى للدفعة',
+      'err_city_hungry': 'القمح فارغ! اجمع قمحاً قبل تدريب جنود جدد.',
+      'err_no_barracks': 'ابنِ الثكنة أولاً.',
+      'err_barracks_too_low': 'ارفع مستوى الثكنة أولاً لفتح هذه الرتبة.',
+      'err_batch_too_large': 'العدد أكبر من سعة الدفعة الحالية.',
+      'err_training_busy': 'الثكنة مشغولة بتدريب دفعة حالياً.',
+      'err_no_hospital': 'ابنِ دار الشفاء أولاً.',
+      'err_healing_busy': 'دار الشفاء مشغولة بعلاج دفعة حالياً.',
+      'err_not_enough_wounded': 'عدد الجرحى غير كافٍ.',
+      'research_tree': 'الأبحاث',
+      'start_research': 'بدء البحث',
+      'researching': 'جارٍ البحث',
+      'research_busy': 'يوجد بحث قيد التنفيذ حالياً',
+      'needs_house': 'يحتاج بيت الحكمة مستوى {n}',
+      'requires_tech': 'يتطلب بحثاً سابقاً',
+      'research_max': 'وصل هذا البحث لأعلى مستوى',
+      'branch_economy': 'الاقتصاد',
+      'branch_city': 'العمران',
+      'branch_military': 'الحرب',
+      'branch_defense': 'الدفاع',
+      'tech_agriculture': 'الزراعة المتقدمة',
+      'tech_forestry': 'قطع الأخشاب',
+      'tech_storage': 'توسعة المخازن',
+      'tech_masonry': 'نحت الحجارة',
+      'tech_commerce': 'التجارة الأندلسية',
+      'tech_architecture': 'الهندسة المعمارية',
+      'tech_scholarship': 'مناهج البحث',
+      'tech_logistics': 'الإمداد والتدريب',
+      'tech_medicine': 'الطب الأندلسي',
+      'tech_infantry_tactics': 'تكتيكات المشاة',
+      'tech_archery_drills': 'رماية السهام',
+      'tech_cavalry_charge': 'كرّ الفرسان',
+      'tech_war_command': 'قيادة الجيوش',
+      'tech_fortification': 'تحصين الأسوار',
+      'tech_iron_shields': 'الدروع الحديدية',
+      'tech_field_hospitals': 'توسعة دار الشفاء',
+      'stat_wheat_production': 'إنتاج القمح',
+      'stat_wood_production': 'إنتاج الخشب',
+      'stat_stone_production': 'إنتاج الحجر',
+      'stat_dinar_production': 'إنتاج الدينار',
+      'stat_warehouse_capacity': 'سعة المخزن',
+      'stat_construction_speed': 'سرعة البناء',
+      'stat_research_speed': 'سرعة البحث',
+      'stat_training_speed': 'سرعة التدريب',
+      'stat_healing_speed': 'سرعة العلاج',
+      'stat_infantry_attack': 'هجوم المشاة',
+      'stat_archer_attack': 'هجوم الرماة',
+      'stat_cavalry_attack': 'هجوم الفرسان',
+      'stat_all_attack': 'هجوم الجيش',
+      'stat_wall_defense': 'دفاع السور',
+      'stat_all_defense': 'دفاع الجيش',
+      'stat_hospital_capacity': 'سعة دار الشفاء',
+      'err_unknown_tech': 'هذا البحث غير معروف.',
+      'err_no_house_of_wisdom': 'ابنِ بيت الحكمة أولاً.',
+      'err_research_busy': 'يوجد بحث جارٍ حالياً. انتظر أو سرّعه.',
+      'err_research_max_level': 'وصل هذا البحث لأعلى مستوى.',
+      'err_house_too_low': 'ارفع مستوى بيت الحكمة أولاً.',
+      'err_research_prereq_missing': 'أكمل الأبحاث المطلوبة أولاً.',
+      'heroes_tab': 'أبطالي',
+      'recruit_tab': 'الاستدعاء',
+      'rarity_common': 'عادي',
+      'rarity_rare': 'نادر',
+      'rarity_legendary': 'أسطوري',
+      'hero_scope_city': 'تأثير دائم في المدينة',
+      'hero_scope_march': 'قائد في المعارك والمسير',
+      'hero_attack': 'الهجوم',
+      'hero_defense': 'الدفاع',
+      'hero_leadership': 'القيادة',
+      'hero_skills': 'المهارات',
+      'hero_shards': 'بطاقات',
+      'hero_summon': 'تجنيد البطل',
+      'hero_level_up': 'رفع المستوى',
+      'hero_star_up': 'رفع النجوم',
+      'hero_max_stars': 'وصل لأعلى نجوم (★5)',
+      'hero_level_cap': 'الحد الأقصى {n}',
+      'banner_basic': 'استدعاء عادي',
+      'banner_advanced': 'استدعاء متقدّم',
+      'free_pull': 'استدعاء مجاني',
+      'pull_gold': 'استدعاء · {n} ذهب',
+      'pity_label': 'ضمان بطل أسطوري',
+      'odds_label': 'نسب الاستدعاء',
+      'new_hero_title': 'انضمّ بطل جديد!',
+      'duplicate_hero_title': 'بطاقات بطل!',
+      'shards_gained': '+{n} بطاقة',
+      'hero_tariq_ibn_ziyad': 'طارق بن زياد',
+      'hero_abd_al_rahman_i': 'عبد الرحمن الداخل',
+      'hero_al_mansur': 'المنصور بن أبي عامر',
+      'hero_yusuf_ibn_tashfin': 'يوسف بن تاشفين',
+      'hero_musa_ibn_nusayr': 'موسى بن نصير',
+      'hero_abd_al_rahman_iii': 'عبد الرحمن الناصر',
+      'hero_abbas_ibn_firnas': 'عباس بن فرناس',
+      'hero_ziryab': 'زرياب',
+      'hero_archer_captain': 'قائد الرماة',
+      'hero_caravan_sheikh': 'شيخ القوافل',
+      'skill_burn_the_ships': 'إحراق السفن',
+      'skill_jabal_tariq': 'جبل طارق',
+      'skill_conqueror_andalus': 'فاتح الأندلس',
+      'skill_falcon_of_quraysh': 'صقر قريش',
+      'skill_emirate_banner': 'راية الإمارة',
+      'skill_cordoba_legacy': 'مجد قرطبة',
+      'skill_summer_campaign': 'صائفة المنصور',
+      'skill_unbroken_charge': 'الكرّ المتواصل',
+      'skill_victorious_standard': 'اللواء المنصور',
+      'skill_zallaqa_shield': 'درع الزلاقة',
+      'skill_desert_resolve': 'عزيمة الصحراء',
+      'skill_iron_discipline': 'الانضباط الحديدي',
+      'skill_grand_muster': 'النفير العام',
+      'skill_campaign_logistics': 'إمداد الحملة',
+      'skill_supreme_rally': 'الحشد الأعظم',
+      'skill_madinat_al_zahra': 'مدينة الزهراء',
+      'skill_royal_treasury': 'بيت المال',
+      'skill_golden_caliphate': 'الخلافة الذهبية',
+      'skill_wings_of_cordoba': 'أجنحة قرطبة',
+      'skill_crystal_optics': 'علم البصريات',
+      'skill_polymath_genius': 'عبقرية الأندلس',
+      'skill_cordoba_court': 'بلاط قرطبة',
+      'skill_andalusian_harvest': 'خيرات الأندلس',
+      'skill_patron_of_arts': 'راعي الفنون',
+      'skill_volley_fire': 'وابل السهام',
+      'skill_tower_watch': 'حراس الأبراج',
+      'skill_keen_eyes': 'الرمي الدقيق',
+      'skill_timber_routes': 'دروب الأخشاب',
+      'skill_quarry_guilds': 'نقابات المحاجر',
+      'skill_silk_caravans': 'قوافل الحرير',
+      'err_no_hero_hall': 'ابنِ دار الأبطال أولاً.',
+      'err_free_recruit_not_ready': 'الاستدعاء المجاني غير جاهز بعد.',
+      'err_not_enough_shards': 'البطاقات غير كافية.',
+      'err_hero_level_capped': 'ارفع مستوى دار الأبطال لرفع الحد الأقصى.',
+      'err_hero_max_stars': 'وصل البطل لأعلى عدد نجوم.',
+      'err_hero_already_recruited': 'البطل مجنّد بالفعل.',
+      'err_hero_not_recruited': 'جنّد البطل أولاً.',
+      'err_monthly_limit': 'وصلت للحد الشهري لسحبات الذهب. يتجدّد بداية الشهر القادم.',
+      'err_not_enough_universal_shards': 'البطاقات الشاملة غير كافية.',
+      'monthly_gold_pulls': 'سحبات الذهب هالشهر: {used} / {cap}',
+      'universal_shards': 'بطاقات شاملة',
+      'convert_universal': 'تحويل بطاقة شاملة',
+      'hero_of_the_month': 'بطل الشهر',
+      'all': 'الكل',
+      'emir_tab': 'الأمير',
+      'forge_tab': 'دار الصناعة',
+      'inventory_tab': 'المخزن',
+      'materials_tab': 'المواد',
+      'gear_tab': 'العتاد',
+      'slot_head': 'عمامة',
+      'slot_chest': 'درع',
+      'slot_weapon': 'سلاح',
+      'slot_gloves': 'قفاز',
+      'slot_boots': 'حذاء',
+      'slot_accessory': 'زينة',
+      'slot_accessory_1': 'خاتم 1',
+      'slot_accessory_2': 'خاتم 2',
+      'slot_accessory_3': 'سوار',
+      'q_grey': 'رمادي',
+      'q_green': 'أخضر',
+      'q_blue': 'أزرق',
+      'q_purple': 'بنفسجي',
+      'q_gold': 'ذهبي',
+      'q_red': 'المجد',
+      'mat_map_scroll': 'خريطة',
+      'mat_hilt': 'مقبض',
+      'mat_fang': 'ناب',
+      'mat_lantern': 'قنديل',
+      'mat_manuscript': 'مخطوطة',
+      'mat_bone': 'عظم',
+      'set_murabitun': 'المرابطون',
+      'set_muwahhidun': 'الموحّدون',
+      'set_thughur_archers': 'رماة الثغور',
+      'set_fleet': 'الأسطول',
+      'set_caliphs_guard': 'حرس الخليفة',
+      'set_zahra_builders': 'بنّاؤو الزهراء',
+      'set_cordoba_scholars': 'علماء قرطبة',
+      'enemy_mountain_raiders': 'غزاة الجبال',
+      'enemy_border_riders': 'فرسان الثغور',
+      'enemy_forest_bandits': 'لصوص الغابات',
+      'enemy_coastal_pirates': 'قراصنة الساحل',
+      'enemy_rebel_fortresses': 'معاقل الثوار',
+      'enemy_ruins_exploration': 'الأطلال',
+      'enemy_caravan_events': 'القوافل',
+      'emir_energy': 'الهمة',
+      'emir_stamina': 'الحيوية',
+      'equip': 'لبس',
+      'unequip': 'خلع',
+      'equipped': 'مُجهّز',
+      'craft': 'تصنيع',
+      'crafting': 'جارٍ التصنيع',
+      'dismantle': 'تفكيك (50%)',
+      'merge_4': 'دمج 4→1',
+      'split_3': 'تفكيك 1→3',
+      'starter_chest': 'صندوق البداية المجاني',
+      'daily_chest': 'صندوق المواد اليومي',
+      'claim': 'استلام',
+      'claimed': 'تم الاستلام',
+      'set_bonuses': 'مكافآت الطقم',
+      'pieces_count': '{n} قطع',
+      'select_base_item': 'اختر القطعة السابقة للترقية',
+      'no_base_item': 'تحتاج قطعة غير ملبوسة من الجودة السابقة أولاً.',
+      'no_items_yet': 'لا توجد قطع عتاد بعد. اصنع أول قطعة من دار الصناعة.',
+      'no_materials_yet': 'لا توجد مواد بعد. استلم الصندوق اليومي أو صندوق البداية!',
+      'phase_2_locked': 'المرحلة الثانية',
+      'err_no_forge': 'ابنِ دار الصناعة أولاً.',
+      'err_forge_busy': 'دار الصناعة مشغولة بتصنيع قطعة حالياً.',
+      'err_quality_disabled': 'جودة المجد متاحة في المرحلة الثانية.',
+      'err_base_item_required': 'اختر قطعة من الجودة السابقة أولاً.',
+      'err_invalid_base_item': 'القطعة المختارة غير صالحة للترقية.',
+      'err_item_equipped': 'اخلع القطعة أولاً.',
+      'err_item_in_forge': 'هذه القطعة قيد التطوير في دار الصناعة.',
+      'err_not_enough_materials': 'المواد المطلوبة غير كافية.',
+      'err_emir_level_too_low': 'مستوى الأمير غير كافٍ للبس هذه الجودة.',
+      'err_daily_chest_not_ready': 'الصندوق اليومي غير جاهز بعد.',
+      'err_starter_chest_claimed': 'تم استلام صندوق البداية بالفعل.',
+      'err_cannot_merge': 'لا يمكن دمج هذه الجودة لأعلى.',
+      'err_cannot_split': 'لا يمكن تفكيك المواد الرمادية.',
+      'skills_tab': 'المهارات',
+      'gems_tab': 'الأحجار',
+      'loadouts_title': 'الأطقم الجاهزة',
+      'save_loadout': 'حفظ',
+      'apply_loadout': 'تبديل',
+      'unlock_loadout': 'فتح ({n} ذهب)',
+      'merge_3': 'دمج 3→1',
+      'gem_grade': 'درجة {n}',
+      'remove_gem': 'إزالة (مجاني)',
+      'no_gems_yet': 'لا توجد أحجار بعد. استلم صندوق البداية!',
+      'gem_ruby_infantry': 'ياقوت المشاة',
+      'gem_emerald_archer': 'زمرد الرماة',
+      'gem_amber_cavalry': 'كهرمان الفرسان',
+      'gem_onyx_defense': 'عقيق الدفاع',
+      'gem_topaz_builder': 'توباز البناء',
+      'gem_sapphire_scholar': 'ياقوت العلم',
+      'gem_garnet_trainer': 'عقيق التدريب',
+      'skill_points_left': 'نقاط متاحة: {n}',
+      'reset_free': 'إعادة ضبط مجانية',
+      'reset_gold': 'إعادة ضبط ({n} ذهب)',
+      'stage_n': 'المرحلة {n}',
+      'activate_skill': 'تفعيل',
+      'active_now': 'مفعّل',
+      'es_emir_construction': 'إشراف البناء',
+      'es_emir_research': 'رعاية العلماء',
+      'es_emir_infantry': 'قيادة المشاة',
+      'es_emir_training': 'تنظيم الثكنات',
+      'es_emir_cavalry': 'فروسية الأندلس',
+      'es_emir_archer': 'دقة الرماة',
+      'es_emir_all_attack': 'بأس الجيش',
+      'es_emir_all_defense': 'صمود الحصون',
+      'es_emir_economy': 'رخاء الغلال',
+      'as_al_nafir': 'النفير العام (+5% هجوم)',
+      'as_bayt_al_mal': 'بيت المال (موارد فورية)',
+      'as_master_artisan': 'الصانع الماهر (+15% صناعة)',
+      'err_not_enough_gems': 'الأحجار غير كافية.',
+      'err_cannot_merge_gem': 'وصل الحجر لأعلى درجة.',
+      'err_loadout_slot_locked': 'هذه الخانة مقفلة.',
+      'err_loadout_empty': 'لا يوجد طقم محفوظ في هذه الخانة.',
+      'err_loadouts_max': 'كل خانات الأطقم مفتوحة.',
+      'err_no_skill_points': 'لا توجد نقاط مهارة متاحة.',
+      'err_stage_locked': 'أكمل نقاط المراحل السابقة أولاً.',
+      'err_skill_max_level': 'وصلت المهارة لأعلى مستوى.',
+      'err_skill_on_cooldown': 'المهارة في فترة التهدئة.',
+      'err_reset_not_free_yet': 'الإعادة المجانية متاحة مرة كل أسبوع.',
+      'battle_sim': 'المعارك والمحاكي',
+      'battle_reports': 'تقارير المعارك',
+      'run_simulation': 'محاكاة مجانية',
+      'run_practice': 'هجوم تدريبي (PvE)',
+      'formation_balanced': 'متوازن',
+      'formation_shield_wall': 'جدار المشاة',
+      'formation_spearhead': 'رأس الحربة',
+      'formation_skirmish': 'المناوشة',
+      'preset_bandits_1': 'قطاع طرق (مستوى 1)',
+      'preset_bandits_5': 'قطاع طرق (مستوى 5)',
+      'preset_bandits_10': 'قطاع طرق (مستوى 10)',
+      'victory': 'انتصار!',
+      'defeat': 'هزيمة',
+      'round_n': 'الجولة {n} / 6',
+      'wounded_label': 'جرحى',
+      'dead_label': 'قتلى',
+      'no_reports_yet': 'لا توجد تقارير معارك بعد.',
+      'no_hero_selected': 'بدون بطل',
+      'err_not_enough_troops': 'عدد الجنود غير كافٍ.',
+      'err_empty_army': 'اختر جندياً واحداً على الأقل.',
+      'world_map': 'خريطة الأندلس',
+      'region_cordoba': 'قرطبة الكبرى',
+      'region_mountains': 'الجبال الشمالية',
+      'region_coasts': 'السواحل الجنوبية',
+      'region_plains': 'السهول الوسطى',
+      'enemy_bandits': 'قطاع الطرق',
+      'back_to_city': 'مدينتي',
+      'shield': 'الدرع',
+      'shield_active': 'درع نشط',
+      'shield_8h': 'درع 8 ساعات',
+      'shield_24h': 'درع 24 ساعة',
+      'shield_3d': 'درع 3 أيام',
+      'march_gather': 'جمع موارد',
+      'march_attack_pve': 'هجوم على عدو',
+      'march_attack_city': 'هجوم على مدينة',
+      'status_marching': 'في الطريق',
+      'status_returning': 'عائد',
+      'scout': 'تجسس',
+      'scout_report': 'تقرير التجسس',
+      'dispatch_march': 'إرسال الحملة',
+      'active_marches': 'الحملات النشطة',
+      'err_not_enough_energy': 'الهمة غير كافية (يتطلب 10 همة).',
+      'err_march_slots_full': 'كل خانات الحملات مشغولة حالياً.',
+      'err_target_shielded': 'هذه المدينة محمية بدرع.',
+      'err_hero_busy': 'هذا البطل يقود حملة أخرى حالياً.',
+      'err_invalid_target': 'الهدف غير صالح أو اختفى من الخريطة.',
+      'err_cannot_attack_self': 'لا يمكنك مهاجمة مدينتك.',
+      'err_cannot_scout_self': 'لا يمكنك التجسس على مدينتك.',
+    },
+    'en': {
+      'app_title': 'Fajr al-Andalus',
+      'tagline':
+          'Build your city, gather heroes, forge the glory of al-Andalus',
+      'login': 'Sign in',
+      'register': 'Create account',
+      'logout': 'Sign out',
+      'email': 'Email',
+      'password': 'Password',
+      'player_name': 'Emir name',
+      'city_name': 'City name (optional)',
+      'have_account': 'I have an account',
+      'no_account': 'Create a new account',
+      'required': 'Required',
+      'invalid_email': 'Invalid email',
+      'password_short': 'At least 8 characters',
+      'name_length': '3 to 20 characters',
+      'error_network':
+          "Can't reach the server. Check your connection and try again.",
+      'error_unknown': 'Something went wrong. Try again.',
+      'error_no_kingdom': 'No kingdom is open right now. Try later.',
+      'retry': 'Retry',
+      'my_city': 'My city',
+      'power': 'Power',
+      'palace_level': 'Palace level',
+      'kingdom': 'Kingdom',
+      'coordinates': 'Coordinates',
+      'buildings': 'Buildings',
+      'level': 'Lv',
+      'per_hour': '/h',
+      'plot': 'Plot',
+      'gold': 'Gold',
+      'res_wheat': 'Wheat',
+      'res_wood': 'Wood',
+      'res_stone': 'Stone',
+      'res_dinar': 'Dinar',
+      'b_palace': 'Palace',
+      'b_farm': 'Farm',
+      'b_sawmill': 'Sawmill',
+      'b_quarry': 'Quarry',
+      'b_market': 'Market',
+      'b_warehouse': 'Warehouse',
+      'b_barracks': 'Barracks',
+      'b_drill_ground': 'Drill ground',
+      'b_hospital': 'Hospital',
+      'b_house_of_wisdom': 'House of Wisdom',
+      'b_wall': 'Wall',
+      'b_hero_hall': 'Hero hall',
+      'b_forge': 'Forge',
+      'b_embassy': 'Embassy',
+      'b_watchtower': 'Watchtower',
+      'b_mews': 'Mews',
+      'upgrade': 'Upgrade',
+      'build': 'Build',
+      'upgrade_to': 'Upgrade to level {n}',
+      'build_title': 'Build {n}',
+      'cost': 'Cost',
+      'duration': 'Time',
+      'power_gain': 'Power',
+      'production': 'Production',
+      'max_level': 'This building is at its highest level',
+      'needs_palace': 'Needs palace level {n}',
+      'builders_busy': 'The builders are busy',
+      'builders_idle': 'Builders ready',
+      'builders': 'Builders',
+      'finish_free': 'Finish free',
+      'finish_gold': 'Finish now · {n} gold',
+      'under_construction': 'Under construction',
+      'upgrading': 'Upgrading',
+      'locked': 'Locked',
+      'opens_at_palace': 'Opens at palace {n}',
+      'empty_plot': 'Empty plot',
+      'empty_slot': 'Empty ground',
+      'choose_building': 'Choose what to build here',
+      'not_enough': 'Not enough resources',
+      'city_info': 'City info',
+      'tap_hint': 'Tap any building to upgrade it',
+      'desc_palace': 'The heart of the city. Every building follows its level.',
+      'desc_farm': 'Grows wheat to feed the army.',
+      'desc_sawmill': 'Produces wood for building.',
+      'desc_quarry': 'Produces stone for walls and great buildings.',
+      'desc_market': 'Produces dinars and opens trade.',
+      'desc_warehouse': 'Raises resource storage.',
+      'desc_barracks': 'Trains soldiers.',
+      'desc_drill_ground': 'Raises the troops per march.',
+      'desc_hospital': 'Heals the wounded after battle.',
+      'desc_house_of_wisdom': 'Research and science.',
+      'desc_wall': 'Protects the city from attacks.',
+      'desc_hero_hall': 'Summon and train heroes.',
+      'desc_forge': 'Crafts gear for the emir.',
+      'desc_embassy': 'Helps allies and their reinforcements.',
+      'desc_watchtower': 'Spots incoming armies.',
+      'desc_mews': 'Raises falcons for the hunt.',
+      'err_not_enough_resources': 'Not enough resources for this upgrade.',
+      'err_builder_busy': 'Builders are busy. Wait or speed up.',
+      'err_already_upgrading': 'This building is already upgrading.',
+      'err_palace_too_low': 'Upgrade the palace first.',
+      'err_max_level': 'Highest level reached.',
+      'err_locked': 'Opens at a higher palace level.',
+      'err_plot_locked': 'This plot opens at a higher palace level.',
+      'err_plot_taken': 'This plot is in use.',
+      'err_plot_required': 'Choose a free plot outside the wall.',
+      'err_already_built': 'Already built.',
+      'err_not_free_yet': 'Free finish opens in the last 3 minutes.',
+      'err_not_enough_gold': 'Not enough gold.',
+      'err_action_done': 'This timer has finished.',
+      'menu_heroes': 'Heroes',
+      'menu_army': 'Army',
+      'menu_map': 'Map',
+      'menu_alliance': 'Alliance',
+      'menu_bag': 'Bag',
+      'menu_gifts': 'Gifts',
+      'menu_tasks': 'Tasks',
+      'menu_events': 'Events',
+      'menu_shop': 'Shop',
+      'coming_soon': 'Coming soon',
+      'troop_infantry': 'Infantry',
+      'troop_archer': 'Archers',
+      'troop_cavalry': 'Cavalry',
+      'army_overview': 'Army',
+      'train_troops': 'Train troops',
+      'heal_troops': 'Heal wounded',
+      'total_troops': 'Total troops',
+      'wounded_troops': 'Wounded',
+      'upkeep': 'Upkeep',
+      'hungry_badge': 'Hungry',
+      'hungry_warning': 'Wheat is empty! Training paused and attack -20%.',
+      'tier': 'Tier',
+      'count': 'Count',
+      'max': 'Max',
+      'training_in_progress': 'Training',
+      'healing_in_progress': 'Healing',
+      'no_troops_yet': 'No troops yet. Train some at the barracks.',
+      'no_wounded': 'No wounded soldiers right now.',
+      'beats': 'Beats',
+      'weak_to': 'Weak to',
+      'needs_barracks': 'Needs barracks Lv {n}',
+      'needs_hospital': 'Build the hospital first to heal wounded troops.',
+      'hospital_capacity': 'Hospital capacity',
+      'batch_cap': 'Max batch',
+      'err_city_hungry': 'Wheat is empty. Gather wheat before training.',
+      'err_no_barracks': 'Build the barracks first.',
+      'err_barracks_too_low': 'Upgrade the barracks first for this tier.',
+      'err_batch_too_large': 'Exceeds max training batch size.',
+      'err_training_busy': 'The barracks is already training troops.',
+      'err_no_hospital': 'Build the hospital first.',
+      'err_healing_busy': 'The hospital is already healing troops.',
+      'err_not_enough_wounded': 'Not enough wounded troops.',
+      'research_tree': 'Research',
+      'start_research': 'Start research',
+      'researching': 'Researching',
+      'research_busy': 'Another research is in progress',
+      'needs_house': 'Needs House of Wisdom Lv {n}',
+      'requires_tech': 'Requires prerequisite research',
+      'research_max': 'Max level reached',
+      'branch_economy': 'Economy',
+      'branch_city': 'City',
+      'branch_military': 'Military',
+      'branch_defense': 'Defense',
+      'tech_agriculture': 'Advanced Agriculture',
+      'tech_forestry': 'Forestry',
+      'tech_storage': 'Granaries & Storage',
+      'tech_masonry': 'Masonry',
+      'tech_commerce': 'Andalusian Commerce',
+      'tech_architecture': 'Architecture',
+      'tech_scholarship': 'Scholarship',
+      'tech_logistics': 'Training Logistics',
+      'tech_medicine': 'Andalusian Medicine',
+      'tech_infantry_tactics': 'Infantry Tactics',
+      'tech_archery_drills': 'Archery Drills',
+      'tech_cavalry_charge': 'Cavalry Charge',
+      'tech_war_command': 'War Command',
+      'tech_fortification': 'Fortification',
+      'tech_iron_shields': 'Iron Shields',
+      'tech_field_hospitals': 'Field Hospitals',
+      'stat_wheat_production': 'Wheat production',
+      'stat_wood_production': 'Wood production',
+      'stat_stone_production': 'Stone production',
+      'stat_dinar_production': 'Dinar production',
+      'stat_warehouse_capacity': 'Warehouse capacity',
+      'stat_construction_speed': 'Construction speed',
+      'stat_research_speed': 'Research speed',
+      'stat_training_speed': 'Training speed',
+      'stat_healing_speed': 'Healing speed',
+      'stat_infantry_attack': 'Infantry attack',
+      'stat_archer_attack': 'Archer attack',
+      'stat_cavalry_attack': 'Cavalry attack',
+      'stat_all_attack': 'Army attack',
+      'stat_wall_defense': 'Wall defense',
+      'stat_all_defense': 'Army defense',
+      'stat_hospital_capacity': 'Hospital capacity',
+      'err_unknown_tech': 'Unknown research.',
+      'err_no_house_of_wisdom': 'Build the House of Wisdom first.',
+      'err_research_busy': 'Another research is already in progress.',
+      'err_research_max_level': 'This research is at max level.',
+      'err_house_too_low': 'Upgrade House of Wisdom first.',
+      'err_research_prereq_missing': 'Complete prerequisite research first.',
+      'heroes_tab': 'My Heroes',
+      'recruit_tab': 'Recruit',
+      'rarity_common': 'Common',
+      'rarity_rare': 'Rare',
+      'rarity_legendary': 'Legendary',
+      'hero_scope_city': 'Active city bonus',
+      'hero_scope_march': 'March & battle commander',
+      'hero_attack': 'Attack',
+      'hero_defense': 'Defense',
+      'hero_leadership': 'Leadership',
+      'hero_skills': 'Skills',
+      'hero_shards': 'Shards',
+      'hero_summon': 'Recruit hero',
+      'hero_level_up': 'Level up',
+      'hero_star_up': 'Star up',
+      'hero_max_stars': 'Max stars reached (★5)',
+      'hero_level_cap': 'Max Lv {n}',
+      'banner_basic': 'Basic Recruit',
+      'banner_advanced': 'Advanced Recruit',
+      'free_pull': 'Free recruit',
+      'pull_gold': 'Recruit · {n} gold',
+      'pity_label': 'Legendary guarantee',
+      'odds_label': 'Odds',
+      'new_hero_title': 'New Hero Joined!',
+      'duplicate_hero_title': 'Hero Shards!',
+      'shards_gained': '+{n} shards',
+      'hero_tariq_ibn_ziyad': 'Tariq ibn Ziyad',
+      'hero_abd_al_rahman_i': 'Abd al-Rahman I',
+      'hero_al_mansur': 'Al-Mansur',
+      'hero_yusuf_ibn_tashfin': 'Yusuf ibn Tashfin',
+      'hero_musa_ibn_nusayr': 'Musa ibn Nusayr',
+      'hero_abd_al_rahman_iii': 'Abd al-Rahman III',
+      'hero_abbas_ibn_firnas': 'Abbas ibn Firnas',
+      'hero_ziryab': 'Ziryab',
+      'hero_archer_captain': 'Archer Captain',
+      'hero_caravan_sheikh': 'Caravan Sheikh',
+      'skill_burn_the_ships': 'Burn the Ships',
+      'skill_jabal_tariq': 'Jabal Tariq',
+      'skill_conqueror_andalus': 'Conqueror of al-Andalus',
+      'skill_falcon_of_quraysh': 'Falcon of Quraysh',
+      'skill_emirate_banner': 'Emirate Banner',
+      'skill_cordoba_legacy': 'Cordoba Legacy',
+      'skill_summer_campaign': 'Summer Campaign',
+      'skill_unbroken_charge': 'Unbroken Charge',
+      'skill_victorious_standard': 'Victorious Standard',
+      'skill_zallaqa_shield': 'Shield of Zallaqa',
+      'skill_desert_resolve': 'Desert Resolve',
+      'skill_iron_discipline': 'Iron Discipline',
+      'skill_grand_muster': 'Grand Muster',
+      'skill_campaign_logistics': 'Campaign Logistics',
+      'skill_supreme_rally': 'Supreme Rally',
+      'skill_madinat_al_zahra': 'Madinat al-Zahra',
+      'skill_royal_treasury': 'Royal Treasury',
+      'skill_golden_caliphate': 'Golden Caliphate',
+      'skill_wings_of_cordoba': 'Wings of Cordoba',
+      'skill_crystal_optics': 'Crystal Optics',
+      'skill_polymath_genius': 'Polymath Genius',
+      'skill_cordoba_court': 'Cordoba Court',
+      'skill_andalusian_harvest': 'Andalusian Harvest',
+      'skill_patron_of_arts': 'Patron of Arts',
+      'skill_volley_fire': 'Volley Fire',
+      'skill_tower_watch': 'Tower Watch',
+      'skill_keen_eyes': 'Keen Eyes',
+      'skill_timber_routes': 'Timber Routes',
+      'skill_quarry_guilds': 'Quarry Guilds',
+      'skill_silk_caravans': 'Silk Caravans',
+      'err_no_hero_hall': 'Build the Hero Hall first.',
+      'err_free_recruit_not_ready': 'Free recruit is not ready yet.',
+      'err_not_enough_shards': 'Not enough shards.',
+      'err_hero_level_capped': 'Upgrade Hero Hall to raise the level cap.',
+      'err_hero_max_stars': 'Hero is already at 5 stars.',
+      'err_hero_already_recruited': 'Hero is already recruited.',
+      'err_hero_not_recruited': 'Recruit this hero first.',
+      'err_monthly_limit': 'Monthly gold pull limit reached. Resets next month.',
+      'err_not_enough_universal_shards': 'Not enough universal shards.',
+      'monthly_gold_pulls': 'Gold pulls this month: {used} / {cap}',
+      'universal_shards': 'Universal shards',
+      'convert_universal': 'Convert universal shards',
+      'hero_of_the_month': 'Hero of the Month',
+      'all': 'All',
+      'emir_tab': 'Emir',
+      'forge_tab': 'Forge',
+      'inventory_tab': 'Inventory',
+      'materials_tab': 'Materials',
+      'gear_tab': 'Gear',
+      'slot_head': 'Head',
+      'slot_chest': 'Chest',
+      'slot_weapon': 'Weapon',
+      'slot_gloves': 'Gloves',
+      'slot_boots': 'Boots',
+      'slot_accessory': 'Accessory',
+      'slot_accessory_1': 'Ring 1',
+      'slot_accessory_2': 'Ring 2',
+      'slot_accessory_3': 'Amulet',
+      'q_grey': 'Common',
+      'q_green': 'Good',
+      'q_blue': 'Rare',
+      'q_purple': 'Epic',
+      'q_gold': 'Legendary',
+      'q_red': 'Glory',
+      'mat_map_scroll': 'Map',
+      'mat_hilt': 'Hilt',
+      'mat_fang': 'Fang',
+      'mat_lantern': 'Lantern',
+      'mat_manuscript': 'Manuscript',
+      'mat_bone': 'Bone',
+      'set_murabitun': 'Murabitun',
+      'set_muwahhidun': 'Muwahhidun',
+      'set_thughur_archers': 'Thughur Archers',
+      'set_fleet': 'Fleet',
+      'set_caliphs_guard': "Caliph's Guard",
+      'set_zahra_builders': 'Zahra Builders',
+      'set_cordoba_scholars': 'Cordoba Scholars',
+      'enemy_mountain_raiders': 'Mountain Raiders',
+      'enemy_border_riders': 'Border Riders',
+      'enemy_forest_bandits': 'Forest Bandits',
+      'enemy_coastal_pirates': 'Coastal Pirates',
+      'enemy_rebel_fortresses': 'Rebel Fortresses',
+      'enemy_ruins_exploration': 'Ruins Exploration',
+      'enemy_caravan_events': 'Caravan Events',
+      'emir_energy': 'Energy',
+      'emir_stamina': 'Stamina',
+      'equip': 'Equip',
+      'unequip': 'Unequip',
+      'equipped': 'Equipped',
+      'craft': 'Craft',
+      'crafting': 'Crafting',
+      'dismantle': 'Dismantle (50%)',
+      'merge_4': 'Merge 4→1',
+      'split_3': 'Split 1→3',
+      'starter_chest': 'Starter Materials Chest',
+      'daily_chest': 'Daily Materials Chest',
+      'claim': 'Claim',
+      'claimed': 'Claimed',
+      'set_bonuses': 'Set Bonuses',
+      'pieces_count': '{n} pcs',
+      'select_base_item': 'Select previous quality piece',
+      'no_base_item': 'You need an unequipped piece of the previous quality.',
+      'no_items_yet': 'No equipment yet. Craft your first piece at the Forge.',
+      'no_materials_yet': 'No materials yet. Claim the starter or daily chest!',
+      'phase_2_locked': 'Phase 2',
+      'err_no_forge': 'Build the Forge first.',
+      'err_forge_busy': 'The Forge is already crafting a piece.',
+      'err_quality_disabled': 'Glory quality opens in Phase 2.',
+      'err_base_item_required': 'Select a previous-quality piece first.',
+      'err_invalid_base_item': 'Invalid base piece for this upgrade.',
+      'err_item_equipped': 'Unequip the piece first.',
+      'err_item_in_forge': 'This piece is being upgraded in the Forge.',
+      'err_not_enough_materials': 'Not enough materials.',
+      'err_emir_level_too_low': 'Emir level is too low for this quality.',
+      'err_daily_chest_not_ready': 'Daily chest is not ready yet.',
+      'err_starter_chest_claimed': 'Starter chest already claimed.',
+      'err_cannot_merge': 'Cannot merge higher.',
+      'err_cannot_split': 'Grey materials cannot be split.',
+      'skills_tab': 'Skills',
+      'gems_tab': 'Gems',
+      'loadouts_title': 'Loadouts',
+      'save_loadout': 'Save',
+      'apply_loadout': 'Equip',
+      'unlock_loadout': 'Unlock ({n}g)',
+      'merge_3': 'Merge 3→1',
+      'gem_grade': 'Grade {n}',
+      'remove_gem': 'Remove (Free)',
+      'no_gems_yet': 'No gems yet. Claim the starter chest!',
+      'gem_ruby_infantry': 'Infantry Ruby',
+      'gem_emerald_archer': 'Archer Emerald',
+      'gem_amber_cavalry': 'Cavalry Amber',
+      'gem_onyx_defense': 'Defense Onyx',
+      'gem_topaz_builder': 'Builder Topaz',
+      'gem_sapphire_scholar': 'Scholar Sapphire',
+      'gem_garnet_trainer': 'Trainer Garnet',
+      'skill_points_left': 'Available points: {n}',
+      'reset_free': 'Free Reset',
+      'reset_gold': 'Reset ({n}g)',
+      'stage_n': 'Stage {n}',
+      'activate_skill': 'Activate',
+      'active_now': 'Active',
+      'es_emir_construction': 'Construction',
+      'es_emir_research': 'Scholarship',
+      'es_emir_infantry': 'Infantry Command',
+      'es_emir_training': 'Drill Master',
+      'es_emir_cavalry': 'Cavalry Mastery',
+      'es_emir_archer': 'Archery Mastery',
+      'es_emir_all_attack': 'Army Might',
+      'es_emir_all_defense': 'Fortress Guard',
+      'es_emir_economy': 'Rich Harvest',
+      'as_al_nafir': 'Al-Nafir (+5% Attack)',
+      'as_bayt_al_mal': 'Bayt al-Mal (Instant Res)',
+      'as_master_artisan': 'Master Artisan (+15% Forge)',
+      'err_not_enough_gems': 'Not enough gems.',
+      'err_cannot_merge_gem': 'Gem is already at max grade.',
+      'err_loadout_slot_locked': 'This loadout slot is locked.',
+      'err_loadout_empty': 'No loadout saved here.',
+      'err_loadouts_max': 'All loadout slots are unlocked.',
+      'err_no_skill_points': 'No skill points available.',
+      'err_stage_locked': 'Spend points in earlier stages first.',
+      'err_skill_max_level': 'Skill is at max level.',
+      'err_skill_on_cooldown': 'Skill is on cooldown.',
+      'err_reset_not_free_yet': 'Free reset is available once a week.',
+      'battle_sim': 'Battle Simulator',
+      'battle_reports': 'Battle Reports',
+      'run_simulation': 'Free Simulate',
+      'run_practice': 'Practice Raid (PvE)',
+      'formation_balanced': 'Balanced',
+      'formation_shield_wall': 'Shield Wall',
+      'formation_spearhead': 'Spearhead',
+      'formation_skirmish': 'Skirmish',
+      'preset_bandits_1': 'Bandits (Lv 1)',
+      'preset_bandits_5': 'Bandits (Lv 5)',
+      'preset_bandits_10': 'Bandits (Lv 10)',
+      'victory': 'Victory!',
+      'defeat': 'Defeat',
+      'round_n': 'Round {n} / 6',
+      'wounded_label': 'Wounded',
+      'dead_label': 'Dead',
+      'no_reports_yet': 'No battle reports yet.',
+      'no_hero_selected': 'No hero',
+      'err_not_enough_troops': 'Not enough troops.',
+      'err_empty_army': 'Select at least one troop.',
+      'world_map': 'Map of al-Andalus',
+      'region_cordoba': 'Greater Cordoba',
+      'region_mountains': 'Northern Mountains',
+      'region_coasts': 'Southern Coasts',
+      'region_plains': 'Central Plains',
+      'enemy_bandits': 'Bandits',
+      'back_to_city': 'My City',
+      'shield': 'Shield',
+      'shield_active': 'Shield Active',
+      'shield_8h': '8h Shield',
+      'shield_24h': '24h Shield',
+      'shield_3d': '3d Shield',
+      'march_gather': 'Gather',
+      'march_attack_pve': 'Attack Enemy',
+      'march_attack_city': 'Attack City',
+      'status_marching': 'Marching',
+      'status_returning': 'Returning',
+      'scout': 'Scout',
+      'scout_report': 'Scout Report',
+      'dispatch_march': 'Send March',
+      'active_marches': 'Active Marches',
+      'err_not_enough_energy': 'Not enough energy (10 required).',
+      'err_march_slots_full': 'All march slots are busy.',
+      'err_target_shielded': 'This city is protected by a shield.',
+      'err_hero_busy': 'This hero is already leading a march.',
+      'err_invalid_target': 'Invalid or missing target.',
+      'err_cannot_attack_self': 'Cannot attack your own city.',
+      'err_cannot_scout_self': 'Cannot scout your own city.',
+    },
+  };
+
+  String get(String key) =>
+      _values[locale.languageCode]?[key] ?? _values['ar']![key] ?? key;
+
+  String get appTitle => get('app_title');
+  String get tagline => get('tagline');
+  String get login => get('login');
+  String get register => get('register');
+  String get logout => get('logout');
+  String get email => get('email');
+  String get password => get('password');
+  String get playerName => get('player_name');
+  String get cityName => get('city_name');
+  String get haveAccount => get('have_account');
+  String get noAccount => get('no_account');
+  String get required => get('required');
+  String get invalidEmail => get('invalid_email');
+  String get passwordShort => get('password_short');
+  String get nameLength => get('name_length');
+  String get retry => get('retry');
+  String get myCity => get('my_city');
+  String get power => get('power');
+  String get palaceLevel => get('palace_level');
+  String get kingdom => get('kingdom');
+  String get coordinates => get('coordinates');
+  String get buildings => get('buildings');
+  String get level => get('level');
+  String get perHour => get('per_hour');
+  String get plot => get('plot');
+  String get gold => get('gold');
+  String get comingSoon => get('coming_soon');
+  String get armyOverview => get('army_overview');
+  String get trainTroops => get('train_troops');
+  String get healTroops => get('heal_troops');
+  String get totalTroops => get('total_troops');
+  String get woundedTroops => get('wounded_troops');
+  String get upkeep => get('upkeep');
+  String get hungryBadge => get('hungry_badge');
+  String get hungryWarning => get('hungry_warning');
+  String get tier => get('tier');
+  String get count => get('count');
+  String get max => get('max');
+  String get trainingInProgress => get('training_in_progress');
+  String get healingInProgress => get('healing_in_progress');
+  String get noTroopsYet => get('no_troops_yet');
+  String get noWounded => get('no_wounded');
+  String get beats => get('beats');
+  String get weakTo => get('weak_to');
+  String get needsHospital => get('needs_hospital');
+  String get hospitalCapacity => get('hospital_capacity');
+  String get batchCap => get('batch_cap');
+  String get researchTree => get('research_tree');
+  String get startResearch => get('start_research');
+  String get researching => get('researching');
+  String get researchBusy => get('research_busy');
+  String get requiresTech => get('requires_tech');
+  String get researchMax => get('research_max');
+  String get heroesTab => get('heroes_tab');
+  String get recruitTab => get('recruit_tab');
+  String get heroAttack => get('hero_attack');
+  String get heroDefense => get('hero_defense');
+  String get heroLeadership => get('hero_leadership');
+  String get heroSkills => get('hero_skills');
+  String get heroShards => get('hero_shards');
+  String get heroSummon => get('hero_summon');
+  String get heroLevelUp => get('hero_level_up');
+  String get heroStarUp => get('hero_star_up');
+  String get heroMaxStars => get('hero_max_stars');
+  String get freePull => get('free_pull');
+  String get pityLabel => get('pity_label');
+  String get oddsLabel => get('odds_label');
+  String get newHeroTitle => get('new_hero_title');
+  String get duplicateHeroTitle => get('duplicate_hero_title');
+  String get universalShards => get('universal_shards');
+  String get convertUniversal => get('convert_universal');
+  String get heroOfTheMonth => get('hero_of_the_month');
+  String get all => get('all');
+  String get emirTab => get('emir_tab');
+  String get forgeTab => get('forge_tab');
+  String get inventoryTab => get('inventory_tab');
+  String get materialsTab => get('materials_tab');
+  String get gearTab => get('gear_tab');
+  String get emirEnergy => get('emir_energy');
+  String get emirStamina => get('emir_stamina');
+  String get equip => get('equip');
+  String get unequip => get('unequip');
+  String get equipped => get('equipped');
+  String get craft => get('craft');
+  String get crafting => get('crafting');
+  String get dismantle => get('dismantle');
+  String get merge4 => get('merge_4');
+  String get split3 => get('split_3');
+  String get starterChest => get('starter_chest');
+  String get dailyChest => get('daily_chest');
+  String get claim => get('claim');
+  String get claimed => get('claimed');
+  String get setBonuses => get('set_bonuses');
+  String get selectBaseItem => get('select_base_item');
+  String get noBaseItem => get('no_base_item');
+  String get noItemsYet => get('no_items_yet');
+  String get noMaterialsYet => get('no_materials_yet');
+  String get phase2Locked => get('phase_2_locked');
+  String get skillsTab => get('skills_tab');
+  String get gemsTab => get('gems_tab');
+  String get loadoutsTitle => get('loadouts_title');
+  String get saveLoadout => get('save_loadout');
+  String get applyLoadout => get('apply_loadout');
+  String get merge3 => get('merge_3');
+  String get removeGem => get('remove_gem');
+  String get noGemsYet => get('no_gems_yet');
+  String get resetFree => get('reset_free');
+  String get activateSkill => get('activate_skill');
+  String get activeNow => get('active_now');
+  String get battleSim => get('battle_sim');
+  String get battleReports => get('battle_reports');
+  String get runSimulation => get('run_simulation');
+  String get runPractice => get('run_practice');
+  String get victory => get('victory');
+  String get defeat => get('defeat');
+  String get woundedLabel => get('wounded_label');
+  String get deadLabel => get('dead_label');
+  String get noReportsYet => get('no_reports_yet');
+  String get noHeroSelected => get('no_hero_selected');
+  String get worldMap => get('world_map');
+  String get backToCity => get('back_to_city');
+  String get shield => get('shield');
+  String get shieldActive => get('shield_active');
+  String get scout => get('scout');
+  String get scoutReport => get('scout_report');
+  String get dispatchMarch => get('dispatch_march');
+  String get activeMarches => get('active_marches');
+  String regionName(String key) => get('region_$key');
+  String marchPurpose(String key) => get('march_$key');
+  String marchStatus(String key) => get('status_$key');
+  String shieldTier(String key) => get('shield_$key');
+
+  String get upgrade => get('upgrade');
+  String get build => get('build');
+  String get cost => get('cost');
+  String get duration => get('duration');
+  String get powerGain => get('power_gain');
+  String get production => get('production');
+  String get maxLevel => get('max_level');
+  String get buildersBusy => get('builders_busy');
+  String get buildersIdle => get('builders_idle');
+  String get builders => get('builders');
+  String get finishFree => get('finish_free');
+  String get underConstruction => get('under_construction');
+  String get upgrading => get('upgrading');
+  String get locked => get('locked');
+  String get emptyPlot => get('empty_plot');
+  String get emptySlot => get('empty_slot');
+  String get chooseBuilding => get('choose_building');
+  String get notEnough => get('not_enough');
+  String get cityInfo => get('city_info');
+  String get tapHint => get('tap_hint');
+
+  /// A text with `{n}` filled in.
+  String fill(String key, Object n) => get(key).replaceAll('{n}', '$n');
+
+  String upgradeTo(int level) => fill('upgrade_to', level);
+  String buildTitle(String type) => fill('build_title', building(type));
+  String needsPalace(int level) => fill('needs_palace', level);
+  String needsBarracks(int level) => fill('needs_barracks', level);
+  String needsHouse(int level) => fill('needs_house', level);
+  String opensAtPalace(int level) => fill('opens_at_palace', level);
+  String finishGold(int gold) => fill('finish_gold', gold);
+  String description(String type) => get('desc_$type');
+  String troop(String type) => get('troop_$type');
+  String branch(String key) => get('branch_$key');
+  String tech(String key) => get('tech_$key');
+  String stat(String key) => get('stat_$key');
+  String hero(String key) => get('hero_$key');
+  String heroSkill(String key) => get('skill_$key');
+  String rarity(String key) => get('rarity_$key');
+  String heroScope(String scope) => get('hero_scope_$scope');
+  String bannerName(String key) => get('banner_$key');
+  String heroLevelCap(int cap) => fill('hero_level_cap', cap);
+  String pullGold(int gold) => fill('pull_gold', gold);
+  String shardsGained(int count) => fill('shards_gained', count);
+  String slotName(String key) => get('slot_$key');
+  String qualityName(String key) => get('q_$key');
+  String materialName(String key) => get('mat_$key');
+  String setName(String key) => get('set_$key');
+  String enemyName(String key) => get('enemy_$key');
+  String piecesCount(int count) => fill('pieces_count', count);
+  String unlockLoadout(int gold) => fill('unlock_loadout', gold);
+  String gemGrade(int grade) => fill('gem_grade', grade);
+  String gemName(String key) => get('gem_$key');
+  String skillPointsLeft(int n) => fill('skill_points_left', n);
+  String resetGold(int gold) => fill('reset_gold', gold);
+  String stageLabel(int stage) => fill('stage_n', stage);
+  String emirSkillName(String key) => get('es_$key');
+  String activeSkillName(String key) => get('as_$key');
+  String formationName(String key) => get('formation_$key');
+  String presetName(String key) => get('preset_$key');
+  String roundLabel(int round) => fill('round_n', round);
+  String monthlyGoldPulls(int used, int cap) => get('monthly_gold_pulls')
+      .replaceAll('{used}', '$used')
+      .replaceAll('{cap}', '$cap');
+
+  /// 1:05:09 or 4:07 — digits read the same in Arabic and English.
+  static String clock(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final sec = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$sec' : '${d.inMinutes}:$sec';
+  }
+
+  String menu(String key) => get('menu_$key');
+
+  String resource(String type) => get('res_$type');
+  String building(String type) => get('b_$type');
+
+  /// Turns a server/network error code into a sentence for the player.
+  String error(String? code, {bool network = false}) {
+    if (network) return get('error_network');
+    if (code == 'no_kingdom') return get('error_no_kingdom');
+    if (code != null && _values['ar']!.containsKey('err_$code'))
+      return get('err_$code');
+    return get('error_unknown');
+  }
+}
+
+class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
+  const _AppStringsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => AppStrings.supportedLocales
+      .any((l) => l.languageCode == locale.languageCode);
+
+  @override
+  Future<AppStrings> load(Locale locale) async => AppStrings(locale);
+
+  @override
+  bool shouldReload(_AppStringsDelegate old) => false;
+}

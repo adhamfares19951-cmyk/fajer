@@ -1,0 +1,363 @@
+<?php
+
+namespace App\Game\Services;
+
+use App\Game\Config\GameConfig;
+use App\Game\Exceptions\GameRuleViolation;
+use App\Models\City;
+use App\Models\CityResource;
+use App\Models\TimedAction;
+use App\Models\Troop;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Barracks training, wheat upkeep, hungry state, and hospital healing (CLAUDE.md §6).
+ */
+class TroopService
+{
+    public const TRAIN_ACTION = 'troop_train';
+
+    public const HEAL_ACTION = 'troop_heal';
+
+    public function __construct(
+        private readonly ResourceService $resources,
+        private readonly BonusResolver $bonuses,
+    ) {}
+
+    /** @return array<string, int> resource => amount for $count troops of ($type, $tier) */
+    public function trainingCost(string $type, int $tier, int $count): array
+    {
+        $base = GameConfig::troop($type)['base_cost'];
+        $mult = (float) GameConfig::troopTier($tier)['cost_mult'];
+
+        return array_map(
+            fn ($unit) => $unit > 0 ? (int) ceil($unit * $mult * $count) : 0,
+            $base,
+        );
+    }
+
+    public function trainingSeconds(int $tier, int $count, ?City $city = null): int
+    {
+        $base = max(1, (int) ceil((int) GameConfig::troopTier($tier)['seconds'] * $count));
+
+        if ($city === null) {
+            return $base;
+        }
+
+        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'training_speed'));
+    }
+
+    /** @return array<string, int> */
+    public function healingCost(string $type, int $tier, int $count): array
+    {
+        $factor = GameConfig::healCostFactor();
+
+        return array_map(
+            fn ($amount) => $amount > 0 ? (int) ceil($amount * $factor) : 0,
+            $this->trainingCost($type, $tier, $count),
+        );
+    }
+
+    public function healingSeconds(int $tier, int $count, ?City $city = null): int
+    {
+        $base = max(1, (int) ceil($this->trainingSeconds($tier, $count) * GameConfig::healTimeFactor()));
+
+        if ($city === null) {
+            return $base;
+        }
+
+        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'healing_speed'));
+    }
+
+    public function hospitalCapacity(City $city): int
+    {
+        $base = GameConfig::hospitalCapacity($this->hospitalLevel($city));
+
+        return (int) round($this->bonuses->applyMultiplier($base, $this->bonuses->forStat($city, 'hospital_capacity')));
+    }
+
+    /** Total wheat/hour upkeep for all living troops in the city. */
+    public function upkeepPerHour(City $city): float
+    {
+        $total = 0.0;
+        foreach ($city->troops()->get() as $troop) {
+            $total += $troop->count * (float) GameConfig::troopTier($troop->tier)['upkeep'];
+        }
+
+        return round($total, 4);
+    }
+
+    public function troopPower(City $city): int
+    {
+        $total = 0;
+        foreach ($city->troops()->get() as $troop) {
+            $total += $troop->count * (int) GameConfig::troopTier($troop->tier)['power'];
+        }
+
+        return $total;
+    }
+
+    public function barracksLevel(City $city): int
+    {
+        return (int) ($city->buildings()->where('type', 'barracks')->value('level') ?? 0);
+    }
+
+    public function hospitalLevel(City $city): int
+    {
+        return (int) ($city->buildings()->where('type', 'hospital')->value('level') ?? 0);
+    }
+
+    /** @return Collection<int, TimedAction> */
+    public function pendingActions(City $city, string $actionType): Collection
+    {
+        return $city->timedActions()
+            ->where('type', $actionType)
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->orderBy('finishes_at')
+            ->get();
+    }
+
+    /** Start training $count troops of ($type, $tier) at the barracks. */
+    public function train(City $city, string $type, int $tier, int $count): TimedAction
+    {
+        if (! in_array($type, GameConfig::troopTypes(), true)) {
+            throw new GameRuleViolation('unknown_troop', "Unknown troop type [{$type}].");
+        }
+
+        if (! isset(GameConfig::troopTiers()[$tier])) {
+            throw new GameRuleViolation('unknown_tier', "Unknown troop tier [{$tier}].");
+        }
+
+        if ($count < 1) {
+            throw new GameRuleViolation('invalid_count', 'Count must be at least 1.');
+        }
+
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city, $type, $tier, $count) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $this->resources->syncHungry($city);
+
+            if ($city->hungry) {
+                throw new GameRuleViolation('city_hungry', 'Wheat is empty. Troops cannot be trained while hungry.');
+            }
+
+            $barracksLvl = $this->barracksLevel($city);
+            if ($barracksLvl < 1) {
+                throw new GameRuleViolation('no_barracks', 'Build the barracks first.');
+            }
+
+            $neededLvl = (int) GameConfig::troopTier($tier)['barracks'];
+            if ($barracksLvl < $neededLvl) {
+                throw new GameRuleViolation('barracks_too_low', "Upgrade barracks to level {$neededLvl} first.");
+            }
+
+            $batchCap = GameConfig::trainingBatchCap($barracksLvl);
+            if ($count > $batchCap) {
+                throw new GameRuleViolation('batch_too_large', "Max batch size is {$batchCap}.");
+            }
+
+            if ($this->pendingActions($city, self::TRAIN_ACTION)->count() >= GameConfig::trainingQueues()) {
+                throw new GameRuleViolation('training_busy', 'The barracks is already training troops.');
+            }
+
+            $cost = $this->trainingCost($type, $tier, $count);
+            $this->pay($city, $cost, 'troop_train');
+
+            $now = now();
+            $snapshot = $this->bonuses->snapshot($city, ['training_speed']);
+            $seconds = $this->bonuses->applySpeed(
+                $this->trainingSeconds($tier, $count),
+                $snapshot['training_speed'] ?? 0.0,
+            );
+
+            return TimedAction::create([
+                'city_id' => $city->id,
+                'type' => self::TRAIN_ACTION,
+                'payload' => [
+                    'troop_type' => $type,
+                    'tier' => $tier,
+                    'count' => $count,
+                ],
+                'bonus_snapshot' => $snapshot,
+                'started_at' => $now,
+                'finishes_at' => $now->copy()->addSeconds($seconds),
+                'status' => TimedAction::STATUS_PENDING,
+            ]);
+        });
+    }
+
+    /** Start healing wounded troops of ($type, $tier) at the hospital. */
+    public function heal(City $city, string $type, int $tier, int $count): TimedAction
+    {
+        if (! in_array($type, GameConfig::troopTypes(), true)) {
+            throw new GameRuleViolation('unknown_troop', "Unknown troop type [{$type}].");
+        }
+
+        if (! isset(GameConfig::troopTiers()[$tier])) {
+            throw new GameRuleViolation('unknown_tier', "Unknown troop tier [{$tier}].");
+        }
+
+        if ($count < 1) {
+            throw new GameRuleViolation('invalid_count', 'Count must be at least 1.');
+        }
+
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city, $type, $tier, $count) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+            if ($this->hospitalLevel($city) < 1) {
+                throw new GameRuleViolation('no_hospital', 'Build the hospital first.');
+            }
+
+            if ($this->pendingActions($city, self::HEAL_ACTION)->count() >= GameConfig::healingQueues()) {
+                throw new GameRuleViolation('healing_busy', 'The hospital is already healing troops.');
+            }
+
+            $row = Troop::query()
+                ->where('city_id', $city->id)
+                ->where('type', $type)
+                ->where('tier', $tier)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row === null || $row->wounded < $count) {
+                throw new GameRuleViolation('not_enough_wounded', 'Not enough wounded troops.');
+            }
+
+            $cost = $this->healingCost($type, $tier, $count);
+            $this->pay($city, $cost, 'troop_heal');
+
+            // Reserve wounded troops while healing.
+            $row->wounded -= $count;
+            $row->save();
+
+            $now = now();
+            $snapshot = $this->bonuses->snapshot($city, ['healing_speed']);
+            $seconds = $this->bonuses->applySpeed(
+                $this->healingSeconds($tier, $count),
+                $snapshot['healing_speed'] ?? 0.0,
+            );
+
+            return TimedAction::create([
+                'city_id' => $city->id,
+                'type' => self::HEAL_ACTION,
+                'payload' => [
+                    'troop_type' => $type,
+                    'tier' => $tier,
+                    'count' => $count,
+                ],
+                'bonus_snapshot' => $snapshot,
+                'started_at' => $now,
+                'finishes_at' => $now->copy()->addSeconds($seconds),
+                'status' => TimedAction::STATUS_PENDING,
+            ]);
+        });
+    }
+
+    /** Finish every due train/heal action for this city. */
+    public function finishDue(City $city, ?Carbon $now = null): int
+    {
+        $now ??= now();
+        $done = 0;
+
+        $due = $city->timedActions()
+            ->whereIn('type', [self::TRAIN_ACTION, self::HEAL_ACTION])
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '<=', $now)
+            ->orderBy('finishes_at')
+            ->get();
+
+        foreach ($due as $action) {
+            $done += $this->finish($action) ? 1 : 0;
+        }
+
+        if ($done > 0) {
+            $city->refresh();
+            $city->unsetRelation('troops');
+        }
+
+        return $done;
+    }
+
+    /** For the once-a-minute command: every city with a due train/heal timer. */
+    public function finishAllDue(?Carbon $now = null): int
+    {
+        $now ??= now();
+        $cityIds = TimedAction::query()
+            ->whereIn('type', [self::TRAIN_ACTION, self::HEAL_ACTION])
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '<=', $now)
+            ->distinct()
+            ->pluck('city_id');
+
+        $done = 0;
+        foreach (City::query()->whereIn('id', $cityIds)->get() as $city) {
+            $done += $this->finishDue($city, $now);
+        }
+
+        return $done;
+    }
+
+    private function finish(TimedAction $action): bool
+    {
+        return DB::transaction(function () use ($action) {
+            $action = TimedAction::query()->lockForUpdate()->find($action->id);
+
+            if ($action === null || $action->status !== TimedAction::STATUS_PENDING) {
+                return false;
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($action->city_id);
+            $type = (string) ($action->payload['troop_type'] ?? '');
+            $tier = (int) ($action->payload['tier'] ?? 1);
+            $count = (int) ($action->payload['count'] ?? 0);
+
+            $action->status = TimedAction::STATUS_DONE;
+            $action->save();
+
+            if ($count > 0 && $type !== '') {
+                $troop = Troop::query()->firstOrCreate(
+                    ['city_id' => $city->id, 'type' => $type, 'tier' => $tier],
+                    ['count' => 0, 'wounded' => 0],
+                );
+                $troop->count += $count;
+                $troop->save();
+            }
+
+            // Recompute city power (buildings + troops + research + heroes) and wheat upkeep.
+            $city->power = app(BuildingService::class)->powerOf($city)
+                + $this->troopPower($city)
+                + app(ResearchService::class)->researchPower($city)
+                + app(HeroService::class)->heroPower($city);
+            $city->save();
+
+            $lastSettled = CityResource::query()->where('city_id', $city->id)->max('settled_at');
+            $moment = $lastSettled !== null ? $action->finishes_at->copy()->max(Carbon::parse($lastSettled)) : $action->finishes_at->copy();
+            $this->resources->recalculate($city, $moment);
+
+            return true;
+        });
+    }
+
+    /** @param array<string, int> $cost */
+    private function pay(City $city, array $cost, string $reason): void
+    {
+        $live = $this->resources->current($city);
+
+        foreach ($cost as $resource => $amount) {
+            if ($amount > 0 && ($live[$resource]['amount'] ?? 0) < $amount) {
+                throw new GameRuleViolation('not_enough_resources', "Not enough {$resource}.");
+            }
+        }
+
+        foreach ($cost as $resource => $amount) {
+            if ($amount > 0) {
+                $this->resources->change($city, $resource, -$amount, $reason);
+            }
+        }
+    }
+}

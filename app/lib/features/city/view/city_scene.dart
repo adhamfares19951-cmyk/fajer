@@ -1,0 +1,1074 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
+import '../bloc/city_cubit.dart';
+import 'building_sprite.dart';
+
+/// A place in the city: a fixed spot inside the walls for one building type,
+/// or a numbered resource plot outside the walls.
+class CitySlot {
+  const CitySlot.inside(this.type, this.center, this.width) : plot = null;
+  const CitySlot.plot(this.plot, this.center, this.width) : type = null;
+
+  final String? type;
+  final int? plot;
+
+  /// Where the building touches the ground (world units).
+  final Offset center;
+
+  /// Picture width in world units; pictures are square.
+  final double width;
+
+  bool get isPlot => plot != null;
+}
+
+/// The city is one large isometric ground. Buildings stand on a diamond grid around
+/// the palace; resource plots lie outside the walls, below the gate.
+class CityLayout {
+  const CityLayout._();
+
+  static const world = Size(2000, 1700);
+  static const center = Offset(1000, 780);
+
+  /// Half-diagonals of the diamond-shaped walls.
+  static const wallHalfWidth = 880.0;
+  static const wallHalfHeight = 620.0;
+
+  /// Isometric grid step: one cell is 260 × 132 world units (gives labels room to breathe).
+  static Offset iso(double i, double j) =>
+      center + Offset((i - j) * 130, (i + j) * 66);
+
+  static final List<CitySlot> slots = const [
+    CitySlot.inside('watchtower', Offset(1000, 325), 225),
+    CitySlot.inside('embassy', Offset(485, 515), 245),
+    CitySlot.inside('mews', Offset(1525, 515), 245),
+    CitySlot.inside('house_of_wisdom', Offset(740, 648), 255),
+    CitySlot.inside('hero_hall', Offset(1260, 648), 255),
+    CitySlot.inside('palace', Offset(1000, 775), 420),
+    CitySlot.inside('forge', Offset(485, 765), 245),
+    CitySlot.inside('warehouse', Offset(1515, 765), 245),
+    CitySlot.inside('hospital', Offset(745, 905), 250),
+    CitySlot.inside('barracks', Offset(1255, 905), 250),
+    CitySlot.inside('drill_ground', Offset(1000, 1020), 235),
+    CitySlot.inside('market', Offset(1520, 1015), 255),
+    CitySlot.inside('wall', Offset(1000, 1345), 315),
+    CitySlot.plot(1, Offset(760, 1465), 220),
+    CitySlot.plot(2, Offset(1240, 1465), 220),
+    CitySlot.plot(3, Offset(535, 1385), 220),
+    CitySlot.plot(4, Offset(1465, 1385), 220),
+    CitySlot.plot(5, Offset(385, 1205), 215),
+    CitySlot.plot(6, Offset(1615, 1205), 215),
+    CitySlot.plot(7, Offset(600, 1575), 215),
+    CitySlot.plot(8, Offset(1400, 1575), 215),
+  ];
+
+  /// Drawing order: what stands lower on the screen is in front.
+  static final List<CitySlot> byDepth = [...slots]
+    ..sort((a, b) => a.center.dy.compareTo(b.center.dy));
+}
+
+/// The drawn city: drag in every direction, pinch to zoom, tap a building or an empty place.
+class CityScene extends StatefulWidget {
+  const CityScene({super.key, required this.state, required this.onTapSlot});
+
+  final CityState state;
+  final void Function(CitySlot slot) onTapSlot;
+
+  @override
+  State<CityScene> createState() => _CitySceneState();
+}
+
+class _CitySceneState extends State<CityScene>
+    with SingleTickerProviderStateMixin {
+  final _controller = TransformationController();
+  late final AnimationController _ambient = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 32),
+  )..repeat();
+  Size? _viewport;
+
+  @override
+  void dispose() {
+    _ambient.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Start centered on the palace with a wide view of the surrounding buildings.
+  Matrix4 _startView(Size viewport) {
+    final scale = (viewport.width / 1220).clamp(_minScale(viewport), 1.6);
+    final focus = CityLayout.center + const Offset(0, 10);
+    final tx = viewport.width / 2 - focus.dx * scale;
+    final ty = viewport.height / 2 - focus.dy * scale;
+    return Matrix4.diagonal3Values(scale, scale, 1)
+      ..setEntry(0, 3, tx)
+      ..setEntry(1, 3, ty);
+  }
+
+  double _minScale(Size viewport) => math.max(
+        viewport.width / CityLayout.world.width,
+        viewport.height / CityLayout.world.height,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewport = constraints.biggest;
+        if (_viewport == null) {
+          _viewport = viewport;
+          _controller.value = _startView(viewport);
+        } else if (_viewport != viewport) {
+          _viewport = viewport;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _controller.value = _startView(viewport);
+          });
+        }
+
+        // Vertical band not covered by the top bars or the bottom builder pill + menu.
+        final safeTop = padding.top + 118.0;
+        final safeBottom = viewport.height - padding.bottom - 142.0;
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: InteractiveViewer(
+                  transformationController: _controller,
+                  constrained: false,
+                  minScale: _minScale(viewport),
+                  maxScale: 1.6,
+                  child: SizedBox.fromSize(
+                    size: CityLayout.world,
+                    child: Stack(
+                      alignment: Alignment.topLeft,
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Positioned.fill(child: _Ground()),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _ambient,
+                              builder: (_, __) => CustomPaint(
+                                painter: _AmbientPainter(t: _ambient.value),
+                              ),
+                            ),
+                          ),
+                        ),
+                        for (final slot in CityLayout.byDepth)
+                          Positioned(
+                            left: slot.center.dx - slot.width / 2,
+                            top: slot.center.dy - slot.width * .78,
+                            width: slot.width,
+                            height: slot.width * .78 + 14,
+                            child: Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: _SlotView(
+                                slot: slot,
+                                state: widget.state,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  widget.onTapSlot(slot);
+                                },
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Fixed-size labels, level badges and timers positioned in screen space.
+            Positioned.fill(
+              child: _OverlayLayer(
+                controller: _controller,
+                viewport: viewport,
+                safeTop: safeTop,
+                safeBottom: safeBottom,
+                state: widget.state,
+                onTapSlot: (slot) {
+                  HapticFeedback.selectionClick();
+                  widget.onTapSlot(slot);
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The painted ground image when it exists (`assets/city/ground.png`), otherwise drawn in code.
+class _Ground extends StatelessWidget {
+  const _Ground();
+
+  @override
+  Widget build(BuildContext context) {
+    if (BuildingSprite.hasGround) {
+      return Image.asset('assets/city/ground.png',
+          fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+    }
+    return const CustomPaint(painter: GroundPainter());
+  }
+}
+
+class _SlotView extends StatelessWidget {
+  const _SlotView(
+      {required this.slot, required this.state, required this.onTap});
+
+  final CitySlot slot;
+  final CityState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final city = state.city!;
+    final building = slot.isPlot
+        ? city.buildingOnPlot(slot.plot!)
+        : city.buildingOfType(slot.type!);
+
+    String? artType;
+    var locked = false;
+
+    if (building != null) {
+      artType = building.type;
+    } else if (slot.isPlot) {
+      final opensAt = city.plots
+              .where((p) => p.plot == slot.plot)
+              .firstOrNull
+              ?.opensAtPalace ??
+          99;
+      locked = city.palaceLevel < opensAt;
+    } else {
+      final unlock = city.entry(slot.type!)?.unlockPalace ?? 99;
+      locked = city.palaceLevel < unlock;
+      artType = slot.type;
+    }
+
+    final artHeight = slot.width * .78 + 14;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.topCenter,
+        children: [
+          // Soft contact shadow (plus a warm pulsing halo while building/upgrading).
+          if (artType != null)
+            Positioned(
+              left: slot.width * 0.08,
+              right: slot.width * 0.08,
+              top: artHeight - slot.width * 0.24,
+              height: slot.width * 0.26,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      colors: [
+                        Color.fromARGB(building != null ? 92 : 42, 16, 20, 10),
+                        const Color(0x0010140A),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (building != null && state.city!.actionFor(building.id) != null)
+            Positioned(
+              left: slot.width * 0.04,
+              right: slot.width * 0.04,
+              top: artHeight - slot.width * 0.30,
+              height: slot.width * 0.34,
+              child: const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      colors: [Color(0x66F3CF7A), Color(0x00F3CF7A)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // The picture, standing on its ground point.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: artHeight,
+            child: artType == null
+                ? CustomPaint(painter: _EmptyPlotPainter(locked: locked))
+                : building == null
+                    ? _Construction(type: artType, locked: locked)
+                    : BuildingSprite(
+                        type: artType,
+                        scaffold: building.level == 0,
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Screen-space overlay keeping building names, level badges and timers crisp at any zoom.
+/// Labels behind the top resource bars or bottom builder pill/menu are hidden.
+class _OverlayLayer extends StatelessWidget {
+  const _OverlayLayer({
+    required this.controller,
+    required this.viewport,
+    required this.safeTop,
+    required this.safeBottom,
+    required this.state,
+    required this.onTapSlot,
+  });
+
+  final TransformationController controller;
+  final Size viewport;
+  final double safeTop;
+  final double safeBottom;
+  final CityState state;
+  final void Function(CitySlot slot) onTapSlot;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final city = state.city!;
+    final now = state.now ?? DateTime.now().toUtc();
+
+    return ValueListenableBuilder<Matrix4>(
+      valueListenable: controller,
+      builder: (context, matrix, _) {
+        final children = <Widget>[];
+
+        for (final slot in CityLayout.byDepth) {
+          final building = slot.isPlot
+              ? city.buildingOnPlot(slot.plot!)
+              : city.buildingOfType(slot.type!);
+          final action = building == null ? null : city.actionFor(building.id);
+
+          final String label;
+          final bool locked;
+          final int? level;
+
+          if (building != null) {
+            label = s.building(building.type);
+            locked = false;
+            level = building.level;
+          } else if (slot.isPlot) {
+            final opensAt = city.plots
+                    .where((p) => p.plot == slot.plot)
+                    .firstOrNull
+                    ?.opensAtPalace ??
+                99;
+            locked = city.palaceLevel < opensAt;
+            label = locked ? s.opensAtPalace(opensAt) : s.emptyPlot;
+            level = null;
+          } else {
+            final unlock = city.entry(slot.type!)?.unlockPalace ?? 99;
+            locked = city.palaceLevel < unlock;
+            label = locked ? s.opensAtPalace(unlock) : s.building(slot.type!);
+            level = null;
+          }
+
+          // Label anchor right below the building base in world space.
+          final labelPos = MatrixUtils.transformPoint(
+            matrix,
+            Offset(slot.center.dx, slot.center.dy + 14),
+          );
+          final behindSideButtons = labelPos.dx < 82 &&
+              labelPos.dy >= safeTop - 4 &&
+              labelPos.dy <= safeTop + 260;
+          final labelVisible = !behindSideButtons &&
+              labelPos.dy >= safeTop &&
+              labelPos.dy <= safeBottom - 16 &&
+              labelPos.dx >= 58 &&
+              labelPos.dx <= viewport.width - 58;
+
+          if (labelVisible) {
+            const boxWidth = 170.0;
+            children.add(
+              Positioned(
+                left: labelPos.dx - boxWidth / 2,
+                top: labelPos.dy - 11,
+                width: boxWidth,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: GestureDetector(
+                    onTap: () => onTapSlot(slot),
+                    child: level != null
+                        ? _LevelShield(level: level, name: label)
+                        : _HintTag(text: label, locked: locked),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          if (action != null) {
+            final timerPos = MatrixUtils.transformPoint(
+              matrix,
+              Offset(slot.center.dx, slot.center.dy - slot.width * 0.62),
+            );
+            final timerVisible = timerPos.dy >= safeTop &&
+                timerPos.dy <= safeBottom &&
+                timerPos.dx >= -20 &&
+                timerPos.dx <= viewport.width + 20;
+
+            if (timerVisible) {
+              const timerWidth = 104.0;
+              children.add(
+                Positioned(
+                  left: timerPos.dx - timerWidth / 2,
+                  top: timerPos.dy - 12,
+                  width: timerWidth,
+                  child: GestureDetector(
+                    onTap: () => onTapSlot(slot),
+                    child: _TimerBubble(
+                      progress: action.progressAt(now),
+                      text: AppStrings.clock(action.leftAt(now)),
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+        }
+
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: children,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A place where a building can stand: a pale picture with a plus, or a lock.
+class _Construction extends StatelessWidget {
+  const _Construction({required this.type, required this.locked});
+
+  final String type;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        BuildingSprite(type: type, faded: true),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xAA14181F),
+              border: Border.all(
+                  color: locked ? Colors.white38 : AppTheme.gold, width: 2),
+            ),
+            child: Icon(
+              locked ? Icons.lock : Icons.add,
+              size: 34,
+              color: locked ? Colors.white70 : AppTheme.gold,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LevelShield extends StatelessWidget {
+  const _LevelShield({required this.level, required this.name});
+
+  final int level;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const RadialGradient(
+                colors: [Color(0xFF3A4A66), Color(0xFF1C2433)],
+              ),
+              border: Border.all(color: AppTheme.gold, width: 1.8),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0xAA000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Text(
+              '$level',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                height: 1.0,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 7,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xCC0E1824),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: const Color(0x66D9A441), width: 0.8),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x88000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Text(
+              name,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                color: AppTheme.ivory,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HintTag extends StatelessWidget {
+  const _HintTag({required this.text, required this.locked});
+
+  final String text;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 8,
+          vertical: 2.5,
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xCC0E1824),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: locked ? Colors.white24 : const Color(0x99D9A441),
+            width: 0.8,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x77000000),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            color: locked ? Colors.white70 : AppTheme.gold,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            height: 1.15,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimerBubble extends StatelessWidget {
+  const _TimerBubble({required this.progress, required this.text});
+
+  final double progress;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 104,
+      height: 22,
+      decoration: BoxDecoration(
+        color: const Color(0xE60E1824),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: AppTheme.gold, width: 1.3),
+        boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 4)],
+      ),
+      child: Stack(
+        children: [
+          FractionallySizedBox(
+            widthFactor: progress.clamp(0.06, 1.0),
+            alignment: AlignmentDirectional.centerStart,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF3F8F4A), Color(0xFF7CC46F)],
+                ),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.hourglass_bottom,
+                  size: 13,
+                  color: AppTheme.gold,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  text,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    height: 1.0,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An empty farm plot: a ploughed diamond with a little fence.
+class _EmptyPlotPainter extends CustomPainter {
+  const _EmptyPlotPainter({required this.locked});
+
+  final bool locked;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * .62);
+    final hw = size.width * .46;
+    final hh = hw / 2;
+    final diamond = Path()
+      ..moveTo(c.dx, c.dy - hh)
+      ..lineTo(c.dx + hw, c.dy)
+      ..lineTo(c.dx, c.dy + hh)
+      ..lineTo(c.dx - hw, c.dy)
+      ..close();
+
+    canvas.drawPath(
+        diamond,
+        Paint()
+          ..color = locked ? const Color(0x55392C1C) : const Color(0xFF8C6A42));
+    canvas.save();
+    canvas.clipPath(diamond);
+    final furrow = Paint()
+      ..color = const Color(0x40000000)
+      ..strokeWidth = 4;
+    for (var k = -6; k <= 6; k++) {
+      final o = c + Offset(k * hw / 6, 0);
+      canvas.drawLine(o + Offset(-hw, -hh), o + Offset(hw, hh), furrow);
+    }
+    canvas.restore();
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..color = locked ? const Color(0x66FFFFFF) : const Color(0xFF5E4024)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5,
+    );
+
+    final icon = locked ? Icons.lock : Icons.add;
+    final text = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontSize: 54,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          color: locked ? Colors.white70 : AppTheme.gold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, c - Offset(text.width / 2, text.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(_EmptyPlotPainter old) => old.locked != locked;
+}
+
+/// Placeholder ground until `assets/city/ground.png` exists: grass, cliffs, a river with
+/// a waterfall, the diamond walls, paved terraces, gardens and pools. Drawn once.
+class GroundPainter extends CustomPainter {
+  const GroundPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final c = CityLayout.center;
+    const hw = CityLayout.wallHalfWidth;
+    const hh = CityLayout.wallHalfHeight;
+
+    // Grass with light patches.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, .1),
+          radius: .9,
+          colors: [Color(0xFF7E9A4A), Color(0xFF5F7E38), Color(0xFF465F2A)],
+        ).createShader(Offset.zero & size),
+    );
+    final rnd = math.Random(7);
+    for (var k = 0; k < 160; k++) {
+      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: p,
+            width: 60 + rnd.nextDouble() * 120,
+            height: 24 + rnd.nextDouble() * 40),
+        Paint()
+          ..color = (rnd.nextBool()
+              ? const Color(0x1AFFFFFF)
+              : const Color(0x14000000)),
+      );
+    }
+
+    // Cliffs on the top corners, with a waterfall on the right.
+    final rock = Paint()..color = const Color(0xFF8A7458);
+    final rockDark = Paint()..color = const Color(0xFF6B5841);
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            const Offset(0, 0),
+            Offset(w * .3, 0),
+            Offset(w * .2, h * .12),
+            Offset(w * .08, h * .2),
+            Offset(0, h * .26)
+          ], true),
+        rock);
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            Offset(w * .65, 0),
+            Offset(w, 0),
+            Offset(w, h * .3),
+            Offset(w * .88, h * .2),
+            Offset(w * .76, h * .1)
+          ], true),
+        rock);
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            Offset(w * .05, h * .17),
+            Offset(w * .2, h * .12),
+            Offset(w * .08, h * .2)
+          ], true),
+        rockDark);
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            Offset(w * .78, h * .1),
+            Offset(w * .88, h * .2),
+            Offset(w * .95, h * .22)
+          ], true),
+        rockDark);
+
+    // River: from the waterfall down the right side and across the bottom.
+    final river = Path()
+      ..moveTo(w * .86, h * .14)
+      ..cubicTo(w * .96, h * .35, w * .98, h * .55, w * .9, h * .75)
+      ..cubicTo(w * .8, h * .95, w * .5, h * 1.0, w * .2, h * .97)
+      ..lineTo(0, h * .96);
+    canvas.drawPath(
+      river,
+      Paint()
+        ..color = const Color(0xFF2F7FA0)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 110
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawPath(
+      river,
+      Paint()
+        ..color = const Color(0x5590D4EA)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 40
+        ..strokeCap = StrokeCap.round,
+    );
+    for (var k = 0; k < 6; k++) {
+      final x = w * .83 + k * 14;
+      canvas.drawLine(
+        Offset(x, h * .03),
+        Offset(x + 4, h * .15),
+        Paint()
+          ..color = const Color(0xCCE6F6FF)
+          ..strokeWidth = 8
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // City terrace inside the walls.
+    Path diamond(double sx, double sy) => Path()
+      ..moveTo(c.dx, c.dy - sy)
+      ..lineTo(c.dx + sx, c.dy)
+      ..lineTo(c.dx, c.dy + sy)
+      ..lineTo(c.dx - sx, c.dy)
+      ..close();
+
+    canvas.drawPath(diamond(hw + 30, hh + 22).shift(const Offset(0, 26)),
+        Paint()..color = const Color(0x55000000));
+    canvas.drawPath(diamond(hw, hh), Paint()..color = const Color(0xFFE0CFA9));
+
+    // Paving grid along the isometric axes.
+    canvas.save();
+    canvas.clipPath(diamond(hw, hh));
+    final grid = Paint()
+      ..color = const Color(0x22000000)
+      ..strokeWidth = 2;
+    for (var k = -12; k <= 12; k++) {
+      final a = c + Offset(k * 120.0, k * 60.0);
+      final b = c + Offset(k * 120.0, -k * 60.0);
+      canvas.drawLine(
+          a + const Offset(-1600, 800), a + const Offset(1600, -800), grid);
+      canvas.drawLine(
+          b + const Offset(-1600, -800), b + const Offset(1600, 800), grid);
+    }
+
+    // Gardens and a long pool from the gate to the palace.
+    final garden = Paint()..color = const Color(0xFF6E9446);
+    for (final (i, j) in const [
+      (-1.0, 1.0),
+      (1.0, -1.0),
+      (-3.0, 1.0),
+      (1.0, -3.0),
+      (3.0, -1.0),
+      (-1.0, 3.0),
+      (-3.0, -1.0),
+      (-1.0, -3.0)
+    ]) {
+      final p = CityLayout.iso(i, j);
+      canvas.drawPath(
+        Path()
+          ..moveTo(p.dx, p.dy - 40)
+          ..lineTo(p.dx + 80, p.dy)
+          ..lineTo(p.dx, p.dy + 40)
+          ..lineTo(p.dx - 80, p.dy)
+          ..close(),
+        garden,
+      );
+    }
+    final poolTop = CityLayout.iso(1.4, 1.4);
+    final poolBottom = CityLayout.iso(3.8, 3.8);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+              poolTop.dx - 34, poolTop.dy, poolBottom.dx + 34, poolBottom.dy),
+          const Radius.circular(12)),
+      Paint()..color = const Color(0xFFF3EBDD),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTRB(poolTop.dx - 24, poolTop.dy + 10, poolBottom.dx + 24,
+              poolBottom.dy - 10),
+          const Radius.circular(8)),
+      Paint()..color = const Color(0xFF3C8FB0),
+    );
+    canvas.restore();
+
+    // Walls with towers on the corners and along the sides.
+    final wallFace = Paint()
+      ..color = const Color(0xFFC9A66F)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 30
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      diamond(hw, hh).shift(const Offset(0, 10)),
+      Paint()
+        ..color = const Color(0xFF9C7C4C)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 30,
+    );
+    canvas.drawPath(diamond(hw, hh), wallFace);
+    final towerTop = Paint()..color = const Color(0xFFE0C38F);
+    final towerSide = Paint()..color = const Color(0xFF9C7C4C);
+    for (var t = 0.0; t < 1.0; t += 0.125) {
+      for (final (from, to) in [
+        (Offset(c.dx, c.dy - hh), Offset(c.dx + hw, c.dy)),
+        (Offset(c.dx + hw, c.dy), Offset(c.dx, c.dy + hh)),
+        (Offset(c.dx, c.dy + hh), Offset(c.dx - hw, c.dy)),
+        (Offset(c.dx - hw, c.dy), Offset(c.dx, c.dy - hh)),
+      ]) {
+        final p = Offset.lerp(from, to, t)!;
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: p + const Offset(0, 12), width: 44, height: 30),
+            towerSide);
+        canvas.drawRect(
+            Rect.fromCenter(center: p, width: 44, height: 30), towerTop);
+      }
+    }
+
+    // Road from the gate down to the fields.
+    final gate = CityLayout.iso(5.15, 5.15);
+    canvas.drawRect(
+        Rect.fromLTRB(gate.dx - 46, gate.dy + 30, gate.dx + 46, h * .95),
+        Paint()..color = const Color(0xFFC8AE80));
+
+    // Palms around the walls.
+    for (final p in [
+      Offset(c.dx - hw - 40, c.dy + 40),
+      Offset(c.dx + hw + 30, c.dy + 30),
+      Offset(c.dx - 620, c.dy - 520),
+      Offset(c.dx + 640, c.dy - 500),
+      Offset(c.dx - 120, h * .9),
+      Offset(c.dx + 140, h * .9),
+    ]) {
+      _palm(canvas, p);
+    }
+  }
+
+  void _palm(Canvas canvas, Offset base) {
+    final top = base.translate(4, -70);
+    canvas.drawOval(Rect.fromCenter(center: base, width: 60, height: 18),
+        Paint()..color = const Color(0x33000000));
+    canvas.drawLine(
+      base,
+      top,
+      Paint()
+        ..color = const Color(0xFF7A5230)
+        ..strokeWidth = 9
+        ..strokeCap = StrokeCap.round,
+    );
+    final leaf = Paint()
+      ..color = const Color(0xFF3E7A3A)
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 7; i++) {
+      final a = i * math.pi * 2 / 7;
+      canvas.drawLine(
+          top, top.translate(42 * math.cos(a), 22 * math.sin(a) + 10), leaf);
+    }
+  }
+
+  @override
+  bool shouldRepaint(GroundPainter oldDelegate) => false;
+}
+
+/// Lightweight ambient life over the valley: sparkling water glints, soft drifting
+/// cloud shadows, and tiny gliding birds.
+class _AmbientPainter extends CustomPainter {
+  const _AmbientPainter({required this.t});
+
+  final double t;
+
+  static const _waterPoints = [
+    Offset(1290, 115),
+    Offset(1270, 195),
+    Offset(1210, 265),
+    Offset(175, 1120),
+    Offset(265, 1200),
+    Offset(295, 1330),
+    Offset(385, 1465),
+    Offset(520, 1590),
+    Offset(1715, 1165),
+    Offset(1815, 1290),
+    Offset(1785, 1430),
+    Offset(1660, 1515),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+
+    // 1. Soft drifting cloud shadows.
+    final cloudPaint = Paint()..color = const Color(0x0E0E1824);
+    for (var i = 0; i < 3; i++) {
+      final phase = (t + i * 0.33) % 1.0;
+      final cx = -280 + phase * (w + 560);
+      final cy = 280.0 + i * 420.0 + math.sin(phase * math.pi * 2) * 35;
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx, cy), width: 420, height: 150),
+        cloudPaint,
+      );
+    }
+
+    // 2. Subtle sparkling glints on the turquoise river and waterfall.
+    for (var i = 0; i < _waterPoints.length; i++) {
+      final pulse = 0.5 + 0.5 * math.sin((t * 14 + i * 0.85) * math.pi * 2);
+      final alpha = (pulse * pulse * 170).round();
+      if (alpha < 18) continue;
+      final p = _waterPoints[i];
+      canvas.drawCircle(
+        p,
+        3.5 + pulse * 4.5,
+        Paint()..color = Color.fromARGB(alpha, 235, 252, 255),
+      );
+    }
+
+    // 3. A tiny distant flock of gliding birds crossing above the valley.
+    final birdPaint = Paint()
+      ..color = const Color(0xAA2A261E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    final flockPhase = (t * 1.0) % 1.0;
+    final baseX = -80 + flockPhase * (w + 200);
+    final baseY = 410 + math.sin(flockPhase * math.pi * 2) * 40;
+    final wing = math.sin(t * 28 * math.pi) * 5.0;
+    for (final offset in const [
+      Offset(0, 0),
+      Offset(-26, -14),
+      Offset(-28, 16),
+      Offset(-52, -24),
+    ]) {
+      final bx = baseX + offset.dx;
+      final by = baseY + offset.dy;
+      final path = Path()
+        ..moveTo(bx - 10, by + wing)
+        ..quadraticBezierTo(bx - 4, by - 5, bx, by)
+        ..quadraticBezierTo(bx + 4, by - 5, bx + 10, by + wing);
+      canvas.drawPath(path, birdPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AmbientPainter old) => old.t != t;
+}

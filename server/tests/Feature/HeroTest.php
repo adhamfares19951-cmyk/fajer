@@ -1,0 +1,202 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Game\Services\BonusResolver;
+use App\Game\Services\HeroService;
+use App\Models\Building;
+use App\Models\City;
+use App\Models\HeroRecruitState;
+use App\Models\Kingdom;
+use App\Models\PlayerHero;
+use App\Models\User;
+use App\Models\UserWallet;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class HeroTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createPlayer(int $hallLevel = 1): City
+    {
+        Kingdom::create(['slug' => 'cordoba', 'name' => 'قرطبة', 'timezone' => 'Asia/Riyadh']);
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'طارق',
+            'email' => 'hero@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'device_name' => 'phpunit',
+        ])->assertCreated();
+
+        $user = User::where('email', 'hero@example.com')->firstOrFail();
+        Sanctum::actingAs($user);
+        $city = $user->currentCity();
+
+        if ($hallLevel > 0) {
+            Building::create([
+                'city_id' => $city->id,
+                'type' => 'hero_hall',
+                'plot' => Building::INSIDE_WALL,
+                'level' => $hallLevel,
+            ]);
+        }
+
+        return $city;
+    }
+
+    public function test_pull_requires_hero_hall_and_free_pull_enforces_cooldown(): void
+    {
+        $city = $this->createPlayer(hallLevel: 0);
+
+        $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'basic', 'free' => true])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'no_hero_hall');
+
+        Building::create([
+            'city_id' => $city->id,
+            'type' => 'hero_hall',
+            'plot' => Building::INSIDE_WALL,
+            'level' => 1,
+        ]);
+
+        // First free basic pull succeeds.
+        $res = $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'basic', 'free' => true])
+            ->assertOk();
+
+        $this->assertNotNull($res->json('pull.hero_key'));
+        $this->assertFalse($res->json('pull.is_duplicate'));
+
+        // Immediate second free basic pull is rejected.
+        $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'basic', 'free' => true])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'free_recruit_not_ready');
+    }
+
+    public function test_advanced_pity_guarantees_legendary_on_40th_pull(): void
+    {
+        $city = $this->createPlayer(hallLevel: 2);
+        HeroRecruitState::where('city_id', $city->id)->update(['advanced_pity' => 39]);
+
+        // Force a low roll (normally common), pity overrides to legendary and resets pity to 0.
+        $result = app(HeroService::class)->pull($city, 'advanced', true, roll: 1);
+
+        $this->assertSame('legendary', $result['rarity']);
+        $this->assertSame(0, $result['advanced_pity']);
+    }
+
+    public function test_summon_level_up_with_hall_cap_and_star_up(): void
+    {
+        $city = $this->createPlayer(hallLevel: 1); // level cap = 1 * 2 = 2
+
+        PlayerHero::create([
+            'city_id' => $city->id,
+            'hero_key' => 'abd_al_rahman_iii',
+            'recruited' => false,
+            'level' => 1,
+            'stars' => 1,
+            'shards' => 35,
+        ]);
+
+        // Summon from shards (costs 10 -> 25 left).
+        $res = $this->postJson('/api/v1/city/heroes/abd_al_rahman_iii/recruit')->assertOk();
+        $hero = collect($res->json('heroes.roster'))->firstWhere('key', 'abd_al_rahman_iii');
+        $this->assertTrue($hero['recruited']);
+        $this->assertSame(25, $hero['shards']);
+
+        // City hero bonus (+6% construction_speed at ★1) flows through BonusResolver.
+        $this->assertEqualsWithDelta(0.06, app(BonusResolver::class)->forStat($city, 'construction_speed'), 0.0001);
+
+        // Level up from 1 -> 2 succeeds.
+        $this->postJson('/api/v1/city/heroes/abd_al_rahman_iii/level-up')->assertOk();
+
+        // Level up from 2 -> 3 blocked by Hero Hall cap (2).
+        $this->postJson('/api/v1/city/heroes/abd_al_rahman_iii/level-up')
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'hero_level_capped');
+
+        // Star up from ★1 -> ★2 (rare costs 20 shards -> 5 left).
+        $starRes = $this->postJson('/api/v1/city/heroes/abd_al_rahman_iii/star-up')->assertOk();
+        $after = collect($starRes->json('heroes.roster'))->firstWhere('key', 'abd_al_rahman_iii');
+        $this->assertSame(2, $after['stars']);
+        $this->assertSame(5, $after['shards']);
+
+        // Skill 1 scaled from 6% to 7.5% at ★2.
+        $this->assertEqualsWithDelta(0.075, app(BonusResolver::class)->forStat($city, 'construction_speed'), 0.0001);
+    }
+
+    public function test_hero_bonuses_are_capped_at_35_percent_by_bonus_resolver(): void
+    {
+        $city = $this->createPlayer(hallLevel: 25);
+
+        $tariq = PlayerHero::create([
+            'city_id' => $city->id,
+            'hero_key' => 'tariq_ibn_ziyad',
+            'recruited' => true,
+            'level' => 50,
+            'stars' => 5,
+            'shards' => 0,
+        ]);
+
+        // Even at level 50 ★5, hero bonuses never exceed 35% cap.
+        $resolved = app(BonusResolver::class)->all($city, ['hero_id' => $tariq->id]);
+        foreach ($resolved as $stat => $value) {
+            $this->assertLessThanOrEqual(0.35, $value, "Hero stat [{$stat}] exceeded 35% cap.");
+        }
+    }
+
+    public function test_monthly_gold_pull_limit_enforced_and_resets_by_kingdom_timezone_while_free_pulls_bypass(): void
+    {
+        // 2026-12-31 20:30 UTC = 2026-12-31 23:30 Asia/Riyadh (still Dec 2026).
+        Carbon::setTestNow(Carbon::parse('2026-12-31T20:30:00Z'));
+        $city = $this->createPlayer(hallLevel: 2);
+        UserWallet::where('user_id', $city->user_id)->update(['gold' => 5000]);
+
+        HeroRecruitState::where('city_id', $city->id)->update([
+            'monthly_gold_pulls' => 30,
+            'monthly_gold_month' => '2026-12',
+            'advanced_pity' => 39,
+        ]);
+
+        // Gold pull blocked by monthly_limit even when pity is 39.
+        $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'advanced', 'free' => false])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'monthly_limit');
+
+        // Free pull still works and does NOT count against monthly_gold_pulls.
+        $freeRes = $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'advanced', 'free' => true])
+            ->assertOk();
+        $this->assertSame('legendary', $freeRes->json('pull.rarity'));
+        $this->assertSame(30, $freeRes->json('heroes.recruit.monthly_gold_pulls'));
+
+        // 2026-12-31 21:05 UTC = 2027-01-01 00:05 Asia/Riyadh (new month in kingdom TZ, still Dec in UTC!).
+        Carbon::setTestNow(Carbon::parse('2026-12-31T21:05:00Z'));
+        $nextMonth = $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'basic', 'free' => false])
+            ->assertOk();
+        $this->assertSame(1, $nextMonth->json('heroes.recruit.monthly_gold_pulls'));
+        Carbon::setTestNow();
+    }
+
+    public function test_universal_shards_convert_one_to_one_and_hero_of_month_is_exposed(): void
+    {
+        $this->createPlayer(hallLevel: 1);
+
+        $cityRes = $this->getJson('/api/v1/city')->assertOk();
+        $this->assertSame(10, $cityRes->json('heroes.recruit.universal_shards'));
+        $this->assertSame('tariq_ibn_ziyad', $cityRes->json('heroes.recruit.hero_of_the_month'));
+
+        // Convert 6 universal shards into Tariq shards (1:1).
+        $after = $this->postJson('/api/v1/city/heroes/tariq_ibn_ziyad/convert-shards', ['count' => 6])
+            ->assertOk();
+        $this->assertSame(4, $after->json('heroes.recruit.universal_shards'));
+        $tariq = collect($after->json('heroes.roster'))->firstWhere('key', 'tariq_ibn_ziyad');
+        $this->assertSame(6, $tariq['shards']);
+
+        // Cannot convert more than remaining (4).
+        $this->postJson('/api/v1/city/heroes/tariq_ibn_ziyad/convert-shards', ['count' => 5])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'not_enough_universal_shards');
+    }
+}

@@ -1,0 +1,1765 @@
+import 'dart:math' as math;
+
+import 'package:equatable/equatable.dart';
+
+Map<String, int> _costFrom(dynamic json) => json is Map
+    ? json.map((key, value) => MapEntry(key.toString(), (value as num).toInt()))
+    : const {};
+
+Map<String, double> _doubleMapFrom(dynamic json) => json is Map
+    ? json.map(
+        (key, value) => MapEntry(key.toString(), (value as num).toDouble()),
+      )
+    : const {};
+
+class ResourceStock extends Equatable {
+  const ResourceStock({
+    required this.type,
+    required this.amount,
+    required this.ratePerHour,
+    required this.capacity,
+  });
+
+  factory ResourceStock.fromJson(Map<String, dynamic> json) => ResourceStock(
+        type: json['type'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        ratePerHour: (json['rate_per_hour'] as num).toDouble(),
+        capacity: (json['capacity'] as num).toInt(),
+      );
+
+  final String type;
+
+  /// Amount at the moment the server answered.
+  final double amount;
+  final double ratePerHour;
+  final int capacity;
+
+  /// Same rule as the server (Formulas::accrue): grows with time, stops at capacity,
+  /// never cuts a stock that is already above it, never below zero.
+  double amountAfter(Duration elapsed) {
+    final seconds = math.max(0, elapsed.inMilliseconds) / 1000;
+    var next = amount + ratePerHour * seconds / 3600;
+    if (ratePerHour > 0) {
+      next = amount >= capacity ? amount : math.min(capacity.toDouble(), next);
+    }
+    return math.max(0.0, next);
+  }
+
+  @override
+  List<Object?> get props => [type, amount, ratePerHour, capacity];
+}
+
+/// What the next level of a building costs and gives (decided by the server).
+class NextLevel extends Equatable {
+  const NextLevel({
+    required this.level,
+    required this.cost,
+    required this.seconds,
+    required this.powerGain,
+    required this.requiresPalace,
+  });
+
+  factory NextLevel.fromJson(Map<String, dynamic> json) => NextLevel(
+        level: json['level'] as int,
+        cost: _costFrom(json['cost']),
+        seconds: (json['seconds'] as num).toInt(),
+        powerGain: (json['power_gain'] as num).toInt(),
+        requiresPalace: json['requires_palace'] as int?,
+      );
+
+  final int level;
+  final Map<String, int> cost;
+  final int seconds;
+  final int powerGain;
+
+  /// Palace level needed first, or null.
+  final int? requiresPalace;
+
+  @override
+  List<Object?> get props => [level, cost, seconds, powerGain, requiresPalace];
+}
+
+class BuildingInfo extends Equatable {
+  const BuildingInfo({
+    required this.id,
+    required this.type,
+    required this.plot,
+    required this.level,
+    required this.productionPerHour,
+    this.maxLevel = 25,
+    this.next,
+  });
+
+  factory BuildingInfo.fromJson(Map<String, dynamic> json) => BuildingInfo(
+        id: json['id'] as int,
+        type: json['type'] as String,
+        plot: json['plot'] as int?,
+        level: json['level'] as int,
+        productionPerHour: (json['production_per_hour'] as num).toDouble(),
+        maxLevel: (json['max_level'] as int?) ?? 25,
+        next: json['next'] == null
+            ? null
+            : NextLevel.fromJson(json['next'] as Map<String, dynamic>),
+      );
+
+  final int id;
+  final String type;
+
+  /// Resource plot number, or null inside the wall.
+  final int? plot;
+
+  /// 0 while the first construction is still running.
+  final int level;
+  final double productionPerHour;
+  final int maxLevel;
+
+  /// Null at max level.
+  final NextLevel? next;
+
+  @override
+  List<Object?> get props =>
+      [id, type, plot, level, productionPerHour, maxLevel, next];
+}
+
+/// A running timer (building or upgrading).
+class BuildAction extends Equatable {
+  const BuildAction({
+    required this.id,
+    required this.buildingId,
+    required this.buildingType,
+    required this.toLevel,
+    required this.startedAt,
+    required this.finishesAt,
+  });
+
+  factory BuildAction.fromJson(Map<String, dynamic> json) => BuildAction(
+        id: json['id'] as int,
+        buildingId: json['building_id'] as int,
+        buildingType: json['building_type'] as String,
+        toLevel: json['to_level'] as int,
+        startedAt: DateTime.parse(json['started_at'] as String).toUtc(),
+        finishesAt: DateTime.parse(json['finishes_at'] as String).toUtc(),
+      );
+
+  final int id;
+  final int buildingId;
+  final String buildingType;
+  final int toLevel;
+  final DateTime startedAt;
+  final DateTime finishesAt;
+
+  Duration leftAt(DateTime now) {
+    final left = finishesAt.difference(now);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// 0.0 → 1.0
+  double progressAt(DateTime now) {
+    final total = finishesAt.difference(startedAt).inMilliseconds;
+    if (total <= 0) return 1;
+    return (now.difference(startedAt).inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  @override
+  List<Object?> get props =>
+      [id, buildingId, buildingType, toLevel, startedAt, finishesAt];
+}
+
+class PlotInfo extends Equatable {
+  const PlotInfo(
+      {required this.plot, required this.opensAtPalace, this.buildingId});
+
+  factory PlotInfo.fromJson(Map<String, dynamic> json) => PlotInfo(
+        plot: json['plot'] as int,
+        opensAtPalace: json['opens_at_palace'] as int,
+        buildingId: json['building_id'] as int?,
+      );
+
+  final int plot;
+  final int opensAtPalace;
+  final int? buildingId;
+
+  @override
+  List<Object?> get props => [plot, opensAtPalace, buildingId];
+}
+
+/// One building type and what it takes to build it.
+class CatalogEntry extends Equatable {
+  const CatalogEntry({
+    required this.type,
+    required this.maxLevel,
+    required this.unlockPalace,
+    required this.onPlot,
+    required this.buildCost,
+    required this.buildSeconds,
+  });
+
+  factory CatalogEntry.fromJson(Map<String, dynamic> json) => CatalogEntry(
+        type: json['type'] as String,
+        maxLevel: json['max_level'] as int,
+        unlockPalace: json['unlock_palace'] as int,
+        onPlot: json['on_plot'] as bool,
+        buildCost: _costFrom(json['build_cost']),
+        buildSeconds: (json['build_seconds'] as num).toInt(),
+      );
+
+  final String type;
+  final int maxLevel;
+  final int unlockPalace;
+  final bool onPlot;
+  final Map<String, int> buildCost;
+  final int buildSeconds;
+
+  @override
+  List<Object?> get props =>
+      [type, maxLevel, unlockPalace, onPlot, buildCost, buildSeconds];
+}
+
+class GameRules extends Equatable {
+  const GameRules({
+    this.builderQueues = 1,
+    this.freeFinishSeconds = 180,
+    this.speedupGoldPerMinute = 1,
+    this.pveEnergyCost = 10,
+  });
+
+  factory GameRules.fromJson(Map<String, dynamic>? json) => json == null
+      ? const GameRules()
+      : GameRules(
+          builderQueues: json['builder_queues'] as int,
+          freeFinishSeconds: json['free_finish_seconds'] as int,
+          speedupGoldPerMinute: json['speedup_gold_per_minute'] as int,
+          pveEnergyCost: (json['pve_energy_cost'] as num?)?.toInt() ?? 10,
+        );
+
+  final int builderQueues;
+  final int freeFinishSeconds;
+  final int speedupGoldPerMinute;
+  final int pveEnergyCost;
+
+  /// Same rule as the server (BuildingService::speedupPrice).
+  int speedupPrice(Duration left) {
+    final seconds = (left.inMilliseconds / 1000).ceil();
+    if (seconds <= freeFinishSeconds) return 0;
+    return (seconds / 60).ceil() * speedupGoldPerMinute;
+  }
+
+  @override
+  List<Object?> get props => [
+        builderQueues,
+        freeFinishSeconds,
+        speedupGoldPerMinute,
+        pveEnergyCost,
+      ];
+}
+
+/// Living and wounded soldiers of one (type, tier) pair.
+class TroopStack extends Equatable {
+  const TroopStack({
+    required this.type,
+    required this.tier,
+    required this.count,
+    required this.wounded,
+  });
+
+  factory TroopStack.fromJson(Map<String, dynamic> json) => TroopStack(
+        type: json['type'] as String,
+        tier: (json['tier'] as num).toInt(),
+        count: (json['count'] as num).toInt(),
+        wounded: (json['wounded'] as num).toInt(),
+      );
+
+  final String type;
+  final int tier;
+  final int count;
+  final int wounded;
+
+  @override
+  List<Object?> get props => [type, tier, count, wounded];
+}
+
+/// A running troop training or hospital healing timer.
+class TroopAction extends Equatable {
+  const TroopAction({
+    required this.id,
+    required this.type,
+    required this.troopType,
+    required this.tier,
+    required this.count,
+    required this.startedAt,
+    required this.finishesAt,
+  });
+
+  factory TroopAction.fromJson(Map<String, dynamic> json) => TroopAction(
+        id: json['id'] as int,
+        type: json['type'] as String,
+        troopType: json['troop_type'] as String,
+        tier: (json['tier'] as num).toInt(),
+        count: (json['count'] as num).toInt(),
+        startedAt: DateTime.parse(json['started_at'] as String).toUtc(),
+        finishesAt: DateTime.parse(json['finishes_at'] as String).toUtc(),
+      );
+
+  final int id;
+  final String type;
+  final String troopType;
+  final int tier;
+  final int count;
+  final DateTime startedAt;
+  final DateTime finishesAt;
+
+  Duration leftAt(DateTime now) {
+    final left = finishesAt.difference(now);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// 0.0 → 1.0
+  double progressAt(DateTime now) {
+    final total = finishesAt.difference(startedAt).inMilliseconds;
+    if (total <= 0) return 1;
+    return (now.difference(startedAt).inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  @override
+  List<Object?> get props =>
+      [id, type, troopType, tier, count, startedAt, finishesAt];
+}
+
+class TroopTypeInfo extends Equatable {
+  const TroopTypeInfo({
+    required this.type,
+    required this.beats,
+    required this.weakTo,
+    required this.baseCost,
+  });
+
+  factory TroopTypeInfo.fromJson(Map<String, dynamic> json) => TroopTypeInfo(
+        type: json['type'] as String,
+        beats: json['beats'] as String,
+        weakTo: json['weak_to'] as String,
+        baseCost: _costFrom(json['base_cost']),
+      );
+
+  final String type;
+  final String beats;
+  final String weakTo;
+  final Map<String, int> baseCost;
+
+  @override
+  List<Object?> get props => [type, beats, weakTo, baseCost];
+}
+
+class TroopTierInfo extends Equatable {
+  const TroopTierInfo({
+    required this.tier,
+    required this.barracks,
+    required this.costMult,
+    required this.seconds,
+    required this.power,
+    required this.upkeep,
+  });
+
+  factory TroopTierInfo.fromJson(Map<String, dynamic> json) => TroopTierInfo(
+        tier: (json['tier'] as num).toInt(),
+        barracks: (json['barracks'] as num).toInt(),
+        costMult: (json['cost_mult'] as num).toDouble(),
+        seconds: (json['seconds'] as num).toInt(),
+        power: (json['power'] as num).toInt(),
+        upkeep: (json['upkeep'] as num).toDouble(),
+      );
+
+  final int tier;
+  final int barracks;
+  final double costMult;
+  final int seconds;
+  final int power;
+  final double upkeep;
+
+  @override
+  List<Object?> get props => [tier, barracks, costMult, seconds, power, upkeep];
+}
+
+class ArmyInfo extends Equatable {
+  const ArmyInfo({
+    this.upkeepPerHour = 0,
+    this.batchCap = 100,
+    this.hospitalCap = 0,
+    this.hospitalLevel = 0,
+    this.barracksLevel = 0,
+    this.trainActions = const [],
+    this.healActions = const [],
+    this.types = const [],
+    this.tiers = const [],
+    this.healCostFactor = 0.3,
+    this.healTimeFactor = 0.2,
+  });
+
+  factory ArmyInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const ArmyInfo();
+
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) parse) =>
+        ((json[key] as List?) ?? const [])
+            .map((e) => parse(e as Map<String, dynamic>))
+            .toList();
+
+    return ArmyInfo(
+      upkeepPerHour: (json['upkeep_per_hour'] as num?)?.toDouble() ?? 0,
+      batchCap: (json['batch_cap'] as num?)?.toInt() ?? 100,
+      hospitalCap: (json['hospital_cap'] as num?)?.toInt() ?? 0,
+      hospitalLevel: (json['hospital_level'] as num?)?.toInt() ?? 0,
+      barracksLevel: (json['barracks_level'] as num?)?.toInt() ?? 0,
+      trainActions: list('train_actions', TroopAction.fromJson),
+      healActions: list('heal_actions', TroopAction.fromJson),
+      types: list('types', TroopTypeInfo.fromJson),
+      tiers: list('tiers', TroopTierInfo.fromJson),
+      healCostFactor: (json['heal_cost_factor'] as num?)?.toDouble() ?? 0.3,
+      healTimeFactor: (json['heal_time_factor'] as num?)?.toDouble() ?? 0.2,
+    );
+  }
+
+  final double upkeepPerHour;
+  final int batchCap;
+  final int hospitalCap;
+  final int hospitalLevel;
+  final int barracksLevel;
+  final List<TroopAction> trainActions;
+  final List<TroopAction> healActions;
+  final List<TroopTypeInfo> types;
+  final List<TroopTierInfo> tiers;
+  final double healCostFactor;
+  final double healTimeFactor;
+
+  TroopTypeInfo? typeInfo(String type) {
+    for (final t in types) {
+      if (t.type == type) return t;
+    }
+    return null;
+  }
+
+  TroopTierInfo? tierInfo(int tier) {
+    for (final t in tiers) {
+      if (t.tier == tier) return t;
+    }
+    return null;
+  }
+
+  /// Same formula as server TroopService::trainingCost.
+  Map<String, int> trainingCost(String type, int tier, int count) {
+    final typeDef = typeInfo(type);
+    final tierDef = tierInfo(tier);
+    if (typeDef == null || tierDef == null || count <= 0) return const {};
+    return typeDef.baseCost.map(
+      (res, unit) =>
+          MapEntry(res, unit > 0 ? (unit * tierDef.costMult * count).ceil() : 0),
+    );
+  }
+
+  /// Same formula as server TroopService::trainingSeconds.
+  int trainingSeconds(int tier, int count) {
+    final tierDef = tierInfo(tier);
+    if (tierDef == null || count <= 0) return 0;
+    return math.max(1, (tierDef.seconds * count).ceil());
+  }
+
+  /// Same formula as server TroopService::healingCost.
+  Map<String, int> healingCost(String type, int tier, int count) {
+    final train = trainingCost(type, tier, count);
+    return train.map(
+      (res, amount) =>
+          MapEntry(res, amount > 0 ? (amount * healCostFactor).ceil() : 0),
+    );
+  }
+
+  /// Same formula as server TroopService::healingSeconds.
+  int healingSeconds(int tier, int count) {
+    if (count <= 0) return 0;
+    return math.max(1, (trainingSeconds(tier, count) * healTimeFactor).ceil());
+  }
+
+  @override
+  List<Object?> get props => [
+        upkeepPerHour,
+        batchCap,
+        hospitalCap,
+        hospitalLevel,
+        barracksLevel,
+        trainActions,
+        healActions,
+        types,
+        tiers,
+        healCostFactor,
+        healTimeFactor,
+      ];
+}
+
+/// A running House of Wisdom research timer.
+class ResearchAction extends Equatable {
+  const ResearchAction({
+    required this.id,
+    required this.techKey,
+    required this.toLevel,
+    required this.startedAt,
+    required this.finishesAt,
+  });
+
+  factory ResearchAction.fromJson(Map<String, dynamic> json) => ResearchAction(
+        id: json['id'] as int,
+        techKey: json['tech_key'] as String,
+        toLevel: (json['to_level'] as num).toInt(),
+        startedAt: DateTime.parse(json['started_at'] as String).toUtc(),
+        finishesAt: DateTime.parse(json['finishes_at'] as String).toUtc(),
+      );
+
+  final int id;
+  final String techKey;
+  final int toLevel;
+  final DateTime startedAt;
+  final DateTime finishesAt;
+
+  Duration leftAt(DateTime now) {
+    final left = finishesAt.difference(now);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  double progressAt(DateTime now) {
+    final total = finishesAt.difference(startedAt).inMilliseconds;
+    if (total <= 0) return 1;
+    return (now.difference(startedAt).inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  @override
+  List<Object?> get props => [id, techKey, toLevel, startedAt, finishesAt];
+}
+
+class NextResearchLevel extends Equatable {
+  const NextResearchLevel({
+    required this.level,
+    required this.cost,
+    required this.seconds,
+    required this.powerGain,
+    required this.requiresHouse,
+    this.missingPrereqs = const {},
+  });
+
+  factory NextResearchLevel.fromJson(Map<String, dynamic> json) =>
+      NextResearchLevel(
+        level: (json['level'] as num).toInt(),
+        cost: _costFrom(json['cost']),
+        seconds: (json['seconds'] as num).toInt(),
+        powerGain: (json['power_gain'] as num).toInt(),
+        requiresHouse: (json['requires_house'] as num).toInt(),
+        missingPrereqs: _costFrom(json['missing_prereqs']),
+      );
+
+  final int level;
+  final Map<String, int> cost;
+  final int seconds;
+  final int powerGain;
+  final int requiresHouse;
+  final Map<String, int> missingPrereqs;
+
+  @override
+  List<Object?> get props =>
+      [level, cost, seconds, powerGain, requiresHouse, missingPrereqs];
+}
+
+class ResearchTech extends Equatable {
+  const ResearchTech({
+    required this.key,
+    required this.branch,
+    required this.level,
+    required this.maxLevel,
+    required this.houseLevel,
+    required this.requires,
+    required this.effects,
+    required this.x,
+    required this.y,
+    this.next,
+  });
+
+  factory ResearchTech.fromJson(Map<String, dynamic> json) => ResearchTech(
+        key: json['key'] as String,
+        branch: json['branch'] as String,
+        level: (json['level'] as num).toInt(),
+        maxLevel: (json['max_level'] as num).toInt(),
+        houseLevel: (json['house_level'] as num).toInt(),
+        requires: _costFrom(json['requires']),
+        effects: _doubleMapFrom(json['effects']),
+        x: (json['x'] as num?)?.toInt() ?? 0,
+        y: (json['y'] as num?)?.toInt() ?? 0,
+        next: json['next'] == null
+            ? null
+            : NextResearchLevel.fromJson(json['next'] as Map<String, dynamic>),
+      );
+
+  final String key;
+  final String branch;
+  final int level;
+  final int maxLevel;
+  final int houseLevel;
+  final Map<String, int> requires;
+  final Map<String, double> effects;
+  final int x;
+  final int y;
+  final NextResearchLevel? next;
+
+  @override
+  List<Object?> get props => [
+        key,
+        branch,
+        level,
+        maxLevel,
+        houseLevel,
+        requires,
+        effects,
+        x,
+        y,
+        next,
+      ];
+}
+
+class ResearchInfo extends Equatable {
+  const ResearchInfo({
+    this.houseLevel = 0,
+    this.queues = 1,
+    this.actions = const [],
+    this.techs = const [],
+  });
+
+  factory ResearchInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const ResearchInfo();
+
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) parse) =>
+        ((json[key] as List?) ?? const [])
+            .map((e) => parse(e as Map<String, dynamic>))
+            .toList();
+
+    return ResearchInfo(
+      houseLevel: (json['house_level'] as num?)?.toInt() ?? 0,
+      queues: (json['queues'] as num?)?.toInt() ?? 1,
+      actions: list('actions', ResearchAction.fromJson),
+      techs: list('techs', ResearchTech.fromJson),
+    );
+  }
+
+  final int houseLevel;
+  final int queues;
+  final List<ResearchAction> actions;
+  final List<ResearchTech> techs;
+
+  bool get busy => actions.length >= queues;
+
+  List<ResearchTech> techsInBranch(String branch) =>
+      techs.where((t) => t.branch == branch).toList()
+        ..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
+
+  @override
+  List<Object?> get props => [houseLevel, queues, actions, techs];
+}
+
+class HeroSkill extends Equatable {
+  const HeroSkill({
+    required this.unlockStar,
+    required this.key,
+    required this.stat,
+    required this.value,
+    required this.unlocked,
+  });
+
+  factory HeroSkill.fromJson(Map<String, dynamic> json) => HeroSkill(
+        unlockStar: (json['unlock_star'] as num).toInt(),
+        key: json['key'] as String,
+        stat: json['stat'] as String,
+        value: (json['value'] as num).toDouble(),
+        unlocked: (json['unlocked'] as bool?) ?? false,
+      );
+
+  final int unlockStar;
+  final String key;
+  final String stat;
+  final double value;
+  final bool unlocked;
+
+  @override
+  List<Object?> get props => [unlockStar, key, stat, value, unlocked];
+}
+
+class HeroStats extends Equatable {
+  const HeroStats({
+    required this.attack,
+    required this.defense,
+    required this.leadership,
+    required this.power,
+  });
+
+  factory HeroStats.fromJson(Map<String, dynamic> json) => HeroStats(
+        attack: (json['attack'] as num).toInt(),
+        defense: (json['defense'] as num).toInt(),
+        leadership: (json['leadership'] as num).toInt(),
+        power: (json['power'] as num).toInt(),
+      );
+
+  final int attack;
+  final int defense;
+  final int leadership;
+  final int power;
+
+  @override
+  List<Object?> get props => [attack, defense, leadership, power];
+}
+
+class HeroInfo extends Equatable {
+  const HeroInfo({
+    required this.key,
+    required this.rarity,
+    required this.specialty,
+    required this.scope,
+    required this.recruited,
+    required this.level,
+    required this.stars,
+    required this.shards,
+    required this.recruitShards,
+    required this.stats,
+    required this.skills,
+    this.id,
+    this.nextStarShards,
+    this.levelUpDinar,
+  });
+
+  factory HeroInfo.fromJson(Map<String, dynamic> json) => HeroInfo(
+        id: (json['id'] as num?)?.toInt(),
+        key: json['key'] as String,
+        rarity: json['rarity'] as String,
+        specialty: json['specialty'] as String,
+        scope: (json['scope'] as String?) ?? 'march',
+        recruited: (json['recruited'] as bool?) ?? false,
+        level: (json['level'] as num?)?.toInt() ?? 1,
+        stars: (json['stars'] as num?)?.toInt() ?? 1,
+        shards: (json['shards'] as num?)?.toInt() ?? 0,
+        recruitShards: (json['recruit_shards'] as num?)?.toInt() ?? 10,
+        nextStarShards: (json['next_star_shards'] as num?)?.toInt(),
+        levelUpDinar: (json['level_up_dinar'] as num?)?.toInt(),
+        stats: HeroStats.fromJson(json['stats'] as Map<String, dynamic>),
+        skills: ((json['skills'] as List?) ?? const [])
+            .map((e) => HeroSkill.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final int? id;
+  final String key;
+  final String rarity;
+  final String specialty;
+  final String scope;
+  final bool recruited;
+  final int level;
+  final int stars;
+  final int shards;
+  final int recruitShards;
+  final int? nextStarShards;
+  final int? levelUpDinar;
+  final HeroStats stats;
+  final List<HeroSkill> skills;
+
+  @override
+  List<Object?> get props => [
+        key,
+        rarity,
+        specialty,
+        scope,
+        recruited,
+        level,
+        stars,
+        shards,
+        recruitShards,
+        nextStarShards,
+        levelUpDinar,
+        stats,
+        skills,
+      ];
+}
+
+class HeroBannerInfo extends Equatable {
+  const HeroBannerInfo({
+    required this.key,
+    required this.goldCost,
+    required this.freeCooldownHours,
+    required this.odds,
+  });
+
+  factory HeroBannerInfo.fromJson(Map<String, dynamic> json) => HeroBannerInfo(
+        key: json['key'] as String,
+        goldCost: (json['gold_cost'] as num).toInt(),
+        freeCooldownHours: (json['free_cooldown_hours'] as num).toInt(),
+        odds: _costFrom(json['odds']),
+      );
+
+  final String key;
+  final int goldCost;
+  final int freeCooldownHours;
+  final Map<String, int> odds;
+
+  @override
+  List<Object?> get props => [key, goldCost, freeCooldownHours, odds];
+}
+
+class HeroRecruitInfo extends Equatable {
+  const HeroRecruitInfo({
+    this.advancedPity = 0,
+    this.pityThreshold = 40,
+    this.monthlyGoldPulls = 0,
+    this.monthlyGoldCap = 30,
+    this.universalShards = 0,
+    this.heroOfTheMonth = '',
+    this.freeBasicAt,
+    this.freeAdvancedAt,
+    this.banners = const [],
+  });
+
+  factory HeroRecruitInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const HeroRecruitInfo();
+    return HeroRecruitInfo(
+      advancedPity: (json['advanced_pity'] as num?)?.toInt() ?? 0,
+      pityThreshold: (json['pity_threshold'] as num?)?.toInt() ?? 40,
+      monthlyGoldPulls: (json['monthly_gold_pulls'] as num?)?.toInt() ?? 0,
+      monthlyGoldCap: (json['monthly_gold_cap'] as num?)?.toInt() ?? 30,
+      universalShards: (json['universal_shards'] as num?)?.toInt() ?? 0,
+      heroOfTheMonth: (json['hero_of_the_month'] as String?) ?? '',
+      freeBasicAt: json['free_basic_at'] == null
+          ? null
+          : DateTime.parse(json['free_basic_at'] as String).toUtc(),
+      freeAdvancedAt: json['free_advanced_at'] == null
+          ? null
+          : DateTime.parse(json['free_advanced_at'] as String).toUtc(),
+      banners: ((json['banners'] as List?) ?? const [])
+          .map((e) => HeroBannerInfo.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final int advancedPity;
+  final int pityThreshold;
+  final int monthlyGoldPulls;
+  final int monthlyGoldCap;
+  final int universalShards;
+  final String heroOfTheMonth;
+  final DateTime? freeBasicAt;
+  final DateTime? freeAdvancedAt;
+  final List<HeroBannerInfo> banners;
+
+  bool get monthlyLimitReached =>
+      monthlyGoldCap > 0 && monthlyGoldPulls >= monthlyGoldCap;
+
+  DateTime? freeReadyAt(String banner) =>
+      banner == 'advanced' ? freeAdvancedAt : freeBasicAt;
+
+  @override
+  List<Object?> get props => [
+        advancedPity,
+        pityThreshold,
+        monthlyGoldPulls,
+        monthlyGoldCap,
+        universalShards,
+        heroOfTheMonth,
+        freeBasicAt,
+        freeAdvancedAt,
+        banners,
+      ];
+}
+
+class HeroesInfo extends Equatable {
+  const HeroesInfo({
+    this.hallLevel = 0,
+    this.levelCap = 1,
+    this.recruit = const HeroRecruitInfo(),
+    this.roster = const [],
+  });
+
+  factory HeroesInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const HeroesInfo();
+    return HeroesInfo(
+      hallLevel: (json['hall_level'] as num?)?.toInt() ?? 0,
+      levelCap: (json['level_cap'] as num?)?.toInt() ?? 1,
+      recruit:
+          HeroRecruitInfo.fromJson(json['recruit'] as Map<String, dynamic>?),
+      roster: ((json['roster'] as List?) ?? const [])
+          .map((e) => HeroInfo.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final int hallLevel;
+  final int levelCap;
+  final HeroRecruitInfo recruit;
+  final List<HeroInfo> roster;
+
+  HeroInfo? byKey(String key) {
+    for (final h in roster) {
+      if (h.key == key) return h;
+    }
+    return null;
+  }
+
+  @override
+  List<Object?> get props => [hallLevel, levelCap, recruit, roster];
+}
+
+class HeroPullResult extends Equatable {
+  const HeroPullResult({
+    required this.banner,
+    required this.heroKey,
+    required this.rarity,
+    required this.isDuplicate,
+    required this.shardsGained,
+    required this.advancedPity,
+  });
+
+  factory HeroPullResult.fromJson(Map<String, dynamic> json) => HeroPullResult(
+        banner: json['banner'] as String,
+        heroKey: json['hero_key'] as String,
+        rarity: json['rarity'] as String,
+        isDuplicate: (json['is_duplicate'] as bool?) ?? false,
+        shardsGained: (json['shards_gained'] as num?)?.toInt() ?? 0,
+        advancedPity: (json['advanced_pity'] as num?)?.toInt() ?? 0,
+      );
+
+  final String banner;
+  final String heroKey;
+  final String rarity;
+  final bool isDuplicate;
+  final int shardsGained;
+  final int advancedPity;
+
+  @override
+  List<Object?> get props =>
+      [banner, heroKey, rarity, isDuplicate, shardsGained, advancedPity];
+}
+
+class SocketedGem extends Equatable {
+  const SocketedGem({
+    required this.socket,
+    required this.gemKey,
+    required this.grade,
+    required this.stat,
+    required this.bonus,
+  });
+
+  factory SocketedGem.fromJson(Map<String, dynamic> json) => SocketedGem(
+        socket: (json['socket'] as num).toInt(),
+        gemKey: json['gem_key'] as String,
+        grade: (json['grade'] as num).toInt(),
+        stat: (json['stat'] as String?) ?? '',
+        bonus: (json['bonus'] as num?)?.toDouble() ?? 0,
+      );
+
+  final int socket;
+  final String gemKey;
+  final int grade;
+  final String stat;
+  final double bonus;
+
+  @override
+  List<Object?> get props => [socket, gemKey, grade, stat, bonus];
+}
+
+class GemStack extends Equatable {
+  const GemStack({
+    required this.gemKey,
+    required this.grade,
+    required this.quantity,
+    required this.stat,
+    required this.bonus,
+  });
+
+  factory GemStack.fromJson(Map<String, dynamic> json) => GemStack(
+        gemKey: json['gem_key'] as String,
+        grade: (json['grade'] as num).toInt(),
+        quantity: (json['quantity'] as num).toInt(),
+        stat: (json['stat'] as String?) ?? '',
+        bonus: (json['bonus'] as num?)?.toDouble() ?? 0,
+      );
+
+  final String gemKey;
+  final int grade;
+  final int quantity;
+  final String stat;
+  final double bonus;
+
+  @override
+  List<Object?> get props => [gemKey, grade, quantity, stat, bonus];
+}
+
+class EmirLoadoutInfo extends Equatable {
+  const EmirLoadoutInfo({
+    required this.slotIndex,
+    required this.name,
+    required this.slots,
+  });
+
+  factory EmirLoadoutInfo.fromJson(Map<String, dynamic> json) =>
+      EmirLoadoutInfo(
+        slotIndex: (json['slot_index'] as num).toInt(),
+        name: json['name'] as String,
+        slots: _costFrom(json['slots']),
+      );
+
+  final int slotIndex;
+  final String name;
+  final Map<String, int> slots;
+
+  @override
+  List<Object?> get props => [slotIndex, name, slots];
+}
+
+class EmirSkillNode extends Equatable {
+  const EmirSkillNode({
+    required this.key,
+    required this.stage,
+    required this.level,
+    required this.maxLevel,
+    required this.stat,
+    required this.perLevel,
+  });
+
+  factory EmirSkillNode.fromJson(Map<String, dynamic> json) => EmirSkillNode(
+        key: json['key'] as String,
+        stage: (json['stage'] as num).toInt(),
+        level: (json['level'] as num).toInt(),
+        maxLevel: (json['max_level'] as num).toInt(),
+        stat: json['stat'] as String,
+        perLevel: (json['per_level'] as num).toDouble(),
+      );
+
+  final String key;
+  final int stage;
+  final int level;
+  final int maxLevel;
+  final String stat;
+  final double perLevel;
+
+  @override
+  List<Object?> get props => [key, stage, level, maxLevel, stat, perLevel];
+}
+
+class EmirActiveSkill extends Equatable {
+  const EmirActiveSkill({
+    required this.key,
+    required this.stage,
+    required this.cooldownHours,
+    this.activeUntil,
+    this.readyAt,
+  });
+
+  factory EmirActiveSkill.fromJson(Map<String, dynamic> json) =>
+      EmirActiveSkill(
+        key: json['key'] as String,
+        stage: (json['stage'] as num).toInt(),
+        cooldownHours: (json['cooldown_hours'] as num).toInt(),
+        activeUntil: json['active_until'] == null
+            ? null
+            : DateTime.parse(json['active_until'] as String).toUtc(),
+        readyAt: json['ready_at'] == null
+            ? null
+            : DateTime.parse(json['ready_at'] as String).toUtc(),
+      );
+
+  final String key;
+  final int stage;
+  final int cooldownHours;
+  final DateTime? activeUntil;
+  final DateTime? readyAt;
+
+  @override
+  List<Object?> get props => [key, stage, cooldownHours, activeUntil, readyAt];
+}
+
+class EmirSkillsInfo extends Equatable {
+  const EmirSkillsInfo({
+    this.availablePoints = 0,
+    this.spentPoints = 0,
+    this.resetAt,
+    this.earlyResetGold = 200,
+    this.stageRequirements = const {},
+    this.nodes = const [],
+    this.active = const [],
+  });
+
+  factory EmirSkillsInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const EmirSkillsInfo();
+    final rawReqs = json['stage_requirements'];
+    final reqs = <int, int>{};
+    if (rawReqs is Map) {
+      rawReqs.forEach((k, v) {
+        final s = int.tryParse(k.toString());
+        if (s != null) reqs[s] = (v as num).toInt();
+      });
+    }
+    return EmirSkillsInfo(
+      availablePoints: (json['available_points'] as num?)?.toInt() ?? 0,
+      spentPoints: (json['spent_points'] as num?)?.toInt() ?? 0,
+      resetAt: json['reset_at'] == null
+          ? null
+          : DateTime.parse(json['reset_at'] as String).toUtc(),
+      earlyResetGold: (json['early_reset_gold'] as num?)?.toInt() ?? 200,
+      stageRequirements: reqs,
+      nodes: ((json['nodes'] as List?) ?? const [])
+          .map((e) => EmirSkillNode.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      active: ((json['active'] as List?) ?? const [])
+          .map((e) => EmirActiveSkill.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final int availablePoints;
+  final int spentPoints;
+  final DateTime? resetAt;
+  final int earlyResetGold;
+  final Map<int, int> stageRequirements;
+  final List<EmirSkillNode> nodes;
+  final List<EmirActiveSkill> active;
+
+  int pointsBeforeStage(int stage) => nodes
+      .where((n) => n.stage < stage)
+      .fold(0, (sum, n) => sum + n.level);
+
+  bool stageUnlocked(int stage) =>
+      pointsBeforeStage(stage) >= (stageRequirements[stage] ?? 0);
+
+  @override
+  List<Object?> get props => [
+        availablePoints,
+        spentPoints,
+        resetAt,
+        earlyResetGold,
+        stageRequirements,
+        nodes,
+        active,
+      ];
+}
+
+class EmirItemInfo extends Equatable {
+  const EmirItemInfo({
+    required this.id,
+    required this.setKey,
+    required this.slotType,
+    required this.quality,
+    required this.stats,
+    required this.power,
+    this.equippedSlot,
+    this.craftingLocked = false,
+    this.gems = const [],
+  });
+
+  factory EmirItemInfo.fromJson(Map<String, dynamic> json) => EmirItemInfo(
+        id: json['id'] as int,
+        setKey: json['set_key'] as String,
+        slotType: json['slot_type'] as String,
+        quality: json['quality'] as String,
+        equippedSlot: json['equipped_slot'] as String?,
+        craftingLocked: (json['crafting_locked'] as bool?) ?? false,
+        stats: _doubleMapFrom(json['stats']),
+        power: (json['power'] as num?)?.toInt() ?? 0,
+        gems: ((json['gems'] as List?) ?? const [])
+            .map((e) => SocketedGem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final int id;
+  final String setKey;
+  final String slotType;
+  final String quality;
+  final String? equippedSlot;
+  final bool craftingLocked;
+  final Map<String, double> stats;
+  final int power;
+  final List<SocketedGem> gems;
+
+  SocketedGem? gemInSocket(int socket) {
+    for (final g in gems) {
+      if (g.socket == socket) return g;
+    }
+    return null;
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        setKey,
+        slotType,
+        quality,
+        equippedSlot,
+        craftingLocked,
+        stats,
+        power,
+        gems,
+      ];
+}
+
+class MaterialStack extends Equatable {
+  const MaterialStack({
+    required this.materialKey,
+    required this.quality,
+    required this.quantity,
+  });
+
+  factory MaterialStack.fromJson(Map<String, dynamic> json) => MaterialStack(
+        materialKey: json['material_key'] as String,
+        quality: json['quality'] as String,
+        quantity: (json['quantity'] as num).toInt(),
+      );
+
+  final String materialKey;
+  final String quality;
+  final int quantity;
+
+  @override
+  List<Object?> get props => [materialKey, quality, quantity];
+}
+
+class EmirInfo extends Equatable {
+  const EmirInfo({
+    this.level = 1,
+    this.maxLevel = 100,
+    this.xp = 0,
+    this.xpNext = 100,
+    this.energy = 100,
+    this.maxEnergy = 100,
+    this.stamina = 100,
+    this.dailyChestAt,
+    this.starterChestClaimed = false,
+    this.setCounts = const {},
+    this.items = const [],
+    this.materials = const [],
+    this.gems = const [],
+    this.loadoutSlots = 2,
+    this.loadoutMaxSlots = 4,
+    this.loadoutUnlockGold = 500,
+    this.loadouts = const [],
+    this.skills = const EmirSkillsInfo(),
+  });
+
+  factory EmirInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const EmirInfo();
+    return EmirInfo(
+      level: (json['level'] as num?)?.toInt() ?? 1,
+      maxLevel: (json['max_level'] as num?)?.toInt() ?? 100,
+      xp: (json['xp'] as num?)?.toInt() ?? 0,
+      xpNext: (json['xp_next'] as num?)?.toInt() ?? 100,
+      energy: (json['energy'] as num?)?.toInt() ?? 100,
+      maxEnergy: (json['max_energy'] as num?)?.toInt() ?? 100,
+      stamina: (json['stamina'] as num?)?.toInt() ?? 100,
+      dailyChestAt: json['daily_chest_at'] == null
+          ? null
+          : DateTime.parse(json['daily_chest_at'] as String).toUtc(),
+      starterChestClaimed: (json['starter_chest_claimed'] as bool?) ?? false,
+      setCounts: _costFrom(json['set_counts']),
+      items: ((json['items'] as List?) ?? const [])
+          .map((e) => EmirItemInfo.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      materials: ((json['materials'] as List?) ?? const [])
+          .map((e) => MaterialStack.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      gems: ((json['gems'] as List?) ?? const [])
+          .map((e) => GemStack.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      loadoutSlots: (json['loadout_slots'] as num?)?.toInt() ?? 2,
+      loadoutMaxSlots: (json['loadout_max_slots'] as num?)?.toInt() ?? 4,
+      loadoutUnlockGold: (json['loadout_unlock_gold'] as num?)?.toInt() ?? 500,
+      loadouts: ((json['loadouts'] as List?) ?? const [])
+          .map((e) => EmirLoadoutInfo.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      skills:
+          EmirSkillsInfo.fromJson(json['skills'] as Map<String, dynamic>?),
+    );
+  }
+
+  final int level;
+  final int maxLevel;
+  final int xp;
+  final int xpNext;
+  final int energy;
+  final int maxEnergy;
+  final int stamina;
+  final DateTime? dailyChestAt;
+  final bool starterChestClaimed;
+  final Map<String, int> setCounts;
+  final List<EmirItemInfo> items;
+  final List<MaterialStack> materials;
+  final List<GemStack> gems;
+  final int loadoutSlots;
+  final int loadoutMaxSlots;
+  final int loadoutUnlockGold;
+  final List<EmirLoadoutInfo> loadouts;
+  final EmirSkillsInfo skills;
+
+  EmirLoadoutInfo? loadoutAt(int index) {
+    for (final l in loadouts) {
+      if (l.slotIndex == index) return l;
+    }
+    return null;
+  }
+
+  EmirItemInfo? equippedIn(String slot) {
+    for (final item in items) {
+      if (item.equippedSlot == slot) return item;
+    }
+    return null;
+  }
+
+  int materialQty(String key, String quality) {
+    for (final m in materials) {
+      if (m.materialKey == key && m.quality == quality) return m.quantity;
+    }
+    return 0;
+  }
+
+  @override
+  List<Object?> get props => [
+        level,
+        maxLevel,
+        xp,
+        xpNext,
+        energy,
+        stamina,
+        dailyChestAt,
+        starterChestClaimed,
+        setCounts,
+        items,
+        materials,
+        gems,
+        loadoutSlots,
+        loadoutMaxSlots,
+        loadoutUnlockGold,
+        loadouts,
+        skills,
+      ];
+}
+
+class ForgeAction extends Equatable {
+  const ForgeAction({
+    required this.id,
+    required this.setKey,
+    required this.slotType,
+    required this.quality,
+    required this.startedAt,
+    required this.finishesAt,
+  });
+
+  factory ForgeAction.fromJson(Map<String, dynamic> json) => ForgeAction(
+        id: json['id'] as int,
+        setKey: json['set_key'] as String,
+        slotType: json['slot_type'] as String,
+        quality: json['quality'] as String,
+        startedAt: DateTime.parse(json['started_at'] as String).toUtc(),
+        finishesAt: DateTime.parse(json['finishes_at'] as String).toUtc(),
+      );
+
+  final int id;
+  final String setKey;
+  final String slotType;
+  final String quality;
+  final DateTime startedAt;
+  final DateTime finishesAt;
+
+  Duration leftAt(DateTime now) {
+    final left = finishesAt.difference(now);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  double progressAt(DateTime now) {
+    final total = finishesAt.difference(startedAt).inMilliseconds;
+    if (total <= 0) return 1;
+    return (now.difference(startedAt).inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  @override
+  List<Object?> get props =>
+      [id, setKey, slotType, quality, startedAt, finishesAt];
+}
+
+class ForgeQualityInfo extends Equatable {
+  const ForgeQualityInfo({
+    required this.key,
+    required this.rank,
+    required this.emirLevel,
+    required this.enabled,
+    required this.craftSeconds,
+    required this.stone,
+    required this.dinar,
+  });
+
+  factory ForgeQualityInfo.fromJson(Map<String, dynamic> json) =>
+      ForgeQualityInfo(
+        key: json['key'] as String,
+        rank: (json['rank'] as num).toInt(),
+        emirLevel: (json['emir_level'] as num).toInt(),
+        enabled: (json['enabled'] as bool?) ?? true,
+        craftSeconds: (json['craft_seconds'] as num).toInt(),
+        stone: (json['stone'] as num).toInt(),
+        dinar: (json['dinar'] as num).toInt(),
+      );
+
+  final String key;
+  final int rank;
+  final int emirLevel;
+  final bool enabled;
+  final int craftSeconds;
+  final int stone;
+  final int dinar;
+
+  @override
+  List<Object?> get props =>
+      [key, rank, emirLevel, enabled, craftSeconds, stone, dinar];
+}
+
+class ForgeSetInfo extends Equatable {
+  const ForgeSetInfo({
+    required this.key,
+    required this.enemy,
+    required this.recipeMaterials,
+    required this.setBonuses,
+  });
+
+  factory ForgeSetInfo.fromJson(Map<String, dynamic> json) {
+    final rawBonuses = json['set_bonuses'];
+    final bonuses = <int, Map<String, double>>{};
+    if (rawBonuses is Map) {
+      rawBonuses.forEach((k, v) {
+        final threshold = int.tryParse(k.toString());
+        if (threshold != null) {
+          bonuses[threshold] = _doubleMapFrom(v);
+        }
+      });
+    }
+
+    return ForgeSetInfo(
+      key: json['key'] as String,
+      enemy: json['enemy'] as String,
+      recipeMaterials: _costFrom(json['recipe_materials']),
+      setBonuses: bonuses,
+    );
+  }
+
+  final String key;
+  final String enemy;
+  final Map<String, int> recipeMaterials;
+  final Map<int, Map<String, double>> setBonuses;
+
+  @override
+  List<Object?> get props => [key, enemy, recipeMaterials, setBonuses];
+}
+
+class ForgeInfo extends Equatable {
+  const ForgeInfo({
+    this.level = 0,
+    this.queues = 1,
+    this.mergeRatio = 4,
+    this.splitRatio = 3,
+    this.actions = const [],
+    this.qualities = const [],
+    this.sets = const [],
+  });
+
+  factory ForgeInfo.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const ForgeInfo();
+    return ForgeInfo(
+      level: (json['level'] as num?)?.toInt() ?? 0,
+      queues: (json['queues'] as num?)?.toInt() ?? 1,
+      mergeRatio: (json['merge_ratio'] as num?)?.toInt() ?? 4,
+      splitRatio: (json['split_ratio'] as num?)?.toInt() ?? 3,
+      actions: ((json['actions'] as List?) ?? const [])
+          .map((e) => ForgeAction.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      qualities: ((json['qualities'] as List?) ?? const [])
+          .map((e) => ForgeQualityInfo.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      sets: ((json['sets'] as List?) ?? const [])
+          .map((e) => ForgeSetInfo.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final int level;
+  final int queues;
+  final int mergeRatio;
+  final int splitRatio;
+  final List<ForgeAction> actions;
+  final List<ForgeQualityInfo> qualities;
+  final List<ForgeSetInfo> sets;
+
+  bool get busy => actions.length >= queues;
+
+  ForgeQualityInfo? qualityInfo(String key) {
+    for (final q in qualities) {
+      if (q.key == key) return q;
+    }
+    return null;
+  }
+
+  ForgeSetInfo? setInfo(String key) {
+    for (final s in sets) {
+      if (s.key == key) return s;
+    }
+    return null;
+  }
+
+  @override
+  List<Object?> get props =>
+      [level, queues, mergeRatio, splitRatio, actions, qualities, sets];
+}
+
+class MarchInfo extends Equatable {
+  const MarchInfo({
+    required this.id,
+    required this.purpose,
+    required this.status,
+    required this.fromX,
+    required this.fromY,
+    required this.toX,
+    required this.toY,
+    required this.departsAt,
+    required this.arrivesAt,
+    this.returnsAt,
+    this.battleReportId,
+  });
+
+  factory MarchInfo.fromJson(Map<String, dynamic> json) => MarchInfo(
+        id: (json['id'] as num).toInt(),
+        purpose: json['purpose'] as String,
+        status: json['status'] as String,
+        fromX: (json['from_x'] as num).toInt(),
+        fromY: (json['from_y'] as num).toInt(),
+        toX: (json['to_x'] as num).toInt(),
+        toY: (json['to_y'] as num).toInt(),
+        departsAt: DateTime.parse(json['departs_at'] as String).toUtc(),
+        arrivesAt: DateTime.parse(json['arrives_at'] as String).toUtc(),
+        returnsAt: json['returns_at'] == null
+            ? null
+            : DateTime.parse(json['returns_at'] as String).toUtc(),
+        battleReportId: (json['battle_report_id'] as num?)?.toInt(),
+      );
+
+  final int id;
+  final String purpose;
+  final String status;
+  final int fromX;
+  final int fromY;
+  final int toX;
+  final int toY;
+  final DateTime departsAt;
+  final DateTime arrivesAt;
+  final DateTime? returnsAt;
+  final int? battleReportId;
+
+  DateTime get nextMilestone =>
+      status == 'returning' && returnsAt != null ? returnsAt! : arrivesAt;
+
+  Duration leftAt(DateTime now) {
+    final left = nextMilestone.difference(now);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  bool isDueAt(DateTime now) => !nextMilestone.isAfter(now);
+
+  @override
+  List<Object?> get props => [
+        id,
+        purpose,
+        status,
+        fromX,
+        fromY,
+        toX,
+        toY,
+        departsAt,
+        arrivesAt,
+        returnsAt,
+        battleReportId,
+      ];
+}
+
+class City extends Equatable {
+  const City({
+    required this.id,
+    required this.name,
+    required this.x,
+    required this.y,
+    required this.palaceLevel,
+    required this.power,
+    required this.kingdomName,
+    required this.resources,
+    required this.buildings,
+    required this.serverTime,
+    this.hungry = false,
+    this.shieldUntil,
+    this.actions = const [],
+    this.plots = const [],
+    this.catalog = const [],
+    this.gold = 0,
+    this.troops = const [],
+    this.army = const ArmyInfo(),
+    this.research = const ResearchInfo(),
+    this.bonuses = const {},
+    this.heroes = const HeroesInfo(),
+    this.emir = const EmirInfo(),
+    this.forge = const ForgeInfo(),
+    this.marches = const [],
+    this.maxMarches = 1,
+    this.rules = const GameRules(),
+  });
+
+  factory City.fromJson(Map<String, dynamic> json) {
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) parse) =>
+        ((json[key] as List?) ?? const [])
+            .map((e) => parse(e as Map<String, dynamic>))
+            .toList();
+
+    return City(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      x: json['x'] as int,
+      y: json['y'] as int,
+      palaceLevel: json['palace_level'] as int,
+      power: (json['power'] as num).toInt(),
+      hungry: (json['hungry'] as bool?) ?? false,
+      shieldUntil: json['shield_until'] == null
+          ? null
+          : DateTime.parse(json['shield_until'] as String).toUtc(),
+      kingdomName: (json['kingdom'] as Map<String, dynamic>)['name'] as String,
+      resources: list('resources', ResourceStock.fromJson),
+      buildings: list('buildings', BuildingInfo.fromJson),
+      actions: list('actions', BuildAction.fromJson),
+      plots: list('plots', PlotInfo.fromJson),
+      catalog: list('catalog', CatalogEntry.fromJson),
+      gold: (json['gold'] as num?)?.toInt() ?? 0,
+      troops: list('troops', TroopStack.fromJson),
+      army: ArmyInfo.fromJson(json['army'] as Map<String, dynamic>?),
+      research: ResearchInfo.fromJson(json['research'] as Map<String, dynamic>?),
+      bonuses: _doubleMapFrom(json['bonuses']),
+      heroes: HeroesInfo.fromJson(json['heroes'] as Map<String, dynamic>?),
+      emir: EmirInfo.fromJson(json['emir'] as Map<String, dynamic>?),
+      forge: ForgeInfo.fromJson(json['forge'] as Map<String, dynamic>?),
+      marches: list('marches', MarchInfo.fromJson),
+      maxMarches: (json['max_marches'] as num?)?.toInt() ?? 1,
+      rules: GameRules.fromJson(json['rules'] as Map<String, dynamic>?),
+      serverTime: DateTime.parse(json['server_time'] as String),
+    );
+  }
+
+  final int id;
+  final String name;
+  final int x;
+  final int y;
+  final int palaceLevel;
+  final int power;
+  final bool hungry;
+  final DateTime? shieldUntil;
+  final String kingdomName;
+  final List<ResourceStock> resources;
+  final List<BuildingInfo> buildings;
+  final List<BuildAction> actions;
+  final List<PlotInfo> plots;
+  final List<CatalogEntry> catalog;
+  final int gold;
+  final List<TroopStack> troops;
+  final ArmyInfo army;
+  final ResearchInfo research;
+  final Map<String, double> bonuses;
+  final HeroesInfo heroes;
+  final EmirInfo emir;
+  final ForgeInfo forge;
+  final List<MarchInfo> marches;
+  final int maxMarches;
+  final GameRules rules;
+
+  /// When the server computed `resources`.
+  final DateTime serverTime;
+
+  bool hasShieldAt(DateTime now) =>
+      shieldUntil != null && shieldUntil!.isAfter(now);
+
+  int get totalTroops => troops.fold(0, (sum, t) => sum + t.count);
+
+  int get totalWounded => troops.fold(0, (sum, t) => sum + t.wounded);
+
+  int troopCount(String type, int tier) {
+    for (final t in troops) {
+      if (t.type == type && t.tier == tier) return t.count;
+    }
+    return 0;
+  }
+
+  int woundedCount(String type, int tier) {
+    for (final t in troops) {
+      if (t.type == type && t.tier == tier) return t.wounded;
+    }
+    return 0;
+  }
+
+  bool hasDueTimer(DateTime now) =>
+      actions.any((a) => !a.finishesAt.isAfter(now)) ||
+      army.trainActions.any((a) => !a.finishesAt.isAfter(now)) ||
+      army.healActions.any((a) => !a.finishesAt.isAfter(now)) ||
+      research.actions.any((a) => !a.finishesAt.isAfter(now)) ||
+      forge.actions.any((a) => !a.finishesAt.isAfter(now)) ||
+      marches.any((m) => m.isDueAt(now));
+
+  BuildingInfo? buildingOfType(String type) {
+    for (final b in buildings) {
+      if (b.type == type && b.plot == null) return b;
+    }
+    return null;
+  }
+
+  BuildingInfo? buildingOnPlot(int plot) {
+    for (final b in buildings) {
+      if (b.plot == plot) return b;
+    }
+    return null;
+  }
+
+  BuildAction? actionFor(int buildingId) {
+    for (final a in actions) {
+      if (a.buildingId == buildingId) return a;
+    }
+    return null;
+  }
+
+  CatalogEntry? entry(String type) {
+    for (final e in catalog) {
+      if (e.type == type) return e;
+    }
+    return null;
+  }
+
+  bool get builderBusy => actions.length >= rules.builderQueues;
+
+  @override
+  List<Object?> get props => [
+        id,
+        name,
+        x,
+        y,
+        palaceLevel,
+        power,
+        hungry,
+        kingdomName,
+        resources,
+        buildings,
+        actions,
+        plots,
+        catalog,
+        gold,
+        troops,
+        army,
+        research,
+        bonuses,
+        heroes,
+        emir,
+        forge,
+        marches,
+        maxMarches,
+        shieldUntil,
+        rules,
+        serverTime,
+      ];
+}

@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Game\Services\BuildingService;
+use App\Game\Services\ResearchService;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\BuildRequest;
+use App\Http\Resources\CityResource;
+use App\Models\Building;
+use App\Models\TimedAction;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Building, upgrading and speeding up (milestone 2). Every answer is the whole city. */
+class BuildingController extends Controller
+{
+    public function __construct(
+        private readonly BuildingService $buildings,
+        private readonly ResearchService $research,
+    ) {}
+
+    /** POST /api/v1/city/buildings — start a new building. */
+    public function store(BuildRequest $request): CityResource
+    {
+        $city = CityController::cityOf($request);
+        $this->research->finishDue($city);
+        $plot = $request->validated('plot');
+
+        $this->buildings->build($city, $request->validated('type'), $plot === null ? null : (int) $plot);
+
+        return CityController::present($city);
+    }
+
+    /** POST /api/v1/city/buildings/{building}/upgrade */
+    public function upgrade(Request $request, Building $building): CityResource
+    {
+        $city = CityController::cityOf($request);
+        $this->research->finishDue($city);
+        $this->buildings->upgrade($city, $building);
+
+        return CityController::present($city);
+    }
+
+    /** POST /api/v1/city/actions/{action}/speedup — body: mode = free | gold */
+    public function speedup(Request $request, TimedAction $action): CityResource
+    {
+        $data = $request->validate(['mode' => ['required', Rule::in(['free', 'gold'])]]);
+        $city = CityController::cityOf($request);
+
+        $this->buildings->speedup($city, $action, $data['mode']);
+
+        return CityController::present($city);
+    }
+}

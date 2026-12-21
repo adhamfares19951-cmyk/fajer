@@ -1,0 +1,68 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BattleController;
+use App\Http\Controllers\Api\V1\BuildingController;
+use App\Http\Controllers\Api\V1\CityController;
+use App\Http\Controllers\Api\V1\EmirController;
+use App\Http\Controllers\Api\V1\EmirExtrasController;
+use App\Http\Controllers\Api\V1\HeroController;
+use App\Http\Controllers\Api\V1\MapController;
+use App\Http\Controllers\Api\V1\ResearchController;
+use App\Http\Controllers\Api\V1\TimeController;
+use App\Http\Controllers\Api\V1\TroopController;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Game API v1 — consumed by the Flutter app (CLAUDE.md §2).
+*/
+
+Route::prefix('v1')->group(function () {
+    Route::get('time', TimeController::class)->middleware('throttle:120,1');
+
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('auth/register', [AuthController::class, 'register']);
+        Route::post('auth/login', [AuthController::class, 'login']);
+    });
+
+    Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::get('me', [AuthController::class, 'me']);
+        Route::get('city', [CityController::class, 'show']);
+        Route::post('city/buildings', [BuildingController::class, 'store']);
+        Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
+        Route::post('city/actions/{action}/speedup', [BuildingController::class, 'speedup']);
+        Route::post('city/troops/train', [TroopController::class, 'train']);
+        Route::post('city/troops/heal', [TroopController::class, 'heal']);
+        Route::post('city/research', [ResearchController::class, 'start']);
+        Route::post('city/heroes/pull', [HeroController::class, 'pull']);
+        Route::post('city/heroes/{heroKey}/recruit', [HeroController::class, 'recruit']);
+        Route::post('city/heroes/{heroKey}/level-up', [HeroController::class, 'levelUp']);
+        Route::post('city/heroes/{heroKey}/star-up', [HeroController::class, 'starUp']);
+        Route::post('city/heroes/{heroKey}/convert-shards', [HeroController::class, 'convertShards']);
+        Route::post('city/emir/chest/daily', [EmirController::class, 'dailyChest']);
+        Route::post('city/emir/chest/starter', [EmirController::class, 'starterChest']);
+        Route::post('city/emir/items/{item}/equip', [EmirController::class, 'equip']);
+        Route::post('city/emir/items/{item}/unequip', [EmirController::class, 'unequip']);
+        Route::post('city/forge/craft', [EmirController::class, 'craft']);
+        Route::post('city/forge/items/{item}/dismantle', [EmirController::class, 'dismantle']);
+        Route::post('city/forge/materials/merge', [EmirController::class, 'mergeMaterial']);
+        Route::post('city/forge/materials/split', [EmirController::class, 'splitMaterial']);
+        Route::post('city/gems/merge', [EmirExtrasController::class, 'mergeGem']);
+        Route::post('city/emir/items/{item}/gems/socket', [EmirExtrasController::class, 'socketGem']);
+        Route::post('city/emir/items/{item}/gems/unsocket', [EmirExtrasController::class, 'unsocketGem']);
+        Route::post('city/emir/loadouts/save', [EmirExtrasController::class, 'saveLoadout']);
+        Route::post('city/emir/loadouts/{slotIndex}/apply', [EmirExtrasController::class, 'applyLoadout']);
+        Route::post('city/emir/loadouts/unlock', [EmirExtrasController::class, 'unlockLoadout']);
+        Route::post('city/emir/skills/upgrade', [EmirExtrasController::class, 'upgradeSkill']);
+        Route::post('city/emir/skills/activate', [EmirExtrasController::class, 'activateSkill']);
+        Route::post('city/emir/skills/reset', [EmirExtrasController::class, 'resetSkills']);
+        Route::post('city/battle/simulate', [BattleController::class, 'simulate']);
+        Route::post('city/battle/practice', [BattleController::class, 'practice']);
+        Route::get('city/battle/reports', [BattleController::class, 'reports']);
+        Route::get('map/chunk', [MapController::class, 'chunk']);
+        Route::post('map/march', [MapController::class, 'march']);
+        Route::post('map/scout', [MapController::class, 'scout']);
+        Route::post('city/shield', [MapController::class, 'shield']);
+    });
+});

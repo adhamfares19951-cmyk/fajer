@@ -1,0 +1,613 @@
+<?php
+
+namespace App\Game\Services;
+
+use App\Game\Config\GameConfig;
+use App\Game\Domain\BattleSimulator;
+use App\Game\Exceptions\GameRuleViolation;
+use App\Models\BattleReport;
+use App\Models\City;
+use App\Models\MapTile;
+use App\Models\March;
+use App\Models\PlayerHero;
+use App\Models\Troop;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Real-time marches: gather, attack_pve (bandits & 7 themed enemies), attack_city (PvP) — CLAUDE.md §11.
+ */
+class MarchService
+{
+    public function __construct(
+        private readonly BonusResolver $bonuses,
+        private readonly ResourceService $resources,
+        private readonly TroopService $troops,
+        private readonly EmirService $emir,
+        private readonly GemService $gems,
+    ) {}
+
+    public function maxMarches(City $city): int
+    {
+        $table = GameConfig::map()['march']['slots_by_palace'];
+        $slots = 1;
+        foreach ($table as $palaceLvl => $count) {
+            if ($city->palace_level >= (int) $palaceLvl) {
+                $slots = (int) $count;
+            }
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Dispatch a march from $city to ($toX, $toY).
+     *
+     * @param  list<array{type: string, tier: int, count: int}>  $troops
+     */
+    public function dispatch(
+        City $city,
+        int $toX,
+        int $toY,
+        string $purpose,
+        array $troops,
+        string $formation = 'balanced',
+        ?int $heroId = null,
+    ): March {
+        if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city'], true)) {
+            throw new GameRuleViolation('invalid_purpose', "Unknown march purpose [{$purpose}].");
+        }
+
+        $battleCfg = GameConfig::battleConfig();
+        if (! isset($battleCfg['formations'][$formation])) {
+            throw new GameRuleViolation('unknown_formation', "Unknown formation [{$formation}].");
+        }
+
+        $this->finishDue($city);
+
+        $normalized = $this->normalizeTroops($troops);
+        if ($normalized === []) {
+            throw new GameRuleViolation('empty_army', 'Select at least one troop.');
+        }
+
+        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+            $activeCount = March::query()
+                ->where('city_id', $city->id)
+                ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+                ->count();
+
+            if ($activeCount >= $this->maxMarches($city)) {
+                throw new GameRuleViolation('march_slots_full', 'All march slots are currently busy.');
+            }
+
+            $tile = MapTile::query()
+                ->where('kingdom_id', $city->kingdom_id)
+                ->where('x', $toX)
+                ->where('y', $toY)
+                ->first();
+
+            if ($tile === null) {
+                throw new GameRuleViolation('invalid_target', 'Nothing found at those coordinates.');
+            }
+
+            $targetCityId = null;
+            if ($purpose === 'gather') {
+                if ($tile->type !== 'resource' || ($tile->remaining ?? 0) <= 0) {
+                    throw new GameRuleViolation('invalid_target', 'Target is not an active resource node.');
+                }
+            } elseif ($purpose === 'attack_pve') {
+                if ($tile->type !== 'enemy') {
+                    throw new GameRuleViolation('invalid_target', 'Target is not an enemy.');
+                }
+                $energyCost = (int) GameConfig::map()['energy']['pve_attack_cost'];
+                $this->emir->spendEnergy($city, $energyCost);
+            } else {
+                if ($tile->type !== MapTile::TYPE_CITY || $tile->owner_city_id === null) {
+                    throw new GameRuleViolation('invalid_target', 'Target is not a player city.');
+                }
+                if ((int) $tile->owner_city_id === (int) $city->id) {
+                    throw new GameRuleViolation('cannot_attack_self', 'Cannot attack your own city.');
+                }
+                $defenderCity = City::query()->findOrFail($tile->owner_city_id);
+                if ($defenderCity->hasShield()) {
+                    throw new GameRuleViolation('target_shielded', 'Target city is shielded.');
+                }
+                $targetCityId = $defenderCity->id;
+                // Attacking a player drops your own shield (including newbie shield) — CLAUDE.md §10.6.
+                if ($city->hasShield() || $city->newbie_shield) {
+                    $city->shield_until = null;
+                    $city->newbie_shield = false;
+                    $city->save();
+                }
+            }
+
+            // Validate hero if provided.
+            $validHeroId = null;
+            if ($heroId !== null) {
+                $hero = PlayerHero::query()
+                    ->where('city_id', $city->id)
+                    ->where('id', $heroId)
+                    ->where('recruited', true)
+                    ->first();
+                if ($hero === null) {
+                    throw new GameRuleViolation('hero_not_recruited', 'Selected hero is not recruited.');
+                }
+                $heroBusy = March::query()
+                    ->where('city_id', $city->id)
+                    ->where('hero_id', $hero->id)
+                    ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+                    ->exists();
+                if ($heroBusy) {
+                    throw new GameRuleViolation('hero_busy', 'This hero is already leading another march.');
+                }
+                $validHeroId = $hero->id;
+            }
+
+            // Deduct dispatched troops from the city.
+            foreach ($normalized as $stack) {
+                $row = Troop::query()
+                    ->where('city_id', $city->id)
+                    ->where('type', $stack['type'])
+                    ->where('tier', $stack['tier'])
+                    ->lockForUpdate()
+                    ->first();
+                if ($row === null || $row->count < $stack['count']) {
+                    throw new GameRuleViolation('not_enough_troops', "Not enough {$stack['type']} T{$stack['tier']}.");
+                }
+                $row->count -= $stack['count'];
+                $row->save();
+            }
+
+            $travelSeconds = $this->travelSeconds($city->x, $city->y, $toX, $toY);
+            $now = now();
+
+            return March::create([
+                'city_id' => $city->id,
+                'hero_id' => $validHeroId,
+                'target_tile_id' => $tile->id,
+                'target_city_id' => $targetCityId,
+                'purpose' => $purpose,
+                'formation' => $formation,
+                'from_x' => $city->x,
+                'from_y' => $city->y,
+                'to_x' => $toX,
+                'to_y' => $toY,
+                'troops' => $normalized,
+                'loot' => null,
+                'departs_at' => $now,
+                'arrives_at' => $now->copy()->addSeconds($travelSeconds),
+                'returns_at' => null,
+                'status' => March::STATUS_MARCHING,
+            ]);
+        });
+    }
+
+    /** Process every arrived or returned march for $city. */
+    public function finishDue(City $city, ?Carbon $now = null): int
+    {
+        $now ??= now();
+        $done = 0;
+
+        $arrived = March::query()
+            ->where('city_id', $city->id)
+            ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
+            ->get();
+
+        foreach ($arrived as $march) {
+            $done += $this->resolveArrival($march, $now) ? 1 : 0;
+        }
+
+        $returned = March::query()
+            ->where('city_id', $city->id)
+            ->where('status', March::STATUS_RETURNING)
+            ->where('returns_at', '<=', $now)
+            ->orderBy('returns_at')
+            ->get();
+
+        foreach ($returned as $march) {
+            $done += $this->resolveReturn($march) ? 1 : 0;
+        }
+
+        if ($done > 0) {
+            $city->refresh();
+            $city->unsetRelation('troops');
+            $city->unsetRelation('marches');
+        }
+
+        return $done;
+    }
+
+    /** For game:finish-actions safety net: resolves marches globally in strict chronological order. */
+    public function finishAllDue(?Carbon $now = null): int
+    {
+        $now ??= now();
+        $done = 0;
+
+        $arrived = March::query()
+            ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($arrived as $march) {
+            $done += $this->resolveArrival($march, $now) ? 1 : 0;
+        }
+
+        $returned = March::query()
+            ->where('status', March::STATUS_RETURNING)
+            ->where('returns_at', '<=', $now)
+            ->orderBy('returns_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($returned as $march) {
+            $done += $this->resolveReturn($march) ? 1 : 0;
+        }
+
+        return $done;
+    }
+
+    private function resolveArrival(March $march, Carbon $now): bool
+    {
+        return DB::transaction(function () use ($march) {
+            $march = March::query()->lockForUpdate()->find($march->id);
+            if ($march === null || $march->status !== March::STATUS_MARCHING) {
+                return false;
+            }
+
+            // Lock cities in deterministic ID order to prevent deadlocks and double-looting on simultaneous PvP arrivals.
+            $lockedDefender = null;
+            if ($march->purpose === 'attack_city' && $march->target_city_id !== null) {
+                $ids = array_values(array_unique([$march->city_id, $march->target_city_id]));
+                sort($ids);
+                $lockedCities = City::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $city = $lockedCities->get($march->city_id);
+                $lockedDefender = $lockedCities->get($march->target_city_id);
+                if ($city === null) {
+                    return false;
+                }
+            } else {
+                $city = City::query()->lockForUpdate()->findOrFail($march->city_id);
+            }
+
+            $travel = max(1, (int) $march->departs_at->diffInSeconds($march->arrives_at));
+            $returnsAt = $march->arrives_at->copy()->addSeconds($travel);
+
+            if ($march->purpose === 'gather') {
+                $this->handleGatherArrival($march);
+            } elseif ($march->purpose === 'attack_pve') {
+                $this->handlePveArrival($city, $march);
+            } elseif ($march->purpose === 'attack_city') {
+                $this->handlePvpArrival($city, $march, $lockedDefender);
+            }
+
+            $march->status = March::STATUS_RETURNING;
+            $march->returns_at = $returnsAt;
+            $march->save();
+
+            return true;
+        });
+    }
+
+    private function handleGatherArrival(March $march): void
+    {
+        $tile = $march->target_tile_id ? MapTile::query()->lockForUpdate()->find($march->target_tile_id) : null;
+        if ($tile === null || $tile->type !== 'resource' || ($tile->remaining ?? 0) <= 0) {
+            return;
+        }
+
+        $resType = (string) ($tile->data['resource'] ?? 'wheat');
+        $totalTroops = array_sum(array_column($march->troops, 'count'));
+        $load = $totalTroops * (int) GameConfig::map()['march']['load_per_troop'];
+        $taken = min((int) $tile->remaining, $load);
+
+        $tile->remaining -= $taken;
+        if ($tile->remaining <= 0) {
+            $tile->delete();
+        } else {
+            $tile->save();
+        }
+
+        $march->loot = ['resources' => [$resType => $taken]];
+    }
+
+    private function handlePveArrival(City $city, March $march): void
+    {
+        $tile = $march->target_tile_id ? MapTile::query()->lockForUpdate()->find($march->target_tile_id) : null;
+        if ($tile === null || $tile->type !== 'enemy') {
+            return;
+        }
+
+        $enemyKey = (string) ($tile->data['enemy_key'] ?? 'bandits');
+        $enemyDef = GameConfig::map()['enemies'][$enemyKey] ?? GameConfig::map()['enemies']['bandits'];
+        $lvl = max(1, (int) $tile->level);
+        $enemyCount = (int) $enemyDef['troops_per_level'] * $lvl;
+        $enemyTier = min(5, max(1, intdiv($lvl + 1, 2)));
+
+        $enemyTroops = [
+            ['type' => 'infantry', 'tier' => $enemyTier, 'count' => (int) round($enemyCount * 0.4)],
+            ['type' => 'archer', 'tier' => $enemyTier, 'count' => (int) round($enemyCount * 0.3)],
+            ['type' => 'cavalry', 'tier' => $enemyTier, 'count' => max(1, $enemyCount - (int) round($enemyCount * 0.7))],
+        ];
+
+        $this->resources->syncHungry($city);
+        $context = $march->hero_id ? ['hero_id' => $march->hero_id] : [];
+        $hospitalFree = max(0, $this->troops->hospitalCapacity($city) - (int) $city->troops()->sum('wounded'));
+
+        $res = BattleSimulator::run(
+            [
+                'troops' => $march->troops,
+                'formation' => $march->formation,
+                'bonuses' => $this->bonuses->all($city, $context),
+                'hungry' => (bool) $city->hungry,
+                'hospital_free' => $hospitalFree,
+            ],
+            ['troops' => $enemyTroops, 'formation' => 'balanced'],
+            GameConfig::battleConfig(),
+            mode: 'pve',
+        );
+
+        $loot = ['resources' => [], 'materials' => [], 'gems' => [], 'xp' => 0];
+
+        if ($res['winner'] === 'attacker') {
+            $loot['resources']['dinar'] = (int) $enemyDef['dinar_per_level'] * $lvl;
+            $loot['xp'] = (int) $enemyDef['xp_per_level'] * $lvl;
+
+            // Drop materials from the enemy's matching set (or random family for generic bandits).
+            $setKey = $enemyDef['set'];
+            if ($setKey !== null && isset(GameConfig::forgeSets()[$setKey])) {
+                $pool = array_keys(GameConfig::forgeSet($setKey)['recipe_materials']);
+                $matKey = $pool[random_int(0, count($pool) - 1)];
+                $matQuality = $lvl >= 4 ? 'green' : 'grey';
+                $loot['materials'][] = ['material_key' => $matKey, 'quality' => $matQuality, 'quantity' => 1];
+            }
+
+            if (random_int(1, 100) <= (int) $enemyDef['gem_chance']) {
+                $gemTypes = array_keys(GameConfig::gemsConfig()['types']);
+                $gemKey = $gemTypes[random_int(0, count($gemTypes) - 1)];
+                $loot['gems'][] = ['gem_key' => $gemKey, 'grade' => 1, 'quantity' => 1];
+            }
+
+            $tile->delete();
+        }
+
+        $report = BattleReport::create([
+            'attacker_city_id' => $city->id,
+            'defender_city_id' => null,
+            'mode' => 'pve',
+            'target_label' => $enemyKey,
+            'seed' => $res['seed'],
+            'winner' => $res['winner'],
+            'input' => ['formation' => $march->formation, 'hero_id' => $march->hero_id, 'troops' => $march->troops],
+            'result' => ['attacker' => $res['attacker'], 'defender' => $res['defender'], 'xp_gained' => $loot['xp']],
+            'round_log' => $res['round_log'],
+        ]);
+
+        // Update march troops to carry remaining + wounded home.
+        $march->troops = array_map(fn ($s) => [
+            'type' => $s['type'],
+            'tier' => $s['tier'],
+            'count' => (int) $s['remaining'],
+            'wounded' => (int) $s['wounded'],
+        ], $res['attacker']['stacks']);
+        $march->loot = $loot;
+        $march->battle_report_id = $report->id;
+    }
+
+    private function handlePvpArrival(City $attackerCity, March $march, ?City $lockedDefender = null): void
+    {
+        $defenderCity = $lockedDefender ?? ($march->target_city_id
+            ? City::query()->lockForUpdate()->find($march->target_city_id)
+            : null);
+
+        if ($defenderCity === null || $defenderCity->hasShield()) {
+            return; // Shielded in the meantime -> march returns safely with no battle.
+        }
+
+        // Settle both sides before every battle (CLAUDE.md §3.2).
+        $this->resources->settle($attackerCity);
+        $this->resources->settle($defenderCity);
+        $this->resources->syncHungry($attackerCity);
+        $this->resources->syncHungry($defenderCity);
+
+        $defTroops = $defenderCity->troops()->where('count', '>', 0)->get()
+            ->map(fn ($t) => ['type' => $t->type, 'tier' => $t->tier, 'count' => $t->count])
+            ->values()
+            ->all();
+
+        $wallLevel = (int) ($defenderCity->buildings()->where('type', 'wall')->value('level') ?? 0);
+        $atkHospFree = max(0, $this->troops->hospitalCapacity($attackerCity) - (int) $attackerCity->troops()->sum('wounded'));
+        $defHospFree = max(0, $this->troops->hospitalCapacity($defenderCity) - (int) $defenderCity->troops()->sum('wounded'));
+
+        $res = BattleSimulator::run(
+            [
+                'troops' => $march->troops,
+                'formation' => $march->formation,
+                'bonuses' => $this->bonuses->all($attackerCity, $march->hero_id ? ['hero_id' => $march->hero_id] : []),
+                'hungry' => (bool) $attackerCity->hungry,
+                'hospital_free' => $atkHospFree,
+            ],
+            [
+                'troops' => $defTroops,
+                'formation' => 'shield_wall',
+                'bonuses' => $this->bonuses->all($defenderCity),
+                'hungry' => (bool) $defenderCity->hungry,
+                'hospital_free' => $defHospFree,
+                'wall_bonus' => $wallLevel * 0.02,
+            ],
+            GameConfig::battleConfig(),
+            mode: 'pvp',
+        );
+
+        // Apply defender losses.
+        foreach ($res['defender']['stacks'] as $stack) {
+            $lost = (int) $stack['wounded'] + (int) $stack['dead'];
+            if ($lost <= 0) {
+                continue;
+            }
+            $row = Troop::query()
+                ->where('city_id', $defenderCity->id)
+                ->where('type', $stack['type'])
+                ->where('tier', $stack['tier'])
+                ->lockForUpdate()
+                ->first();
+            if ($row !== null) {
+                $row->count = max(0, $row->count - $lost);
+                $row->wounded += (int) $stack['wounded'];
+                $row->save();
+            }
+        }
+
+        // Auto 8h shield if defender had troops and lost > 40% of troop power (CLAUDE.md §10.6).
+        $defInitPwr = (int) $res['defender']['initial_power'];
+        if ($defInitPwr > 0) {
+            $defLostRatio = 1.0 - ((int) $res['defender']['remaining_power'] / $defInitPwr);
+            if ($defLostRatio > (float) GameConfig::map()['auto_shield_loss_ratio']) {
+                $defenderCity->shield_until = now()->addHours((int) GameConfig::map()['auto_shield_hours']);
+                $defenderCity->newbie_shield = false;
+                $defenderCity->save();
+            }
+        }
+
+        // Loot up to 25% of UNPROTECTED defender resources, capped by surviving load AND per-attack cap.
+        $lootRes = [];
+        if ($res['winner'] === 'attacker') {
+            $marchCfg = GameConfig::map()['march'];
+            $surviving = (int) $res['attacker']['remaining_total'];
+            $loadLeft = min(
+                $surviving * (int) $marchCfg['load_per_troop'],
+                (int) ($marchCfg['pvp_max_loot_per_attack'] ?? 25000),
+            );
+            $ratio = (float) $marchCfg['pvp_loot_ratio'];
+            $protected = $this->resources->protectedPerResource($defenderCity);
+            $defLive = $this->resources->current($defenderCity);
+
+            foreach ($defLive as $rKey => $rRow) {
+                if ($loadLeft <= 0) {
+                    break;
+                }
+                $lootable = max(0.0, (float) $rRow['amount'] - $protected);
+                $steal = min($loadLeft, (int) floor($lootable * $ratio));
+                if ($steal > 0) {
+                    $this->resources->change($defenderCity, $rKey, -$steal, 'pvp_looted');
+                    $lootRes[$rKey] = $steal;
+                    $loadLeft -= $steal;
+                }
+            }
+        }
+
+        $this->emir->syncCityPower($defenderCity);
+        $this->resources->recalculate($defenderCity);
+
+        $report = BattleReport::create([
+            'attacker_city_id' => $attackerCity->id,
+            'defender_city_id' => $defenderCity->id,
+            'mode' => 'pvp',
+            'target_label' => $defenderCity->name,
+            'seed' => $res['seed'],
+            'winner' => $res['winner'],
+            'input' => ['formation' => $march->formation, 'hero_id' => $march->hero_id, 'troops' => $march->troops],
+            'result' => ['attacker' => $res['attacker'], 'defender' => $res['defender'], 'loot' => $lootRes],
+            'round_log' => $res['round_log'],
+        ]);
+
+        $march->troops = array_map(fn ($s) => [
+            'type' => $s['type'],
+            'tier' => $s['tier'],
+            'count' => (int) $s['remaining'],
+            'wounded' => (int) $s['wounded'],
+        ], $res['attacker']['stacks']);
+        $march->loot = ['resources' => $lootRes];
+        $march->battle_report_id = $report->id;
+    }
+
+    private function resolveReturn(March $march): bool
+    {
+        return DB::transaction(function () use ($march) {
+            $march = March::query()->lockForUpdate()->find($march->id);
+            if ($march === null || $march->status !== March::STATUS_RETURNING) {
+                return false;
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($march->city_id);
+
+            // Return surviving & wounded troops to the city.
+            foreach ($march->troops ?? [] as $stack) {
+                $count = (int) ($stack['count'] ?? 0);
+                $wounded = (int) ($stack['wounded'] ?? 0);
+                if ($count <= 0 && $wounded <= 0) {
+                    continue;
+                }
+                $row = Troop::query()->firstOrCreate(
+                    ['city_id' => $city->id, 'type' => $stack['type'], 'tier' => (int) $stack['tier']],
+                    ['count' => 0, 'wounded' => 0],
+                );
+                $row->count += $count;
+                $row->wounded += $wounded;
+                $row->save();
+            }
+
+            // Deliver looted resources, materials, gems, and Emir XP.
+            $loot = $march->loot ?? [];
+            foreach ($loot['resources'] ?? [] as $resKey => $amount) {
+                if ((int) $amount > 0) {
+                    $this->resources->change($city, $resKey, (int) $amount, "march:{$march->purpose}");
+                }
+            }
+            foreach ($loot['materials'] ?? [] as $mat) {
+                $this->emir->grantMaterial($city, $mat['material_key'], $mat['quality'], (int) $mat['quantity']);
+            }
+            foreach ($loot['gems'] ?? [] as $gem) {
+                $this->gems->grantGem($city, $gem['gem_key'], (int) $gem['grade'], (int) $gem['quantity']);
+            }
+            if ((int) ($loot['xp'] ?? 0) > 0) {
+                $this->emir->addXp($city, (int) $loot['xp']);
+            }
+
+            $march->status = March::STATUS_DONE;
+            $march->save();
+
+            $this->emir->syncCityPower($city);
+            $this->resources->recalculate($city);
+
+            return true;
+        });
+    }
+
+    private function travelSeconds(int $x1, int $y1, int $x2, int $y2): int
+    {
+        $cfg = GameConfig::map()['march'];
+        $dist = hypot($x2 - $x1, $y2 - $y1);
+
+        return max((int) $cfg['min_seconds'], (int) ceil($dist * (float) $cfg['base_seconds_per_tile']));
+    }
+
+    /**
+     * @param  list<array{type: string, tier: int, count: int}>  $troops
+     * @return list<array{type: string, tier: int, count: int}>
+     */
+    private function normalizeTroops(array $troops): array
+    {
+        $merged = [];
+        foreach ($troops as $row) {
+            $type = (string) ($row['type'] ?? '');
+            $tier = (int) ($row['tier'] ?? 1);
+            $count = (int) ($row['count'] ?? 0);
+            if ($count <= 0 || ! in_array($type, GameConfig::troopTypes(), true)) {
+                continue;
+            }
+            $k = "{$type}:{$tier}";
+            if (! isset($merged[$k])) {
+                $merged[$k] = ['type' => $type, 'tier' => $tier, 'count' => 0];
+            }
+            $merged[$k]['count'] += $count;
+        }
+
+        return array_values($merged);
+    }
+}

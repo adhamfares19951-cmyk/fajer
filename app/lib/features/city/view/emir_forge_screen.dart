@@ -1,0 +1,2132 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
+import '../bloc/city_cubit.dart';
+import '../data/city.dart';
+import 'slot_sheet.dart';
+
+enum EmirForgeTab { emir, skills, forge, inventory }
+
+const _leftSlots = ['head', 'chest', 'weapon', 'gloves'];
+const _rightSlots = ['boots', 'accessory_1', 'accessory_2', 'accessory_3'];
+const _slotTypes = ['head', 'chest', 'weapon', 'gloves', 'boots', 'accessory'];
+const _qualityOrder = ['grey', 'green', 'blue', 'purple', 'gold'];
+
+Color _qualityColor(String quality) => switch (quality) {
+      'green' => const Color(0xFF4CAF50),
+      'blue' => const Color(0xFF42A5F5),
+      'purple' => const Color(0xFFAB47BC),
+      'gold' => const Color(0xFFFFB300),
+      'red' => const Color(0xFFE53935),
+      _ => const Color(0xFF90A4AE),
+    };
+
+IconData _slotIcon(String slot) => switch (slot) {
+      'head' => Icons.workspace_premium,
+      'chest' => Icons.shield,
+      'weapon' => Icons.bolt,
+      'gloves' => Icons.back_hand,
+      'boots' => Icons.directions_run,
+      _ => Icons.diamond,
+    };
+
+IconData _materialIcon(String mat) => switch (mat) {
+      'map_scroll' => Icons.map,
+      'hilt' => Icons.hardware,
+      'fang' => Icons.change_history,
+      'lantern' => Icons.light_mode,
+      'manuscript' => Icons.menu_book,
+      'bone' => Icons.grain,
+      _ => Icons.category,
+    };
+
+/// Opens the full-screen Emir, Forge, and Inventory hub.
+Future<void> showEmirForgeScreen(
+  BuildContext context, {
+  EmirForgeTab initialTab = EmirForgeTab.emir,
+  VoidCallback? onCityInfo,
+}) {
+  final cubit = context.read<CityCubit>()..clearActionError();
+
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: EmirForgeScreen(
+          initialTab: initialTab,
+          onCityInfo: onCityInfo,
+        ),
+      ),
+    ),
+  );
+}
+
+class EmirForgeScreen extends StatefulWidget {
+  const EmirForgeScreen({
+    super.key,
+    this.initialTab = EmirForgeTab.emir,
+    this.onCityInfo,
+  });
+
+  final EmirForgeTab initialTab;
+  final VoidCallback? onCityInfo;
+
+  @override
+  State<EmirForgeScreen> createState() => _EmirForgeScreenState();
+}
+
+class _EmirForgeScreenState extends State<EmirForgeScreen> {
+  late EmirForgeTab _tab = widget.initialTab;
+  String _selectedSet = 'zahra_builders';
+  String _selectedSlotType = 'head';
+  String _selectedQuality = 'grey';
+  int? _selectedBaseItemId;
+  int _inventorySegment = 0; // 0 = materials, 1 = gems, 2 = gear
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0A131E),
+      body: BlocBuilder<CityCubit, CityState>(
+        builder: (context, state) {
+          final city = state.city;
+          if (city == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          return DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.35),
+                radius: 1.2,
+                colors: [
+                  Color(0xFF231D2A),
+                  Color(0xFF0F1826),
+                  Color(0xFF070D15),
+                ],
+              ),
+            ),
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _EmirHeader(
+                    title: s.emirTab,
+                    subtitle:
+                        '${s.level} ${city.emir.level}/${city.emir.maxLevel} · ${s.power} ${formatAmount(city.power)}',
+                    gold: city.gold,
+                    onClose: () => Navigator.of(context).pop(),
+                    onInfo: widget.onCityInfo,
+                  ),
+                  Padding(
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
+                    child: _HubTabBar(
+                      current: _tab,
+                      onChanged: (t) {
+                        context.read<CityCubit>().clearActionError();
+                        setState(() => _tab = t);
+                      },
+                    ),
+                  ),
+                  if (state.actionError != null)
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
+                      child: Container(
+                        padding: const EdgeInsetsDirectional.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0x33D9534F),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0x99D9534F)),
+                        ),
+                        child: Text(
+                          s.error(
+                            state.actionError!.code,
+                            network: state.actionError!.isNetwork,
+                          ),
+                          style: const TextStyle(color: Color(0xFFFF9A90)),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: switch (_tab) {
+                      EmirForgeTab.emir => _buildEmirTab(context, state, city),
+                      EmirForgeTab.skills =>
+                        _buildSkillsTab(context, state, city),
+                      EmirForgeTab.forge =>
+                        _buildForgeTab(context, state, city),
+                      EmirForgeTab.inventory =>
+                        _buildInventoryTab(context, state, city),
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- Tab 1: Emir & 8 Slots
+
+  Widget _buildEmirTab(BuildContext context, CityState state, City city) {
+    final s = AppStrings.of(context);
+    final emir = city.emir;
+    final xpRatio = emir.xpNext <= 0
+        ? 1.0
+        : (emir.xp / emir.xpNext).clamp(0.0, 1.0);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Emir Level / XP / Energy / Stamina card
+          Container(
+            padding: const EdgeInsetsDirectional.all(12),
+            decoration: _box(),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      '${s.level} ${emir.level}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFF3CF7A),
+                        fontSize: 15,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      emir.xpNext > 0
+                          ? 'XP ${emir.xp} / ${emir.xpNext}'
+                          : 'MAX',
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: LinearProgressIndicator(
+                    value: xpRatio,
+                    minHeight: 7,
+                    backgroundColor: const Color(0xFF0A111A),
+                    color: const Color(0xFFD9A441),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MiniStat(
+                        icon: Icons.flash_on,
+                        label: s.emirEnergy,
+                        value: '${emir.energy}',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _MiniStat(
+                        icon: Icons.favorite,
+                        label: s.emirStamina,
+                        value: '${emir.stamina}',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          // 8 Equipment Slots around Emir portrait
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    for (final slot in _leftSlots)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _SlotTile(
+                          slot: slot,
+                          item: emir.equippedIn(slot),
+                          onTap: () => _openSlotPicker(context, slot),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 112,
+                      height: 152,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFFF6D98B),
+                            Color(0xFFC68E2D),
+                            Color(0xFF6B460E),
+                          ],
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(17),
+                        child: Image.asset(
+                          'assets/city/emir_avatar.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const ColoredBox(
+                            color: Color(0xFF1A283A),
+                            child: Icon(Icons.person,
+                                size: 54, color: AppTheme.ivory),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      city.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ivory,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    for (final slot in _rightSlots)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _SlotTile(
+                          slot: slot,
+                          item: emir.equippedIn(slot),
+                          onTap: () => _openSlotPicker(context, slot),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Loadouts (الأطقم الجاهزة)
+          const SizedBox(height: 10),
+          _LoadoutsCard(city: city, busy: state.busy),
+          // Active Set Bonuses
+          if (emir.setCounts.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsetsDirectional.all(12),
+              decoration: _box(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.setBonuses,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFF3CF7A),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final entry in emir.setCounts.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.setName(entry.key),
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            s.piecesCount(entry.value),
+                            style: TextStyle(
+                              color: entry.value >= 2
+                                  ? const Color(0xFF8FCB92)
+                                  : AppTheme.sand,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _openSlotPicker(BuildContext context, String slot) {
+    final cubit = context.read<CityCubit>()..clearActionError();
+    final slotType = slot.startsWith('accessory') ? 'accessory' : slot;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _SlotEquipModal(slot: slot, slotType: slotType),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- Tab 2: Emir Skills
+
+  Widget _buildSkillsTab(BuildContext context, CityState state, City city) {
+    final s = AppStrings.of(context);
+    final skills = city.emir.skills;
+    final now = state.now ?? DateTime.now().toUtc();
+    final cubit = context.read<CityCubit>();
+    final freeResetReady =
+        skills.resetAt == null || !skills.resetAt!.isAfter(now);
+
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+      children: [
+        // Points & Reset header
+        Container(
+          padding: const EdgeInsetsDirectional.all(12),
+          decoration: _box(),
+          child: Row(
+            children: [
+              const Icon(Icons.auto_fix_high, color: Color(0xFFF3CF7A)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.skillPointsLeft(skills.availablePoints),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.ivory,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              if (skills.spentPoints > 0)
+                TextButton(
+                  onPressed: state.busy ||
+                          (!freeResetReady &&
+                              city.gold < skills.earlyResetGold)
+                      ? null
+                      : () => cubit.resetEmirSkills(useGold: !freeResetReady),
+                  style: TextButton.styleFrom(
+                    foregroundColor: freeResetReady
+                        ? const Color(0xFF8FCB92)
+                        : const Color(0xFFF3CF7A),
+                  ),
+                  child: Text(
+                    freeResetReady
+                        ? s.resetFree
+                        : s.resetGold(skills.earlyResetGold),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Active skills
+        for (final act in skills.active)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Builder(
+              builder: (context) {
+                final unlocked = skills.stageUnlocked(act.stage);
+                final isActive =
+                    act.activeUntil != null && act.activeUntil!.isAfter(now);
+                final cdLeft = act.readyAt == null || !act.readyAt!.isAfter(now)
+                    ? Duration.zero
+                    : act.readyAt!.difference(now);
+                final ready = unlocked && cdLeft == Duration.zero && !state.busy;
+
+                return Container(
+                  padding: const EdgeInsetsDirectional.all(11),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF132234),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isActive
+                          ? const Color(0xFF56AD5E)
+                          : const Color(0x66D9A441),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.flash_on,
+                        color: unlocked
+                            ? const Color(0xFFF3CF7A)
+                            : AppTheme.sand,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.activeSkillName(act.key),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ivory,
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              isActive
+                                  ? '${s.activeNow} · ${AppStrings.clock(act.activeUntil!.difference(now))}'
+                                  : cdLeft > Duration.zero
+                                      ? AppStrings.clock(cdLeft)
+                                      : s.stageLabel(act.stage),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: isActive
+                                    ? const Color(0xFF8FCB92)
+                                    : AppTheme.sand,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed:
+                            ready ? () => cubit.activateEmirSkill(act.key) : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFD9A441),
+                          foregroundColor: const Color(0xFF241704),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(
+                          s.activateSkill,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: 8),
+        // Passive stages I, II, III
+        for (final stage in [1, 2, 3]) ...[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 6, bottom: 6),
+            child: Row(
+              children: [
+                Text(
+                  s.stageLabel(stage),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFF3CF7A),
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (!skills.stageUnlocked(stage))
+                  const Icon(Icons.lock, size: 15, color: AppTheme.sand),
+              ],
+            ),
+          ),
+          for (final node in skills.nodes.where((n) => n.stage == stage))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 12, vertical: 10),
+                decoration: _box(),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${s.emirSkillName(node.key)} (${node.level}/${node.maxLevel})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ivory,
+                            ),
+                          ),
+                          Text(
+                            '${s.stat(node.stat)} +${(node.level * node.perLevel * 100).toStringAsFixed(1)}%',
+                            style: const TextStyle(
+                              color: Color(0xFF8FCB92),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: !state.busy &&
+                              skills.availablePoints > 0 &&
+                              skills.stageUnlocked(stage) &&
+                              node.level < node.maxLevel
+                          ? () => cubit.upgradeEmirSkill(node.key)
+                          : null,
+                      icon: const Icon(Icons.add_circle),
+                      color: const Color(0xFFF3CF7A),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------- Tab 3: Forge
+
+  Widget _buildForgeTab(BuildContext context, CityState state, City city) {
+    final s = AppStrings.of(context);
+    final forge = city.forge;
+    final emir = city.emir;
+    final sets = forge.sets;
+    final setInfo = forge.setInfo(_selectedSet) ??
+        (sets.isEmpty ? null : sets.first);
+    final qInfo = forge.qualityInfo(_selectedQuality);
+    final prevQuality = _previousQuality(_selectedQuality);
+
+    final matchingBaseItems = prevQuality == null
+        ? const <EmirItemInfo>[]
+        : emir.items
+            .where((i) =>
+                i.setKey == _selectedSet &&
+                i.slotType == _selectedSlotType &&
+                i.quality == prevQuality &&
+                i.equippedSlot == null &&
+                !i.craftingLocked)
+            .toList();
+
+    if (prevQuality == null) {
+      _selectedBaseItemId = null;
+    } else if (matchingBaseItems.isNotEmpty &&
+        !matchingBaseItems.any((i) => i.id == _selectedBaseItemId)) {
+      _selectedBaseItemId = matchingBaseItems.first.id;
+    } else if (matchingBaseItems.isEmpty) {
+      _selectedBaseItemId = null;
+    }
+
+    final hasMaterials = setInfo != null &&
+        setInfo.recipeMaterials.entries.every(
+          (e) => emir.materialQty(e.key, _selectedQuality) >= e.value,
+        );
+    final cost = qInfo == null
+        ? const <String, int>{}
+        : {'stone': qInfo.stone, 'dinar': qInfo.dinar};
+    final hasResources = state.canAfford(cost);
+    final hasBase = prevQuality == null || _selectedBaseItemId != null;
+    final canCraft = forge.level >= 1 &&
+        !forge.busy &&
+        qInfo != null &&
+        qInfo.enabled &&
+        hasMaterials &&
+        hasResources &&
+        hasBase &&
+        !state.busy;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (forge.actions.isNotEmpty) ...[
+            _ForgeTimerBanner(action: forge.actions.first, state: state),
+            const SizedBox(height: 12),
+          ],
+          if (forge.level < 1)
+            Container(
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: _box(),
+              child: Text(
+                s.error('no_forge'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFFE0A85A)),
+              ),
+            ),
+          // 7 Sets selector
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final set in sets)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: ChoiceChip(
+                      selected: _selectedSet == set.key,
+                      onSelected: (_) => setState(() => _selectedSet = set.key),
+                      backgroundColor: const Color(0xFF0E1A28),
+                      selectedColor: const Color(0xFF284361),
+                      side: BorderSide(
+                        color: _selectedSet == set.key
+                            ? const Color(0xFFF3CF7A)
+                            : const Color(0x44D9A441),
+                      ),
+                      label: Text(
+                        s.setName(set.key),
+                        style: const TextStyle(
+                          color: AppTheme.ivory,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (setInfo != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsetsDirectional.all(10),
+              decoration: _box(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${s.setName(setInfo.key)} · ${s.enemyName(setInfo.enemy)}',
+                    style: const TextStyle(
+                      color: Color(0xFFF3CF7A),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final b in setInfo.setBonuses.entries)
+                    Text(
+                      '${s.piecesCount(b.key)}: ${b.value.entries.map((e) => '${s.stat(e.key)} +${(e.value * 100).round()}%').join(' · ')}',
+                      style: const TextStyle(
+                        color: Color(0xFF8FCB92),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          // Slot type chips
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final st in _slotTypes)
+                ChoiceChip(
+                  selected: _selectedSlotType == st,
+                  onSelected: (_) => setState(() => _selectedSlotType = st),
+                  backgroundColor: const Color(0xFF0E1A28),
+                  selectedColor: const Color(0xFF284361),
+                  side: BorderSide(
+                    color: _selectedSlotType == st
+                        ? const Color(0xFFF3CF7A)
+                        : const Color(0x44D9A441),
+                  ),
+                  label: Text(
+                    s.slotName(st),
+                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Quality selector (grey..gold + disabled red)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final q in forge.qualities)
+                ChoiceChip(
+                  selected: _selectedQuality == q.key,
+                  onSelected: q.enabled
+                      ? (_) => setState(() => _selectedQuality = q.key)
+                      : null,
+                  backgroundColor: const Color(0xFF0E1A28),
+                  selectedColor: _qualityColor(q.key).withValues(alpha: 0.35),
+                  side: BorderSide(
+                    color: _selectedQuality == q.key
+                        ? _qualityColor(q.key)
+                        : _qualityColor(q.key).withValues(alpha: 0.45),
+                  ),
+                  label: Text(
+                    q.enabled
+                        ? s.qualityName(q.key)
+                        : '${s.qualityName(q.key)} (${s.phase2Locked})',
+                    style: TextStyle(
+                      color: q.enabled ? AppTheme.ivory : AppTheme.sand,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Recipe details
+          if (setInfo != null && qInfo != null)
+            Container(
+              padding: const EdgeInsetsDirectional.all(12),
+              decoration: _box(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (prevQuality != null) ...[
+                    Text(
+                      s.selectBaseItem,
+                      style: const TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (matchingBaseItems.isEmpty)
+                      Text(
+                        s.noBaseItem,
+                        style: const TextStyle(
+                          color: Color(0xFFFF9A90),
+                          fontSize: 12,
+                        ),
+                      )
+                    else
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final item in matchingBaseItems)
+                            ChoiceChip(
+                              selected: _selectedBaseItemId == item.id,
+                              onSelected: (_) => setState(
+                                  () => _selectedBaseItemId = item.id),
+                              label: Text(
+                                '${s.qualityName(item.quality)} #${item.id}',
+                                style: const TextStyle(color: AppTheme.ivory),
+                              ),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 10),
+                  ],
+                  // 4 Materials required
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final e in setInfo.recipeMaterials.entries)
+                        Builder(
+                          builder: (context) {
+                            final have =
+                                emir.materialQty(e.key, _selectedQuality);
+                            final ok = have >= e.value;
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppTheme.ink,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: ok
+                                      ? _qualityColor(_selectedQuality)
+                                      : const Color(0xFFD9534F),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(_materialIcon(e.key),
+                                      size: 15,
+                                      color: _qualityColor(_selectedQuality)),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '${s.materialName(e.key)} $have/${e.value}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: ok
+                                          ? AppTheme.ivory
+                                          : const Color(0xFFFF7A70),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Stone + Dinar + Duration
+                  Row(
+                    children: [
+                      Icon(resourceIcon('stone'),
+                          size: 16, color: AppTheme.gold),
+                      const SizedBox(width: 4),
+                      Text(
+                        formatAmount(qInfo.stone),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: state.amountOfType('stone') >= qInfo.stone
+                              ? AppTheme.ivory
+                              : const Color(0xFFFF7A70),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Icon(resourceIcon('dinar'),
+                          size: 16, color: AppTheme.gold),
+                      const SizedBox(width: 4),
+                      Text(
+                        formatAmount(qInfo.dinar),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: state.amountOfType('dinar') >= qInfo.dinar
+                              ? AppTheme.ivory
+                              : const Color(0xFFFF7A70),
+                        ),
+                      ),
+                      const Spacer(),
+                      const Icon(Icons.schedule,
+                          size: 15, color: AppTheme.sand),
+                      const SizedBox(width: 4),
+                      Text(
+                        AppStrings.clock(Duration(seconds: qInfo.craftSeconds)),
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: Color(0xFFF3CF7A),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _OrnateHubButton(
+                    label: s.craft,
+                    icon: Icons.handyman,
+                    enabled: canCraft,
+                    gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
+                    foreground: const Color(0xFF241704),
+                    onTap: () => context.read<CityCubit>().craftItem(
+                          setKey: _selectedSet,
+                          slotType: _selectedSlotType,
+                          quality: _selectedQuality,
+                          baseItemId: _selectedBaseItemId,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String? _previousQuality(String q) {
+    final idx = _qualityOrder.indexOf(q);
+    return idx > 0 ? _qualityOrder[idx - 1] : null;
+  }
+
+  // ---------------------------------------------------------------- Tab 3: Inventory
+
+  Widget _buildInventoryTab(BuildContext context, CityState state, City city) {
+    final s = AppStrings.of(context);
+    final emir = city.emir;
+    final now = state.now ?? DateTime.now().toUtc();
+    final dailyLeft = emir.dailyChestAt == null || !emir.dailyChestAt!.isAfter(now)
+        ? Duration.zero
+        : emir.dailyChestAt!.difference(now);
+    final dailyReady = dailyLeft == Duration.zero;
+    final cubit = context.read<CityCubit>();
+
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+      children: [
+        // Temporary chests card (Starter + Daily)
+        Container(
+          padding: const EdgeInsetsDirectional.all(12),
+          decoration: _box(),
+          child: Row(
+            children: [
+              if (!emir.starterChestClaimed) ...[
+                Expanded(
+                  child: _OrnateHubButton(
+                    label: s.starterChest,
+                    icon: Icons.card_giftcard,
+                    enabled: !state.busy,
+                    gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
+                    foreground: Colors.white,
+                    onTap: () => cubit.claimStarterChest(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: _OrnateHubButton(
+                  label: dailyReady
+                      ? s.dailyChest
+                      : AppStrings.clock(dailyLeft),
+                  icon: Icons.inventory_2,
+                  enabled: dailyReady && !state.busy,
+                  gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
+                  foreground: const Color(0xFF241704),
+                  onTap: () => cubit.claimDailyChest(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Sub-switch: Materials / Gems / Gear
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                selected: _inventorySegment == 0,
+                onSelected: (_) => setState(() => _inventorySegment = 0),
+                label: Center(
+                  child: Text(
+                    '${s.materialsTab} (${emir.materials.length})',
+                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: ChoiceChip(
+                selected: _inventorySegment == 1,
+                onSelected: (_) => setState(() => _inventorySegment = 1),
+                label: Center(
+                  child: Text(
+                    '${s.gemsTab} (${emir.gems.length})',
+                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: ChoiceChip(
+                selected: _inventorySegment == 2,
+                onSelected: (_) => setState(() => _inventorySegment = 2),
+                label: Center(
+                  child: Text(
+                    '${s.gearTab} (${emir.items.length})',
+                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (_inventorySegment == 0) ...[
+          if (emir.materials.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: _box(),
+              child: Text(
+                s.noMaterialsYet,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.sand),
+              ),
+            )
+          else
+            for (final mat in emir.materials)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0E1A28),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _qualityColor(mat.quality).withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(_materialIcon(mat.materialKey),
+                          color: _qualityColor(mat.quality), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${s.materialName(mat.materialKey)} · ${s.qualityName(mat.quality)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ivory,
+                              ),
+                            ),
+                            Text(
+                              '×${mat.quantity}',
+                              style: TextStyle(
+                                color: _qualityColor(mat.quality),
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (mat.quality != 'gold' && mat.quantity >= 4)
+                        TextButton(
+                          onPressed: state.busy
+                              ? null
+                              : () => cubit.mergeMaterial(
+                                    materialKey: mat.materialKey,
+                                    quality: mat.quality,
+                                  ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFF3CF7A),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: Text(s.merge4),
+                        ),
+                      if (mat.quality != 'grey' && mat.quantity >= 1)
+                        TextButton(
+                          onPressed: state.busy
+                              ? null
+                              : () => cubit.splitMaterial(
+                                    materialKey: mat.materialKey,
+                                    quality: mat.quality,
+                                  ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF8FCB92),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: Text(s.split3),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+        ] else if (_inventorySegment == 1) ...[
+          if (emir.gems.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: _box(),
+              child: Text(
+                s.noGemsYet,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.sand),
+              ),
+            )
+          else
+            for (final gem in emir.gems)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0E1A28),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _qualityColor(
+                        _qualityOrder[(gem.grade - 1).clamp(0, 4)],
+                      ).withValues(alpha: 0.75),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.diamond,
+                        color: _qualityColor(
+                          _qualityOrder[(gem.grade - 1).clamp(0, 4)],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${s.gemName(gem.gemKey)} · ${s.gemGrade(gem.grade)} (×${gem.quantity})',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ivory,
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              '${s.stat(gem.stat)} +${(gem.bonus * 100).toStringAsFixed(1)}%',
+                              style: const TextStyle(
+                                color: Color(0xFF8FCB92),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (gem.grade < 5 && gem.quantity >= 3)
+                        TextButton(
+                          onPressed: state.busy
+                              ? null
+                              : () => cubit.mergeGem(
+                                    gemKey: gem.gemKey,
+                                    grade: gem.grade,
+                                  ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFF3CF7A),
+                          ),
+                          child: Text(s.merge3),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+        ] else ...[
+          if (emir.items.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: _box(),
+              child: Text(
+                s.noItemsYet,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.sand),
+              ),
+            )
+          else
+            for (final item in emir.items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _InventoryItemCard(item: item, busy: state.busy),
+              ),
+        ],
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Sub-widgets
+
+BoxDecoration _box() => BoxDecoration(
+      color: const Color(0xFF0E1A28),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0x44D9A441)),
+    );
+
+class _EmirHeader extends StatelessWidget {
+  const _EmirHeader({
+    required this.title,
+    required this.subtitle,
+    required this.gold,
+    required this.onClose,
+    this.onInfo,
+  });
+
+  final String title;
+  final String subtitle;
+  final int gold;
+  final VoidCallback onClose;
+  final VoidCallback? onInfo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0x44D9A441))),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: onClose,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF152538),
+                border: Border.all(color: const Color(0x88D9A441)),
+              ),
+              child: const Icon(Icons.arrow_back_ios_new,
+                  size: 17, color: Color(0xFFF3CF7A)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFF3CF7A),
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          if (onInfo != null)
+            IconButton(
+              onPressed: onInfo,
+              icon: const Icon(Icons.info_outline, color: AppTheme.sand),
+            ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFF142233),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x88D9A441)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.monetization_on,
+                    size: 15, color: Color(0xFFF3CF7A)),
+                const SizedBox(width: 4),
+                Text(
+                  formatAmount(gold),
+                  style: const TextStyle(
+                    color: AppTheme.ivory,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HubTabBar extends StatelessWidget {
+  const _HubTabBar({required this.current, required this.onChanged});
+
+  final EmirForgeTab current;
+  final ValueChanged<EmirForgeTab> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final items = [
+      (EmirForgeTab.emir, s.emirTab, Icons.person),
+      (EmirForgeTab.skills, s.skillsTab, Icons.auto_fix_high),
+      (EmirForgeTab.forge, s.forgeTab, Icons.handyman),
+      (EmirForgeTab.inventory, s.inventoryTab, Icons.backpack),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0C1520),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x66D9A441)),
+      ),
+      child: Row(
+        children: [
+          for (final (tab, label, icon) in items)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(tab),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    gradient: current == tab
+                        ? const LinearGradient(
+                            colors: [Color(0xFFE9BA58), Color(0xFFA86F16)],
+                          )
+                        : null,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 16,
+                        color: current == tab
+                            ? const Color(0xFF241704)
+                            : AppTheme.sand,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: current == tab
+                                ? const Color(0xFF241704)
+                                : AppTheme.ivory,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlotTile extends StatelessWidget {
+  const _SlotTile({required this.slot, required this.item, required this.onTap});
+
+  final String slot;
+  final EmirItemInfo? item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final qColor = item == null ? const Color(0x55D9A441) : _qualityColor(item!.quality);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: item == null
+              ? const Color(0xFF0E1A28)
+              : qColor.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: qColor, width: item == null ? 1 : 1.5),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _slotIcon(slot),
+              size: 18,
+              color: item == null ? AppTheme.sand : qColor,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.slotName(slot),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ivory,
+                    ),
+                  ),
+                  if (item != null)
+                    Text(
+                      s.setName(item!.setKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: qColor,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SlotEquipModal extends StatelessWidget {
+  const _SlotEquipModal({required this.slot, required this.slotType});
+
+  final String slot;
+  final String slotType;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    return BlocBuilder<CityCubit, CityState>(
+      builder: (context, state) {
+        final city = state.city;
+        if (city == null) return const SizedBox(height: 120);
+
+        final emir = city.emir;
+        final current = emir.equippedIn(slot);
+        final candidates = emir.items
+            .where((i) =>
+                i.slotType == slotType &&
+                i.equippedSlot == null &&
+                !i.craftingLocked)
+            .toList();
+        final cubit = context.read<CityCubit>();
+
+        return Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFA17283B), Color(0xFC0B141E)],
+            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(color: Color(0xCCD9A441), width: 1.8),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 18, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    s.slotName(slot),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFF3CF7A),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (current != null) ...[
+                    _InventoryItemCard(
+                      item: current,
+                      busy: state.busy,
+                      slotOverride: slot,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (candidates.isEmpty && current == null)
+                    Text(
+                      s.noItemsYet,
+                      style: const TextStyle(color: AppTheme.sand),
+                    )
+                  else
+                    for (final item in candidates)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _InventoryItemCard(
+                          item: item,
+                          busy: state.busy,
+                          slotOverride: slot,
+                          onEquipDone: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                  if (state.actionError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      s.error(state.actionError!.code,
+                          network: state.actionError!.isNetwork),
+                      style: const TextStyle(color: Color(0xFFFF9A90)),
+                    ),
+                  ],
+                  if (current != null)
+                    TextButton(
+                      onPressed: state.busy
+                          ? null
+                          : () async {
+                              await cubit.unequipItem(current.id);
+                              if (context.mounted) Navigator.of(context).pop();
+                            },
+                      child: Text(s.unequip),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _InventoryItemCard extends StatelessWidget {
+  const _InventoryItemCard({
+    required this.item,
+    required this.busy,
+    this.slotOverride,
+    this.onEquipDone,
+  });
+
+  final EmirItemInfo item;
+  final bool busy;
+  final String? slotOverride;
+  final VoidCallback? onEquipDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final qColor = _qualityColor(item.quality);
+    final cubit = context.read<CityCubit>();
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E1A28),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: qColor.withValues(alpha: 0.75)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(_slotIcon(item.slotType), color: qColor, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${s.setName(item.setKey)} · ${s.slotName(item.slotType)} (${s.qualityName(item.quality)})',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: qColor,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              if (item.equippedSlot != null)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2D4D32),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    s.equipped,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: Color(0xFF8FCB92),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final e in item.stats.entries)
+                Text(
+                  '${s.stat(e.key)} +${(e.value * 100).toStringAsFixed(1)}%',
+                  style: const TextStyle(
+                    color: Color(0xFF8FCB92),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // 4 Gem sockets (1..4)
+          Row(
+            children: [
+              for (var socket = 1; socket <= 4; socket++)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: Builder(
+                    builder: (context) {
+                      final gem = item.gemInSocket(socket);
+                      final gColor = gem == null
+                          ? const Color(0x55D9A441)
+                          : _qualityColor(
+                              _qualityOrder[(gem.grade - 1).clamp(0, 4)],
+                            );
+                      return GestureDetector(
+                        onTap: busy || item.craftingLocked
+                            ? null
+                            : () => _openSocketPicker(context, item, socket),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: gem == null
+                                ? const Color(0xFF0A121C)
+                                : gColor.withValues(alpha: 0.25),
+                            border: Border.all(color: gColor, width: 1.2),
+                          ),
+                          child: Icon(
+                            gem == null ? Icons.add : Icons.diamond,
+                            size: 15,
+                            color: gColor,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              if (item.equippedSlot == null && !item.craftingLocked) ...[
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          await cubit.equipItem(item.id, slot: slotOverride);
+                          if (onEquipDone != null &&
+                              context.mounted &&
+                              cubit.state.actionError == null) {
+                            onEquipDone!();
+                          }
+                        },
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFF3CF7A),
+                  ),
+                  child: Text(s.equip),
+                ),
+                TextButton(
+                  onPressed: busy ? null : () => cubit.dismantleItem(item.id),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFFF9A90),
+                  ),
+                  child: Text(s.dismantle),
+                ),
+              ] else if (item.equippedSlot != null && slotOverride == null)
+                TextButton(
+                  onPressed: busy ? null : () => cubit.unequipItem(item.id),
+                  style: TextButton.styleFrom(foregroundColor: AppTheme.sand),
+                  child: Text(s.unequip),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ForgeTimerBanner extends StatelessWidget {
+  const _ForgeTimerBanner({required this.action, required this.state});
+
+  final ForgeAction action;
+  final CityState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final city = state.city!;
+    final cubit = context.read<CityCubit>();
+    final now = state.now ?? DateTime.now().toUtc();
+    final left = action.leftAt(now);
+    final price = city.rules.speedupPrice(left);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1E2E),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x99F3CF7A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.handyman, color: Color(0xFFF3CF7A), size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${s.crafting}: ${s.setName(action.setKey)} · ${s.slotName(action.slotType)} (${s.qualityName(action.quality)})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ivory,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              Text(
+                AppStrings.clock(left),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFF3CF7A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: LinearProgressIndicator(
+              value: action.progressAt(now),
+              minHeight: 7,
+              backgroundColor: const Color(0xFF0A111A),
+              color: const Color(0xFFE9A825),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _OrnateHubButton(
+            label: price == 0 ? s.finishFree : s.finishGold(price),
+            icon: price == 0 ? Icons.bolt : Icons.monetization_on,
+            enabled: !state.busy && (price == 0 || city.gold >= price),
+            gradient: price == 0
+                ? const [Color(0xFF56AD5E), Color(0xFF2F6F36)]
+                : const [Color(0xFFE9BA58), Color(0xFFA86F16)],
+            foreground: price == 0 ? Colors.white : const Color(0xFF241704),
+            onTap: () => cubit.speedupForge(action, withGold: price > 0),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A121C),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x33D9A441)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: const Color(0xFFF3CF7A)),
+          const SizedBox(width: 6),
+          Text(label, style: const TextStyle(color: AppTheme.sand, fontSize: 12)),
+          const Spacer(),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppTheme.ivory,
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadoutsCard extends StatelessWidget {
+  const _LoadoutsCard({required this.city, required this.busy});
+
+  final City city;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final emir = city.emir;
+    final cubit = context.read<CityCubit>();
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(12),
+      decoration: _box(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.layers, size: 18, color: Color(0xFFF3CF7A)),
+              const SizedBox(width: 6),
+              Text(
+                s.loadoutsTitle,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFF3CF7A),
+                ),
+              ),
+              const Spacer(),
+              if (emir.loadoutSlots < emir.loadoutMaxSlots)
+                TextButton(
+                  onPressed: busy || city.gold < emir.loadoutUnlockGold
+                      ? null
+                      : () => cubit.unlockLoadout(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFF3CF7A),
+                    minimumSize: const Size(0, 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(s.unlockLoadout(emir.loadoutUnlockGold)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var idx = 1; idx <= emir.loadoutSlots; idx++)
+                Builder(
+                  builder: (context) {
+                    final saved = emir.loadoutAt(idx);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0A121C),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0x55D9A441)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            saved?.name ?? '#$idx',
+                            style: const TextStyle(
+                              color: AppTheme.ivory,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (saved != null)
+                            GestureDetector(
+                              onTap:
+                                  busy ? null : () => cubit.applyLoadout(idx),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2F6F36),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  s.applyLoadout,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 4),
+                          GestureDetector(
+                            onTap: busy
+                                ? null
+                                : () => cubit.saveLoadout(
+                                      slotIndex: idx,
+                                      name: saved?.name ?? 'طقم $idx',
+                                    ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF284361),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                s.saveLoadout,
+                                style: const TextStyle(
+                                  color: AppTheme.ivory,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
+  final cubit = context.read<CityCubit>();
+  final s = AppStrings.of(context);
+  final current = item.gemInSocket(socket);
+  final gems = cubit.state.city?.emir.gems ?? const <GemStack>[];
+
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: const Color(0xFF0E1A28),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetCtx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${s.gemsTab} · #$socket',
+              style: const TextStyle(
+                color: Color(0xFFF3CF7A),
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (current != null)
+              ListTile(
+                leading: const Icon(Icons.diamond, color: Color(0xFFF3CF7A)),
+                title: Text(
+                  '${s.gemName(current.gemKey)} · ${s.gemGrade(current.grade)}',
+                  style: const TextStyle(color: AppTheme.ivory),
+                ),
+                trailing: TextButton(
+                  onPressed: () {
+                    Navigator.of(sheetCtx).pop();
+                    cubit.unsocketGem(itemId: item.id, socket: socket);
+                  },
+                  child: Text(s.removeGem),
+                ),
+              ),
+            if (gems.isEmpty && current == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  s.noGemsYet,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.sand),
+                ),
+              )
+            else
+              for (final g in gems)
+                ListTile(
+                  leading: Icon(
+                    Icons.diamond,
+                    color: _qualityColor(
+                      _qualityOrder[(g.grade - 1).clamp(0, 4)],
+                    ),
+                  ),
+                  title: Text(
+                    '${s.gemName(g.gemKey)} · ${s.gemGrade(g.grade)} (×${g.quantity})',
+                    style: const TextStyle(color: AppTheme.ivory),
+                  ),
+                  subtitle: Text(
+                    '${s.stat(g.stat)} +${(g.bonus * 100).toStringAsFixed(1)}%',
+                    style: const TextStyle(color: Color(0xFF8FCB92)),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    cubit.socketGem(
+                      itemId: item.id,
+                      socket: socket,
+                      gemKey: g.gemKey,
+                      grade: g.grade,
+                    );
+                  },
+                ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _OrnateHubButton extends StatelessWidget {
+  const _OrnateHubButton({
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    required this.gradient,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final List<Color> gradient;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 160),
+        opacity: enabled ? 1.0 : 0.45,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: gradient),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xCCFFF0C4)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: foreground),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: foreground,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
