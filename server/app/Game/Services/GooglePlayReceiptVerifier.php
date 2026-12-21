@@ -25,6 +25,13 @@ class GooglePlayReceiptVerifier
         $mode = (string) ($cfg['billing_mode'] ?? 'fake');
 
         if ($mode === 'fake') {
+            if (app()->isProduction()) {
+                throw new GameRuleViolation(
+                    'fake_billing_forbidden_in_production',
+                    'Fake billing mode is strictly forbidden in production.',
+                );
+            }
+
             return $this->verifyFake($productId, $purchaseToken);
         }
 
