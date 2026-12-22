@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
@@ -87,6 +88,34 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   String _selectedSlotType = 'head';
   String _selectedQuality = 'grey';
   int? _selectedBaseItemId;
+
+  /// Above grey, crafting uses up a piece the player already owns, so it asks first.
+  Future<void> _craft(String? prevQuality) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    final setKey = _selectedSet;
+    final slotType = _selectedSlotType;
+    final quality = _selectedQuality;
+    final baseItemId = _selectedBaseItemId;
+    final sure = prevQuality == null ||
+        await confirmAction(
+          context,
+          title: s.get('upgrade_gear'),
+          message: s.fillAll('upgrade_gear_confirm', {
+            'name': '${s.slotName(slotType)} · ${s.setName(setKey)}',
+            'from': s.qualityName(prevQuality),
+            'to': s.qualityName(quality),
+          }),
+          confirmLabel: s.craft,
+        );
+    if (!sure) return;
+    await cubit.craftItem(
+      setKey: setKey,
+      slotType: slotType,
+      quality: quality,
+      baseItemId: baseItemId,
+    );
+  }
   int _inventorySegment = 0; // 0 = materials, 1 = gems, 2 = gear
 
   @override
@@ -170,9 +199,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   Widget _buildEmirTab(BuildContext context, CityState state, City city) {
     final s = AppStrings.of(context);
     final emir = city.emir;
-    final xpRatio = emir.xpNext <= 0
-        ? 1.0
-        : (emir.xp / emir.xpNext).clamp(0.0, 1.0);
+    final xpRatio =
+        emir.xpNext <= 0 ? 1.0 : (emir.xp / emir.xpNext).clamp(0.0, 1.0);
 
     return SingleChildScrollView(
       padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
@@ -423,10 +451,10 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
               if (skills.spentPoints > 0)
                 TextButton(
                   onPressed: state.busy ||
-                          (!freeResetReady &&
-                              city.gold < skills.earlyResetGold)
+                          (!freeResetReady && city.gold < skills.earlyResetGold)
                       ? null
-                      : () => cubit.resetEmirSkills(useGold: !freeResetReady),
+                      : () => _confirmReset(context, cubit,
+                          gold: freeResetReady ? null : skills.earlyResetGold),
                   style: TextButton.styleFrom(
                     foregroundColor: freeResetReady
                         ? const Color(0xFF8FCB92)
@@ -454,7 +482,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 final cdLeft = act.readyAt == null || !act.readyAt!.isAfter(now)
                     ? Duration.zero
                     : act.readyAt!.difference(now);
-                final ready = unlocked && cdLeft == Duration.zero && !state.busy;
+                final ready =
+                    unlocked && cdLeft == Duration.zero && !state.busy;
 
                 return Container(
                   padding: const EdgeInsetsDirectional.all(11),
@@ -513,7 +542,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       GameButton(
                         label: s.activateSkill,
                         height: 38,
-                        onTap: ready ? () => cubit.activateEmirSkill(act.key) : null,
+                        onTap: ready
+                            ? () => cubit.activateEmirSkill(act.key)
+                            : null,
                       ),
                     ],
                   ),
@@ -608,8 +639,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     final forge = city.forge;
     final emir = city.emir;
     final sets = forge.sets;
-    final setInfo = forge.setInfo(_selectedSet) ??
-        (sets.isEmpty ? null : sets.first);
+    final setInfo =
+        forge.setInfo(_selectedSet) ?? (sets.isEmpty ? null : sets.first);
     final qInfo = forge.qualityInfo(_selectedQuality);
     final prevQuality = _previousQuality(_selectedQuality);
 
@@ -821,8 +852,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                           for (final item in matchingBaseItems)
                             ChoiceChip(
                               selected: _selectedBaseItemId == item.id,
-                              onSelected: (_) => setState(
-                                  () => _selectedBaseItemId = item.id),
+                              onSelected: (_) =>
+                                  setState(() => _selectedBaseItemId = item.id),
                               label: Text(
                                 '${s.qualityName(item.quality)} #${item.id}',
                                 style: const TextStyle(color: AppTheme.ivory),
@@ -932,12 +963,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     label: s.craft,
                     icon: Icons.handyman,
                     enabled: canCraft,
-                    onTap: () => context.read<CityCubit>().craftItem(
-                          setKey: _selectedSet,
-                          slotType: _selectedSlotType,
-                          quality: _selectedQuality,
-                          baseItemId: _selectedBaseItemId,
-                        ),
+                    onTap: () => _craft(prevQuality),
                   ),
                 ],
               ),
@@ -958,9 +984,10 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     final s = AppStrings.of(context);
     final emir = city.emir;
     final now = state.now ?? DateTime.now().toUtc();
-    final dailyLeft = emir.dailyChestAt == null || !emir.dailyChestAt!.isAfter(now)
-        ? Duration.zero
-        : emir.dailyChestAt!.difference(now);
+    final dailyLeft =
+        emir.dailyChestAt == null || !emir.dailyChestAt!.isAfter(now)
+            ? Duration.zero
+            : emir.dailyChestAt!.difference(now);
     final dailyReady = dailyLeft == Duration.zero;
     final cubit = context.read<CityCubit>();
 
@@ -987,9 +1014,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
               ],
               Expanded(
                 child: GameButton(
-                  label: dailyReady
-                      ? s.dailyChest
-                      : AppStrings.clock(dailyLeft),
+                  label:
+                      dailyReady ? s.dailyChest : AppStrings.clock(dailyLeft),
                   icon: Icons.inventory_2,
                   enabled: dailyReady && !state.busy,
                   onTap: () => cubit.claimDailyChest(),
@@ -1103,10 +1129,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         TextButton(
                           onPressed: state.busy
                               ? null
-                              : () => cubit.mergeMaterial(
-                                    materialKey: mat.materialKey,
-                                    quality: mat.quality,
-                                  ),
+                              : () => _confirmMerge(context, cubit, mat),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFFF3CF7A),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1117,10 +1140,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         TextButton(
                           onPressed: state.busy
                               ? null
-                              : () => cubit.splitMaterial(
-                                    materialKey: mat.materialKey,
-                                    quality: mat.quality,
-                                  ),
+                              : () => _confirmSplit(context, cubit, mat),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFF8FCB92),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1198,10 +1218,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         TextButton(
                           onPressed: state.busy
                               ? null
-                              : () => cubit.mergeGem(
-                                    gemKey: gem.gemKey,
-                                    grade: gem.grade,
-                                  ),
+                              : () => _confirmGemMerge(context, cubit, gem),
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFFF3CF7A),
                           ),
@@ -1328,7 +1345,8 @@ class _EmirHeader extends StatelessWidget {
 }
 
 class _SlotTile extends StatelessWidget {
-  const _SlotTile({required this.slot, required this.item, required this.onTap});
+  const _SlotTile(
+      {required this.slot, required this.item, required this.onTap});
 
   final String slot;
   final EmirItemInfo? item;
@@ -1337,7 +1355,8 @@ class _SlotTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final qColor = item == null ? const Color(0x55D9A441) : _qualityColor(item!.quality);
+    final qColor =
+        item == null ? const Color(0x55D9A441) : _qualityColor(item!.quality);
 
     return GestureDetector(
       onTap: onTap,
@@ -1643,7 +1662,9 @@ class _InventoryItemCard extends StatelessWidget {
                   child: Text(s.equip),
                 ),
                 TextButton(
-                  onPressed: busy ? null : () => cubit.dismantleItem(item.id),
+                  onPressed: busy
+                      ? null
+                      : () => _confirmDismantle(context, cubit, item),
                   style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFFFF9A90),
                   ),
@@ -1726,7 +1747,8 @@ class _ForgeTimerBanner extends StatelessWidget {
           GameButton(
             label: price == 0 ? s.finishFree : s.finishGold(price),
             icon: price == 0 ? Icons.bolt : Icons.monetization_on,
-            variant: price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
+            variant:
+                price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
             enabled: !state.busy && (price == 0 || city.gold >= price),
             onTap: () => cubit.speedupForge(action, withGold: price > 0),
           ),
@@ -1760,7 +1782,8 @@ class _MiniStat extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: const Color(0xFFF3CF7A)),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(color: AppTheme.sand, fontSize: 12)),
+          Text(label,
+              style: const TextStyle(color: AppTheme.sand, fontSize: 12)),
           const Spacer(),
           Text(
             value,
@@ -1872,10 +1895,8 @@ class _LoadoutsCard extends StatelessWidget {
                           GestureDetector(
                             onTap: busy
                                 ? null
-                                : () => cubit.saveLoadout(
-                                      slotIndex: idx,
-                                      name: saved?.name ?? 'طقم $idx',
-                                    ),
+                                : () => _saveLoadout(
+                                    context, cubit, idx, saved?.name),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 2),
@@ -1904,6 +1925,118 @@ class _LoadoutsCard extends StatelessWidget {
       ),
     );
   }
+}
+
+// ---- Actions that can't be undone ask first.
+
+String _neighbourQuality(String quality, int step) => _qualityOrder[
+    (_qualityOrder.indexOf(quality) + step).clamp(0, _qualityOrder.length - 1)];
+
+Future<void> _confirmReset(BuildContext context, CityCubit cubit,
+    {required int? gold}) async {
+  final s = AppStrings.of(context);
+  final cost = gold == null
+      ? s.get('reset_confirm_free')
+      : s.fill('reset_confirm_gold', gold);
+  final sure = await confirmAction(
+    context,
+    title: s.get('reset_skills'),
+    message: '${s.get('reset_confirm')}\n$cost',
+    confirmLabel: s.get('reset'),
+  );
+  if (sure) await cubit.resetEmirSkills(useGold: gold != null);
+}
+
+Future<void> _confirmMerge(
+    BuildContext context, CityCubit cubit, MaterialStack mat) async {
+  final s = AppStrings.of(context);
+  final forge = cubit.state.city?.forge ?? const ForgeInfo();
+  final name = s.materialName(mat.materialKey);
+  final text = s.fillAll('merge_confirm', {
+    'count': forge.mergeRatio,
+    'from': '$name (${s.qualityName(mat.quality)})',
+    'to': '$name (${s.qualityName(_neighbourQuality(mat.quality, 1))})',
+  });
+  final sure = await confirmAction(
+    context,
+    title: s.get('merge'),
+    message: '$text\n${s.fill('merge_material_note', forge.splitRatio)}',
+    confirmLabel: s.get('merge'),
+  );
+  if (!sure) return;
+  await cubit.mergeMaterial(materialKey: mat.materialKey, quality: mat.quality);
+}
+
+Future<void> _confirmSplit(
+    BuildContext context, CityCubit cubit, MaterialStack mat) async {
+  final s = AppStrings.of(context);
+  final forge = cubit.state.city?.forge ?? const ForgeInfo();
+  final name = s.materialName(mat.materialKey);
+  final sure = await confirmAction(
+    context,
+    title: s.get('split'),
+    message: s.fillAll('split_confirm', {
+      'count': forge.splitRatio,
+      'from': '$name (${s.qualityName(mat.quality)})',
+      'to': '$name (${s.qualityName(_neighbourQuality(mat.quality, -1))})',
+      'n': forge.mergeRatio,
+    }),
+    confirmLabel: s.get('split'),
+  );
+  if (!sure) return;
+  await cubit.splitMaterial(materialKey: mat.materialKey, quality: mat.quality);
+}
+
+Future<void> _confirmGemMerge(
+    BuildContext context, CityCubit cubit, GemStack gem) async {
+  final s = AppStrings.of(context);
+  final forge = cubit.state.city?.forge ?? const ForgeInfo();
+  final name = s.gemName(gem.gemKey);
+  final text = s.fillAll('merge_confirm', {
+    'count': forge.gemMergeRatio,
+    'from': '$name (${s.gemGrade(gem.grade)})',
+    'to': '$name (${s.gemGrade(gem.grade + 1)})',
+  });
+  final sure = await confirmAction(
+    context,
+    title: s.get('merge'),
+    message: '$text\n${s.get('merge_gem_note')}',
+    confirmLabel: s.get('merge'),
+  );
+  if (sure) await cubit.mergeGem(gemKey: gem.gemKey, grade: gem.grade);
+}
+
+Future<void> _confirmDismantle(
+    BuildContext context, CityCubit cubit, EmirItemInfo item) async {
+  final s = AppStrings.of(context);
+  final forge = cubit.state.city?.forge ?? const ForgeInfo();
+  final sure = await confirmAction(
+    context,
+    title: s.dismantle,
+    message: s.fillAll('dismantle_confirm', {
+      'name': '${s.slotName(item.slotType)} · ${s.setName(item.setKey)}'
+          ' · ${s.qualityName(item.quality)}',
+      'percent': (forge.dismantleReturn * 100).round(),
+    }),
+    confirmLabel: s.dismantle,
+  );
+  if (sure) await cubit.dismantleItem(item.id);
+}
+
+/// Only a slot that already holds a loadout asks: an empty one loses nothing.
+Future<void> _saveLoadout(BuildContext context, CityCubit cubit, int slotIndex,
+    String? savedName) async {
+  final s = AppStrings.of(context);
+  final sure = savedName == null ||
+      await confirmAction(
+        context,
+        title: s.get('overwrite_loadout'),
+        message: s.fillAll('overwrite_confirm', {'name': savedName}),
+        confirmLabel: s.get('replace'),
+      );
+  if (!sure) return;
+  await cubit.saveLoadout(
+      slotIndex: slotIndex, name: savedName ?? 'طقم $slotIndex');
 }
 
 void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 
@@ -400,11 +401,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
             IconButton(
               tooltip: s.leaveAlliance,
               icon: const Icon(Icons.exit_to_app, color: Color(0xFFE06D6D)),
-              onPressed: () async {
-                final ok = await context.read<CityCubit>().leaveAlliance();
-                if (!mounted || !ok) return;
-                _load();
-              },
+              onPressed: () => _leave(d, myRank, myHonor),
             ),
           ],
           bottom: GameTabBar(
@@ -425,6 +422,51 @@ class _AllianceScreenState extends State<AllianceScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Hours before a city that left, or was removed, can be in an alliance again.
+  int _cooldownHours(Map<String, dynamic> d) =>
+      (d['rejoin_cooldown_hours'] as num?)?.toInt() ?? 24;
+
+  Future<void> _leave(Map<String, dynamic> d, int myRank, int myHonor) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    // The server removes an alliance when its last member leaves.
+    final last = ((d['members'] as List?) ?? const []).length <= 1;
+    final text = s.fillAll(last ? 'disband_confirm' : 'leave_confirm', {
+      'tag': '${d['tag']}',
+      'name': '${d['name']}',
+      'honor': myHonor,
+      'hours': _cooldownHours(d),
+    });
+    final sure = await confirmAction(
+      context,
+      title: last ? s.get('disband_alliance') : s.leaveAlliance,
+      message: !last && myRank == 5
+          ? '$text\n${s.get('leave_confirm_leader')}'
+          : text,
+      confirmLabel: last ? s.get('disband_alliance') : s.leaveAlliance,
+    );
+    if (!sure || !await cubit.leaveAlliance() || !mounted) return;
+    _load();
+  }
+
+  /// Kicking and handing over leadership can't be undone by the one who does them.
+  Future<bool> _confirmMemberAction(
+      String action, Map<String, dynamic> member, Map<String, dynamic> d) {
+    final s = AppStrings.of(context);
+    final kick = action == 'kick';
+    if (!kick && action != 'transfer') return Future.value(true);
+    final label = kick ? s.kick : s.transferLeader;
+    return confirmAction(
+      context,
+      title: label,
+      message: s.fillAll(kick ? 'kick_confirm' : 'transfer_confirm', {
+        'name': '${member['city_name']}',
+        'hours': _cooldownHours(d),
+      }),
+      confirmLabel: label,
     );
   }
 
@@ -532,6 +574,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     onSelected: (action) async {
                       final cubit = context.read<CityCubit>();
                       final mid = (m['id'] as num).toInt();
+                      if (!await _confirmMemberAction(action, m, d)) return;
                       Map<String, dynamic>? updated;
                       if (action == 'r4') {
                         updated = await cubit.setAllianceMemberRank(mid, 4);

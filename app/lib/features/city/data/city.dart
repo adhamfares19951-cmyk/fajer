@@ -1536,6 +1536,8 @@ class ForgeInfo extends Equatable {
     this.queues = 1,
     this.mergeRatio = 4,
     this.splitRatio = 3,
+    this.dismantleReturn = 0.5,
+    this.gemMergeRatio = 3,
     this.actions = const [],
     this.qualities = const [],
     this.sets = const [],
@@ -1548,6 +1550,8 @@ class ForgeInfo extends Equatable {
       queues: (json['queues'] as num?)?.toInt() ?? 1,
       mergeRatio: (json['merge_ratio'] as num?)?.toInt() ?? 4,
       splitRatio: (json['split_ratio'] as num?)?.toInt() ?? 3,
+      dismantleReturn: (json['dismantle_return'] as num?)?.toDouble() ?? 0.5,
+      gemMergeRatio: (json['gem_merge_ratio'] as num?)?.toInt() ?? 3,
       actions: ((json['actions'] as List?) ?? const [])
           .map((e) => ForgeAction.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -1564,6 +1568,10 @@ class ForgeInfo extends Equatable {
   final int queues;
   final int mergeRatio;
   final int splitRatio;
+
+  /// Share of the materials given back when a piece is dismantled (0–1).
+  final double dismantleReturn;
+  final int gemMergeRatio;
   final List<ForgeAction> actions;
   final List<ForgeQualityInfo> qualities;
   final List<ForgeSetInfo> sets;

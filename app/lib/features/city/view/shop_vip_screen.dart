@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
@@ -80,16 +81,22 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
     final controller = TextEditingController();
     final password = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.panel,
-        title: Text(
-          s.deleteAccount,
-          style: const TextStyle(color: Color(0xFFFF8A80), fontWeight: FontWeight.w800),
-        ),
-        content: Column(
+      builder: (ctx) => GameDialog(
+        title: s.deleteAccount,
+        actions: [
+          ConfirmButtons(
+            confirmLabel: s.confirmDelete,
+            onConfirm: () => Navigator.of(ctx).pop(controller.text),
+          ),
+        ],
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(s.deleteAccountWarn, style: const TextStyle(color: AppTheme.sand, fontSize: 13)),
+            Text(
+              s.deleteAccountWarn,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.ivory, height: 1.6),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
@@ -101,18 +108,6 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
-          ),
-          GameButton(
-            label: s.confirmDelete,
-            variant: GameButtonVariant.red,
-            height: 42,
-            onTap: () => Navigator.of(ctx).pop(controller.text),
-          ),
-        ],
       ),
     );
     controller.dispose();

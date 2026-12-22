@@ -95,7 +95,9 @@ class EmirForgeTest extends TestCase
             'material_key' => 'hilt',
             'quality' => 'green',
             'times' => 1,
-        ])->assertOk();
+        ])->assertOk()
+            // Rates the app shows before the player confirms.
+            ->assertJsonFragment(['merge_ratio' => 4, 'split_ratio' => 3, 'dismantle_return' => 0.5, 'gem_merge_ratio' => 3]);
 
         $this->assertSame(4, Material::where(['city_id' => $city->id, 'material_key' => 'hilt', 'quality' => 'grey'])->value('quantity'));
         $this->assertSame(0, Material::where(['city_id' => $city->id, 'material_key' => 'hilt', 'quality' => 'green'])->value('quantity'));

@@ -339,6 +339,8 @@ class CityResource extends JsonResource
                 'queues' => (int) GameConfig::forgeConfig()['queues'],
                 'merge_ratio' => (int) GameConfig::forgeConfig()['merge_ratio'],
                 'split_ratio' => (int) GameConfig::forgeConfig()['split_ratio'],
+                'dismantle_return' => (float) GameConfig::forgeConfig()['dismantle_return'],
+                'gem_merge_ratio' => (int) GameConfig::gemsConfig()['merge_ratio'],
                 'actions' => $forgeService->pendingActions($this->resource)->map(fn (TimedAction $a) => [
                     'id' => $a->id,
                     'type' => $a->type,

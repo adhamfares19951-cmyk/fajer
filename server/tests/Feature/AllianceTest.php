@@ -323,6 +323,9 @@ class AllianceTest extends TestCase
         // Player 3 joins A1 then leaves -> blocked from joining A2 for 24 hours.
         Sanctum::actingAs($u3);
         $this->postJson("/api/v1/alliances/{$a1->id}/join")->assertOk();
+        // The app names this wait before the player confirms leaving.
+        $this->getJson('/api/v1/alliance')->assertOk()
+            ->assertJsonFragment(['rejoin_cooldown_hours' => 24]);
         $this->postJson('/api/v1/alliance/leave')->assertOk();
 
         $this->postJson("/api/v1/alliances/{$a2->id}/join")

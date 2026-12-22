@@ -1039,6 +1039,7 @@ class AllianceService
             'description' => $alliance->description,
             'power' => (int) $alliance->power,
             'max_members' => (int) $cfg['max_members'],
+            'rejoin_cooldown_hours' => (int) ($cfg['rejoin_cooldown_hours'] ?? 24),
             'my_rank' => (int) $member->rank,
             'my_honor' => (int) $member->honor_points,
             'donations_today' => $donationsToday,

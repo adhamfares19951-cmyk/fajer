@@ -741,6 +741,33 @@ class AppStrings {
       'privacy_policy': 'سياسة الخصوصية',
       'delete_account': 'حذف حسابي نهائياً',
       'delete_account_warn': 'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
+      'cancel': 'إلغاء',
+      'leave_confirm': 'بتطلع من [{tag}] {name} وبتخسر نقاط التحالف ({honor}). ما بتقدر تنضم لأي تحالف أو ترجع قبل {hours} ساعة.',
+      'leave_confirm_leader': 'أنت القائد: القيادة بتنتقل تلقائياً لأعلى عضو رتبة.',
+      'disband_alliance': 'حل التحالف',
+      'disband_confirm': 'أنت آخر عضو: خروجك بيحل [{tag}] {name} نهائياً، وبتضيع أبحاثه ونقاطك ({honor}). ما بتقدر تنضم لتحالف أو تأسس واحد قبل {hours} ساعة.',
+      'kick_confirm': 'بيطلع {name} من التحالف وبيخسر نقاطه، وما بيقدر ينضم لأي تحالف قبل {hours} ساعة.',
+      'transfer_confirm': '{name} بيصير القائد (R5) وأنت بتصير R4. ما بترجعلك القيادة إلا إذا هو نقلها.',
+      'dismantle_confirm': 'بتختفي القطعة «{name}» نهائياً. بيرجعلك {percent}% من موادها، وكل أحجارها.',
+      'merge': 'دمج',
+      'split': 'تفكيك',
+      'merge_confirm': '{count} × {from} بتصير 1 × {to}.',
+      'merge_material_note': 'التفكيك بعدها بيرجّع {n} بس.',
+      'merge_gem_note': 'ما في طريقة ترجّع الأحجار بعد الدمج.',
+      'split_confirm': '1 × {from} بتصير {count} × {to}. الدمج من جديد بدّه {n}.',
+      'upgrade_gear': 'ترقية العتاد',
+      'upgrade_gear_confirm': 'قطعة «{name}» ({from}) بتدخل بالتصنيع وبتصير ({to}). المواد والموارد بتنخصم فوراً وما بترجع.',
+      'convert_shards': 'تحويل بطاقات شاملة',
+      'convert': 'تحويل',
+      'convert_confirm': 'بتتحول {n} بطاقة شاملة لبطاقات {name}، وما بترجع شاملة.',
+      'reset_skills': 'إعادة ضبط المهارات',
+      'reset': 'إعادة ضبط',
+      'reset_confirm': 'كل المهارات بترجع للصفر، ونقاطها بترجعلك لتوزعها من جديد.',
+      'reset_confirm_gold': 'التكلفة {n} ذهب.',
+      'reset_confirm_free': 'هاي إعادة الضبط المجانية.',
+      'overwrite_loadout': 'استبدال الطقم',
+      'replace': 'استبدال',
+      'overwrite_confirm': 'العتاد والأحجار الحالية بتحل محل المحفوظ بـ «{name}».',
       'confirm_delete': 'تأكيد الحذف',
       'prod_gold_pouch_100': 'كيس ذهب (100 ذهب)',
       'prod_gold_chest_500': 'صندوق ذهب (550 ذهب)',
@@ -1503,6 +1530,33 @@ class AppStrings {
       'privacy_policy': 'Privacy Policy',
       'delete_account': 'Delete My Account',
       'delete_account_warn': 'Your account and city will be permanently deleted. Enter your password to confirm.',
+      'cancel': 'Cancel',
+      'leave_confirm': "You leave [{tag}] {name} and lose your honor points ({honor}). You can't join any alliance, or come back, for {hours} hours.",
+      'leave_confirm_leader': 'You are the leader: leadership passes to the highest-ranked member.',
+      'disband_alliance': 'Disband alliance',
+      'disband_confirm': "You are the last member: leaving disbands [{tag}] {name} for good, with its research and your honor points ({honor}). You can't join or found an alliance for {hours} hours.",
+      'kick_confirm': "{name} is removed and loses their honor points. They can't join any alliance for {hours} hours.",
+      'transfer_confirm': '{name} becomes the leader (R5) and you become R4. Only they can hand it back.',
+      'dismantle_confirm': '"{name}" is gone for good. You get back {percent}% of its materials and all its gems.',
+      'merge': 'Merge',
+      'split': 'Split',
+      'merge_confirm': '{count} × {from} become 1 × {to}.',
+      'merge_material_note': 'Splitting it later gives back only {n}.',
+      'merge_gem_note': "Merged gems can't be taken apart.",
+      'split_confirm': '1 × {from} becomes {count} × {to}. Merging back takes {n}.',
+      'upgrade_gear': 'Upgrade gear',
+      'upgrade_gear_confirm': 'Your {from} "{name}" goes into the craft and becomes {to}. Materials and resources are spent now and are not returned.',
+      'convert_shards': 'Convert universal shards',
+      'convert': 'Convert',
+      'convert_confirm': "{n} universal shards become {name} shards and can't be turned back.",
+      'reset_skills': 'Reset skills',
+      'reset': 'Reset',
+      'reset_confirm': 'All skills go back to zero and you get the points back to spend again.',
+      'reset_confirm_gold': 'It costs {n} gold.',
+      'reset_confirm_free': 'This uses your free reset.',
+      'overwrite_loadout': 'Replace loadout',
+      'replace': 'Replace',
+      'overwrite_confirm': 'Your current gear and gems replace what is saved in "{name}".',
       'confirm_delete': 'Confirm Delete',
       'prod_gold_pouch_100': 'Gold Pouch (100 Gold)',
       'prod_gold_chest_500': 'Gold Chest (550 Gold)',
@@ -1781,6 +1835,7 @@ class AppStrings {
   String get deleteAccount => get('delete_account');
   String get deleteAccountWarn => get('delete_account_warn');
   String get confirmDelete => get('confirm_delete');
+  String get cancel => get('cancel');
   String productName(String id) => get('prod_$id');
   String get tutHeader => get('tut_header');
   String get tutSkip => get('tut_skip');
@@ -1815,6 +1870,10 @@ class AppStrings {
 
   /// A text with `{n}` filled in.
   String fill(String key, Object n) => get(key).replaceAll('{n}', '$n');
+
+  /// Fills several named places: `{name}`, `{hours}`...
+  String fillAll(String key, Map<String, Object> values) => values.entries.fold(
+      get(key), (text, e) => text.replaceAll('{${e.key}}', '${e.value}'));
 
   String upgradeTo(int level) => fill('upgrade_to', level);
   String buildTitle(String type) => fill('build_title', building(type));

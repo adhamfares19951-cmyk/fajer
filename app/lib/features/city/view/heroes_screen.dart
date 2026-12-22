@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
@@ -1455,11 +1456,8 @@ class _HeroDetailSheet extends StatelessWidget {
                                     if (heroes.recruit.universalShards > 0)
                                       TextButton(
                                         onPressed: canConvert
-                                            ? () =>
-                                                cubit.convertUniversalShards(
-                                                  heroKey: hero.key,
-                                                  count: 1,
-                                                )
+                                            ? () => _confirmConvert(
+                                                context, cubit, hero.key, 1)
                                             : null,
                                         style: TextButton.styleFrom(
                                           foregroundColor:
@@ -1473,11 +1471,8 @@ class _HeroDetailSheet extends StatelessWidget {
                                     if (maxBatch > 1)
                                       TextButton(
                                         onPressed: canConvert
-                                            ? () =>
-                                                cubit.convertUniversalShards(
-                                                  heroKey: hero.key,
-                                                  count: maxBatch,
-                                                )
+                                            ? () => _confirmConvert(
+                                                context, cubit, hero.key, maxBatch)
                                             : null,
                                         style: TextButton.styleFrom(
                                           foregroundColor:
@@ -1623,4 +1618,19 @@ class _HeroStatBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Universal shards turned into a hero's shards can't be turned back.
+Future<void> _confirmConvert(
+    BuildContext context, CityCubit cubit, String heroKey, int count) async {
+  final s = AppStrings.of(context);
+  final sure = await confirmAction(
+    context,
+    title: s.get('convert_shards'),
+    message: s.fillAll(
+        'convert_confirm', {'n': count, 'name': s.hero(heroKey)}),
+    confirmLabel: s.get('convert'),
+  );
+  if (!sure) return;
+  await cubit.convertUniversalShards(heroKey: heroKey, count: count);
 }
