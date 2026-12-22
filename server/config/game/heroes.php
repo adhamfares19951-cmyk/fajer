@@ -19,6 +19,10 @@ return [
     // Universal shards granted to a new city (1 universal = 1 shard for any hero).
     'starting_universal_shards' => 10,
 
+    // Weekly cap on converting universal shards into Legendary heroes (resets Monday 00:00 kingdom TZ).
+    // Keeps F2P Legendary ★5 pace within ±15% of pre-M17 baseline while Common/Rare stay uncapped.
+    'legendary_universal_weekly_cap' => 10,
+
     // Featured legendary hero with boosted weight on the advanced banner.
     'hero_of_the_month' => 'tariq_ibn_ziyad',
     'hero_of_the_month_weight' => 3,
@@ -269,7 +273,7 @@ return [
         ],
 
         // =====================================================================
-        // SIEGE ARMY HEROES (5: 1 Legendary, 2 Rare, 2 Common)
+        // SIEGE ARMY HEROES (5: 1 Legendary, 2 Rare, 2 Common — siege stats ONLY)
         // =====================================================================
         'abd_al_mumin_ibn_ali' => [
             'rarity' => 'legendary',
@@ -279,7 +283,7 @@ return [
             'weights' => ['attack' => 1.18, 'defense' => 0.92, 'leadership' => 1.05],
             'skills' => [
                 1 => ['key' => 'marrakesh_siege', 'stat' => 'siege_attack', 'base' => 0.10, 'per_star' => 0.02],
-                3 => ['key' => 'almohad_engines', 'stat' => 'all_attack', 'base' => 0.06, 'per_star' => 0.01],
+                3 => ['key' => 'almohad_engines', 'stat' => 'siege_defense', 'base' => 0.06, 'per_star' => 0.01],
                 5 => ['key' => 'wall_shatterer', 'stat' => 'siege_attack', 'base' => 0.05, 'per_star' => 0.0],
             ],
         ],
@@ -292,7 +296,7 @@ return [
             'skills' => [
                 1 => ['key' => 'calculated_arc', 'stat' => 'siege_attack', 'base' => 0.07, 'per_star' => 0.015],
                 3 => ['key' => 'bastion_breach', 'stat' => 'siege_defense', 'base' => 0.06, 'per_star' => 0.01],
-                5 => ['key' => 'master_engineer', 'stat' => 'all_attack', 'base' => 0.05, 'per_star' => 0.0],
+                5 => ['key' => 'master_engineer', 'stat' => 'siege_attack', 'base' => 0.05, 'per_star' => 0.0],
             ],
         ],
         'mangonel_sheikh' => [
@@ -304,7 +308,7 @@ return [
             'skills' => [
                 1 => ['key' => 'heavy_counterweight', 'stat' => 'siege_defense', 'base' => 0.07, 'per_star' => 0.015],
                 3 => ['key' => 'opening_barrage', 'stat' => 'siege_attack', 'base' => 0.06, 'per_star' => 0.01],
-                5 => ['key' => 'steady_crews', 'stat' => 'all_defense', 'base' => 0.05, 'per_star' => 0.0],
+                5 => ['key' => 'steady_crews', 'stat' => 'siege_defense', 'base' => 0.05, 'per_star' => 0.0],
             ],
         ],
         'ram_crew_chief' => [

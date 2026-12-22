@@ -54,6 +54,85 @@ int _rarityRank(String rarity) => switch (rarity) {
       _ => 1,
     };
 
+/// Circular hero portrait with automatic troop-type icon + name fallback
+/// when `assets/heroes/<heroKey>.png` is not bundled yet (Milestone 17).
+class HeroPortrait extends StatelessWidget {
+  const HeroPortrait({
+    super.key,
+    required this.heroKey,
+    required this.heroName,
+    required this.rarity,
+    required this.specialty,
+    this.size = 86,
+  });
+
+  final String heroKey;
+  final String heroName;
+  final String rarity;
+  final String specialty;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = _rarityFrame(rarity);
+    final color = _rarityColor(rarity);
+
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: frame),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.45),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/heroes/$heroKey.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color.lerp(const Color(0xFF121E2C), color, 0.38),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _heroEmblem(specialty),
+                    size: size * 0.34,
+                    color: const Color(0xFFFFF4D2),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    heroName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: (size * 0.11).clamp(8.0, 11.0),
+                      fontWeight: FontWeight.w800,
+                      height: 1.05,
+                      color: const Color(0xFFFFF4D2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Opens the full-screen Andalusian Hero Hall (Roster + Recruit).
 Future<void> showHeroesScreen(
   BuildContext context, {
@@ -717,38 +796,12 @@ class _HeroCard extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                Container(
-                  width: 86,
-                  height: 86,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: frame),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.45),
-                        blurRadius: 10,
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/heroes/${hero.key}.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              Color.lerp(const Color(0xFF121E2C), color, 0.38),
-                        ),
-                        child: Icon(
-                          _heroEmblem(hero.specialty),
-                          size: 34,
-                          color: const Color(0xFFFFF4D2),
-                        ),
-                      ),
-                    ),
-                  ),
+                HeroPortrait(
+                  heroKey: hero.key,
+                  heroName: s.hero(hero.key),
+                  rarity: hero.rarity,
+                  specialty: hero.specialty,
+                  size: 86,
                 ),
                 const Spacer(),
                 Text(
@@ -1215,7 +1268,6 @@ class _HeroDetailSheet extends StatelessWidget {
 
         final cubit = context.read<CityCubit>();
         final frame = _rarityFrame(hero.rarity);
-        final color = _rarityColor(hero.rarity);
 
         final canRecruit = !hero.recruited &&
             heroes.hallLevel >= 1 &&
@@ -1271,29 +1323,12 @@ class _HeroDetailSheet extends StatelessWidget {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Container(
-                          width: 76,
-                          height: 76,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: frame),
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              'assets/heroes/${hero.key}.png',
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color.lerp(
-                                      const Color(0xFF132232), color, 0.38),
-                                ),
-                                child: Icon(_heroEmblem(hero.specialty),
-                                    size: 34, color: const Color(0xFFFFF4D2)),
-                              ),
-                            ),
-                          ),
+                        HeroPortrait(
+                          heroKey: hero.key,
+                          heroName: s.hero(hero.key),
+                          rarity: hero.rarity,
+                          specialty: hero.specialty,
+                          size: 76,
                         ),
                         const SizedBox(width: 14),
                         Expanded(

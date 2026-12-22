@@ -11,6 +11,8 @@ class HeroRecruitState extends Model
         'city_id',
         'advanced_pity',
         'universal_shards',
+        'legendary_univ_week',
+        'legendary_univ_used',
         'summon_seals',
         'free_basic_at',
         'free_advanced_at',
@@ -21,6 +23,7 @@ class HeroRecruitState extends Model
         return [
             'advanced_pity' => 'integer',
             'universal_shards' => 'integer',
+            'legendary_univ_used' => 'integer',
             'summon_seals' => 'integer',
             'free_basic_at' => 'datetime',
             'free_advanced_at' => 'datetime',

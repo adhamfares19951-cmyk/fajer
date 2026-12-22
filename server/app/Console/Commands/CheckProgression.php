@@ -86,11 +86,14 @@ class CheckProgression extends Command
             $errors[] = 'Anti-cheat enforce_by_ip MUST remain false (shared-IP policy).';
         }
 
-        // Verify Milestone 17 hero roster parity (±3%) and F2P ★5 gate (<= +25%).
+        // Verify Milestone 17 hero roster parity (±3%) and F2P ★5 gate (<= +25%, Legendary within ±15%).
         $star5Sim = self::simulateF2pTimeToFiveStars();
         foreach ($star5Sim['rarities'] as $rarity => $row) {
             if ($row['delta_pct'] > 25.0) {
                 $errors[] = "F2P time-to-★5 for [{$rarity}] increased by {$row['delta_pct']}% (> 25% limit).";
+            }
+            if ($rarity === 'legendary' && abs($row['delta_pct']) > 15.0) {
+                $errors[] = "F2P time-to-★5 for [legendary] shifted by {$row['delta_pct']}% (outside ±15% target).";
             }
         }
         $parity = self::checkArmyHeroPowerParity();
@@ -283,8 +286,13 @@ class CheckProgression extends Command
                 return [round($days, 1), round($shardsPerMo, 2)];
             };
 
+            $legWeeklyCap = (int) (GameConfig::heroesConfig()['legendary_universal_weekly_cap'] ?? 10);
+            $effectiveLiveUniv = ($rarity === 'legendary' && $legWeeklyCap > 0)
+                ? min($liveUnivPerMo, (int) round($legWeeklyCap * 4.0))
+                : $liveUnivPerMo;
+
             [$preDays] = $calcDays($prePool[$rarity], $preDupes[$rarity], $preUnivPerMo);
-            [$postDays, $postShardsMo] = $calcDays($livePool[$rarity], (int) $cfg['duplicate_shards'], $liveUnivPerMo);
+            [$postDays, $postShardsMo] = $calcDays($livePool[$rarity], (int) $cfg['duplicate_shards'], $effectiveLiveUniv);
             $deltaPct = round((($postDays - $preDays) / max(0.1, $preDays)) * 100.0, 1);
 
             $raritiesOut[$rarity] = [

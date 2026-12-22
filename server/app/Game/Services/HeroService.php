@@ -258,7 +258,7 @@ class HeroService
             }
             $state->save();
 
-            $pickedKey = $this->pickHeroOfRarity($rarity, $banner);
+            $pickedKey = $this->pickHeroOfRarity($rarity, $banner, $city, $guaranteedLegendary);
             $hero = PlayerHero::query()->firstOrCreate(
                 ['city_id' => $city->id, 'hero_key' => $pickedKey],
                 ['recruited' => false, 'level' => 1, 'xp' => 0, 'stars' => 1, 'shards' => 0, 'status' => 'idle'],
@@ -291,6 +291,21 @@ class HeroService
         });
     }
 
+    public function currentKingdomWeek(City $city, ?Carbon $now = null): string
+    {
+        $tz = $city->kingdom?->timezone ?: 'Asia/Riyadh';
+
+        return ($now ?? now())->copy()->tz($tz)->format('o-\WW');
+    }
+
+    public function legendaryUniversalWeeklyUsed(City $city, ?HeroRecruitState $state = null, ?Carbon $now = null): int
+    {
+        $state ??= $this->recruitState($city);
+        $week = $this->currentKingdomWeek($city, $now);
+
+        return $state->legendary_univ_week === $week ? (int) $state->legendary_univ_used : 0;
+    }
+
     /** Convert $count universal shards (1:1) into shards for a specific hero. */
     public function convertUniversalShards(City $city, string $heroKey, int $count): PlayerHero
     {
@@ -303,7 +318,7 @@ class HeroService
         }
 
         return DB::transaction(function () use ($city, $heroKey, $count) {
-            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $city = City::query()->with('kingdom')->lockForUpdate()->findOrFail($city->id);
 
             $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
                 ['city_id' => $city->id],
@@ -316,6 +331,21 @@ class HeroService
 
             if ($state->universal_shards < $count) {
                 throw new GameRuleViolation('not_enough_universal_shards', 'Not enough universal shards.');
+            }
+
+            $def = GameConfig::heroDef($heroKey);
+            $legCap = (int) (GameConfig::heroesConfig()['legendary_universal_weekly_cap'] ?? 10);
+            if (($def['rarity'] ?? '') === 'legendary' && $legCap > 0) {
+                $week = $this->currentKingdomWeek($city);
+                $used = $state->legendary_univ_week === $week ? (int) $state->legendary_univ_used : 0;
+                if ($used + $count > $legCap) {
+                    throw new GameRuleViolation(
+                        'legendary_weekly_cap',
+                        "Weekly universal shard limit for legendary heroes is {$legCap} ({$used}/{$legCap} used)."
+                    );
+                }
+                $state->legendary_univ_week = $week;
+                $state->legendary_univ_used = $used + $count;
             }
 
             $state->universal_shards -= $count;
@@ -478,13 +508,48 @@ class HeroService
         return 'common';
     }
 
-    /** Pick a hero of $rarity; on the advanced banner, Hero of the Month gets boosted weight. */
-    private function pickHeroOfRarity(string $rarity, string $banner): string
+    /**
+     * Pick a hero of $rarity; on the advanced banner, Hero of the Month gets boosted weight.
+     * Smart Pity (Milestone 17): when advanced pity triggers, guarantee a Legendary from an
+     * army troop type (infantry/cavalry/archer/siege) for which the city does not yet own a
+     * recruited Legendary. If the city already owns all 4 army-type Legendaries, pick any Legendary.
+     */
+    private function pickHeroOfRarity(string $rarity, string $banner, ?City $city = null, bool $guaranteedLegendary = false): string
     {
-        $pool = collect(GameConfig::heroRoster())
+        $roster = GameConfig::heroRoster();
+        $pool = collect($roster)
             ->filter(fn (array $def) => $def['rarity'] === $rarity)
             ->keys()
             ->values();
+
+        if ($guaranteedLegendary && $rarity === 'legendary' && $city !== null) {
+            $armyTypes = ['infantry', 'cavalry', 'archer', 'siege'];
+            $ownedKeys = $city->heroes()->where('recruited', true)->pluck('hero_key')->all();
+            $ownedArmyLegTypes = [];
+            foreach ($ownedKeys as $k) {
+                $def = $roster[$k] ?? null;
+                if ($def !== null
+                    && ($def['rarity'] ?? '') === 'legendary'
+                    && ($def['scope'] ?? '') === 'march'
+                    && in_array($def['troop_type'] ?? '', $armyTypes, true)
+                ) {
+                    $ownedArmyLegTypes[$def['troop_type']] = true;
+                }
+            }
+
+            $missingTypes = array_values(array_diff($armyTypes, array_keys($ownedArmyLegTypes)));
+            if (! empty($missingTypes)) {
+                $smartPool = collect($roster)
+                    ->filter(fn (array $def) => ($def['rarity'] ?? '') === 'legendary'
+                        && ($def['scope'] ?? '') === 'march'
+                        && in_array($def['troop_type'] ?? '', $missingTypes, true))
+                    ->keys()
+                    ->values();
+                if ($smartPool->isNotEmpty()) {
+                    $pool = $smartPool;
+                }
+            }
+        }
 
         $featured = $this->heroOfTheMonth();
         $featuredWeight = max(1, (int) (GameConfig::heroesConfig()['hero_of_the_month_weight'] ?? 3));

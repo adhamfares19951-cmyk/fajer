@@ -275,8 +275,31 @@ class HeroTest extends TestCase
         // Siege hero bonuses flow through BonusResolver under the 35% cap.
         $resolved = app(BonusResolver::class)->all($city, ['hero_id' => $mumin->id]);
         $this->assertEqualsWithDelta(0.23, $resolved['siege_attack'] ?? 0.0, 0.0005); // 0.18 + 0.05
+        $this->assertEqualsWithDelta(0.08, $resolved['siege_defense'] ?? 0.0, 0.0005); // 0.06 + 0.02
         foreach ($resolved as $stat => $value) {
             $this->assertLessThanOrEqual(0.35, $value, "Siege hero stat [{$stat}] exceeded 35% cap.");
+        }
+
+        // Every skill of all 5 siege heroes boosts ONLY siege_* stats, and every hero stays <= 35% cap.
+        $roster = \App\Game\Config\GameConfig::heroRoster();
+        foreach ($roster as $key => $def) {
+            if (($def['troop_type'] ?? '') === 'siege') {
+                foreach ($def['skills'] as $skill) {
+                    $this->assertStringStartsWith(
+                        'siege_',
+                        $skill['stat'],
+                        "Siege hero [{$key}] skill [{$skill['key']}] must boost siege stats only, found [{$skill['stat']}]."
+                    );
+                }
+            }
+            $h = PlayerHero::updateOrCreate(
+                ['city_id' => $city->id, 'hero_key' => $key],
+                ['recruited' => true, 'level' => 50, 'stars' => 5, 'shards' => 0],
+            );
+            $all = app(BonusResolver::class)->all($city, ['hero_id' => $h->id]);
+            foreach ($all as $stat => $val) {
+                $this->assertLessThanOrEqual(0.35, $val, "Hero [{$key}] stat [{$stat}] exceeded 35% cap.");
+            }
         }
 
         // City API exposes troop_type on all 26 roster items.
@@ -286,11 +309,75 @@ class HeroTest extends TestCase
         $this->assertSame('siege', $muminPayload['troop_type']);
         $this->assertSame('march', $muminPayload['scope']);
 
-        // F2P time-to-★5 must not increase by >25% across any rarity.
+        // F2P time-to-★5: all rarities <= +25%, and Legendary within ±15% of pre-M17 baseline.
         $star5 = \App\Console\Commands\CheckProgression::simulateF2pTimeToFiveStars();
         foreach ($star5['rarities'] as $rarity => $row) {
             $this->assertLessThanOrEqual(25.0, $row['delta_pct'], "F2P ★5 time for [{$rarity}] increased by {$row['delta_pct']}%.");
         }
+        $this->assertLessThanOrEqual(15.0, abs($star5['rarities']['legendary']['delta_pct']));
         $this->artisan('game:progression')->assertExitCode(0);
+    }
+
+    public function test_advanced_smart_pity_picks_missing_army_type_legendary_then_falls_back(): void
+    {
+        $city = $this->createPlayer(hallLevel: 2);
+
+        // Give the player Legendaries for infantry, cavalry, archer, and city — leaving ONLY siege missing.
+        foreach (['tariq_ibn_ziyad', 'al_mansur', 'yaqub_al_mansur_muwahhidi', 'abd_al_rahman_i'] as $key) {
+            PlayerHero::create([
+                'city_id' => $city->id,
+                'hero_key' => $key,
+                'recruited' => true,
+                'level' => 1,
+                'stars' => 1,
+                'shards' => 0,
+            ]);
+        }
+
+        HeroRecruitState::where('city_id', $city->id)->update(['advanced_pity' => 39]);
+        $result = app(HeroService::class)->pull($city, 'advanced', true, roll: 1);
+
+        $this->assertSame('legendary', $result['rarity']);
+        $this->assertSame('abd_al_mumin_ibn_ali', $result['hero_key'], 'Smart pity must grant the missing army-type Legendary (siege).');
+        $this->assertSame(0, $result['advanced_pity']);
+
+        // Now player owns all 4 army-type Legendaries: next pity falls back to any Legendary.
+        HeroRecruitState::where('city_id', $city->id)->update([
+            'advanced_pity' => 39,
+            'free_advanced_at' => null,
+        ]);
+        $fallback = app(HeroService::class)->pull($city, 'advanced', true, roll: 1);
+        $this->assertSame('legendary', $fallback['rarity']);
+        $this->assertSame(0, $fallback['advanced_pity']);
+    }
+
+    public function test_legendary_universal_shard_weekly_cap_enforced_and_resets_next_week(): void
+    {
+        $city = $this->createPlayer(hallLevel: 1);
+        HeroRecruitState::where('city_id', $city->id)->update(['universal_shards' => 30]);
+
+        // Converting 10 universal shards to a Legendary hits the weekly cap (10/10).
+        $this->postJson('/api/v1/city/heroes/tariq_ibn_ziyad/convert-shards', ['count' => 10])
+            ->assertOk()
+            ->assertJsonPath('heroes.recruit.legendary_universal_weekly_used', 10);
+
+        // 11th shard to any Legendary in the same week is blocked with legendary_weekly_cap.
+        $this->postJson('/api/v1/city/heroes/al_mansur/convert-shards', ['count' => 1])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'legendary_weekly_cap');
+
+        // Rare & Common remain uncapped in the same week.
+        $this->postJson('/api/v1/city/heroes/siege_master/convert-shards', ['count' => 5])
+            ->assertOk();
+
+        // Next ISO week resets the Legendary weekly cap.
+        Carbon::setTestNow(now()->addDays(7));
+        try {
+            $this->postJson('/api/v1/city/heroes/al_mansur/convert-shards', ['count' => 2])
+                ->assertOk()
+                ->assertJsonPath('heroes.recruit.legendary_universal_weekly_used', 2);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }
