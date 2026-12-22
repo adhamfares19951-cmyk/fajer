@@ -1032,27 +1032,8 @@ class _BannerCard extends StatelessWidget {
     final freeReady = left == Duration.zero;
     final canSeal = recruit.summonSeals >= banner.sealCost;
 
-    return Container(
-      padding: const EdgeInsetsDirectional.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isAdvanced
-              ? const [Color(0xFF2B2040), Color(0xFF121728)]
-              : const [Color(0xFF1A2B3C), Color(0xFF0E1824)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isAdvanced
-              ? const Color(0xCCF3CF7A)
-              : const Color(0x66D9A441),
-          width: isAdvanced ? 1.6 : 1.1,
-        ),
-        boxShadow: const [
-          BoxShadow(color: Color(0x88000000), blurRadius: 10, offset: Offset(0, 4)),
-        ],
-      ),
+    return GamePanel(
+      padding: const EdgeInsetsDirectional.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1147,17 +1128,10 @@ class _BannerCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 5),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(
-                value: recruit.pityThreshold <= 0
-                    ? 0
-                    : (recruit.advancedPity / recruit.pityThreshold)
-                        .clamp(0.0, 1.0),
-                minHeight: 7,
-                backgroundColor: const Color(0xFF0A111A),
-                color: const Color(0xFFE9A825),
-              ),
+            GameProgressBar(
+              value: recruit.pityThreshold <= 0
+                  ? 0
+                  : recruit.advancedPity / recruit.pityThreshold,
             ),
           ],
           const SizedBox(height: 14),
