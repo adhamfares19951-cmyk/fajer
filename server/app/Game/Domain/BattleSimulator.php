@@ -318,24 +318,21 @@ final class BattleSimulator
         $siegeCfg = $config['siege'] ?? [];
         $bombardRounds = (int) ($siegeCfg['bombard_rounds'] ?? 2);
         $bombardAtkMult = (float) ($siegeCfg['bombard_attack_mult'] ?? 1.24);
-        $backlineDmgMult = (float) ($siegeCfg['backline_damage_mult'] ?? 0.78);
+        $bombardRampShare = max(0.01, (float) ($siegeCfg['bombard_ramp_share'] ?? 0.10));
+        $backlineDmgMult = (float) ($siegeCfg['backline_damage_mult'] ?? 0.80);
         $optimalMaxShare = (float) ($siegeCfg['optimal_max_share'] ?? 0.25);
-        $frontlineMinRatio = (float) ($siegeCfg['frontline_min_ratio'] ?? 0.50);
+        $midExposedShare = (float) ($siegeCfg['mid_exposed_share'] ?? 0.50);
+        $midExposureFactor = (float) ($siegeCfg['mid_exposure_factor'] ?? 0.12);
+        $midExposureCurve = (float) ($siegeCfg['mid_exposure_curve'] ?? 0.65);
+        $fullExposedShare = (float) ($siegeCfg['full_exposed_share'] ?? 0.85);
         $exposedDmgMult = (float) ($siegeCfg['exposed_damage_mult'] ?? 1.50);
         $exposedAtkMult = (float) ($siegeCfg['exposed_attack_mult'] ?? 0.72);
         $spearheadVsSiege = (float) ($siegeCfg['spearhead_vs_siege_bonus'] ?? 0.25);
 
-        // Graduated over-concentration exposure:
-        // 0.0 when siege share <= optimal_max_share (25%); ramps smoothly to 1.0 at siege share >= 1 - frontline_min_ratio (50%).
-        $maxScreenedSiege = max($optimalMaxShare + 0.01, 1.0 - $frontlineMinRatio);
         $atkSiegeShare = self::siegeShare($attackers);
         $defSiegeShare = self::siegeShare($defenders);
-        $atkExposure = $atkSiegeShare <= $optimalMaxShare
-            ? 0.0
-            : min(1.0, ($atkSiegeShare - $optimalMaxShare) / ($maxScreenedSiege - $optimalMaxShare));
-        $defExposure = $defSiegeShare <= $optimalMaxShare
-            ? 0.0
-            : min(1.0, ($defSiegeShare - $optimalMaxShare) / ($maxScreenedSiege - $optimalMaxShare));
+        $atkExposure = self::siegeExposure($atkSiegeShare, $optimalMaxShare, $midExposedShare, $midExposureFactor, $fullExposedShare, $midExposureCurve);
+        $defExposure = self::siegeExposure($defSiegeShare, $optimalMaxShare, $midExposedShare, $midExposureFactor, $fullExposedShare, $midExposureCurve);
 
         // Relative battlefield frontage: when both sides have equal power, scale is 1.0.
         // A larger army engages with (minPower / ownPower)^(1 - frontage_exponent) so headcount
@@ -366,8 +363,9 @@ final class BattleSimulator
             $atkMult = max(0.1, (1.0 + $atkBonus) * (1.0 - $hungryPenalty) * (1.0 + (float) ($atkForm['damage_dealt'] ?? 0.0)));
 
             if ($typeA === 'siege') {
-                $baseRoundMult = $round <= $bombardRounds ? $bombardAtkMult : 1.0;
-                // Smoothly degrades from full bombardment/normal attack down to exposedAtkMult as siege share exceeds optimal_max_share.
+                $ramp = min(1.0, $atkSiegeShare / $bombardRampShare);
+                $effBombard = 1.0 + ($bombardAtkMult - 1.0) * $ramp;
+                $baseRoundMult = $round <= $bombardRounds ? $effBombard : 1.0;
                 $siegeAtkMult = $baseRoundMult - ($baseRoundMult - $exposedAtkMult) * $atkExposure;
                 $atkMult *= $siegeAtkMult;
             }
@@ -575,6 +573,33 @@ final class BattleSimulator
         }
 
         return $total > 0 ? ($frontline / $total) : 1.0;
+    }
+
+    /**
+     * Smooth piecewise exposure curve:
+     * 0.0 at <= optimalMax (25%), ramps gently to midFactor (0.16) at midShare (50%),
+     * then accelerates to 1.0 at fullShare (85%+) so pure/90% siege is still crushed.
+     */
+    private static function siegeExposure(
+        float $share,
+        float $optimalMax,
+        float $midShare,
+        float $midFactor,
+        float $fullShare,
+        float $midCurve = 0.65,
+    ): float {
+        if ($share <= $optimalMax) {
+            return 0.0;
+        }
+        if ($share <= $midShare) {
+            $span = max(0.01, $midShare - $optimalMax);
+            $t = ($share - $optimalMax) / $span;
+
+            return ($t ** $midCurve) * $midFactor;
+        }
+        $upperSpan = max(0.01, $fullShare - $midShare);
+
+        return min(1.0, $midFactor + (($share - $midShare) / $upperSpan) * (1.0 - $midFactor));
     }
 
     /** @param array<string, array{type: string, count: int}> $units */

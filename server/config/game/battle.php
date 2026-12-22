@@ -34,16 +34,20 @@ return [
         'siege' => ['attack' => 16.5, 'defense' => 7.0, 'hp' => 15.0],
     ],
 
-    // Siege Engine combat rules (Milestone 16 / 16b — CLAUDE.md §19c).
+    // Siege Engine combat rules (Milestone 16 / 16b / 16c — CLAUDE.md §19c).
     // Stays outside the 3-way counter triangle; never alters counter_bonus, formation_beats, or tier_stat_mult.
     'siege' => [
         'bombard_rounds' => 2,              // Backline bombardment during rounds 1-2 while screened
-        'bombard_attack_mult' => 1.24,      // Attack bonus in rounds 1-2 at <= optimal_max_share
-        'backline_damage_mult' => 0.78,     // Reduced damage taken while siege share <= optimal_max_share
-        'optimal_max_share' => 0.25,        // Peak effectiveness ceiling (20-25% siege); graduated penalty above this
-        'frontline_min_ratio' => 0.50,      // Full exposure when non-siege share <= 50% (i.e. >= 50% siege)
-        'exposed_damage_mult' => 1.50,      // x1.5 damage taken when frontline <= threshold or collapsed
-        'exposed_attack_mult' => 0.72,      // Reduced efficiency when siege is exposed without frontline
+        'bombard_attack_mult' => 1.24,      // Attack bonus in rounds 1-2 at optimal share
+        'bombard_ramp_share' => 0.10,       // Smooth bombard ramp from 0% to 10% siege (no abrupt 0->5% jump)
+        'backline_damage_mult' => 0.80,     // Reduced damage taken while siege share <= optimal_max_share
+        'optimal_max_share' => 0.25,        // Peak effectiveness ceiling (20-25% siege)
+        'mid_exposed_share' => 0.50,        // Gentle linear penalty from 25% to 50% siege (<= 6 pts per 5% step)
+        'mid_exposure_factor' => 0.12,      // 12% of full exposure at 50% siege (~37% field win rate)
+        'mid_exposure_curve' => 0.65,       // Concave ramp exponent (t^0.65) so 25%->50% win-rate drops evenly (~3.5-4 pts/step)
+        'full_exposed_share' => 0.85,       // Full exposed penalty (x1.50 dmg / x0.72 atk) reached by 85% siege
+        'exposed_damage_mult' => 1.50,      // x1.5 damage taken when fully exposed / frontline collapsed
+        'exposed_attack_mult' => 0.72,      // Reduced efficiency when siege is fully exposed without frontline
         'wall_reduction_max' => 0.75,       // Reduces defender wall_bonus up to 75%
         'wall_reduction_full_share' => 0.20, // Siege share needed for full wall reduction
         'trap_reduction_max' => 0.50,       // Phase 2 trap hook (structured for future traps)

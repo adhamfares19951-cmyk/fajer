@@ -148,6 +148,8 @@ class AppStrings {
       'damaged_siege': 'معطوب',
       'needs_siege_research': 'يتطلب بحث «هندسة الحصار» مستوى 1 في بيت الحكمة.',
       'siege_outside_triangle': 'خارج مثلث الأنواع · قوية ضد الأسوار وتحتاج خطاً أمامياً',
+      'siege_ratio_label': 'نسبة آلات الحصار: {n}%',
+      'siege_optimal_hint': 'النسبة المثالية للحصار 20–25%',
       'err_research_required': 'يتطلب إكمال البحث المطلوب أولاً.',
       'army_overview': 'الجيش',
       'train_troops': 'تدريب الجنود',
@@ -825,6 +827,8 @@ class AppStrings {
       'damaged_siege': 'Damaged',
       'needs_siege_research': 'Requires Siege Engineering Lv 1 in the House of Wisdom.',
       'siege_outside_triangle': 'Outside counter triangle · Strong vs walls, needs frontline',
+      'siege_ratio_label': 'Siege share: {n}%',
+      'siege_optimal_hint': 'Optimal siege share is 20–25%',
       'err_research_required': 'Complete the required research first.',
       'army_overview': 'Army',
       'train_troops': 'Train troops',
@@ -1412,6 +1416,8 @@ class AppStrings {
   String get damagedSiege => get('damaged_siege');
   String get needsSiegeResearch => get('needs_siege_research');
   String get siegeOutsideTriangle => get('siege_outside_triangle');
+  String get siegeOptimalHint => get('siege_optimal_hint');
+  String siegeRatioLabel(int pct) => fill('siege_ratio_label', pct);
   String siegeTierName(int tier) => get('siege_t$tier');
   String get totalTroops => get('total_troops');
   String get woundedTroops => get('wounded_troops');

@@ -272,8 +272,10 @@ class SiegeEngineTest extends TestCase
         [$siegeTraps] = $winRate($siege25, 'balanced', $balanced, 'balanced', 0.0, 0.25);
         $this->assertGreaterThan($noSiegeTraps, $siegeTraps);
 
-        // 6) Siege share sweep 0%..50% (step 5%) in Field:
-        //    NO share may exceed 60%, peak at 20-25% (~54-58%), 40% <= 50%, 50% <= 45%.
+        // 6) Siege share sweep 0%..50% (step 5%) in Field (Milestone 16c smooth curve):
+        //    - NO share may exceed 60%
+        //    - Peak at 20-25% (54-58%), 30% (50-54%), 35% (46-50%), 40% (42-47%), 50% (35-42%)
+        //    - MANDATORY: no jump between any two adjacent 5% steps may exceed 6.0 percentage points.
         $sweepWins = [];
         for ($pct = 0; $pct <= 50; $pct += 5) {
             $sCount = (int) round(300 * ($pct / 100.0));
@@ -287,13 +289,43 @@ class SiegeEngineTest extends TestCase
                 $arc > 0 ? ['type' => 'archer', 'tier' => 1, 'count' => $arc] : null,
                 $cav > 0 ? ['type' => 'cavalry', 'tier' => 1, 'count' => $cav] : null,
             ]));
-            [$fieldWin] = $winRate($mix, 'balanced', $balanced, 'balanced', 0.0);
+            $atkW = 0;
+            $nSweep = 500;
+            for ($i = 1; $i <= $nSweep; $i++) {
+                $r = BattleSimulator::run(
+                    ['troops' => $mix, 'formation' => 'balanced'],
+                    ['troops' => $balanced, 'formation' => 'balanced', 'wall_bonus' => 0.0, 'traps' => 0.0],
+                    $cfg,
+                    'pvp',
+                    $i,
+                );
+                if ($r['winner'] === 'attacker') {
+                    $atkW++;
+                }
+            }
+            $fieldWin = $atkW / $nSweep * 100;
             $sweepWins[$pct] = $fieldWin;
             $this->assertLessThanOrEqual(60.0, $fieldWin, "Siege share {$pct}% exceeded 60% in field ({$fieldWin}%).");
+            if ($pct > 0) {
+                $stepDelta = abs($fieldWin - $sweepWins[$pct - 5]);
+                $this->assertLessThanOrEqual(
+                    6.0,
+                    $stepDelta,
+                    "Jump between ".($pct - 5)."% ({$sweepWins[$pct - 5]}%) and {$pct}% ({$fieldWin}%) exceeded 6.0 pts ({$stepDelta})."
+                );
+            }
         }
-        $this->assertGreaterThanOrEqual(52.0, $sweepWins[25]);
-        $this->assertLessThanOrEqual(50.0, $sweepWins[40], '40% siege must drop <= 50%.');
-        $this->assertLessThanOrEqual(45.0, $sweepWins[50], '50% siege must drop <= 45%.');
+        $this->assertGreaterThanOrEqual(53.0, $sweepWins[20]);
+        $this->assertLessThanOrEqual(58.5, $sweepWins[25]);
+        $this->assertGreaterThanOrEqual(54.0, $sweepWins[25]);
+        $this->assertGreaterThanOrEqual(49.5, $sweepWins[30]);
+        $this->assertLessThanOrEqual(54.5, $sweepWins[30]);
+        $this->assertGreaterThanOrEqual(45.5, $sweepWins[35]);
+        $this->assertLessThanOrEqual(50.5, $sweepWins[35]);
+        $this->assertGreaterThanOrEqual(41.5, $sweepWins[40]);
+        $this->assertLessThanOrEqual(47.5, $sweepWins[40]);
+        $this->assertGreaterThanOrEqual(34.5, $sweepWins[50]);
+        $this->assertLessThanOrEqual(42.5, $sweepWins[50]);
 
         // 7) Defending siege NEVER enters city/garrison defense (0 dead, 0 wounded, exact same battle outcome ±2 pts).
         $cityWithParkedSiege = array_merge($balanced, [['type' => 'siege', 'tier' => 1, 'count' => 100]]);
