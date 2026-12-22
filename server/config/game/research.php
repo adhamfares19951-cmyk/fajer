@@ -11,7 +11,7 @@ return [
     'cost_growth' => 1.4,
     'time_growth' => 1.5,
 
-    'branches' => ['economy', 'city', 'military', 'defense'],
+    'branches' => ['economy', 'city', 'military', 'defense', 'siege'],
 
     'techs' => [
 
@@ -213,6 +213,56 @@ return [
             'effects' => ['hospital_capacity' => 0.06],
             'x' => 1,
             'y' => 1,
+        ],
+
+        // ---- Siege (آلات الحصار — Milestone 16)
+        'siege_engineering' => [
+            'branch' => 'siege',
+            'max' => 5,
+            'house_level' => 2,
+            'requires' => [],
+            'base_cost' => ['wheat' => 200, 'wood' => 480, 'stone' => 420, 'dinar' => 220],
+            'base_time' => 90,
+            'base_power' => 45,
+            'effects' => ['siege_attack' => 0.04],
+            'x' => 0,
+            'y' => 0,
+        ],
+        'reinforced_frames' => [
+            'branch' => 'siege',
+            'max' => 5,
+            'house_level' => 3,
+            'requires' => ['siege_engineering' => 1],
+            'base_cost' => ['wheat' => 250, 'wood' => 550, 'stone' => 500, 'dinar' => 260],
+            'base_time' => 115,
+            'base_power' => 50,
+            'effects' => ['siege_defense' => 0.04],
+            'x' => 0,
+            'y' => 1,
+        ],
+        'counterweight_arms' => [
+            'branch' => 'siege',
+            'max' => 5,
+            'house_level' => 4,
+            'requires' => ['siege_engineering' => 2],
+            'base_cost' => ['wheat' => 300, 'wood' => 650, 'stone' => 580, 'dinar' => 320],
+            'base_time' => 140,
+            'base_power' => 55,
+            'effects' => ['siege_attack' => 0.04],
+            'x' => 1,
+            'y' => 1,
+        ],
+        'siege_logistics' => [
+            'branch' => 'siege',
+            'max' => 5,
+            'house_level' => 5,
+            'requires' => ['reinforced_frames' => 1, 'counterweight_arms' => 1],
+            'base_cost' => ['wheat' => 350, 'wood' => 750, 'stone' => 650, 'dinar' => 380],
+            'base_time' => 165,
+            'base_power' => 65,
+            'effects' => ['training_speed' => 0.03, 'siege_defense' => 0.03],
+            'x' => 0,
+            'y' => 2,
         ],
     ],
 

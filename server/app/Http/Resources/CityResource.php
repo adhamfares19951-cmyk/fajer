@@ -150,12 +150,20 @@ class CityResource extends JsonResource
                     'started_at' => $a->started_at->toIso8601String(),
                     'finishes_at' => $a->finishes_at->toIso8601String(),
                 ])->values(),
-                'types' => collect(GameConfig::troopTypes())->map(fn (string $type) => [
-                    'type' => $type,
-                    'beats' => GameConfig::troop($type)['beats'],
-                    'weak_to' => GameConfig::troop($type)['weak_to'],
-                    'base_cost' => GameConfig::troop($type)['base_cost'],
-                ])->values(),
+                'types' => collect(GameConfig::troopTypes())->map(function (string $type) {
+                    $def = GameConfig::troop($type);
+
+                    return [
+                        'type' => $type,
+                        'beats' => $def['beats'],
+                        'weak_to' => $def['weak_to'],
+                        'is_machine' => (bool) ($def['is_machine'] ?? false),
+                        'base_cost' => $def['base_cost'],
+                        'repair_cost_base' => $def['repair_cost_base'] ?? $def['base_cost'],
+                        'requires_research' => (object) ($def['requires_research'] ?? []),
+                        'tier_names' => (object) ($def['tier_names'] ?? []),
+                    ];
+                })->values(),
                 'tiers' => collect(GameConfig::troopTiers())->map(fn (array $tier, int $level) => [
                     'tier' => $level,
                     'barracks' => $tier['barracks'],

@@ -64,6 +64,7 @@ final class BattleSimulator
         $atkHungry = (bool) ($attacker['hungry'] ?? false);
         $defHungry = (bool) ($defender['hungry'] ?? false);
         $wallBonus = (float) ($defender['wall_bonus'] ?? 0.0);
+        $trapBonus = (float) ($defender['traps'] ?? 0.0);
 
         $roundLog = [];
         $atkCarry = array_fill_keys(array_keys($atkUnits), 0.0);
@@ -83,15 +84,19 @@ final class BattleSimulator
             $atkFormCounter = self::formationCounterMultiplier($atkFormation, $defFormation, $config);
             $defFormCounter = self::formationCounterMultiplier($defFormation, $atkFormation, $config);
 
+            $effectiveWall = self::effectiveWallBonus($wallBonus, $atkUnits, $config)
+                + self::effectiveTrapBonus($trapBonus, $atkUnits, $config);
+
             $defLosses = self::strike(
                 $atkUnits,
                 $defUnits,
                 $atkBonuses,
                 $defBonuses,
+                $atkFormation,
                 $atkFormMod,
                 $defFormMod,
                 $atkHungry,
-                $wallBonus,
+                $effectiveWall,
                 $r,
                 $roundFactor,
                 $atkRng * $atkMomentum * $atkFormCounter,
@@ -104,6 +109,7 @@ final class BattleSimulator
                 $atkUnits,
                 $defBonuses,
                 $atkBonuses,
+                $defFormation,
                 $defFormMod,
                 $atkFormMod,
                 $defHungry,
@@ -257,6 +263,7 @@ final class BattleSimulator
         array $defenders,
         array $atkBonuses,
         array $defBonuses,
+        string $atkFormation,
         array $atkForm,
         array $defForm,
         bool $atkHungry,
@@ -278,6 +285,18 @@ final class BattleSimulator
         $counterBonus = (float) ($config['counter_bonus'] ?? 1.25);
         $counterPenalty = (float) ($config['counter_penalty'] ?? 0.80);
         $hungryPenalty = $atkHungry ? (float) ($config['hungry_attack_penalty'] ?? 0.20) : 0.0;
+
+        $siegeCfg = $config['siege'] ?? [];
+        $bombardRounds = (int) ($siegeCfg['bombard_rounds'] ?? 2);
+        $bombardAtkMult = (float) ($siegeCfg['bombard_attack_mult'] ?? 1.32);
+        $backlineDmgMult = (float) ($siegeCfg['backline_damage_mult'] ?? 0.55);
+        $frontlineMinRatio = (float) ($siegeCfg['frontline_min_ratio'] ?? 0.50);
+        $exposedDmgMult = (float) ($siegeCfg['exposed_damage_mult'] ?? 1.50);
+        $exposedAtkMult = (float) ($siegeCfg['exposed_attack_mult'] ?? 0.78);
+        $spearheadVsSiege = (float) ($siegeCfg['spearhead_vs_siege_bonus'] ?? 0.14);
+
+        $atkFrontlineRatio = self::frontlineRatio($attackers);
+        $defFrontlineRatio = self::frontlineRatio($defenders);
 
         // Relative battlefield frontage: when both sides have equal power, scale is 1.0.
         // A larger army engages with (minPower / ownPower)^(1 - frontage_exponent) so headcount
@@ -306,6 +325,16 @@ final class BattleSimulator
             }
 
             $atkMult = max(0.1, (1.0 + $atkBonus) * (1.0 - $hungryPenalty) * (1.0 + (float) ($atkForm['damage_dealt'] ?? 0.0)));
+
+            if ($typeA === 'siege') {
+                if ($atkFrontlineRatio >= $frontlineMinRatio) {
+                    if ($round <= $bombardRounds) {
+                        $atkMult *= $bombardAtkMult;
+                    }
+                } else {
+                    $atkMult *= $exposedAtkMult;
+                }
+            }
 
             foreach ($defenders as $dKey => $d) {
                 if ($d['count'] <= 0) {
@@ -336,7 +365,17 @@ final class BattleSimulator
                     $takenMod += (float) ($defForm['cavalry_damage_taken'] ?? 0.0);
                 }
 
-                $dealt = $raw * $shareD * $mitigation * $roundFactor * max(0.1, $takenMod);
+                $siegeTakenMult = 1.0;
+                if ($typeD === 'siege') {
+                    $siegeTakenMult = $defFrontlineRatio < $frontlineMinRatio
+                        ? $exposedDmgMult
+                        : $backlineDmgMult;
+                    if ($atkFormation === 'spearhead') {
+                        $siegeTakenMult *= (1.0 + $spearheadVsSiege);
+                    }
+                }
+
+                $dealt = $raw * $shareD * $mitigation * $roundFactor * max(0.1, $takenMod) * $siegeTakenMult;
                 $damageByDefKey[$dKey] += $dealt;
             }
         }
@@ -485,13 +524,97 @@ final class BattleSimulator
         return (int) round($sum);
     }
 
+    /** @param array<string, array{type: string, count: int}> $units */
+    private static function frontlineRatio(array $units): float
+    {
+        $total = 0;
+        $frontline = 0;
+        foreach ($units as $u) {
+            if ($u['count'] <= 0) {
+                continue;
+            }
+            $total += $u['count'];
+            if ($u['type'] !== 'siege') {
+                $frontline += $u['count'];
+            }
+        }
+
+        return $total > 0 ? ($frontline / $total) : 1.0;
+    }
+
+    /** @param array<string, array{type: string, count: int}> $units */
+    private static function siegeShare(array $units): float
+    {
+        $total = 0;
+        $siege = 0;
+        foreach ($units as $u) {
+            if ($u['count'] <= 0) {
+                continue;
+            }
+            $total += $u['count'];
+            if ($u['type'] === 'siege') {
+                $siege += $u['count'];
+            }
+        }
+
+        return $total > 0 ? ($siege / $total) : 0.0;
+    }
+
+    /**
+     * Reduce defender wall_bonus proportionally to attacker siege share up to config cap.
+     *
+     * @param  array<string, array{type: string, count: int}>  $attackers
+     * @param  array<string, mixed>  $config
+     */
+    private static function effectiveWallBonus(float $wallBonus, array $attackers, array $config): float
+    {
+        if ($wallBonus <= 0.0) {
+            return 0.0;
+        }
+        $siegeCfg = $config['siege'] ?? [];
+        $fullShare = max(0.01, (float) ($siegeCfg['wall_reduction_full_share'] ?? 0.20));
+        $maxReduction = min(1.0, max(0.0, (float) ($siegeCfg['wall_reduction_max'] ?? 0.75)));
+        $share = self::siegeShare($attackers);
+        if ($share <= 0.0) {
+            return $wallBonus;
+        }
+
+        $ratio = min(1.0, $share / $fullShare);
+
+        return $wallBonus * (1.0 - ($maxReduction * $ratio));
+    }
+
+    /**
+     * Phase 2 traps hook: reduces defender trap bonus cleanly when attacker brings siege engines.
+     *
+     * @param  array<string, array{type: string, count: int}>  $attackers
+     * @param  array<string, mixed>  $config
+     */
+    private static function effectiveTrapBonus(float $trapBonus, array $attackers, array $config): float
+    {
+        if ($trapBonus <= 0.0) {
+            return 0.0;
+        }
+        $siegeCfg = $config['siege'] ?? [];
+        $fullShare = max(0.01, (float) ($siegeCfg['wall_reduction_full_share'] ?? 0.20));
+        $maxReduction = min(1.0, max(0.0, (float) ($siegeCfg['trap_reduction_max'] ?? 0.50)));
+        $share = self::siegeShare($attackers);
+        if ($share <= 0.0) {
+            return $trapBonus;
+        }
+
+        $ratio = min(1.0, $share / $fullShare);
+
+        return $trapBonus * (1.0 - ($maxReduction * $ratio));
+    }
+
     /**
      * @param  array<string, array{type: string, count: int}>  $units
      * @return array<string, int>
      */
     private static function countsByType(array $units): array
     {
-        $out = ['infantry' => 0, 'archer' => 0, 'cavalry' => 0];
+        $out = ['infantry' => 0, 'archer' => 0, 'cavalry' => 0, 'siege' => 0];
         foreach ($units as $u) {
             $out[$u['type']] = ($out[$u['type']] ?? 0) + $u['count'];
         }
@@ -506,7 +629,7 @@ final class BattleSimulator
      */
     private static function lossesByType(array $units, array $losses): array
     {
-        $out = ['infantry' => 0, 'archer' => 0, 'cavalry' => 0];
+        $out = ['infantry' => 0, 'archer' => 0, 'cavalry' => 0, 'siege' => 0];
         foreach ($losses as $k => $lost) {
             $type = $units[$k]['type'] ?? null;
             if ($type !== null) {

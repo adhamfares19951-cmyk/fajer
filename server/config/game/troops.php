@@ -22,6 +22,26 @@ return [
             'weak_to' => 'infantry',
             'base_cost' => ['wheat' => 60, 'wood' => 35, 'stone' => 0, 'dinar' => 0],
         ],
+        // 4th troop type: Siege Engines (outside 3-way counter triangle; unlocked via siege_engineering Lv1).
+        // Repair uses wood & stone instead of wheat via the same hospital capacity & queue.
+        'siege' => [
+            'beats' => null,
+            'weak_to' => null,
+            'is_machine' => true,
+            'base_cost' => ['wheat' => 0, 'wood' => 85, 'stone' => 75, 'dinar' => 35],
+            'repair_cost_base' => ['wheat' => 0, 'wood' => 85, 'stone' => 75, 'dinar' => 0],
+            'upkeep_mult' => 0.0,
+            'load_mult' => 1.8,
+            'march_slow_max' => 0.28, // 25-30% march slowdown proportional to siege share
+            'requires_research' => ['siege_engineering' => 1],
+            'tier_names' => [
+                1 => 'battering_ram',
+                2 => 'arrada',
+                3 => 'light_mangonel',
+                4 => 'heavy_mangonel',
+                5 => 'siege_tower',
+            ],
+        ],
     ],
 
     // Tier definitions (CLAUDE.md §6.2–6.3).

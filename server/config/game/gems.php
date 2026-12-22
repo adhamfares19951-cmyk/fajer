@@ -23,6 +23,7 @@ return [
         'ruby_infantry' => 'infantry_attack',
         'emerald_archer' => 'archer_attack',
         'amber_cavalry' => 'cavalry_attack',
+        'obsidian_siege' => 'siege_attack',
         'onyx_defense' => 'all_defense',
         'topaz_builder' => 'construction_speed',
         'sapphire_scholar' => 'research_speed',
