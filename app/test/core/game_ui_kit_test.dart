@@ -169,4 +169,43 @@ void main() {
     await tester.tap(find.byType(GameButton));
     expect(taps, 1);
   });
+
+  testWidgets('GameTabBar follows taps and swipes of the tab view',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: _TabsAppBar(),
+          body: TabBarView(children: [Text('page one'), Text('page two')]),
+        ),
+      ),
+    ));
+    int current() =>
+        tester.widget<GameTabs<int>>(find.byType(GameTabs<int>)).current;
+
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(find.text('page two'), findsOneWidget);
+    expect(current(), 1);
+
+    await tester.fling(find.text('page two'), const Offset(400, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('page one'), findsOneWidget);
+    expect(current(), 0);
+  });
+}
+
+class _TabsAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const _TabsAppBar();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(120);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+        bottom: const GameTabBar(
+          items: [('A', Icons.home), ('B', Icons.star)],
+        ),
+      );
 }

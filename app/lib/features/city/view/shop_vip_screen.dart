@@ -159,14 +159,11 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             actions: [
               IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
             ],
-            bottom: TabBar(
-              indicatorColor: AppTheme.gold,
-              labelColor: AppTheme.gold,
-              unselectedLabelColor: AppTheme.sand,
-              tabs: [
-                Tab(text: s.tabShop),
-                Tab(text: s.tabVip),
-                Tab(text: s.tabAccount),
+            bottom: GameTabBar(
+              items: [
+                (s.tabShop, Icons.storefront),
+                (s.tabVip, Icons.workspace_premium),
+                (s.tabAccount, Icons.manage_accounts),
               ],
             ),
           ),

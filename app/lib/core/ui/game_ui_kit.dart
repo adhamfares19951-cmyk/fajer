@@ -797,6 +797,36 @@ class GameTabs<T> extends StatelessWidget {
   }
 }
 
+/// [GameTabs] for the bottom of an app bar, driven by the [DefaultTabController] above it,
+/// so swiping a [TabBarView] still works.
+class GameTabBar extends StatelessWidget implements PreferredSizeWidget {
+  const GameTabBar({super.key, required this.items});
+
+  final List<(String, IconData)> items;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(62);
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = DefaultTabController.of(context);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(11, 4, 11, 10),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (_, __) => GameTabs<int>(
+          current: controller.index,
+          items: [
+            for (final (i, (label, icon)) in items.indexed) (i, label, icon),
+          ],
+          onChanged: controller.animateTo,
+        ),
+      ),
+    );
+  }
+}
+
 /// 3-slice Andalusian progress bar (`assets/ui/kit/progress_bar.webp`).
 class GameProgressBar extends StatelessWidget {
   const GameProgressBar({
