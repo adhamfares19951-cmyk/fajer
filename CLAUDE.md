@@ -761,7 +761,7 @@ Each milestone ends with passing tests and a short Arabic summary.
     through existing core services. Feature tests in `EventsTest`.
   - App: `events_screen.dart` with 4 tabs (Daily Quests + Chests, 7-Day Sign-In, Achievements + Equippable Titles,
     Weekly Race + Seasonal Calendar); wired directly to the HUD `tasks`, `gifts`, and `events` side buttons.
-- Milestone 11 (Pets & Daily Hunt + hide Stamina from UI): **implemented on branch `milestone-11`** on 2026-12-21 (pending PHPUnit / Flutter verification on desktop).
+- Milestone 11 (Pets & Daily Hunt + hide Stamina from UI): **done & merged into `main`** on 2026-12-22 (verified on desktop + LDPlayer).
   - Server: `config/game/pets.php` (`daily_arrows = 20` configurable, `mews_required_level = 1`, 5 Andalusian pets
     levels `1..60` with skills at `10/30/60`, 5 hunt animals including rare `white_oryx`, token-only Hunt Shop).
     Migration `create_pets_and_hunt_tables` (`city_pet_states`, `player_pets`, `hunt_runs`); models `CityPetState`,
@@ -771,7 +771,7 @@ Each milestone ends with passing tests and a short Arabic summary.
   - App: `pets_hunt_screen.dart` (3 tabs: interactive Daily Hunt wave with `arrows_remaining/daily_arrows`, Pets
     roster with feed/unlock/activate, Hunt Shop); wired to `mews` building in `slot_sheet.dart`; removed `Stamina`
     from `emir_forge_screen.dart` until Phase 2.
-- Milestone 12 (Shop, VIP comfort-only, Billing fake + Google Play Service Account ready, FCM/Crashlytics scaffolds, Blade Privacy/Delete pages, Alliance-safe Account Deletion, Device Anti-Cheat): **implemented on branch `milestone-12`** on 2026-12-21 (pending verification on desktop).
+- Milestone 12 (Shop, VIP comfort-only, Billing fake + Google Play Service Account ready, FCM/Crashlytics scaffolds, Blade Privacy/Delete pages, Alliance-safe Account Deletion, Device Anti-Cheat): **done & merged into `main`** on 2026-12-22 (verified on desktop + LDPlayer).
   - Server: `config/game/shop.php` (`billing_mode = fake|google_play`, `fake` strictly rejected when `APP_ENV=production`;
     comfort-only VIP 0..7 with free finish time, extra loadout slots, auto-help & cosmetic frames — zero combat stats
     and zero extra hunt arrows; non-P2W SKUs with monthly caps), `config/game/anti_cheat.php` (`enforce_by_ip = false`,
@@ -789,14 +789,14 @@ Each milestone ends with passing tests and a short Arabic summary.
     to `FirebaseCrashlytics`, and set `FCM_ENABLED=true`, `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON` in `server/.env`.
   - App: `CrashReporter` (`main.dart`), `shop_vip_screen.dart` (Shop / VIP & Cosmetics / Account & Privacy + Delete
     My Account), wired to `_TopBar` shop button. Testing guide in `docs/TESTING-milestone-12.md`.
-- Milestone 13 (Guided New-Player Tutorial — 6 steps, skippable, starter rewards): **implemented on branch `milestone-13`** on 2026-12-21 (pending verification on desktop).
+- Milestone 13 (Guided New-Player Tutorial — 6 steps, skippable, starter rewards): **done & merged into `main`** on 2026-12-22 (verified on desktop + LDPlayer).
   - Server: `config/game/tutorial.php` (6 ordered first-15-min steps + completion bonus, `skippable = true`),
     migration `create_tutorial_states_table`, model `TutorialState`, `TutorialService` & `TutorialController`
     (`GET /api/v1/tutorial`, `POST /api/v1/tutorial/claim`, `POST /api/v1/tutorial/skip`), embedded in `CityResource`.
     Feature tests in `TutorialTest`.
   - App: `tutorial_banner.dart` floating skippable banner on `CityHud` with one-tap navigation & reward claim.
     Testing guide in `docs/TESTING-milestone-13.md`.
-- Milestone 14 (Production Server Readiness — MySQL 8, Redis, Docker stack, Health Check, 14-day Backups & Logs, k6 Load Test, VPS Deploy Guide): **implemented on branch `milestone-14`** on 2026-12-21 (pending verification on desktop/VPS).
+- Milestone 14 (Production Server Readiness — MySQL 8, Redis, Docker stack, Health Check, 14-day Backups & Logs, k6 Load Test, VPS Deploy Guide): **done & merged into `main`** on 2026-12-22 (local/test suite verified & merged; VPS live deploy remains pending host setup).
   - Server: audited migrations for MySQL 8 (`account_deletion_requests.email` indexed at 191 chars) + added
     `server/phpunit.mysql.xml` for MySQL 8 test runs; `GET /api/v1/health` (`HealthController`) checking DB,
     Redis/Cache, and Queue; `php artisan game:backup-db --keep=14` (`BackupDatabase`) scheduled daily at 03:00
@@ -805,7 +805,7 @@ Each milestone ends with passing tests and a short Arabic summary.
   - Infra & Load Testing: `server/Dockerfile` (PHP 8.4-FPM + OPcache + Redis + pdo_mysql), `docker/nginx/default.conf`,
     `docker-compose.yml` (app, nginx, mysql 8, redis 7, worker, scheduler), `server/.env.production.example` (no real
     secrets), `loadtest/fajer-500-users.js` (k6 500-VU core loop), `docs/DEPLOY.md`, and `docs/TESTING-milestone-14.md`.
-- Milestone 15 (Read-only Bonus Breakdown + Original vs Boosted Durations + Hero Lore Draft): **implemented on branch `milestone-15`** on 2026-12-21 (composition over `BonusResolver` with read-only `breakdown()` / `sourceCap()` / `clampSourceValue()`; zero calculation changes).
+- Milestone 15 (Read-only Bonus Breakdown + Original vs Boosted Durations + Hero Lore Draft): **done & merged into `main`** on 2026-12-22 (verified on desktop + LDPlayer; `flutter analyze` at 0 issues, `107` PHPUnit + `27` Flutter tests passing; composition over `BonusResolver` with read-only `breakdown()` / `sourceCap()` / `clampSourceValue()`, zero calculation changes).
   - Server: `BonusBreakdownService` (composition over `BonusResolver`) + `GET /api/v1/city/bonuses`
     (`BonusController`), additive `base_seconds` / `build_base_seconds` fields on building & research payloads, and `BonusBreakdownTest` (including `401` auth + 2-player isolation + sum parity).
   - App: `bonus_breakdown_screen.dart` wired from `emir_forge_screen.dart`, original → boosted duration display in
