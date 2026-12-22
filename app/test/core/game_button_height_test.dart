@@ -17,6 +17,7 @@ void main() {
               width: 220,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final v in GameButtonVariant.values)
                     Padding(
