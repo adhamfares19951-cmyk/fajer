@@ -234,6 +234,7 @@ class CityResource extends JsonResource
                         'id' => $row?->id,
                         'key' => $key,
                         'rarity' => $def['rarity'],
+                        'troop_type' => $def['troop_type'] ?? ($def['scope'] === 'city' ? 'city' : 'infantry'),
                         'specialty' => $def['specialty'],
                         'scope' => $def['scope'],
                         'recruited' => $recruited,

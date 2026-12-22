@@ -201,4 +201,96 @@ class HeroTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'not_enough_universal_shards');
     }
+
+    public function test_milestone_17_roster_structure_20_army_plus_6_city_and_power_parity(): void
+    {
+        $roster = \App\Game\Config\GameConfig::heroRoster();
+        $this->assertCount(26, $roster, 'Milestone 17 roster must contain exactly 26 heroes (20 army + 6 city).');
+
+        $armyByType = ['infantry' => [], 'cavalry' => [], 'archer' => [], 'siege' => []];
+        $cityHeroes = [];
+
+        foreach ($roster as $key => $def) {
+            if ($def['scope'] === 'city') {
+                $cityHeroes[] = $key;
+                $this->assertSame('city', $def['troop_type']);
+            } else {
+                $this->assertSame('march', $def['scope']);
+                $type = $def['troop_type'];
+                $this->assertArrayHasKey($type, $armyByType);
+                $armyByType[$type][$key] = $def;
+            }
+        }
+
+        // Exactly 6 city heroes (including abd_al_rahman_i).
+        $this->assertCount(6, $cityHeroes);
+        $this->assertContains('abd_al_rahman_i', $cityHeroes);
+        $this->assertSame('infantry_defense', $roster['yusuf_ibn_tashfin']['specialty']);
+
+        // Exactly 5 army heroes per troop type: 1 legendary, 2 rare, 2 common.
+        foreach ($armyByType as $type => $heroes) {
+            $this->assertCount(5, $heroes, "Troop type [{$type}] must have 5 army heroes.");
+            $counts = array_count_values(array_column($heroes, 'rarity'));
+            $this->assertSame(1, $counts['legendary'] ?? 0, "[{$type}] must have 1 legendary.");
+            $this->assertSame(2, $counts['rare'] ?? 0, "[{$type}] must have 2 rare.");
+            $this->assertSame(2, $counts['common'] ?? 0, "[{$type}] must have 2 common.");
+        }
+
+        // Equal-rarity army heroes stay within ±3% power & ★5 skill parity across all 4 troop types.
+        $heroService = app(HeroService::class);
+        foreach (['common', 'rare', 'legendary'] as $rarity) {
+            $powers = [];
+            $skillTotals = [];
+            foreach ($roster as $key => $def) {
+                if ($def['scope'] !== 'march' || $def['rarity'] !== $rarity) {
+                    continue;
+                }
+                $powers[$key] = $heroService->statsFor($key, 50, 5)['power'];
+                $skillTotals[$key] = array_sum(array_column($heroService->skillsFor($key, 5, true), 'value'));
+            }
+            $avgPower = array_sum($powers) / count($powers);
+            $avgSkill = array_sum($skillTotals) / count($skillTotals);
+            foreach ($powers as $key => $p) {
+                $this->assertLessThanOrEqual(0.03, abs($p - $avgPower) / $avgPower, "Hero [{$key}] power diverged >3%.");
+            }
+            foreach ($skillTotals as $key => $s) {
+                $this->assertLessThanOrEqual(0.03, abs($s - $avgSkill) / $avgSkill, "Hero [{$key}] ★5 skill total diverged >3%.");
+            }
+        }
+    }
+
+    public function test_milestone_17_siege_hero_bonuses_and_f2p_five_star_gate(): void
+    {
+        $city = $this->createPlayer(hallLevel: 25);
+
+        $mumin = PlayerHero::create([
+            'city_id' => $city->id,
+            'hero_key' => 'abd_al_mumin_ibn_ali',
+            'recruited' => true,
+            'level' => 50,
+            'stars' => 5,
+            'shards' => 0,
+        ]);
+
+        // Siege hero bonuses flow through BonusResolver under the 35% cap.
+        $resolved = app(BonusResolver::class)->all($city, ['hero_id' => $mumin->id]);
+        $this->assertEqualsWithDelta(0.23, $resolved['siege_attack'] ?? 0.0, 0.0005); // 0.18 + 0.05
+        foreach ($resolved as $stat => $value) {
+            $this->assertLessThanOrEqual(0.35, $value, "Siege hero stat [{$stat}] exceeded 35% cap.");
+        }
+
+        // City API exposes troop_type on all 26 roster items.
+        $cityRes = $this->getJson('/api/v1/city')->assertOk();
+        $this->assertCount(26, $cityRes->json('heroes.roster'));
+        $muminPayload = collect($cityRes->json('heroes.roster'))->firstWhere('key', 'abd_al_mumin_ibn_ali');
+        $this->assertSame('siege', $muminPayload['troop_type']);
+        $this->assertSame('march', $muminPayload['scope']);
+
+        // F2P time-to-★5 must not increase by >25% across any rarity.
+        $star5 = \App\Console\Commands\CheckProgression::simulateF2pTimeToFiveStars();
+        foreach ($star5['rarities'] as $rarity => $row) {
+            $this->assertLessThanOrEqual(25.0, $row['delta_pct'], "F2P ★5 time for [{$rarity}] increased by {$row['delta_pct']}%.");
+        }
+        $this->artisan('game:progression')->assertExitCode(0);
+    }
 }

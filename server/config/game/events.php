@@ -23,7 +23,7 @@ return [
     'daily_chests' => [
         20 => ['resources' => ['wheat' => 1500, 'wood' => 1500]],
         40 => ['resources' => ['stone' => 1200, 'dinar' => 800]],
-        60 => ['materials' => 2],
+        60 => ['materials' => 2, 'universal_shards' => 1],
         80 => ['resources' => ['dinar' => 1200], 'gems' => 1],
         100 => ['universal_shards' => 1, 'summon_seals' => 1, 'gold' => 50],
     ],
