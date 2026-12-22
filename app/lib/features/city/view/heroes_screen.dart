@@ -572,7 +572,7 @@ class _RosterViewState extends State<_RosterView> {
       ('infantry', s.troop('infantry')),
       ('cavalry', s.troop('cavalry')),
       ('archer', s.troop('archer')),
-      ('siege', s.troop('siege')),
+      ('siege', s.get('hero_filter_siege')),
       ('city', s.get('hero_filter_city')),
     ];
 
@@ -589,50 +589,25 @@ class _RosterViewState extends State<_RosterView> {
 
     return Column(
       children: [
-        SizedBox(
-          height: 36,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
-            itemCount: filters.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (_, idx) {
-              final (key, label) = filters[idx];
-              final selected = _filter == key;
-              final count = key == 'all'
-                  ? widget.heroes.roster.length
-                  : widget.heroes.roster
-                      .where((h) => h.troopType == key)
-                      .length;
-              return GestureDetector(
-                onTap: () => setState(() => _filter = key),
-                child: Container(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? const Color(0xFFD9A441)
-                        : const Color(0xFF142130),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: selected
-                          ? const Color(0xFFFFE096)
-                          : const Color(0x55D9A441),
-                    ),
-                  ),
-                  child: Text(
-                    '$label ($count)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: selected
-                          ? const Color(0xFF241704)
-                          : AppTheme.ivory,
-                    ),
+        // Every filter fits on one row, so none is cut at the screen edge.
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              for (final (key, label) in filters)
+                Expanded(
+                  child: _FilterChip(
+                    label: label,
+                    count: key == 'all'
+                        ? widget.heroes.roster.length
+                        : widget.heroes.roster
+                            .where((h) => h.troopType == key)
+                            .length,
+                    selected: _filter == key,
+                    onTap: () => setState(() => _filter = key),
                   ),
                 ),
-              );
-            },
+            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -655,6 +630,67 @@ class _RosterViewState extends State<_RosterView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? const Color(0xFF241704) : AppTheme.ivory;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 42,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFD9A441) : const Color(0xFF142130),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color:
+                selected ? const Color(0xFFFFE096) : const Color(0x55D9A441),
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.3,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -592,6 +592,9 @@ class GameTabs<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Four or more tabs are narrow: the icon sits above the label.
+    final compact = items.length >= 4;
+
     return Row(
       children: [
         for (final (value, label, icon) in items)
@@ -634,39 +637,38 @@ class GameTabs<T> extends StatelessWidget {
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          items.length >= 4 ? 8 : 12,
-                          6,
-                          items.length >= 4 ? 8 : 12,
-                          2,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              icon,
-                              size: items.length >= 4 ? 13 : 16,
-                              color: value == current
-                                  ? const Color(0xFFFFF4D2)
-                                  : AppTheme.sand,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
+                        padding: compact
+                            ? const EdgeInsets.fromLTRB(9, 11, 9, 3)
+                            : const EdgeInsets.fromLTRB(12, 6, 12, 2),
+                        // The label shrinks before it would ever be cut.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Flex(
+                            direction: compact ? Axis.vertical : Axis.horizontal,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                icon,
+                                size: compact ? 14 : 16,
+                                color: value == current
+                                    ? const Color(0xFFFFF4D2)
+                                    : AppTheme.sand,
+                              ),
+                              if (!compact) const SizedBox(width: 4),
+                              Text(
                                 label,
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: items.length >= 4 ? 10.5 : 12.5,
+                                  fontSize: compact ? 11 : 12.5,
+                                  height: compact ? 1.3 : null,
                                   fontWeight: FontWeight.w900,
                                   color: value == current
                                       ? const Color(0xFFFFF4D2)
                                       : AppTheme.sand,
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],

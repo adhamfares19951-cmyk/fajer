@@ -1,5 +1,6 @@
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -103,5 +104,34 @@ void main() {
           of: find.byType(KitSliceImage), matching: find.byType(CustomPaint)),
       findsNWidgets(2),
     );
+  });
+
+  testWidgets('Four tabs on a phone show their whole labels', (tester) async {
+    const labels = ['الأمير', 'المهارات', 'دار الصناعة', 'المخزن'];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 332,
+            child: GameTabs<int>(
+              current: 0,
+              items: [
+                for (final (i, label) in labels.indexed)
+                  (i, label, Icons.shield),
+              ],
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    for (final label in labels) {
+      expect(
+        tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines,
+        isFalse,
+      );
+    }
   });
 }
