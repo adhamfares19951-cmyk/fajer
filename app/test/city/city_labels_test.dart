@@ -1,6 +1,7 @@
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
+import 'package:fajr_andalus/features/city/view/city_label_layout.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,13 +36,21 @@ void main() {
     'server_time': '2026-12-22T10:00:00+00:00',
   });
 
-  Future<List<CitySlot>> pump(WidgetTester tester) async {
+  // Every glyph of the test font is a full square, about twice as wide as real Arabic
+  // text; [textScale] brings the labels back to the width they have on a phone.
+  Future<List<CitySlot>> pump(WidgetTester tester,
+      {double textScale = 1}) async {
     tester.view.physicalSize = viewport;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final tapped = <CitySlot>[];
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('ar'),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: CityScene(
           state: CityState(city: city, now: DateTime.utc(2026, 12, 22, 10)),
@@ -71,7 +80,7 @@ void main() {
 
   testWidgets('Names appear from 1.4x, below the building base, at 12sp',
       (tester) async {
-    await pump(tester);
+    await pump(tester, textScale: 0.5);
     final slot = CityLayout.slots.firstWhere((x) => x.type == 'barracks');
     final pad = CityScene.canvasPadding(viewport);
 
@@ -126,5 +135,66 @@ void main() {
     final scale = cameraOf(tester).value.entry(0, 0);
     expect(scale, greaterThan(start * 2.5));
     expect(scale, lessThanOrEqualTo(CityScene.maxScale + 0.001));
+  });
+
+  testWidgets('Labels never overlap, at the gate and everywhere else',
+      (tester) async {
+    await pump(tester);
+    final pad = CityScene.canvasPadding(viewport);
+    final start = CityScene.startScaleFor(viewport);
+    var named = 0;
+
+    for (final slot in CityLayout.slots) {
+      for (final factor in [1.0, 1.4, 1.7, 2.2]) {
+        final scale = start * factor;
+        final p = (slot.center + pad) * scale;
+        cameraOf(tester).value = Matrix4.diagonal3Values(scale, scale, scale)
+          ..setEntry(0, 3, 180 - p.dx)
+          ..setEntry(1, 3, 330 - p.dy);
+        await tester.pump();
+
+        final rects = tester
+            .renderObjectList<RenderBox>(find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_SlotLabel'))
+            .map((box) => box.localToGlobal(Offset.zero) & box.size)
+            .toList();
+        if (factor > 1) named += rects.where((r) => r.width > 30).length;
+        for (var a = 0; a < rects.length; a++) {
+          for (var b = a + 1; b < rects.length; b++) {
+            expect(rects[a].overlaps(rects[b]), isFalse,
+                reason: '${rects[a]} and ${rects[b]} at zoom $factor');
+          }
+        }
+      }
+    }
+    expect(named, greaterThan(0));
+  });
+
+  test('A crowded label moves, then loses its name, then hides', () {
+    LabelRequest at(double y, int priority) => LabelRequest(
+          anchor: Offset(100, y),
+          badge: const Size(16, 16),
+          full: const Size(120, 20),
+          priority: priority,
+        );
+
+    // The built place (priority 1) keeps its spot; the locked one moves down.
+    final two = layoutLabels([at(50, 3), at(50, 1)]);
+    expect(two[1], (display: LabelDisplay.full, dy: 0.0));
+    expect(two[0].display, LabelDisplay.full);
+    expect(two[0].dy, 24);
+
+    // No room for the name: the badge fits beside the wall of obstacles.
+    final narrow = layoutLabels([
+      at(50, 1)
+    ], obstacles: const [
+      Rect.fromLTRB(0, 0, 80, 200),
+      Rect.fromLTRB(120, 0, 200, 200),
+    ]);
+    expect(narrow.single.display, LabelDisplay.badge);
+
+    final none = layoutLabels([at(50, 1)],
+        obstacles: const [Rect.fromLTRB(0, 0, 200, 200)]);
+    expect(none.single.display, LabelDisplay.hidden);
   });
 }

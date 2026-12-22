@@ -8,6 +8,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import 'building_sprite.dart';
+import 'city_label_layout.dart';
 
 /// A place in the city: a fixed spot inside the walls for one building type,
 /// a reserved future plot ("قريباً"), or a numbered resource plot outside the walls.
@@ -500,6 +501,22 @@ class _OverlayLayer extends StatelessWidget {
     final s = AppStrings.of(context);
     final city = state.city!;
     final now = state.now ?? DateTime.now().toUtc();
+    final textStyle =
+        DefaultTextStyle.of(context).style.merge(_SlotLabel.nameStyle);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final nameWidths = <String, double>{};
+
+    double nameWidth(String name) => nameWidths.putIfAbsent(name, () {
+          final painter = TextPainter(
+            text: TextSpan(text: name, style: textStyle),
+            textDirection: TextDirection.rtl,
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width;
+        });
 
     return ValueListenableBuilder<Matrix4>(
       valueListenable: controller,
@@ -507,6 +524,10 @@ class _OverlayLayer extends StatelessWidget {
         final children = <Widget>[];
         final zoomedIn =
             matrix.entry(0, 0) >= CityScene.namesScaleFor(viewport);
+        final requests = <LabelRequest>[];
+        final timers = <Rect>[];
+        // Built once every label knows how much room it got.
+        final labelBuilders = <Widget? Function(LabelPlacement place)>[];
 
         for (final slot in CityLayout.byDepth) {
           final building = slot.isReserved
@@ -564,6 +585,28 @@ class _OverlayLayer extends StatelessWidget {
               labelPos.dy,
             );
           }
+          const boxWidth = 190.0;
+          final badge = _SlotLabel.badgeSize(level: level, locked: locked);
+          requests.add(LabelRequest(
+            anchor: labelPos + const Offset(0, 1),
+            badge: Size.square(badge),
+            full: showName
+                ? Size(
+                    math.min(boxWidth, badge + 21 + nameWidth(label)),
+                    math.max(badge, 5 + textScaler.scale(12) * 1.15),
+                  )
+                : null,
+            priority: isSelected
+                ? 0
+                : slot.isReserved
+                    ? 4
+                    : level != null
+                        ? 1
+                        : locked
+                            ? 3
+                            : 2,
+          ));
+
           final behindSideButtons = besideButtons && labelPos.dx < 82;
           final labelVisible = !behindSideButtons &&
               labelPos.dy >= safeTop &&
@@ -571,32 +614,33 @@ class _OverlayLayer extends StatelessWidget {
               labelPos.dx >= edge &&
               labelPos.dx <= viewport.width - edge;
 
-          if (labelVisible) {
-            const boxWidth = 190.0;
-            children.add(
-              Positioned(
-                left: labelPos.dx - boxWidth / 2,
-                top: labelPos.dy + 1,
-                width: boxWidth,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Semantics(
-                    button: true,
-                    label: level == null ? label : '$label $level',
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      onTap: () => onTapSlot(slot),
-                      child: _SlotLabel(
-                        level: level,
-                        locked: locked,
-                        name: showName ? label : null,
-                      ),
+          final labelTop = labelPos.dy + 1;
+          labelBuilders.add((place) {
+            if (!labelVisible || place.display == LabelDisplay.hidden) {
+              return null;
+            }
+            return Positioned(
+              left: labelPos.dx - boxWidth / 2,
+              top: labelTop + place.dy,
+              width: boxWidth,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Semantics(
+                  button: true,
+                  label: level == null ? label : '$label $level',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: () => onTapSlot(slot),
+                    child: _SlotLabel(
+                      level: level,
+                      locked: locked,
+                      name: place.display == LabelDisplay.full ? label : null,
                     ),
                   ),
                 ),
               ),
             );
-          }
+          });
 
           if (action != null) {
             final timerPos = MatrixUtils.transformPoint(
@@ -609,8 +653,10 @@ class _OverlayLayer extends StatelessWidget {
                 timerPos.dx >= -20 &&
                 timerPos.dx <= viewport.width + 20;
 
+            const timerWidth = 104.0;
+            timers.add(Rect.fromLTWH(
+                timerPos.dx - timerWidth / 2, timerPos.dy - 12, timerWidth, 22));
             if (timerVisible) {
-              const timerWidth = 104.0;
               children.add(
                 Positioned(
                   left: timerPos.dx - timerWidth / 2,
@@ -629,11 +675,17 @@ class _OverlayLayer extends StatelessWidget {
           }
         }
 
+        final places = layoutLabels(requests, obstacles: timers);
+        final labels = <Widget>[
+          for (final (i, build) in labelBuilders.indexed)
+            if (build(places[i]) case final label?) label,
+        ];
+
         return Directionality(
           textDirection: TextDirection.ltr,
           child: Stack(
             clipBehavior: Clip.none,
-            children: children,
+            children: [...labels, ...children],
           ),
         );
       },
@@ -649,9 +701,18 @@ class _SlotLabel extends StatelessWidget {
   final bool locked;
   final String? name;
 
+  static const nameStyle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    height: 1.15,
+  );
+
+  static double badgeSize({required int? level, required bool locked}) =>
+      level != null ? 22.0 : (locked ? 16.0 : 20.0);
+
   @override
   Widget build(BuildContext context) {
-    final size = level != null ? 22.0 : (locked ? 16.0 : 20.0);
+    final size = badgeSize(level: level, locked: locked);
     final accent = locked ? Colors.white54 : AppTheme.gold;
 
     return Directionality(
@@ -721,13 +782,10 @@ class _SlotLabel extends StatelessWidget {
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: nameStyle.copyWith(
                     color: locked
                         ? Colors.white70
                         : (level == null ? AppTheme.gold : AppTheme.ivory),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
                   ),
                 ),
               ),
