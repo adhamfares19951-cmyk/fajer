@@ -16,6 +16,8 @@ class CityHud extends StatelessWidget {
   const CityHud({
     super.key,
     required this.state,
+    required this.sideMenuOpen,
+    required this.onToggleSideMenu,
     required this.onAvatar,
     required this.onBuilderTap,
     required this.onArmyTap,
@@ -32,6 +34,8 @@ class CityHud extends StatelessWidget {
   });
 
   final CityState state;
+  final bool sideMenuOpen;
+  final VoidCallback onToggleSideMenu;
   final VoidCallback onAvatar;
   final void Function(BuildAction action) onBuilderTap;
   final void Function(ArmyTab tab) onArmyTap;
@@ -127,32 +131,19 @@ class CityHud extends StatelessWidget {
                     ),
                   ),
                 ],
-              ],
-            ),
-          ),
-          // ---- events on the side
-          PositionedDirectional(
-            top: 120,
-            end: 8,
-            child: Column(
-              children: [
-                _RoundButton(
-                    icon: Icons.card_giftcard,
-                    label: s.menu('gifts'),
-                    color: const Color(0xFFB23A2E),
-                    onTap: () => onEventsTap(EventsTab.signIn)),
-                const SizedBox(height: 10),
-                _RoundButton(
-                    icon: Icons.assignment_turned_in,
-                    label: s.menu('tasks'),
-                    color: const Color(0xFF2F6E8E),
-                    onTap: () => onEventsTap(EventsTab.daily)),
-                const SizedBox(height: 10),
-                _RoundButton(
-                    icon: Icons.celebration,
-                    label: s.menu('events'),
-                    color: const Color(0xFF7A4FA0),
-                    onTap: () => onEventsTap(EventsTab.calendar)),
+                // ---- events on the side, under whatever the top shows
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: SideMenu(
+                      open: sideMenuOpen,
+                      onToggle: onToggleSideMenu,
+                      onEventsTap: onEventsTap,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -220,6 +211,86 @@ class CityHud extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Gifts, tasks and events: a 48dp column that folds behind its arrow.
+class SideMenu extends StatelessWidget {
+  const SideMenu({
+    super.key,
+    required this.open,
+    required this.onToggle,
+    required this.onEventsTap,
+  });
+
+  final bool open;
+  final VoidCallback onToggle;
+  final void Function(EventsTab tab) onEventsTap;
+
+  static const _items = [
+    ('gifts', Icons.card_giftcard, Color(0xFFB23A2E), EventsTab.signIn),
+    ('tasks', Icons.assignment_turned_in, Color(0xFF2F6E8E), EventsTab.daily),
+    ('events', Icons.celebration, Color(0xFF7A4FA0), EventsTab.calendar),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: s.get(open ? 'side_menu_hide' : 'side_menu_show'),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onToggle,
+            child: SizedBox(
+              width: 48,
+              height: 32,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: const Color(0xDE0C1520),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0x99D9A441)),
+                  ),
+                  child: Icon(
+                    open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: const Color(0xFFF3CF7A),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          alignment: Alignment.topCenter,
+          child: open
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (key, icon, color, tab) in _items) ...[
+                      const SizedBox(height: 4),
+                      _RoundButton(
+                        icon: icon,
+                        label: s.menu(key),
+                        color: color,
+                        size: 48,
+                        onTap: () => onEventsTap(tab),
+                      ),
+                    ],
+                  ],
+                )
+              : const SizedBox(width: 48),
+        ),
+      ],
     );
   }
 }

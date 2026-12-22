@@ -21,8 +21,16 @@ import 'slot_sheet.dart';
 import 'world_map_screen.dart';
 
 /// The city screen: the whole screen is the city, with the game interface floating on top.
-class CityPage extends StatelessWidget {
+class CityPage extends StatefulWidget {
   const CityPage({super.key});
+
+  @override
+  State<CityPage> createState() => _CityPageState();
+}
+
+class _CityPageState extends State<CityPage> {
+  /// Gifts / tasks / events column: open or folded behind its arrow.
+  bool _sideMenuOpen = true;
 
   @override
   Widget build(BuildContext context) {
@@ -53,12 +61,16 @@ class CityPage extends StatelessWidget {
                 Positioned.fill(
                   child: CityScene(
                     state: state,
+                    sideMenuOpen: _sideMenuOpen,
                     onTapSlot: (slot) => showSlotSheet(context, slot),
                   ),
                 ),
                 Positioned.fill(
                   child: CityHud(
                     state: state,
+                    sideMenuOpen: _sideMenuOpen,
+                    onToggleSideMenu: () =>
+                        setState(() => _sideMenuOpen = !_sideMenuOpen),
                     onAvatar: () => showEmirForgeScreen(
                       context,
                       initialTab: EmirForgeTab.emir,

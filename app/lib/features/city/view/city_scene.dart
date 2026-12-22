@@ -102,9 +102,17 @@ class CityLayout {
 
 /// The drawn city: drag in every direction, pinch to zoom, tap a building or an empty place.
 class CityScene extends StatefulWidget {
-  const CityScene({super.key, required this.state, required this.onTapSlot});
+  const CityScene({
+    super.key,
+    required this.state,
+    required this.onTapSlot,
+    this.sideMenuOpen = true,
+  });
 
   final CityState state;
+
+  /// Labels never show through the HUD's side column, which is shorter when folded.
+  final bool sideMenuOpen;
   final void Function(CitySlot slot) onTapSlot;
 
   /// Widest zoom: the whole walled city (≈2600 world units) fits the screen width.
@@ -193,7 +201,9 @@ class _CitySceneState extends State<CityScene>
       builder: (context, constraints) {
         final viewport = constraints.biggest;
         // Vertical band not covered by the top bars or the bottom builder pill + menu.
-        final safeTop = padding.top + 118.0;
+        final guideActive =
+            (widget.state.city?.tutorial?['active'] as bool?) ?? false;
+        final safeTop = padding.top + (guideActive ? 172.0 : 118.0);
         final safeBottom = viewport.height - padding.bottom - 142.0;
 
         final pad = canvasPadding(viewport);
@@ -280,6 +290,7 @@ class _CitySceneState extends State<CityScene>
                 viewport: viewport,
                 safeTop: safeTop,
                 safeBottom: safeBottom,
+                sideMenuHeight: widget.sideMenuOpen ? 256 : 40,
                 state: widget.state,
                 selected: _selected,
                 onTapSlot: _tapSlot,
@@ -466,6 +477,7 @@ class _OverlayLayer extends StatelessWidget {
     required this.viewport,
     required this.safeTop,
     required this.safeBottom,
+    required this.sideMenuHeight,
     required this.state,
     required this.selected,
     required this.onTapSlot,
@@ -478,6 +490,7 @@ class _OverlayLayer extends StatelessWidget {
   final Size viewport;
   final double safeTop;
   final double safeBottom;
+  final double sideMenuHeight;
   final CityState state;
   final CitySlot? selected;
   final void Function(CitySlot slot) onTapSlot;
@@ -540,8 +553,8 @@ class _OverlayLayer extends StatelessWidget {
           final isSelected = identical(slot, selected);
           final showName = zoomedIn || isSelected;
           final edge = showName ? 58.0 : 14.0;
-          final besideButtons =
-              labelPos.dy >= safeTop - 4 && labelPos.dy <= safeTop + 260;
+          final besideButtons = labelPos.dy >= safeTop - 4 &&
+              labelPos.dy <= safeTop + sideMenuHeight;
           // The tapped place keeps its name on screen even near an edge.
           if (isSelected && labelPos.dx >= 0 && labelPos.dx <= viewport.width) {
             labelPos = Offset(
