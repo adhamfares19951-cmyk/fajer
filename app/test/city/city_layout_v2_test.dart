@@ -21,15 +21,23 @@ void main() {
 
     final reserved = CityLayout.slots.where((s) => s.isReserved).toList();
     expect(reserved.length, 1);
-    expect(reserved.first.center, const Offset(817 * 2, (588 + 130 * .25) * 2));
-    expect(reserved.first.width, 260);
+    expect(reserved.first.center, const Offset(817 * 2, (594 + 118 * .25) * 2));
+    expect(reserved.first.width, 236);
     expect(reserved.first.badgeOnly, isTrue);
 
     final plots = CityLayout.slots.where((s) => s.isPlot).toList();
     expect(plots.length, 8);
     expect(plots.firstWhere((p) => p.plot == 1).center,
-        const Offset(288 * 2, (796 + 170 * .25) * 2));
+        const Offset(288 * 2, (796 + 150 * .25) * 2));
     expect(plots.firstWhere((p) => p.plot == 8).center,
-        const Offset(1195 * 2, (885 + 180 * .25) * 2));
+        const Offset(1195 * 2, (885 + 160 * .25) * 2));
+
+    // Back-to-front ordering by (y + w*.25) == center.dy.
+    for (var i = 1; i < CityLayout.byDepth.length; i++) {
+      expect(
+        CityLayout.byDepth[i].center.dy,
+        greaterThanOrEqualTo(CityLayout.byDepth[i - 1].center.dy),
+      );
+    }
   });
 }
