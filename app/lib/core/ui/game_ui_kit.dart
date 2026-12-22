@@ -120,6 +120,7 @@ class GamePanel extends StatelessWidget {
     this.padding = const EdgeInsetsDirectional.all(18),
     this.margin,
     this.frame = 30,
+    this.highlight = false,
   });
 
   /// Thin frame for cards inside a list.
@@ -129,6 +130,7 @@ class GamePanel extends StatelessWidget {
     this.padding = const EdgeInsetsDirectional.all(20),
     this.margin,
     this.frame = 18,
+    this.highlight = false,
   });
 
   final Widget child;
@@ -136,9 +138,14 @@ class GamePanel extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final double frame;
 
+  /// Warm glow for the chosen or active card.
+  final bool highlight;
+
   @override
   Widget build(BuildContext context) {
     final panel = Stack(
+      // The child keeps the width the card was given, as it would in a Container.
+      fit: StackFit.passthrough,
       children: [
         Positioned.fill(
           child: _KitImage(
@@ -153,6 +160,18 @@ class GamePanel extends StatelessWidget {
             ),
           ),
         ),
+        if (highlight)
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.all(frame * .4),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0x30F3CF7A),
+                  borderRadius: BorderRadius.circular(frame * .5),
+                ),
+              ),
+            ),
+          ),
         Padding(padding: padding, child: child),
       ],
     );
@@ -224,6 +243,205 @@ class _PanelPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PanelPainter old) =>
       old.image != image || old.frame != frame;
+}
+
+/// One row of a list on a thin [GamePanel]: picture, title, small line, and an action.
+class GameListCard extends StatelessWidget {
+  const GameListCard({
+    super.key,
+    this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.margin = const EdgeInsetsDirectional.only(bottom: 8),
+    this.highlight = false,
+  });
+
+  final Widget? leading;
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry margin;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: GamePanel.card(
+        margin: margin,
+        highlight: highlight,
+        padding:
+            const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DefaultTextStyle.merge(
+                    style: const TextStyle(
+                      color: AppTheme.ivory,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    child: title,
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    DefaultTextStyle.merge(
+                      style:
+                          const TextStyle(color: AppTheme.sand, fontSize: 12),
+                      child: subtitle!,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: trailing,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Small choice on a slim bar: wood, or green when chosen. Replaces Material's `ChoiceChip`.
+class GameChip extends StatelessWidget {
+  const GameChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.leading,
+    this.locked = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget? leading;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? const Color(0xFFFFF4D2) : AppTheme.sand;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 38,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: KitSliceImage(
+                  slice: selected ? KitSlice.buttonGreen : KitSlice.resourceBar,
+                  fallback: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? const Color(0xFF1B6B47)
+                          : const Color(0xFF3A2519),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0x88D9A441)),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                // Both arts end in an ornament of about this width.
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (locked) ...[
+                      Icon(Icons.lock, size: 13, color: color),
+                      const SizedBox(width: 4),
+                    ] else if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dialog on a [GamePanel] with a ribbon title and kit buttons under the content.
+class GameDialog extends StatelessWidget {
+  const GameDialog({
+    super.key,
+    required this.title,
+    required this.child,
+    this.actions = const [],
+  });
+
+  final String title;
+  final Widget child;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: GamePanel(
+          padding: const EdgeInsetsDirectional.all(26),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: GameTitleRibbon(title: title)),
+                const SizedBox(height: 16),
+                child,
+                for (final action in actions) ...[
+                  const SizedBox(height: 14),
+                  action,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 3-slice horizontally stretched Andalusian button (`button_gold` / `button_green` / `button_red`).
@@ -394,6 +612,17 @@ class KitSlice {
   static const resourceBar =
       KitSlice(piece: 'resource_bar', cap: 156, top: 0, bottom: 208);
 
+  /// The center ornament is skipped, so the bar can have any width.
+  static const progressBar = KitSlice(
+    piece: 'progress_bar',
+    cap: 112,
+    top: 14,
+    bottom: 232,
+    middleTop: 36,
+    middleBottom: 210,
+    middleRight: 200,
+  );
+
   /// The cloth and its rolled ends. The tall center medallions are left out: they would
   /// be stretched, and would leave no room for a readable title in a 56dp bar.
   static const titleRibbon = KitSlice(
@@ -509,7 +738,10 @@ class _KitSlicePainter extends CustomPainter {
     final imageH = image.height.toDouble();
     // Narrow boxes squeeze the caps instead of overlapping them.
     final cap = (slice.cap * scale).clamp(0.0, size.width / 2).toDouble();
-    final paint = Paint()..filterQuality = FilterQuality.medium;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      // Soft edges would show a line where the pieces meet.
+      ..isAntiAlias = false;
 
     void draw(
         double x0, double x1, double y0, double y1, double left, double right) {
@@ -752,37 +984,40 @@ class GameTabs<T> extends StatelessWidget {
                       ),
                       Padding(
                         padding: compact
-                            ? const EdgeInsets.fromLTRB(9, 11, 9, 3)
-                            : const EdgeInsets.fromLTRB(12, 6, 12, 2),
-                        // The label shrinks before it would ever be cut.
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Flex(
-                            direction:
-                                compact ? Axis.vertical : Axis.horizontal,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                icon,
-                                size: compact ? 14 : 16,
-                                color: value == current
-                                    ? const Color(0xFFFFF4D2)
-                                    : AppTheme.sand,
-                              ),
-                              if (!compact) const SizedBox(width: 4),
-                              Text(
-                                label,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: compact ? 11 : 12.5,
-                                  height: compact ? 1.3 : null,
-                                  fontWeight: FontWeight.w900,
+                            ? const EdgeInsets.only(top: 11, bottom: 3)
+                            : const EdgeInsets.only(top: 6, bottom: 2),
+                        // The label stays inside the arch, and shrinks before it would be cut.
+                        child: FractionallySizedBox(
+                          widthFactor: .7,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Flex(
+                              direction:
+                                  compact ? Axis.vertical : Axis.horizontal,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  icon,
+                                  size: compact ? 14 : 16,
                                   color: value == current
                                       ? const Color(0xFFFFF4D2)
                                       : AppTheme.sand,
                                 ),
-                              ),
-                            ],
+                                if (!compact) const SizedBox(width: 4),
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: compact ? 11 : 12.5,
+                                    height: compact ? 1.3 : null,
+                                    fontWeight: FontWeight.w900,
+                                    color: value == current
+                                        ? const Color(0xFFFFF4D2)
+                                        : AppTheme.sand,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -834,7 +1069,7 @@ class GameProgressBar extends StatelessWidget {
     required this.value,
     this.fillColor = const Color(0xFFE0A42B),
     this.label,
-    this.height = 20,
+    this.height = 24,
   });
 
   final double value;
@@ -844,7 +1079,8 @@ class GameProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final clamped = value.clamp(0.0, 1.0);
+    const slice = KitSlice.progressBar;
+    final scale = slice.scaleFor(height);
 
     return SizedBox(
       height: height,
@@ -852,34 +1088,31 @@ class GameProgressBar extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FractionallySizedBox(
-                    widthFactor: clamped,
-                    heightFactor: 1.0,
-                    child: ColoredBox(color: fillColor),
-                  ),
+            child: KitSliceImage(
+              slice: slice,
+              fallback: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0A111A),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0x99D9A441)),
                 ),
               ),
             ),
           ),
+          // The art is opaque, so the fill lies on its dark channel (rows 72–175).
           Positioned.fill(
-            child: Image(
-              image: ExactAssetImage(
-                GameAssetImage.uiKit('progress_bar'),
-                scale: 8.0, // 768x246 -> 96x30.75
-              ),
-              centerSlice: const Rect.fromLTRB(16, 8, 80, 22),
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0x99D9A441)),
+            left: 80 * scale,
+            right: 80 * scale,
+            top: 58 * scale,
+            bottom: 57 * scale,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: value.clamp(0.0, 1.0),
+                  heightFactor: 1.0,
+                  child: ColoredBox(color: fillColor),
                 ),
               ),
             ),

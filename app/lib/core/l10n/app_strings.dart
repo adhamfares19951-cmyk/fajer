@@ -524,6 +524,16 @@ class AppStrings {
       'preset_bandits_10': 'قطاع طرق (مستوى 10)',
       'victory': 'انتصار!',
       'defeat': 'هزيمة',
+      'draw': 'تعادل',
+      'enemy_side': 'العدو',
+      'ok': 'تمام',
+      'emblem_crescent': 'هلال',
+      'emblem_falcon': 'صقر',
+      'emblem_castle': 'قلعة',
+      'emblem_sword': 'سيف',
+      'emblem_palm': 'نخلة',
+      'emblem_star': 'نجمة',
+      'summon_seals_name': 'أختام استدعاء',
       'round_n': 'الجولة {n} / 6',
       'wounded_label': 'جرحى',
       'dead_label': 'قتلى',
@@ -707,6 +717,8 @@ class AppStrings {
       'hshop_gem_chest': 'صندوق حجر كريم (رتبة 1)',
       'hshop_summon_seal_pack': 'ختم استدعاء أبطال',
       'stat_scouting_speed': 'سرعة الاستطلاع',
+      'stat_march_speed': 'سرعة المسير',
+      'stat_gather_speed': 'سرعة الجمع',
       'err_mews_required': 'ابنِ دار الصقور أولاً (تفتح عند القصر مستوى 8).',
       'err_no_arrows_left': 'نفدت أسهم الصيد اليومية، تعود الساعة 00:00.',
       'err_pet_locked': 'افتح هذا الحيوان أولاً.',
@@ -1274,6 +1286,16 @@ class AppStrings {
       'preset_bandits_10': 'Bandits (Lv 10)',
       'victory': 'Victory!',
       'defeat': 'Defeat',
+      'draw': 'Draw',
+      'enemy_side': 'Enemy',
+      'ok': 'OK',
+      'emblem_crescent': 'Crescent',
+      'emblem_falcon': 'Falcon',
+      'emblem_castle': 'Castle',
+      'emblem_sword': 'Sword',
+      'emblem_palm': 'Palm',
+      'emblem_star': 'Star',
+      'summon_seals_name': 'Summon seals',
       'round_n': 'Round {n} / 6',
       'wounded_label': 'Wounded',
       'dead_label': 'Dead',
@@ -1457,6 +1479,8 @@ class AppStrings {
       'hshop_gem_chest': 'Gem Chest (Grade 1)',
       'hshop_summon_seal_pack': 'Hero Summon Seal',
       'stat_scouting_speed': 'Scouting Speed',
+      'stat_march_speed': 'March speed',
+      'stat_gather_speed': 'Gathering speed',
       'err_mews_required': 'Build the Mews first (unlocks at Palace Lv 8).',
       'err_no_arrows_left': 'No daily arrows left; resets at 00:00 kingdom time.',
       'err_pet_locked': 'Unlock this pet first.',
@@ -1646,6 +1670,11 @@ class AppStrings {
   String get runPractice => get('run_practice');
   String get victory => get('victory');
   String get defeat => get('defeat');
+  String get draw => get('draw');
+  String get enemySide => get('enemy_side');
+  String get ok => get('ok');
+  String get summonSealsName => get('summon_seals_name');
+  String emblemName(String key) => get('emblem_$key');
   String get woundedLabel => get('wounded_label');
   String get deadLabel => get('dead_label');
   String get noReportsYet => get('no_reports_yet');

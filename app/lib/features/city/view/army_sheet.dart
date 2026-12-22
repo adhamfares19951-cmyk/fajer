@@ -244,9 +244,7 @@ class _ArmySheetState extends State<ArmySheet> {
         ),
         const SizedBox(height: 14),
         if (activeTroops.isEmpty)
-          Container(
-            padding: const EdgeInsetsDirectional.all(18),
-            decoration: _cardBox(),
+          GamePanel.card(
             child: Column(
               children: [
                 const Icon(Icons.shield_outlined,
@@ -270,10 +268,7 @@ class _ArmySheetState extends State<ArmySheet> {
           for (final stack in activeTroops)
             Padding(
               padding: const EdgeInsetsDirectional.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 12, vertical: 10),
-                decoration: _cardBox(),
+              child: GamePanel.card(
                 child: Row(
                   children: [
                     Container(
@@ -363,11 +358,8 @@ class _ArmySheetState extends State<ArmySheet> {
     final seconds = army.trainingSeconds(_selectedTier, count);
     final afford = state.canAfford(cost);
     final trainingBusy = army.trainActions.isNotEmpty;
-    final canTrain = tierUnlocked &&
-        !city.hungry &&
-        !trainingBusy &&
-        afford &&
-        !state.busy;
+    final canTrain =
+        tierUnlocked && !city.hungry && !trainingBusy && afford && !state.busy;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -389,21 +381,11 @@ class _ArmySheetState extends State<ArmySheet> {
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 3),
                   child: GestureDetector(
                     onTap: () => setState(() => _selectedType = t.type),
-                    child: Container(
+                    child: GamePanel(
+                      frame: 14,
+                      highlight: _selectedType == t.type,
                       padding: const EdgeInsetsDirectional.symmetric(
-                          vertical: 10, horizontal: 6),
-                      decoration: BoxDecoration(
-                        color: _selectedType == t.type
-                            ? const Color(0xFF1F354D)
-                            : const Color(0xFF0E1A28),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _selectedType == t.type
-                              ? const Color(0xFFF3CF7A)
-                              : const Color(0x44D9A441),
-                          width: _selectedType == t.type ? 1.6 : 1,
-                        ),
-                      ),
+                          horizontal: 10, vertical: 14),
                       child: Column(
                         children: [
                           GameAssetImage(
@@ -467,33 +449,11 @@ class _ArmySheetState extends State<ArmySheet> {
                 builder: (context) {
                   final unlocked = army.barracksLevel >= tier.barracks;
                   final selected = _selectedTier == tier.tier;
-                  return ChoiceChip(
+                  return GameChip(
+                    label: '${s.tier} ${tier.tier}',
                     selected: selected,
-                    onSelected: (_) => setState(() => _selectedTier = tier.tier),
-                    backgroundColor: const Color(0xFF0E1A28),
-                    selectedColor: const Color(0xFF284361),
-                    side: BorderSide(
-                      color: selected
-                          ? const Color(0xFFF3CF7A)
-                          : const Color(0x44D9A441),
-                    ),
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!unlocked) ...[
-                          const Icon(Icons.lock,
-                              size: 13, color: AppTheme.sand),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          '${s.tier} ${tier.tier}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: unlocked ? AppTheme.ivory : AppTheme.sand,
-                          ),
-                        ),
-                      ],
-                    ),
+                    onTap: () => setState(() => _selectedTier = tier.tier),
+                    locked: !unlocked,
                   );
                 },
               ),
@@ -507,9 +467,7 @@ class _ArmySheetState extends State<ArmySheet> {
           )
         else ...[
           // Count selector
-          Container(
-            padding: const EdgeInsetsDirectional.all(12),
-            decoration: _cardBox(),
+          GamePanel.card(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -523,8 +481,10 @@ class _ArmySheetState extends State<ArmySheet> {
                       ),
                     ),
                     const Spacer(),
-                    TextButton(
-                      onPressed: () {
+                    GameButton(
+                      label: s.max,
+                      height: 36,
+                      onTap: () {
                         final maxAff = _maxAffordableTrain(
                           army,
                           state,
@@ -534,12 +494,6 @@ class _ArmySheetState extends State<ArmySheet> {
                         );
                         setState(() => _trainCount = math.max(1, maxAff));
                       },
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFF3CF7A),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        minimumSize: const Size(0, 32),
-                      ),
-                      child: Text(s.max),
                     ),
                   ],
                 ),
@@ -665,11 +619,8 @@ class _ArmySheetState extends State<ArmySheet> {
     final seconds = army.trainingSeconds(_selectedTier, count);
     final afford = state.canAfford(cost);
     final trainingBusy = army.trainActions.isNotEmpty;
-    final canTrain = tierUnlocked &&
-        !city.hungry &&
-        !trainingBusy &&
-        afford &&
-        !state.busy;
+    final canTrain =
+        tierUnlocked && !city.hungry && !trainingBusy && afford && !state.busy;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -682,9 +633,7 @@ class _ArmySheetState extends State<ArmySheet> {
           ),
           const SizedBox(height: 14),
         ],
-        Container(
-          padding: const EdgeInsetsDirectional.all(12),
-          decoration: _cardBox(),
+        GamePanel.card(
           child: Row(
             children: [
               const Icon(Icons.precision_manufacturing,
@@ -733,33 +682,11 @@ class _ArmySheetState extends State<ArmySheet> {
                 builder: (context) {
                   final unlocked = army.barracksLevel >= tier.barracks;
                   final selected = _selectedTier == tier.tier;
-                  return ChoiceChip(
+                  return GameChip(
+                    label: s.siegeTierName(tier.tier),
                     selected: selected,
-                    onSelected: (_) => setState(() => _selectedTier = tier.tier),
-                    backgroundColor: const Color(0xFF0E1A28),
-                    selectedColor: const Color(0xFF284361),
-                    side: BorderSide(
-                      color: selected
-                          ? const Color(0xFFF3CF7A)
-                          : const Color(0x44D9A441),
-                    ),
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!unlocked) ...[
-                          const Icon(Icons.lock,
-                              size: 13, color: AppTheme.sand),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          s.siegeTierName(tier.tier),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: unlocked ? AppTheme.ivory : AppTheme.sand,
-                          ),
-                        ),
-                      ],
-                    ),
+                    onTap: () => setState(() => _selectedTier = tier.tier),
+                    locked: !unlocked,
                   );
                 },
               ),
@@ -772,9 +699,7 @@ class _ArmySheetState extends State<ArmySheet> {
             text: s.needsBarracks(selectedTierInfo.barracks),
           )
         else ...[
-          Container(
-            padding: const EdgeInsetsDirectional.all(12),
-            decoration: _cardBox(),
+          GamePanel.card(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -788,8 +713,10 @@ class _ArmySheetState extends State<ArmySheet> {
                       ),
                     ),
                     const Spacer(),
-                    TextButton(
-                      onPressed: () {
+                    GameButton(
+                      label: s.max,
+                      height: 36,
+                      onTap: () {
                         final maxAff = _maxAffordableTrain(
                           army,
                           state,
@@ -799,12 +726,6 @@ class _ArmySheetState extends State<ArmySheet> {
                         );
                         setState(() => _trainCount = math.max(1, maxAff));
                       },
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFF3CF7A),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        minimumSize: const Size(0, 32),
-                      ),
-                      child: Text(s.max),
                     ),
                   ],
                 ),
@@ -916,26 +837,16 @@ class _ArmySheetState extends State<ArmySheet> {
             runSpacing: 8,
             children: [
               for (final w in woundedList)
-                ChoiceChip(
+                GameChip(
+                  label: w.type == 'siege'
+                      ? '${s.siegeTierName(w.tier)} (${formatAmount(w.wounded)})'
+                      : '${s.troop(w.type)} ${s.tier} ${w.tier} (${formatAmount(w.wounded)})',
                   selected: w.type == selected.type && w.tier == selected.tier,
-                  onSelected: (_) => setState(() {
+                  onTap: () => setState(() {
                     _healType = w.type;
                     _healTier = w.tier;
                     _healCount = w.wounded;
                   }),
-                  backgroundColor: const Color(0xFF0E1A28),
-                  selectedColor: const Color(0xFF284361),
-                  side: BorderSide(
-                    color: w.type == selected.type && w.tier == selected.tier
-                        ? const Color(0xFFF3CF7A)
-                        : const Color(0x44D9A441),
-                  ),
-                  label: Text(
-                    w.type == 'siege'
-                        ? '${s.siegeTierName(w.tier)} (${formatAmount(w.wounded)})'
-                        : '${s.troop(w.type)} ${s.tier} ${w.tier} (${formatAmount(w.wounded)})',
-                    style: const TextStyle(color: AppTheme.ivory),
-                  ),
                 ),
             ],
           ),
@@ -944,7 +855,8 @@ class _ArmySheetState extends State<ArmySheet> {
             builder: (context) {
               final maxW = selected!.wounded;
               final count = _healCount.clamp(1, maxW);
-              final cost = army.healingCost(selected.type, selected.tier, count);
+              final cost =
+                  army.healingCost(selected.type, selected.tier, count);
               final seconds = army.healingSeconds(selected.tier, count);
               final afford = state.canAfford(cost);
               final canHeal = !healBusy && afford && !state.busy;
@@ -952,9 +864,7 @@ class _ArmySheetState extends State<ArmySheet> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsetsDirectional.all(12),
-                    decoration: _cardBox(),
+                  GamePanel.card(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -968,16 +878,10 @@ class _ArmySheetState extends State<ArmySheet> {
                               ),
                             ),
                             const Spacer(),
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _healCount = maxW),
-                              style: TextButton.styleFrom(
-                                foregroundColor: const Color(0xFFF3CF7A),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 10),
-                                minimumSize: const Size(0, 32),
-                              ),
-                              child: Text(s.max),
+                            GameButton(
+                              label: s.max,
+                              height: 36,
+                              onTap: () => setState(() => _healCount = maxW),
                             ),
                           ],
                         ),
@@ -1015,8 +919,10 @@ class _ArmySheetState extends State<ArmySheet> {
                   if (!afford) _SmallWarning(text: s.notEnough),
                   const SizedBox(height: 14),
                   GameButton(
-                    label: selected.type == 'siege' ? s.repairSiege : s.healTroops,
-                    icon: selected.type == 'siege' ? Icons.build : Icons.healing,
+                    label:
+                        selected.type == 'siege' ? s.repairSiege : s.healTroops,
+                    icon:
+                        selected.type == 'siege' ? Icons.build : Icons.healing,
                     variant: GameButtonVariant.green,
                     busy: state.busy,
                     onTap: canHeal
@@ -1039,12 +945,6 @@ class _ArmySheetState extends State<ArmySheet> {
 
 // ---------------------------------------------------------------- UI pieces
 
-BoxDecoration _cardBox() => BoxDecoration(
-      color: const Color(0xFF0E1A28),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0x44D9A441)),
-    );
-
 class _TabSwitcher extends StatelessWidget {
   const _TabSwitcher({
     required this.current,
@@ -1063,68 +963,15 @@ class _TabSwitcher extends StatelessWidget {
       (ArmyTab.overview, s.armyOverview, Icons.groups),
       (ArmyTab.train, s.trainTroops, Icons.military_tech),
       (ArmyTab.siege, s.siegeTab, Icons.precision_manufacturing),
-      (ArmyTab.heal, s.healTroops, Icons.local_hospital),
+      (
+        ArmyTab.heal,
+        woundedCount > 0 ? '${s.healTroops} ($woundedCount)' : s.healTroops,
+        Icons.local_hospital,
+      ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0B141E),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x66D9A441)),
-      ),
-      child: Row(
-        children: [
-          for (final (tab, label, icon) in items)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(tab),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    gradient: current == tab
-                        ? const LinearGradient(
-                            colors: [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                          )
-                        : null,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        icon,
-                        size: 16,
-                        color: current == tab
-                            ? const Color(0xFF241704)
-                            : AppTheme.sand,
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          tab == ArmyTab.heal && woundedCount > 0
-                              ? '$label ($woundedCount)'
-                              : label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: current == tab
-                                ? const Color(0xFF241704)
-                                : AppTheme.ivory,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    return GameTabs<ArmyTab>(
+        items: items, current: current, onChanged: onChanged);
   }
 }
 
@@ -1143,15 +990,10 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E1A28),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: highlight ? const Color(0xFFD9534F) : const Color(0x44D9A441),
-        ),
-      ),
+    return GamePanel(
+      frame: 14,
+      padding:
+          const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 14),
       child: Column(
         children: [
           Icon(
@@ -1202,13 +1044,7 @@ class _TroopTimerCard extends StatelessWidget {
     final left = action.leftAt(now);
     final price = city.rules.speedupPrice(left);
 
-    return Container(
-      padding: const EdgeInsetsDirectional.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E1A28),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x99F3CF7A)),
-      ),
+    return GamePanel.card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1237,14 +1073,9 @@ class _TroopTimerCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: action.progressAt(now),
-              minHeight: 8,
-              backgroundColor: const Color(0xFF09111A),
-              color: const Color(0xFF63BD69),
-            ),
+          GameProgressBar(
+            value: action.progressAt(now),
+            fillColor: const Color(0xFF63BD69),
           ),
           const SizedBox(height: 10),
           if (price == 0)
@@ -1402,9 +1233,7 @@ class _EmptyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsetsDirectional.all(20),
-      decoration: _cardBox(),
+    return GamePanel.card(
       child: Column(
         children: [
           Icon(icon, size: 36, color: AppTheme.sand),

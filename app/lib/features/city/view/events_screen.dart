@@ -62,7 +62,8 @@ class _EventsScreenState extends State<EventsScreen> {
     final s = AppStrings.of(context);
 
     return BlocListener<CityCubit, CityState>(
-      listenWhen: (a, b) => b.actionError != null && b.actionError != a.actionError,
+      listenWhen: (a, b) =>
+          b.actionError != null && b.actionError != a.actionError,
       listener: (context, state) {
         final err = state.actionError;
         if (err != null) {
@@ -94,15 +95,12 @@ class _EventsScreenState extends State<EventsScreen> {
                 onPressed: _load,
               ),
             ],
-            bottom: TabBar(
-              indicatorColor: AppTheme.gold,
-              labelColor: AppTheme.gold,
-              unselectedLabelColor: AppTheme.sand,
-              tabs: [
-                Tab(text: s.tabDaily),
-                Tab(text: s.tabSignIn),
-                Tab(text: s.tabTitles),
-                Tab(text: s.tabCalendar),
+            bottom: GameTabBar(
+              items: [
+                (s.tabDaily, Icons.checklist),
+                (s.tabSignIn, Icons.card_giftcard),
+                (s.tabTitles, Icons.workspace_premium),
+                (s.tabCalendar, Icons.calendar_month),
               ],
             ),
           ),
@@ -137,91 +135,83 @@ class _EventsScreenState extends State<EventsScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Card(
-          color: AppTheme.panel,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${data['day']} (${data['kingdom_timezone']})',
-                        style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-                      ),
+        GamePanel.card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${data['day']} (${data['kingdom_timezone']})',
+                      style:
+                          const TextStyle(color: AppTheme.sand, fontSize: 12),
                     ),
-                    Text(
-                      s.pointsLabel(points),
-                      style: const TextStyle(
-                        color: AppTheme.gold,
-                        fontWeight: FontWeight.w900,
-                      ),
+                  ),
+                  Text(
+                    s.pointsLabel(points),
+                    style: const TextStyle(
+                      color: AppTheme.gold,
+                      fontWeight: FontWeight.w900,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: (points / 100.0).clamp(0.0, 1.0),
-                  color: AppTheme.gold,
-                  backgroundColor: Colors.white12,
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final c in chests)
-                      GameButton(
-                        label: c['claimed'] == true
-                              ? '${c['threshold']} ✓'
-                              : '${c['threshold']}',
-                        variant: GameButtonVariant.green,
-                        height: 38,
-                        onTap: c['ready'] == true
-                            ? () async {
-                                final updated = await context
-                                    .read<CityCubit>()
-                                    .claimDailyQuestChest(
-                                        (c['threshold'] as num).toInt());
-                                if (mounted && updated != null) {
-                                  setState(() => _data = updated);
-                                }
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              GameProgressBar(
+                value: (points / 100.0).clamp(0.0, 1.0),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in chests)
+                    GameButton(
+                      label: c['claimed'] == true
+                          ? '${c['threshold']} ✓'
+                          : '${c['threshold']}',
+                      variant: GameButtonVariant.green,
+                      height: 38,
+                      onTap: c['ready'] == true
+                          ? () async {
+                              final updated = await context
+                                  .read<CityCubit>()
+                                  .claimDailyQuestChest(
+                                      (c['threshold'] as num).toInt());
+                              if (mounted && updated != null) {
+                                setState(() => _data = updated);
                               }
-                            : null,
-                      ),
-                  ],
-                ),
-              ],
-            ),
+                            }
+                          : null,
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),
         for (final q in quests)
-          Card(
-            color: AppTheme.panel,
+          GameListCard(
             margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: Icon(
-                q['done'] == true
-                    ? Icons.check_circle
-                    : Icons.radio_button_unchecked,
-                color: q['done'] == true
-                    ? const Color(0xFF6BC47D)
-                    : AppTheme.sand,
-              ),
-              title: Text(s.dailyQuestName((q['key'] as String?) ?? '')),
-              subtitle: Text(
-                '${q['current']} / ${q['target']}',
-                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-              ),
-              trailing: Text(
-                '+${q['points']}',
-                style: const TextStyle(
-                  color: AppTheme.gold,
-                  fontWeight: FontWeight.w800,
-                ),
+            leading: Icon(
+              q['done'] == true
+                  ? Icons.check_circle
+                  : Icons.radio_button_unchecked,
+              color:
+                  q['done'] == true ? const Color(0xFF6BC47D) : AppTheme.sand,
+            ),
+            title: Text(s.dailyQuestName((q['key'] as String?) ?? '')),
+            subtitle: Text(
+              '${q['current']} / ${q['target']}',
+              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+            ),
+            trailing: Text(
+              '+${q['points']}',
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(
+                color: AppTheme.gold,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -261,34 +251,32 @@ class _EventsScreenState extends State<EventsScreen> {
             final dayNum = (r['day'] as num).toInt();
             final claimed = dayNum <= streak;
             final isNext = canClaim && dayNum == nextDay;
-            return Card(
-              color: isNext ? const Color(0xFF283424) : AppTheme.panel,
+            return GameListCard(
               margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: claimed
-                      ? const Color(0xFF2C5A34)
-                      : (isNext ? AppTheme.gold : const Color(0xFF223347)),
-                  child: Text(
-                    '$dayNum',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: isNext ? const Color(0xFF1A140B) : AppTheme.ivory,
-                    ),
+              highlight: isNext,
+              leading: CircleAvatar(
+                backgroundColor: claimed
+                    ? const Color(0xFF2C5A34)
+                    : (isNext ? AppTheme.gold : const Color(0xFF223347)),
+                child: Text(
+                  '$dayNum',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: isNext ? const Color(0xFF1A140B) : AppTheme.ivory,
                   ),
                 ),
-                title: Text(
-                  s.dayLabel(dayNum),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  _summarizeReward(s, (r['reward'] as Map?) ?? const {}),
-                  style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-                ),
-                trailing: claimed
-                    ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
-                    : null,
               ),
+              title: Text(
+                s.dayLabel(dayNum),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                _summarizeReward(s, (r['reward'] as Map?) ?? const {}),
+                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+              ),
+              trailing: claimed
+                  ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
+                  : null,
             );
           }),
         ],
@@ -311,93 +299,80 @@ class _EventsScreenState extends State<EventsScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Text(
-          s.tabTitles,
-          style: const TextStyle(
-            color: AppTheme.gold,
-            fontWeight: FontWeight.w800,
-            fontSize: 15,
-          ),
+        Center(
+          child: GameTitleRibbon(title: s.tabTitles, height: 42),
         ),
         const SizedBox(height: 6),
         for (final t in titles)
-          Card(
-            color: t['equipped'] == true
-                ? const Color(0xFF2D2716)
-                : AppTheme.panel,
+          GameListCard(
             margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: Icon(
-                t['unlocked'] == true ? Icons.workspace_premium : Icons.lock,
-                color: t['unlocked'] == true ? AppTheme.gold : Colors.white38,
-              ),
-              title: Text(
-                s.titleName((t['key'] as String?) ?? ''),
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-              trailing: t['unlocked'] != true
-                  ? null
-                  : (t['equipped'] == true
-                      ? GameButton(
+            highlight: t['equipped'] == true,
+            leading: Icon(
+              t['unlocked'] == true ? Icons.workspace_premium : Icons.lock,
+              color: t['unlocked'] == true ? AppTheme.gold : Colors.white38,
+            ),
+            title: Text(
+              s.titleName((t['key'] as String?) ?? ''),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+            trailing: t['unlocked'] != true
+                ? null
+                : (t['equipped'] == true
+                    ? GameButton(
                         label: s.unequip,
                         variant: GameButtonVariant.red,
                         height: 38,
                         onTap: () async {
-                            final updated = await context
-                                .read<CityCubit>()
-                                .equipTitle(null);
-                            if (mounted && updated != null) {
-                              setState(() => _data = updated);
-                            }
-                          },
+                          final updated =
+                              await context.read<CityCubit>().equipTitle(null);
+                          if (mounted && updated != null) {
+                            setState(() => _data = updated);
+                          }
+                        },
                       )
-                      : GameButton(
+                    : GameButton(
                         label: s.equip,
                         variant: GameButtonVariant.green,
                         height: 38,
                         onTap: () async {
-                            final updated = await context
-                                .read<CityCubit>()
-                                .equipTitle(t['key'] as String);
-                            if (mounted && updated != null) {
-                              setState(() => _data = updated);
-                            }
-                          },
+                          final updated = await context
+                              .read<CityCubit>()
+                              .equipTitle(t['key'] as String);
+                          if (mounted && updated != null) {
+                            setState(() => _data = updated);
+                          }
+                        },
                       )),
-            ),
           ),
         const SizedBox(height: 12),
         for (final a in achievements)
-          Card(
-            color: AppTheme.panel,
+          GameListCard(
             margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              title: Text(
-                s.achievementName((a['key'] as String?) ?? ''),
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-              subtitle: Text(
-                '${a['current']} / ${a['target']} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
-                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-              ),
-              trailing: a['claimed'] == true
-                  ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
-                  : GameButton(
+            title: Text(
+              s.achievementName((a['key'] as String?) ?? ''),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+            subtitle: Text(
+              '${a['current']} / ${a['target']} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
+              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+            ),
+            trailing: a['claimed'] == true
+                ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
+                : GameButton(
                     label: s.claim,
                     variant: GameButtonVariant.green,
                     height: 38,
                     onTap: a['ready'] == true
-                          ? () async {
-                              final updated = await context
-                                  .read<CityCubit>()
-                                  .claimAchievement(a['key'] as String);
-                              if (mounted && updated != null) {
-                                setState(() => _data = updated);
-                              }
+                        ? () async {
+                            final updated = await context
+                                .read<CityCubit>()
+                                .claimAchievement(a['key'] as String);
+                            if (mounted && updated != null) {
+                              setState(() => _data = updated);
                             }
-                          : null,
+                          }
+                        : null,
                   ),
-            ),
           ),
       ],
     );
@@ -420,118 +395,99 @@ class _EventsScreenState extends State<EventsScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Card(
-          color: AppTheme.panel,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.raceTitle,
-                  style: const TextStyle(
-                    color: AppTheme.gold,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${s.raceDayName((race['today_key'] as String?) ?? '')} · ${s.pointsLabel(racePoints)}',
-                  style: const TextStyle(color: AppTheme.ivory),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final m in milestones)
-                      GameButton(
-                        label: m['claimed'] == true
-                              ? '${m['points']} ✓'
-                              : '${m['points']}',
-                        variant: GameButtonVariant.green,
-                        height: 38,
-                        onTap: m['ready'] == true
-                            ? () async {
-                                final updated = await context
-                                    .read<CityCubit>()
-                                    .claimRaceMilestone(
-                                        (m['points'] as num).toInt());
-                                if (mounted && updated != null) {
-                                  setState(() => _data = updated);
-                                }
+        GamePanel.card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: GameTitleRibbon(title: s.raceTitle, height: 42),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${s.raceDayName((race['today_key'] as String?) ?? '')} · ${s.pointsLabel(racePoints)}',
+                style: const TextStyle(color: AppTheme.ivory),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in milestones)
+                    GameButton(
+                      label: m['claimed'] == true
+                          ? '${m['points']} ✓'
+                          : '${m['points']}',
+                      variant: GameButtonVariant.green,
+                      height: 38,
+                      onTap: m['ready'] == true
+                          ? () async {
+                              final updated = await context
+                                  .read<CityCubit>()
+                                  .claimRaceMilestone(
+                                      (m['points'] as num).toInt());
+                              if (mounted && updated != null) {
+                                setState(() => _data = updated);
                               }
-                            : null,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                for (final d in schedule)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(
-                      '${d['is_today'] == true ? '▶ ' : '• '}${s.raceDayName((d['key'] as String?) ?? '')}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: d['is_today'] == true
-                            ? FontWeight.w800
-                            : FontWeight.normal,
-                        color: d['is_today'] == true
-                            ? AppTheme.gold
-                            : AppTheme.sand,
-                      ),
+                            }
+                          : null,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final d in schedule)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    '${d['is_today'] == true ? '▶ ' : '• '}${s.raceDayName((d['key'] as String?) ?? '')}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: d['is_today'] == true
+                          ? FontWeight.w800
+                          : FontWeight.normal,
+                      color:
+                          d['is_today'] == true ? AppTheme.gold : AppTheme.sand,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
-        Text(
-          s.seasonalTitle,
-          style: const TextStyle(
-            color: AppTheme.gold,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
+        Center(
+          child: GameTitleRibbon(title: s.seasonalTitle, height: 42),
         ),
         const SizedBox(height: 6),
         for (final ev in seasonal)
-          Card(
-            color: ev['active'] == true
-                ? const Color(0xFF223322)
-                : AppTheme.panel,
+          GameListCard(
             margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              title: Text(
-                s.seasonalName((ev['key'] as String?) ?? ''),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                '${ev['starts_at']} → ${ev['ends_at']} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
-                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-              ),
-              trailing: ev['active'] == true
-                  ? GameButton(
+            highlight: ev['active'] == true,
+            title: Text(
+              s.seasonalName((ev['key'] as String?) ?? ''),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              '${ev['starts_at']} → ${ev['ends_at']} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
+              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+            ),
+            trailing: ev['active'] == true
+                ? GameButton(
                     label: ev['claimed_today'] == true ? s.claimed : s.claim,
                     variant: GameButtonVariant.green,
                     height: 38,
                     onTap: ev['claimed_today'] == true
-                          ? null
-                          : () async {
-                              final updated = await context
-                                  .read<CityCubit>()
-                                  .claimSeasonalEvent(ev['key'] as String);
-                              if (mounted && updated != null) {
-                                setState(() => _data = updated);
-                              }
-                            },
+                        ? null
+                        : () async {
+                            final updated = await context
+                                .read<CityCubit>()
+                                .claimSeasonalEvent(ev['key'] as String);
+                            if (mounted && updated != null) {
+                              setState(() => _data = updated);
+                            }
+                          },
                   )
-                  : Text(
-                      s.upcomingBadge,
-                      style: const TextStyle(color: AppTheme.sand, fontSize: 11),
-                    ),
-            ),
+                : Text(
+                    s.upcomingBadge,
+                    style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+                  ),
           ),
       ],
     );
@@ -553,6 +509,9 @@ class _EventsScreenState extends State<EventsScreen> {
     }
     if ((reward['universal_shards'] as num?) != null) {
       parts.add('${reward['universal_shards']} ${s.universalShards}');
+    }
+    if ((reward['summon_seals'] as num?) != null) {
+      parts.add('${reward['summon_seals']} ${s.summonSealsName}');
     }
     if ((reward['gold'] as num?) != null) {
       parts.add('${reward['gold']} ${s.gold}');

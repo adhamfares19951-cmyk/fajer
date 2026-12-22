@@ -72,8 +72,9 @@ class _BattleScreenState extends State<BattleScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final recruitedHeroes =
-              city.heroes.roster.where((h) => h.recruited && h.id != null).toList();
+          final recruitedHeroes = city.heroes.roster
+              .where((h) => h.recruited && h.id != null)
+              .toList();
           final troopsPayload = _cityTroopPayload(city);
           final cubit = context.read<CityCubit>();
 
@@ -85,7 +86,8 @@ class _BattleScreenState extends State<BattleScreen> {
                 Container(
                   padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
                   decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: Color(0x44D9A441))),
+                    border:
+                        Border(bottom: BorderSide(color: Color(0x44D9A441))),
                   ),
                   child: Row(
                     children: [
@@ -105,39 +107,21 @@ class _BattleScreenState extends State<BattleScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsetsDirectional.all(12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          selected: _tab == 0,
-                          onSelected: (_) => setState(() => _tab = 0),
-                          label: Center(
-                            child: Text(s.battleSim,
-                                style: const TextStyle(color: AppTheme.ivory)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          selected: _tab == 1,
-                          onSelected: (_) {
-                            setState(() => _tab = 1);
-                            _loadReports();
-                          },
-                          label: Center(
-                            child: Text(s.battleReports,
-                                style: const TextStyle(color: AppTheme.ivory)),
-                          ),
-                        ),
-                      ),
+                  child: GameTabs<int>(
+                    current: _tab,
+                    items: [
+                      (0, s.battleSim, Icons.play_arrow),
+                      (1, s.battleReports, Icons.military_tech),
                     ],
+                    onChanged: (tab) {
+                      setState(() => _tab = tab);
+                      if (tab == 1) _loadReports();
+                    },
                   ),
                 ),
                 if (state.actionError != null)
                   Padding(
-                    padding:
-                        const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
                     child: Text(
                       s.error(state.actionError!.code,
                           network: state.actionError!.isNetwork),
@@ -156,15 +140,10 @@ class _BattleScreenState extends State<BattleScreen> {
                               runSpacing: 6,
                               children: [
                                 for (final p in _presets)
-                                  ChoiceChip(
+                                  GameChip(
+                                    label: s.presetName(p),
                                     selected: _preset == p,
-                                    onSelected: (_) =>
-                                        setState(() => _preset = p),
-                                    label: Text(
-                                      s.presetName(p),
-                                      style: const TextStyle(
-                                          color: AppTheme.ivory, fontSize: 12),
-                                    ),
+                                    onTap: () => setState(() => _preset = p),
                                   ),
                               ],
                             ),
@@ -175,21 +154,16 @@ class _BattleScreenState extends State<BattleScreen> {
                               runSpacing: 6,
                               children: [
                                 for (final f in _formations)
-                                  ChoiceChip(
+                                  GameChip(
+                                    label: s.formationName(f),
                                     selected: _formation == f,
-                                    onSelected: (_) =>
-                                        setState(() => _formation = f),
-                                    avatar: GameAssetImage(
+                                    onTap: () => setState(() => _formation = f),
+                                    leading: GameAssetImage(
                                       assetPath: GameAssetImage.formation(f),
                                       width: 20,
                                       height: 20,
                                       fallback: const Icon(Icons.shield,
                                           size: 15, color: AppTheme.gold),
-                                    ),
-                                    label: Text(
-                                      s.formationName(f),
-                                      style: const TextStyle(
-                                          color: AppTheme.ivory, fontSize: 12),
                                     ),
                                   ),
                               ],
@@ -200,39 +174,23 @@ class _BattleScreenState extends State<BattleScreen> {
                               spacing: 6,
                               runSpacing: 6,
                               children: [
-                                ChoiceChip(
+                                GameChip(
+                                  label: s.noHeroSelected,
                                   selected: _heroId == null,
-                                  onSelected: (_) =>
-                                      setState(() => _heroId = null),
-                                  label: Text(
-                                    s.noHeroSelected,
-                                    style: const TextStyle(
-                                        color: AppTheme.ivory, fontSize: 12),
-                                  ),
+                                  onTap: () => setState(() => _heroId = null),
                                 ),
                                 for (final h in recruitedHeroes)
-                                  ChoiceChip(
+                                  GameChip(
+                                    label:
+                                        '${s.hero(h.key)} (${s.level} ${h.level})',
                                     selected: _heroId == h.id,
-                                    onSelected: (_) =>
-                                        setState(() => _heroId = h.id),
-                                    label: Text(
-                                      '${s.hero(h.key)} (${s.level} ${h.level})',
-                                      style: const TextStyle(
-                                          color: AppTheme.ivory, fontSize: 12),
-                                    ),
+                                    onTap: () => setState(() => _heroId = h.id),
                                   ),
                               ],
                             ),
                             const SizedBox(height: 14),
                             // Army summary
-                            Container(
-                              padding: const EdgeInsetsDirectional.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0E1A28),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: const Color(0x44D9A441)),
-                              ),
+                            GamePanel.card(
                               child: Text(
                                 troopsPayload.isEmpty
                                     ? s.noTroopsYet
@@ -250,8 +208,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                   child: GameButton(
                                     label: s.runSimulation,
                                     icon: Icons.play_arrow,
-                                    onTap: state.busy ||
-                                            troopsPayload.isEmpty
+                                    onTap: state.busy || troopsPayload.isEmpty
                                         ? null
                                         : () async {
                                             final sim =
@@ -273,8 +230,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                   child: GameButton(
                                     label: s.runPractice,
                                     icon: Icons.flash_on,
-                                    onTap: state.busy ||
-                                            troopsPayload.isEmpty
+                                    onTap: state.busy || troopsPayload.isEmpty
                                         ? null
                                         : () async {
                                             final rep =
@@ -322,38 +278,35 @@ class _BattleScreenState extends State<BattleScreen> {
                                     final target =
                                         (r['target_label'] as String?) ??
                                             'bandits_1';
-                                    return Card(
-                                      color: const Color(0xFF0E1A28),
-                                      child: ListTile(
-                                        leading: GameAssetImage(
-                                          assetPath: GameAssetImage.battleReport(
-                                              outcomeKey),
-                                          width: 32,
-                                          height: 32,
-                                          fallback: Icon(
-                                            won
-                                                ? Icons.emoji_events
-                                                : Icons.shield_outlined,
-                                            color: won
-                                                ? const Color(0xFFF3CF7A)
-                                                : const Color(0xFFFF7A70),
-                                          ),
+                                    return GameListCard(
+                                      leading: GameAssetImage(
+                                        assetPath: GameAssetImage.battleReport(
+                                            outcomeKey),
+                                        width: 32,
+                                        height: 32,
+                                        fallback: Icon(
+                                          won
+                                              ? Icons.emoji_events
+                                              : Icons.shield_outlined,
+                                          color: won
+                                              ? const Color(0xFFF3CF7A)
+                                              : const Color(0xFFFF7A70),
                                         ),
-                                        title: Text(
-                                          '${won ? s.victory : s.defeat} · ${s.presetName(target)}',
-                                          style: const TextStyle(
-                                            color: AppTheme.ivory,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        subtitle: Text(
-                                          '${s.woundedLabel}: ${(r['attacker'] as Map?)?['wounded_total'] ?? 0} · ${s.deadLabel}: ${(r['attacker'] as Map?)?['dead_total'] ?? 0}',
-                                          style: const TextStyle(
-                                              color: AppTheme.sand),
-                                        ),
-                                        onTap: () =>
-                                            _showPlaybackDialog(context, r),
                                       ),
+                                      title: Text(
+                                        '${won ? s.victory : draw ? s.draw : s.defeat} · ${s.presetName(target)}',
+                                        style: const TextStyle(
+                                          color: AppTheme.ivory,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        '${s.woundedLabel}: ${(r['attacker'] as Map?)?['wounded_total'] ?? 0} · ${s.deadLabel}: ${(r['attacker'] as Map?)?['dead_total'] ?? 0}',
+                                        style: const TextStyle(
+                                            color: AppTheme.sand),
+                                      ),
+                                      onTap: () =>
+                                          _showPlaybackDialog(context, r),
                                     );
                                   },
                                 ),
@@ -421,6 +374,7 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final won = widget.data['winner'] == 'attacker';
+    final draw = widget.data['winner'] == 'draw';
     final atk = (widget.data['attacker'] as Map?) ?? const {};
     final def = (widget.data['defender'] as Map?) ?? const {};
     final initAtk = ((atk['initial_power'] as num?) ?? 1).toDouble();
@@ -434,43 +388,37 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
         : ((current['defender_power'] as num?) ?? 0).toDouble();
     final done = _rounds.isEmpty || _roundIdx >= _rounds.length - 1;
 
-    return AlertDialog(
-      backgroundColor: const Color(0xFF0E1A28),
-      title: Text(
-        done ? (won ? s.victory : s.defeat) : s.roundLabel(_roundIdx + 1),
-        style: TextStyle(
-          color: done
-              ? (won ? const Color(0xFFF3CF7A) : const Color(0xFFFF7A70))
-              : AppTheme.ivory,
-          fontWeight: FontWeight.w900,
+    return GameDialog(
+      title: done
+          ? (won
+              ? s.victory
+              : draw
+                  ? s.draw
+                  : s.defeat)
+          : s.roundLabel(_roundIdx + 1),
+      actions: [
+        GameButton(
+          label: s.ok,
+          variant: GameButtonVariant.green,
+          onTap: () => Navigator.of(context).pop(),
         ),
-      ),
-      content: Column(
+      ],
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(s.myCity, style: const TextStyle(color: AppTheme.sand)),
           const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: initAtk <= 0 ? 0 : (curAtk / initAtk).clamp(0.0, 1.0),
-              minHeight: 12,
-              backgroundColor: const Color(0xFF081018),
-              color: const Color(0xFF56AD5E),
-            ),
+          GameProgressBar(
+            value: initAtk <= 0 ? 0 : (curAtk / initAtk).clamp(0.0, 1.0),
+            fillColor: const Color(0xFF56AD5E),
           ),
           const SizedBox(height: 12),
-          const Text('العدو', style: TextStyle(color: AppTheme.sand)),
+          Text(s.enemySide, style: const TextStyle(color: AppTheme.sand)),
           const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: initDef <= 0 ? 0 : (curDef / initDef).clamp(0.0, 1.0),
-              minHeight: 12,
-              backgroundColor: const Color(0xFF081018),
-              color: const Color(0xFFD9534F),
-            ),
+          GameProgressBar(
+            value: initDef <= 0 ? 0 : (curDef / initDef).clamp(0.0, 1.0),
+            fillColor: const Color(0xFFD9534F),
           ),
           if (done) ...[
             const SizedBox(height: 14),
@@ -483,7 +431,7 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
             ),
             if (((widget.data['xp_gained'] as num?) ?? 0) > 0)
               Text(
-                '+${widget.data['xp_gained']} XP',
+                '\u200e+${widget.data['xp_gained']} XP',
                 style: const TextStyle(
                   color: Color(0xFF8FCB92),
                   fontWeight: FontWeight.w900,
@@ -492,12 +440,6 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
           ],
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('OK'),
-        ),
-      ],
     );
   }
 }

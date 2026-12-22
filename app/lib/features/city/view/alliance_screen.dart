@@ -95,7 +95,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
     final s = AppStrings.of(context);
 
     return BlocListener<CityCubit, CityState>(
-      listenWhen: (a, b) => b.actionError != null && b.actionError != a.actionError,
+      listenWhen: (a, b) =>
+          b.actionError != null && b.actionError != a.actionError,
       listener: (context, state) {
         final err = state.actionError;
         if (err != null) {
@@ -121,7 +122,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
                 child: CircularProgressIndicator(color: AppTheme.gold),
               ),
             )
-          : (_detail == null ? _buildNoAlliance(context) : _buildMemberView(context)),
+          : (_detail == null
+              ? _buildNoAlliance(context)
+              : _buildMemberView(context)),
     );
   }
 
@@ -145,13 +148,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
           titleSpacing: 0,
           centerTitle: true,
           title: GameTitleRibbon(title: s.allianceTitle),
-          bottom: TabBar(
-            indicatorColor: AppTheme.gold,
-            labelColor: AppTheme.gold,
-            unselectedLabelColor: AppTheme.sand,
-            tabs: [
-              Tab(text: s.allianceBrowse),
-              Tab(text: s.allianceCreate),
+          bottom: GameTabBar(
+            items: [
+              (s.allianceBrowse, Icons.search),
+              (s.allianceCreate, Icons.flag),
             ],
           ),
         ),
@@ -176,13 +176,11 @@ class _AllianceScreenState extends State<AllianceScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppTheme.gold,
-                          foregroundColor: const Color(0xFF1A140B),
-                        ),
-                        icon: const Icon(Icons.search),
-                        onPressed: () => _load(query: _searchCtrl.text),
+                      GameButton(
+                        label: s.allianceBrowse,
+                        icon: Icons.search,
+                        height: 42,
+                        onTap: () => _load(query: _searchCtrl.text),
                       ),
                     ],
                   ),
@@ -202,51 +200,50 @@ class _AllianceScreenState extends State<AllianceScreen> {
                             final a = _directory[i];
                             final open = a['join_mode'] == 'open';
                             final requested = a['requested'] == true;
-                            return Card(
-                              color: AppTheme.panel,
+                            return GameListCard(
                               margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: const Color(0xFF223347),
-                                  child: Icon(
-                                    _emblemIcon((a['emblem'] as String?) ?? 'crescent'),
-                                    color: AppTheme.gold,
-                                  ),
+                              leading: CircleAvatar(
+                                backgroundColor: const Color(0xFF223347),
+                                child: Icon(
+                                  _emblemIcon(
+                                      (a['emblem'] as String?) ?? 'crescent'),
+                                  color: AppTheme.gold,
                                 ),
-                                title: Text(
-                                  '[${a['tag']}] ${a['name']}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.ivory,
-                                  ),
+                              ),
+                              title: Text(
+                                '[${a['tag']}] ${a['name']}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.ivory,
                                 ),
-                                subtitle: Text(
-                                  '${s.power}: ${a['power']} · ${a['members_count']}/${a['max_members']} · ${open ? s.joinOpen : s.joinApproval}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppTheme.sand,
-                                  ),
+                              ),
+                              subtitle: Text(
+                                '${s.power}: ${a['power']} · ${a['members_count']}/${a['max_members']} · ${open ? s.joinOpen : s.joinApproval}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.sand,
                                 ),
-                                trailing: GameButton(
-                                  label: requested
-                                        ? s.requestSent
-                                        : (open ? s.joinNow : s.requestJoin),
-                                  variant: GameButtonVariant.green,
-                                  height: 38,
-                                  onTap: requested
-                                      ? null
-                                      : () async {
-                                          final res = await context
-                                              .read<CityCubit>()
-                                              .joinAlliance((a['id'] as num).toInt());
-                                          if (!mounted || res == null) return;
-                                          if (res.detail != null) {
-                                            setState(() => _detail = res.detail);
-                                          } else {
-                                            _load(query: _searchCtrl.text);
-                                          }
-                                        },
-                                ),
+                              ),
+                              trailing: GameButton(
+                                label: requested
+                                    ? s.requestSent
+                                    : (open ? s.joinNow : s.requestJoin),
+                                variant: GameButtonVariant.green,
+                                height: 38,
+                                onTap: requested
+                                    ? null
+                                    : () async {
+                                        final res = await context
+                                            .read<CityCubit>()
+                                            .joinAlliance(
+                                                (a['id'] as num).toInt());
+                                        if (!mounted || res == null) return;
+                                        if (res.detail != null) {
+                                          setState(() => _detail = res.detail);
+                                        } else {
+                                          _load(query: _searchCtrl.text);
+                                        }
+                                      },
                               ),
                             );
                           },
@@ -257,88 +254,93 @@ class _AllianceScreenState extends State<AllianceScreen> {
             // Create Alliance tab (costs dinar, not gold)
             SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _nameCtrl,
-                    maxLength: 40,
-                    decoration: InputDecoration(
-                      labelText: s.allianceName,
-                      border: const OutlineInputBorder(),
+              child: GamePanel(
+                padding: const EdgeInsetsDirectional.all(26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _nameCtrl,
+                      maxLength: 40,
+                      decoration: InputDecoration(
+                        labelText: s.allianceName,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _tagCtrl,
-                    maxLength: 3,
-                    decoration: InputDecoration(
-                      labelText: s.allianceTag,
-                      border: const OutlineInputBorder(),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _tagCtrl,
+                      maxLength: 3,
+                      decoration: InputDecoration(
+                        labelText: s.allianceTag,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    s.allianceEmblem,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.sand,
+                    const SizedBox(height: 10),
+                    Text(
+                      s.allianceEmblem,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.sand,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final e in emblems)
-                        ChoiceChip(
-                          avatar: Icon(_emblemIcon(e), size: 18, color: AppTheme.gold),
-                          label: Text(e),
-                          selected: _emblem == e,
-                          onSelected: (_) => setState(() => _emblem = e),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final e in emblems)
+                          GameChip(
+                            label: s.emblemName(e),
+                            selected: _emblem == e,
+                            onTap: () => setState(() => _emblem = e),
+                            leading: Icon(_emblemIcon(e),
+                                size: 18, color: AppTheme.gold),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      s.allianceJoinMode,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.sand,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        GameChip(
+                          label: s.joinOpen,
+                          selected: _joinMode == 'open',
+                          onTap: () => setState(() => _joinMode = 'open'),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    s.allianceJoinMode,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.sand,
+                        GameChip(
+                          label: s.joinApproval,
+                          selected: _joinMode == 'approval',
+                          onTap: () => setState(() => _joinMode = 'approval'),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: Text(s.joinOpen),
-                        selected: _joinMode == 'open',
-                        onSelected: (_) => setState(() => _joinMode = 'open'),
-                      ),
-                      ChoiceChip(
-                        label: Text(s.joinApproval),
-                        selected: _joinMode == 'approval',
-                        onSelected: (_) => setState(() => _joinMode = 'approval'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  GameButton(
-                    label: '${s.allianceCreate} · $costDinar ${s.resource('dinar')}',
-                    icon: Icons.flag,
-                    onTap: () async {
-                      final detail =
-                          await context.read<CityCubit>().createAlliance(
-                                name: _nameCtrl.text,
-                                tag: _tagCtrl.text,
-                                emblem: _emblem,
-                                joinMode: _joinMode,
-                              );
-                      if (!mounted || detail == null) return;
-                      setState(() => _detail = detail);
-                    },
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    GameButton(
+                      label:
+                          '${s.allianceCreate} · $costDinar ${s.resource('dinar')}',
+                      icon: Icons.flag,
+                      onTap: () async {
+                        final detail =
+                            await context.read<CityCubit>().createAlliance(
+                                  name: _nameCtrl.text,
+                                  tag: _tagCtrl.text,
+                                  emblem: _emblem,
+                                  joinMode: _joinMode,
+                                );
+                        if (!mounted || detail == null) return;
+                        setState(() => _detail = detail);
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -382,7 +384,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     ),
                     Text(
                       'R$myRank · ${s.honorPoints}: $myHonor',
-                      style: const TextStyle(fontSize: 11, color: AppTheme.sand),
+                      style:
+                          const TextStyle(fontSize: 11, color: AppTheme.sand),
                     ),
                   ],
                 ),
@@ -404,15 +407,12 @@ class _AllianceScreenState extends State<AllianceScreen> {
               },
             ),
           ],
-          bottom: TabBar(
-            indicatorColor: AppTheme.gold,
-            labelColor: AppTheme.gold,
-            unselectedLabelColor: AppTheme.sand,
-            tabs: [
-              Tab(text: s.tabMembers),
-              Tab(text: s.tabHelp),
-              Tab(text: s.tabAllianceTech),
-              Tab(text: s.tabAllianceShop),
+          bottom: GameTabBar(
+            items: [
+              (s.tabMembers, Icons.groups),
+              (s.tabHelp, Icons.volunteer_activism),
+              (s.tabAllianceTech, Icons.science),
+              (s.tabAllianceShop, Icons.storefront),
             ],
           ),
         ),
@@ -428,7 +428,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
     );
   }
 
-  Widget _buildMembersTab(BuildContext context, Map<String, dynamic> d, int myRank) {
+  Widget _buildMembersTab(
+      BuildContext context, Map<String, dynamic> d, int myRank) {
     final s = AppStrings.of(context);
     final members = ((d['members'] as List?) ?? const [])
         .map((e) => e as Map<String, dynamic>)
@@ -444,132 +445,126 @@ class _AllianceScreenState extends State<AllianceScreen> {
       padding: const EdgeInsets.all(12),
       children: [
         if (requests.isNotEmpty) ...[
-          Text(
-            s.pendingRequests,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              color: AppTheme.gold,
-              fontSize: 15,
-            ),
+          Center(
+            child: GameTitleRibbon(title: s.pendingRequests, height: 42),
           ),
           const SizedBox(height: 6),
           for (final r in requests)
-            Card(
-              color: const Color(0xFF1D2938),
-              child: ListTile(
-                title: Text('${r['city_name']} (${s.power}: ${r['power']})'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: s.approve,
-                      icon: const Icon(Icons.check_circle, color: Color(0xFF6BC47D)),
-                      onPressed: () async {
+            GameListCard(
+              title: Text('${r['city_name']} (${s.power}: ${r['power']})'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: GameButton(
+                      label: s.approve,
+                      variant: GameButtonVariant.green,
+                      height: 38,
+                      onTap: () async {
                         final res = await context
                             .read<CityCubit>()
                             .respondAllianceRequest((r['id'] as num).toInt(),
                                 approve: true);
-                        if (mounted && res != null) setState(() => _detail = res);
+                        if (mounted && res != null) {
+                          setState(() => _detail = res);
+                        }
                       },
                     ),
-                    IconButton(
-                      tooltip: s.reject,
-                      icon: const Icon(Icons.cancel, color: Color(0xFFE06D6D)),
-                      onPressed: () async {
+                  ),
+                  Flexible(
+                    child: GameButton(
+                      label: s.reject,
+                      variant: GameButtonVariant.red,
+                      height: 38,
+                      onTap: () async {
                         final res = await context
                             .read<CityCubit>()
                             .respondAllianceRequest((r['id'] as num).toInt(),
                                 approve: false);
-                        if (mounted && res != null) setState(() => _detail = res);
+                        if (mounted && res != null) {
+                          setState(() => _detail = res);
+                        }
                       },
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 12),
         ],
-        Text(
-          '${s.tabMembers} (${members.length}/${d['max_members'] ?? 50})',
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: AppTheme.gold,
-            fontSize: 15,
-          ),
+        Center(
+          child: GameTitleRibbon(
+              title:
+                  '${s.tabMembers} (${members.length}/${d['max_members'] ?? 50})',
+              height: 42),
         ),
         const SizedBox(height: 6),
         for (final m in members)
-          Card(
-            color: AppTheme.panel,
+          GameListCard(
             margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: (m['rank'] == 5)
-                    ? const Color(0xFF5A4010)
-                    : const Color(0xFF223347),
-                child: Text(
-                  'R${m['rank']}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.gold,
-                    fontSize: 13,
-                  ),
+            leading: CircleAvatar(
+              backgroundColor: (m['rank'] == 5)
+                  ? const Color(0xFF5A4010)
+                  : const Color(0xFF223347),
+              child: Text(
+                'R${m['rank']}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.gold,
+                  fontSize: 13,
                 ),
               ),
-              title: Text(
-                '${m['city_name']}',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                '${s.power}: ${m['power']} · ${s.honorPoints}: ${m['honor_points']}',
-                style: const TextStyle(fontSize: 12, color: AppTheme.sand),
-              ),
-              trailing: (m['is_me'] == true || myRank < 4 || myRank <= ((m['rank'] as num?)?.toInt() ?? 1))
-                  ? null
-                  : PopupMenuButton<String>(
-                      color: AppTheme.panel,
-                      onSelected: (action) async {
-                        final cubit = context.read<CityCubit>();
-                        final mid = (m['id'] as num).toInt();
-                        Map<String, dynamic>? updated;
-                        if (action == 'r4') {
-                          updated = await cubit.setAllianceMemberRank(mid, 4);
-                        } else if (action == 'r1') {
-                          updated = await cubit.setAllianceMemberRank(mid, 1);
-                        } else if (action == 'transfer') {
-                          updated = await cubit.transferAllianceLeadership(mid);
-                        } else if (action == 'kick') {
-                          updated = await cubit.kickAllianceMember(mid);
-                        }
-                        if (mounted && updated != null) {
-                          setState(() => _detail = updated);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        if (myRank == 5 && (m['rank'] as num).toInt() < 4)
-                          PopupMenuItem(value: 'r4', child: Text(s.promoteR4)),
-                        if (myRank == 5 && (m['rank'] as num).toInt() > 1)
-                          PopupMenuItem(value: 'r1', child: Text(s.demoteR1)),
-                        if (myRank == 5)
-                          PopupMenuItem(
-                              value: 'transfer', child: Text(s.transferLeader)),
-                        PopupMenuItem(
-                          value: 'kick',
-                          child: Text(s.kick,
-                              style: const TextStyle(color: Color(0xFFE06D6D))),
-                        ),
-                      ],
-                    ),
             ),
+            title: Text(
+              '${m['city_name']}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              '${s.power}: ${m['power']} · ${s.honorPoints}: ${m['honor_points']}',
+              style: const TextStyle(fontSize: 12, color: AppTheme.sand),
+            ),
+            trailing: (m['is_me'] == true ||
+                    myRank < 4 ||
+                    myRank <= ((m['rank'] as num?)?.toInt() ?? 1))
+                ? null
+                : PopupMenuButton<String>(
+                    color: AppTheme.panel,
+                    onSelected: (action) async {
+                      final cubit = context.read<CityCubit>();
+                      final mid = (m['id'] as num).toInt();
+                      Map<String, dynamic>? updated;
+                      if (action == 'r4') {
+                        updated = await cubit.setAllianceMemberRank(mid, 4);
+                      } else if (action == 'r1') {
+                        updated = await cubit.setAllianceMemberRank(mid, 1);
+                      } else if (action == 'transfer') {
+                        updated = await cubit.transferAllianceLeadership(mid);
+                      } else if (action == 'kick') {
+                        updated = await cubit.kickAllianceMember(mid);
+                      }
+                      if (mounted && updated != null) {
+                        setState(() => _detail = updated);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (myRank == 5 && (m['rank'] as num).toInt() < 4)
+                        PopupMenuItem(value: 'r4', child: Text(s.promoteR4)),
+                      if (myRank == 5 && (m['rank'] as num).toInt() > 1)
+                        PopupMenuItem(value: 'r1', child: Text(s.demoteR1)),
+                      if (myRank == 5)
+                        PopupMenuItem(
+                            value: 'transfer', child: Text(s.transferLeader)),
+                      PopupMenuItem(
+                        value: 'kick',
+                        child: Text(s.kick,
+                            style: const TextStyle(color: Color(0xFFE06D6D))),
+                      ),
+                    ],
+                  ),
           ),
         const SizedBox(height: 14),
-        Text(
-          s.recentEvents,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: AppTheme.gold,
-            fontSize: 15,
-          ),
+        Center(
+          child: GameTitleRibbon(title: s.recentEvents, height: 42),
         ),
         const SizedBox(height: 6),
         for (final ev in events)
@@ -582,6 +577,18 @@ class _AllianceScreenState extends State<AllianceScreen> {
           ),
       ],
     );
+  }
+
+  /// The server sends a plain key: a building, a technology, a troop type or a gear set.
+  String _helpLabel(AppStrings s, Map<String, dynamic> help) {
+    final key = (help['label_key'] as String?) ?? '';
+    return switch (help['type']) {
+      'building_upgrade' => s.building(key),
+      'research' => s.tech(key),
+      'troop_heal' => s.troop(key),
+      'forge_craft' => s.setName(key),
+      _ => key,
+    };
   }
 
   Widget _buildHelpTab(BuildContext context, Map<String, dynamic> d) {
@@ -603,8 +610,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
               variant: GameButtonVariant.green,
               onTap: anyHelpable
                   ? () async {
-                      final res =
-                          await context.read<CityCubit>().helpAllAllianceActions();
+                      final res = await context
+                          .read<CityCubit>()
+                          .helpAllAllianceActions();
                       if (mounted && res != null) setState(() => _detail = res);
                     }
                   : null,
@@ -625,31 +633,28 @@ class _AllianceScreenState extends State<AllianceScreen> {
                   itemBuilder: (_, i) {
                     final h = helps[i];
                     final canHelp = h['can_help'] == true;
-                    return Card(
-                      color: AppTheme.panel,
+                    return GameListCard(
                       margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text('${h['city_name']} · ${h['label_key']}'),
-                        subtitle: Text(
-                          '${h['helps']} / ${h['max_helps']}',
-                          style: const TextStyle(color: AppTheme.sand),
-                        ),
-                        trailing: GameButton(
-                          label: s.helpOne,
-                          variant: GameButtonVariant.green,
-                          height: 38,
-                          onTap: canHelp
-                              ? () async {
-                                  final res = await context
-                                      .read<CityCubit>()
-                                      .helpAllianceAction(
-                                          (h['id'] as num).toInt());
-                                  if (mounted && res != null) {
-                                    setState(() => _detail = res);
-                                  }
+                      title: Text('${h['city_name']} · ${_helpLabel(s, h)}'),
+                      subtitle: Text(
+                        '${h['helps']} / ${h['max_helps']}',
+                        style: const TextStyle(color: AppTheme.sand),
+                      ),
+                      trailing: GameButton(
+                        label: s.helpOne,
+                        variant: GameButtonVariant.green,
+                        height: 38,
+                        onTap: canHelp
+                            ? () async {
+                                final res = await context
+                                    .read<CityCubit>()
+                                    .helpAllianceAction(
+                                        (h['id'] as num).toInt());
+                                if (mounted && res != null) {
+                                  setState(() => _detail = res);
                                 }
-                              : null,
-                        ),
+                              }
+                            : null,
                       ),
                     );
                   },
@@ -682,75 +687,71 @@ class _AllianceScreenState extends State<AllianceScreen> {
           ),
         ),
         for (final t in techs) ...[
-          Card(
-            color: AppTheme.panel,
+          GamePanel.card(
             margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          s.allianceTechName((t['key'] as String?) ?? ''),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.gold,
-                          ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.allianceTechName((t['key'] as String?) ?? ''),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.gold,
                         ),
                       ),
-                      Text(
-                        '${s.level} ${t['level']} / ${t['max_level']}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    ),
+                    Text(
+                      '${s.level} ${t['level']} / ${t['max_level']}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (((t['xp_next'] as num?)?.toInt() ?? 0) > 0) ...[
+                  GameProgressBar(
+                    value: (((t['xp'] as num?)?.toDouble() ?? 0) /
+                            ((t['xp_next'] as num?)?.toDouble() ?? 1))
+                        .clamp(0.0, 1.0),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'XP ${t['xp']} / ${t['xp_next']}',
+                    style: const TextStyle(fontSize: 11, color: AppTheme.sand),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final entry in donations.entries)
+                        GameButton(
+                          label:
+                              '${s.donate} ${(entry.value as Map)['amount']} ${s.resource(entry.key)}',
+                          height: 38,
+                          onTap: used >= cap
+                              ? null
+                              : () async {
+                                  final res = await context
+                                      .read<CityCubit>()
+                                      .donateAllianceTech(
+                                        techKey: t['key'] as String,
+                                        resource: entry.key,
+                                      );
+                                  if (mounted && res != null) {
+                                    setState(() => _detail = res);
+                                  }
+                                },
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  if (((t['xp_next'] as num?)?.toInt() ?? 0) > 0) ...[
-                    LinearProgressIndicator(
-                      value: (((t['xp'] as num?)?.toDouble() ?? 0) /
-                              ((t['xp_next'] as num?)?.toDouble() ?? 1))
-                          .clamp(0.0, 1.0),
-                      color: AppTheme.gold,
-                      backgroundColor: Colors.white12,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'XP ${t['xp']} / ${t['xp_next']}',
-                      style: const TextStyle(fontSize: 11, color: AppTheme.sand),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final entry in donations.entries)
-                          GameButton(
-                            label: '${s.donate} ${(entry.value as Map)['amount']} ${s.resource(entry.key)}',
-                            height: 38,
-                            onTap: used >= cap
-                                ? null
-                                : () async {
-                                    final res = await context
-                                        .read<CityCubit>()
-                                        .donateAllianceTech(
-                                          techKey: t['key'] as String,
-                                          resource: entry.key,
-                                        );
-                                    if (mounted && res != null) {
-                                      setState(() => _detail = res);
-                                    }
-                                  },
-                          ),
-                      ],
-                    ),
-                  ] else
-                    Text(s.maxLevel, style: const TextStyle(color: Color(0xFF6BC47D))),
-                ],
-              ),
+                ] else
+                  Text(s.maxLevel,
+                      style: const TextStyle(color: Color(0xFF6BC47D))),
+              ],
             ),
           ),
         ],
@@ -758,7 +759,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
     );
   }
 
-  Widget _buildShopTab(BuildContext context, Map<String, dynamic> d, int myHonor) {
+  Widget _buildShopTab(
+      BuildContext context, Map<String, dynamic> d, int myHonor) {
     final s = AppStrings.of(context);
     final shop = ((d['shop'] as List?) ?? const [])
         .map((e) => e as Map<String, dynamic>)
@@ -786,34 +788,31 @@ class _AllianceScreenState extends State<AllianceScreen> {
             final maxed = cap != null && bought >= cap;
             final canBuy = myHonor >= cost && !maxed;
 
-            return Card(
-              color: AppTheme.panel,
+            return GameListCard(
               margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(
-                  s.allianceShopName((item['key'] as String?) ?? ''),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  cap != null
-                      ? '$cost ${s.honorPoints} · ($bought/$cap)'
-                      : '$cost ${s.honorPoints}',
-                  style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-                ),
-                trailing: GameButton(
-                  label: s.buy,
-                  height: 38,
-                  onTap: canBuy
-                      ? () async {
-                          final res = await context
-                              .read<CityCubit>()
-                              .buyAllianceShopItem(item['key'] as String);
-                          if (mounted && res != null) {
-                            setState(() => _detail = res);
-                          }
+              title: Text(
+                s.allianceShopName((item['key'] as String?) ?? ''),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                cap != null
+                    ? '$cost ${s.honorPoints} · ($bought/$cap)'
+                    : '$cost ${s.honorPoints}',
+                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+              ),
+              trailing: GameButton(
+                label: s.buy,
+                height: 38,
+                onTap: canBuy
+                    ? () async {
+                        final res = await context
+                            .read<CityCubit>()
+                            .buyAllianceShopItem(item['key'] as String);
+                        if (mounted && res != null) {
+                          setState(() => _detail = res);
                         }
-                      : null,
-                ),
+                      }
+                    : null,
               ),
             );
           }),

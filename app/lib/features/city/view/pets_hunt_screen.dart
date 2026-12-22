@@ -87,8 +87,9 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
     if (rawTargets.isEmpty) return;
 
     final last = rawTargets.last;
-    final endMs =
-        ((last['appear_ms'] as num).toInt()) + ((last['duration_ms'] as num).toInt()) + 600;
+    final endMs = ((last['appear_ms'] as num).toInt()) +
+        ((last['duration_ms'] as num).toInt()) +
+        600;
 
     _frameTimer?.cancel();
     _shots.clear();
@@ -179,13 +180,16 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
 
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.panel,
-        title: Text(
-          s.huntSummary,
-          style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.w800),
-        ),
-        content: Column(
+      builder: (ctx) => GameDialog(
+        title: s.huntSummary,
+        actions: [
+          GameButton(
+            label: s.ok,
+            variant: GameButtonVariant.green,
+            onTap: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -204,12 +208,6 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             ],
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(MaterialLocalizations.of(ctx).okButtonLabel),
-          ),
-        ],
       ),
     );
   }
@@ -267,14 +265,11 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                 onPressed: _runId == null ? _load : null,
               ),
             ],
-            bottom: TabBar(
-              indicatorColor: AppTheme.gold,
-              labelColor: AppTheme.gold,
-              unselectedLabelColor: AppTheme.sand,
-              tabs: [
-                Tab(text: s.tabHunt),
-                Tab(text: s.tabPets),
-                Tab(text: s.tabHuntShop),
+            bottom: GameTabBar(
+              items: [
+                (s.tabHunt, Icons.gps_fixed),
+                (s.tabPets, Icons.pets),
+                (s.tabHuntShop, Icons.storefront),
               ],
             ),
           ),
@@ -327,7 +322,8 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.emoji_events, color: AppTheme.gold, size: 20),
+                      const Icon(Icons.emoji_events,
+                          color: AppTheme.gold, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -421,7 +417,9 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                                 : const Color(0xFF244234),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: rare ? const Color(0xFFFFE082) : AppTheme.gold,
+                              color: rare
+                                  ? const Color(0xFFFFE082)
+                                  : AppTheme.gold,
                               width: 1.5,
                             ),
                           ),
@@ -612,7 +610,9 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
               else ...[
                 Expanded(
                   child: GameButton(
-                    label: nextFood == null ? s.maxLevel : s.feedPetLabel(nextFood),
+                    label: nextFood == null
+                        ? s.maxLevel
+                        : s.feedPetLabel(nextFood),
                     height: 42,
                     onTap: nextFood != null && petFood >= nextFood
                         ? () async {
@@ -685,7 +685,8 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                       const SizedBox(height: 4),
                       Text(
                         '${s.huntTokensLabel}: ${item['cost_tokens']}',
-                        style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+                        style:
+                            const TextStyle(color: AppTheme.sand, fontSize: 12),
                       ),
                     ],
                   ),
@@ -770,16 +771,6 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         ],
       );
 
-  Widget _card({required Widget child, bool highlight = false}) => Container(
-        padding: const EdgeInsetsDirectional.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF152232),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: highlight ? AppTheme.gold : const Color(0x55D9A441),
-            width: highlight ? 1.6 : 1.0,
-          ),
-        ),
-        child: child,
-      );
+  Widget _card({required Widget child, bool highlight = false}) =>
+      GamePanel.card(highlight: highlight, child: child);
 }

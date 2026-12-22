@@ -48,8 +48,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
   Future<void> _loadChunk(int x, int y) async {
     setState(() => _loading = true);
     try {
-      final chunk =
-          await context.read<CityCubit>().fetchMapChunk(x: x, y: y);
+      final chunk = await context.read<CityCubit>().fetchMapChunk(x: x, y: y);
       if (!mounted) return;
       setState(() {
         _chunk = chunk;
@@ -70,7 +69,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
     final s = AppStrings.of(context);
 
     return BlocConsumer<CityCubit, CityState>(
-      listenWhen: (a, b) => b.actionError != null && b.actionError != a.actionError,
+      listenWhen: (a, b) =>
+          b.actionError != null && b.actionError != a.actionError,
       listener: (context, state) {
         final err = state.actionError;
         if (err != null) {
@@ -120,28 +120,13 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
             ),
             actions: [
               // Energy pill
-              Container(
-                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1B3447),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF5FA8D3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.bolt, size: 15, color: Color(0xFF7FD1FF)),
-                    const SizedBox(width: 2),
-                    Text(
-                      '${city.emir.energy}/${city.emir.maxEnergy}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ivory,
-                      ),
-                    ),
-                  ],
+              Center(
+                child: SizedBox(
+                  width: 96,
+                  child: GameResourceBar(
+                    icon: Icons.bolt,
+                    text: '${city.emir.energy}/${city.emir.maxEnergy}',
+                  ),
                 ),
               ),
               IconButton(
@@ -170,11 +155,10 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                       )
                     : Stack(
                         children: [
-                          InteractiveViewer(
-                            minScale: 0.6,
-                            maxScale: 2.2,
-                            constrained: false,
-                            boundaryMargin: const EdgeInsets.all(80),
+                          _CenteredMap(
+                            key: ValueKey((_centerX, _centerY)),
+                            contentSize:
+                                (radius * 2 + 1) * _MapGrid.cellSize + 32,
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: Stack(
@@ -219,11 +203,14 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                           PositionedDirectional(
                             bottom: 14,
                             end: 14,
-                            child: _PanPad(
-                              onNorth: () => _pan(0, -6),
-                              onSouth: () => _pan(0, 6),
-                              onWest: () => _pan(-6, 0),
-                              onEast: () => _pan(6, 0),
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: _PanPad(
+                                onNorth: () => _pan(0, -6),
+                                onSouth: () => _pan(0, 6),
+                                onWest: () => _pan(-6, 0),
+                                onEast: () => _pan(6, 0),
+                              ),
                             ),
                           ),
                         ],
@@ -243,10 +230,9 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
 
     showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppTheme.panel,
-        title: Text(s.shield, style: const TextStyle(color: AppTheme.gold)),
-        content: Column(
+      builder: (dialogCtx) => GameDialog(
+        title: s.shield,
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -302,10 +288,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.panel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => BlocProvider.value(
         value: cubit,
         child: _TileActionSheet(
@@ -380,6 +363,55 @@ class _ActiveMarchesBar extends StatelessWidget {
   }
 }
 
+/// Pan and zoom over the grid. It opens on the middle tile, and x always grows to the
+/// right, in Arabic too, so the arrows of [_PanPad] match what moves.
+class _CenteredMap extends StatefulWidget {
+  const _CenteredMap({
+    super.key,
+    required this.contentSize,
+    required this.child,
+  });
+
+  final double contentSize;
+  final Widget child;
+
+  @override
+  State<_CenteredMap> createState() => _CenteredMapState();
+}
+
+class _CenteredMapState extends State<_CenteredMap> {
+  TransformationController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: LayoutBuilder(
+        builder: (context, box) => InteractiveViewer(
+          transformationController: _controller ??= TransformationController(
+            Matrix4.translationValues(
+              (box.maxWidth - widget.contentSize) / 2,
+              (box.maxHeight - widget.contentSize) / 2,
+              0,
+            ),
+          ),
+          minScale: 0.6,
+          maxScale: 2.2,
+          constrained: false,
+          boundaryMargin: const EdgeInsets.all(80),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
 class _MapGrid extends StatelessWidget {
   const _MapGrid({
     required this.centerX,
@@ -388,6 +420,8 @@ class _MapGrid extends StatelessWidget {
     required this.tileByCoord,
     required this.onTapTile,
   });
+
+  static const cellSize = 62.0;
 
   final int centerX;
   final int centerY;
@@ -398,7 +432,6 @@ class _MapGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dim = radius * 2 + 1;
-    const cellSize = 62.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -448,8 +481,8 @@ class _TileCell extends StatelessWidget {
       return Container(
         decoration: BoxDecoration(
           color: ((x + y) % 2 == 0)
-              ? const Color(0xFF223624)
-              : const Color(0xFF1E3120),
+              ? const Color(0x99223624)
+              : const Color(0x991E3120),
           borderRadius: BorderRadius.circular(6),
         ),
       );
@@ -675,33 +708,33 @@ class _TileActionSheetState extends State<_TileActionSheet> {
       subtitle = 'X $x · Y $y · ⚡ ${widget.city.rules.pveEnergyCost}';
     } else {
       title = (targetCity?['name'] as String?) ?? 'City';
-      subtitle =
-          'X $x · Y $y · ${s.power}: ${targetCity?['power'] ?? 0}';
+      subtitle = 'X $x · Y $y · ${s.power}: ${targetCity?['power'] ?? 0}';
     }
 
     final availableTroops =
         widget.city.troops.where((t) => t.count > 0).toList();
-    final recruitedHeroes =
-        widget.city.heroes.roster.where((h) => h.recruited && h.id != null).toList();
+    final recruitedHeroes = widget.city.heroes.roster
+        .where((h) => h.recruited && h.id != null)
+        .toList();
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+      child: GamePanel(
+        margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+        padding: const EdgeInsets.fromLTRB(26, 26, 26, 28),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.gold,
-                ),
+              Center(
+                child: GameTitleRibbon(title: title),
               ),
               const SizedBox(height: 4),
-              Text(subtitle, style: const TextStyle(color: AppTheme.sand)),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.sand),
+              ),
               const SizedBox(height: 12),
               if (type == 'city') ...[
                 GameButton(
@@ -715,16 +748,20 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                     Navigator.of(context).pop();
                     showDialog<void>(
                       context: context,
-                      builder: (_) => AlertDialog(
-                        backgroundColor: AppTheme.panel,
-                        title: Text(
-                          '${s.scoutReport}: ${report['city_name']}',
-                          style: const TextStyle(color: AppTheme.gold),
-                        ),
-                        content: Column(
+                      builder: (_) => GameDialog(
+                        title: s.scoutReport,
+                        child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Text(
+                              '${report['city_name']}',
+                              style: const TextStyle(
+                                color: AppTheme.gold,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
                             Text('${s.palaceLevel}: ${report['palace_level']}'),
                             Text('${s.power}: ${report['power']}'),
                             Text('${s.totalTroops}: ${report['total_troops']}'),
@@ -789,16 +826,8 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                           : ratio <= 0.35
                               ? const Color(0xFFE9A825)
                               : const Color(0xFFD9534F);
-                      return Container(
+                      return GamePanel.card(
                         margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0E1A28),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: barColor.withValues(alpha: 0.7),
-                          ),
-                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -820,14 +849,9 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: ratio.clamp(0.0, 1.0),
-                                minHeight: 7,
-                                backgroundColor: const Color(0xFF1A293A),
-                                color: barColor,
-                              ),
+                            GameProgressBar(
+                              value: ratio.clamp(0.0, 1.0),
+                              fillColor: barColor,
                             ),
                             const SizedBox(height: 5),
                             Text(
@@ -851,35 +875,31 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                         'spearhead',
                         'skirmish',
                       ])
-                        ChoiceChip(
-                          label: Text(s.formationName(f)),
+                        GameChip(
+                          label: s.formationName(f),
                           selected: _formation == f,
-                          onSelected: (_) => setState(() => _formation = f),
+                          onTap: () => setState(() => _formation = f),
                         ),
                     ],
                   ),
                   if (recruitedHeroes.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    DropdownButtonFormField<int?>(
-                      initialValue: _heroId,
-                      dropdownColor: AppTheme.panel,
-                      decoration: InputDecoration(
-                        labelText: s.heroesTab,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      items: [
-                        DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text(s.noHeroSelected),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        GameChip(
+                          label: s.noHeroSelected,
+                          selected: _heroId == null,
+                          onTap: () => setState(() => _heroId = null),
                         ),
                         for (final h in recruitedHeroes)
-                          DropdownMenuItem<int?>(
-                            value: h.id,
-                            child: Text('${s.hero(h.key)} (Lv ${h.level})'),
+                          GameChip(
+                            label: '${s.hero(h.key)} (${s.level} ${h.level})',
+                            selected: _heroId == h.id,
+                            onTap: () => setState(() => _heroId = h.id),
                           ),
                       ],
-                      onChanged: (v) => setState(() => _heroId = v),
                     ),
                   ],
                 ],

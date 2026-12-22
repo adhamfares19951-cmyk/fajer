@@ -170,6 +170,53 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('GameListCard, GameChip and GameDialog fit a narrow phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const long = 'A long name that has to share the row with a button';
+    var opened = 0, bought = 0, picked = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(children: [
+          GameListCard(
+            leading: const Icon(Icons.star),
+            title: const Text(long),
+            subtitle: const Text(long),
+            onTap: () => opened++,
+            trailing: GameButton(label: long, height: 38, onTap: () => bought++),
+          ),
+          Wrap(children: [
+            GameChip(label: long, selected: true, onTap: () {}),
+            GameChip(
+                label: 'T5',
+                selected: false,
+                locked: true,
+                onTap: () => picked++),
+          ]),
+          GameDialog(
+            title: long,
+            actions: [GameButton(label: 'OK', onTap: () {})],
+            child: const Text(long),
+          ),
+        ]),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+
+    // The button inside a card does not also open the card.
+    await tester.tap(find.byType(GameButton).first);
+    expect((opened, bought), (0, 1));
+    await tester.tap(find.byIcon(Icons.star));
+    expect((opened, bought), (1, 1));
+
+    expect(find.byIcon(Icons.lock), findsOneWidget);
+    await tester.tap(find.text('T5'));
+    expect(picked, 1);
+  });
+
   testWidgets('GameTabBar follows taps and swipes of the tab view',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
