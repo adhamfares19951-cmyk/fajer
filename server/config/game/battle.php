@@ -34,21 +34,21 @@ return [
         'siege' => ['attack' => 16.5, 'defense' => 7.0, 'hp' => 15.0],
     ],
 
-    // Siege Engine combat rules (Milestone 16 — CLAUDE.md §19c).
+    // Siege Engine combat rules (Milestone 16 / 16b — CLAUDE.md §19c).
     // Stays outside the 3-way counter triangle; never alters counter_bonus, formation_beats, or tier_stat_mult.
     'siege' => [
         'bombard_rounds' => 2,              // Backline bombardment during rounds 1-2 while screened
-        'bombard_attack_mult' => 1.22,      // Attack bonus in rounds 1-2 while frontline holds
-        'backline_damage_mult' => 0.80,     // Reduced damage taken while frontline screens siege
-        'frontline_min_ratio' => 0.50,      // Non-siege share required to screen siege
-        'exposed_damage_mult' => 1.50,      // x1.5 damage taken when frontline < threshold or collapsed
+        'bombard_attack_mult' => 1.24,      // Attack bonus in rounds 1-2 at <= optimal_max_share
+        'backline_damage_mult' => 0.78,     // Reduced damage taken while siege share <= optimal_max_share
+        'optimal_max_share' => 0.25,        // Peak effectiveness ceiling (20-25% siege); graduated penalty above this
+        'frontline_min_ratio' => 0.50,      // Full exposure when non-siege share <= 50% (i.e. >= 50% siege)
+        'exposed_damage_mult' => 1.50,      // x1.5 damage taken when frontline <= threshold or collapsed
         'exposed_attack_mult' => 0.72,      // Reduced efficiency when siege is exposed without frontline
         'wall_reduction_max' => 0.75,       // Reduces defender wall_bonus up to 75%
         'wall_reduction_full_share' => 0.20, // Siege share needed for full wall reduction
         'trap_reduction_max' => 0.50,       // Phase 2 trap hook (structured for future traps)
         'spearhead_vs_siege_bonus' => 0.25, // Small spearhead advantage against enemy siege (avg <= 65%)
-        'defender_bombards' => false,       // Defending siege never bombards; defends as a fragile unit
-        'defender_backline_screen' => false,
+        'defender_excludes_siege' => true,  // Defending siege (city or allied garrison) stays parked in Barracks (0 dead, 0 wounded)
     ],
 
     'tier_stat_mult' => [

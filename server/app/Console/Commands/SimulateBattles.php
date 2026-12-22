@@ -211,16 +211,23 @@ class SimulateBattles extends Command
             ['type' => 'cavalry', 'tier' => $tier, 'count' => $size - 3 * (int) round($size * 0.25)],
         ];
 
+        $cityWith25Siege = [
+            ['type' => 'infantry', 'tier' => $tier, 'count' => intdiv($size, 3)],
+            ['type' => 'archer', 'tier' => $tier, 'count' => intdiv($size, 3)],
+            ['type' => 'cavalry', 'tier' => $tier, 'count' => $size - 2 * intdiv($size, 3)],
+            ['type' => 'siege', 'tier' => $tier, 'count' => (int) round($size / 3)], // 25% of total garrison (parked in Barracks)
+        ];
+
         $siegeRows = [];
         $siegeCases = [
             ['90% Siege vs Balanced (Field — must lose >=70%)', $siege90, 'balanced', $compositions['Balanced'], 'balanced', 0.0],
             ['100% Siege vs Balanced (Field — must lose >=85%)', $siege100, 'balanced', $compositions['Balanced'], 'balanced', 0.0],
-            ['25% Siege vs Balanced (Field — target 50-60%)', $siege25, 'balanced', $compositions['Balanced'], 'balanced', 0.0],
+            ['25% Siege vs Balanced (Field — target 54-58%)', $siege25, 'balanced', $compositions['Balanced'], 'balanced', 0.0],
             ['No Siege vs High-Wall City (wall=0.30)', $compositions['Balanced'], 'balanced', $compositions['Balanced'], 'balanced', 0.30],
             ['25% Siege vs High-Wall City (wall=0.30)', $siege25, 'balanced', $compositions['Balanced'], 'balanced', 0.30],
-            ['Spearhead vs 25% Siege (Field — spearhead adv)', $compositions['Balanced'], 'spearhead', $siege25, 'balanced', 0.0],
-            ['Balanced vs Defending 25% Siege (wall=0.00)', $compositions['Balanced'], 'balanced', $siege25, 'balanced', 0.0],
-            ['Balanced vs Defending 25% Siege (wall=0.30)', $compositions['Balanced'], 'balanced', $siege25, 'balanced', 0.30],
+            ['25% Siege vs Balanced (Spearhead Def)', $siege25, 'balanced', $compositions['Balanced'], 'spearhead', 0.0],
+            ['Balanced vs City+25% Parked Siege (wall=0.00)', $compositions['Balanced'], 'balanced', $cityWith25Siege, 'balanced', 0.0],
+            ['Balanced vs City+25% Parked Siege (wall=0.30)', $compositions['Balanced'], 'balanced', $cityWith25Siege, 'balanced', 0.30],
         ];
         foreach ($siegeCases as [$label, $atkArmy, $af, $defArmy, $df, $wall]) {
             [$win, $draw, $loss] = $this->runBatch(
