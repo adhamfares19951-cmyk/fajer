@@ -114,9 +114,9 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
     );
     controller.dispose();
 
-    if (password == null || password.isEmpty || !mounted) return;
+    if (password == null || password.isEmpty || !context.mounted) return;
     final deleted = await context.read<CityCubit>().deleteAccount(password);
-    if (deleted && mounted) {
+    if (deleted && context.mounted) {
       Navigator.of(context).pop();
       context.read<AuthCubit>().logout();
     }

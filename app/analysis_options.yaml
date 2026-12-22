@@ -2,7 +2,6 @@
 
 linter:
   rules:
-    require_trailing_commas: false
     prefer_const_constructors: true
     prefer_single_quotes: true
-    require_trailing_commas: true
+    require_trailing_commas: false

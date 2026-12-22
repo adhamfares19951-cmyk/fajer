@@ -106,7 +106,9 @@ class CityPage extends StatelessWidget {
       for (final slot in CityLayout.slots) {
         if (building.plot != null
             ? slot.plot == building.plot
-            : slot.type == building.type) return slot;
+            : slot.type == building.type) {
+          return slot;
+        }
       }
     }
     return null;

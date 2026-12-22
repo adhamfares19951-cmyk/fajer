@@ -1636,8 +1636,9 @@ class AppStrings {
   String error(String? code, {bool network = false}) {
     if (network) return get('error_network');
     if (code == 'no_kingdom') return get('error_no_kingdom');
-    if (code != null && _values['ar']!.containsKey('err_$code'))
+    if (code != null && _values['ar']!.containsKey('err_$code')) {
       return get('err_$code');
+    }
     return get('error_unknown');
   }
 }

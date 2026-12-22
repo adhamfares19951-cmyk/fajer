@@ -772,7 +772,7 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                   if (recruitedHeroes.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int?>(
-                      value: _heroId,
+                      initialValue: _heroId,
                       dropdownColor: AppTheme.panel,
                       decoration: InputDecoration(
                         labelText: s.heroesTab,

@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/foundation.dart';
 
 /// Crashlytics-ready telemetry hook (CLAUDE.md §19c).

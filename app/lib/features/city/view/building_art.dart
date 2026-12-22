@@ -263,8 +263,9 @@ class BuildingPainter extends CustomPainter {
     );
     _crenels(c, body, d, white ? whiteDark : sandDark);
     _arch(c, Rect.fromLTWH(w * .38, h * .6, w * .18, h * .28));
-    if (flag != null)
+    if (flag != null) {
       _flag(c, Offset(w * .74, body.top - d * .7), h * .3, flag);
+    }
     if (banners) {
       for (final (x, color) in [(w * .2, green), (w * .62, gold)]) {
         c.drawRect(Rect.fromLTWH(x, body.top + h * .05, w * .08, h * .2),
