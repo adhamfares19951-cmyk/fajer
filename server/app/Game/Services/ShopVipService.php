@@ -181,11 +181,18 @@ class ShopVipService
             $this->syncLevelCosmetics($vip);
             $vip->save();
 
+            $amountCents = (int) round(((float) ($product['price_usd'] ?? 0)) * 100);
+            $orderId = $verification['order_id']
+                ?? ($verification['raw']['orderId'] ?? ('ORD-'.strtoupper(substr(hash('sha256', $purchaseToken), 0, 16))));
+
             $purchase = Purchase::query()->create([
                 'user_id' => $user->id,
                 'platform' => $verification['platform'],
                 'product_id' => $productId,
+                'amount_cents' => $amountCents,
+                'currency' => 'USD',
                 'purchase_token' => $purchaseToken,
+                'order_id' => $orderId,
                 'status' => Purchase::STATUS_VERIFIED,
                 'gold_granted' => $gold,
                 'vip_points_granted' => $vipPoints,
@@ -195,8 +202,11 @@ class ShopVipService
 
             return [
                 'purchase_id' => $purchase->id,
+                'order_id' => $purchase->order_id,
                 'platform' => $purchase->platform,
                 'product_id' => $productId,
+                'amount_cents' => $amountCents,
+                'currency' => 'USD',
                 'gold_granted' => $gold,
                 'vip_points_granted' => $vipPoints,
                 'vip_level' => (int) $vip->level,

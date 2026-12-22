@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Game\Services;
+
+use App\Game\Config\GameConfig;
+use App\Game\Exceptions\GameRuleViolation;
+use App\Models\Alliance;
+use App\Models\City;
+use App\Models\ContentReport;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Milestone 15b — UGC profanity filter (Arabic + English) and player/alliance reporting.
+ */
+class ContentModerationService
+{
+    /** Normalize Arabic & English text to catch diacritic, tatweel, letter-variant, and leetspeak bypasses. */
+    public function normalize(string $text): string
+    {
+        $s = mb_strtolower(trim($text), 'UTF-8');
+
+        // Strip Arabic diacritics (tashkeel) and tatweel (kashida).
+        $s = preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $s) ?? $s;
+
+        // Normalize common Arabic orthographic variants.
+        $s = strtr($s, [
+            'أ' => 'ا',
+            'إ' => 'ا',
+            'آ' => 'ا',
+            'ٱ' => 'ا',
+            'ى' => 'ي',
+            'ة' => 'ه',
+            'ؤ' => 'و',
+            'ئ' => 'ي',
+        ]);
+
+        // Map common English leetspeak substitutions.
+        $s = strtr($s, [
+            '0' => 'o',
+            '1' => 'i',
+            '3' => 'e',
+            '4' => 'a',
+            '5' => 's',
+            '7' => 't',
+            '@' => 'a',
+            '$' => 's',
+            '!' => 'i',
+        ]);
+
+        // Replace punctuation/symbols with spaces and collapse whitespace.
+        $s = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s) ?? $s;
+        $s = preg_replace('/\s+/u', ' ', $s) ?? $s;
+
+        return trim($s);
+    }
+
+    /** Returns true if $text contains any blocked Arabic or English term from config/game/moderation.php. */
+    public function containsBlockedWord(?string $text): bool
+    {
+        if ($text === null || trim($text) === '') {
+            return false;
+        }
+
+        $normalized = $this->normalize($text);
+        if ($normalized === '') {
+            return false;
+        }
+
+        $squashed = str_replace(' ', '', $normalized);
+        $padded = ' '.$normalized.' ';
+
+        $cfg = GameConfig::moderationConfig()['blocked_words'] ?? [];
+        $words = array_merge($cfg['ar'] ?? [], $cfg['en'] ?? []);
+
+        foreach ($words as $rawWord) {
+            $word = $this->normalize((string) $rawWord);
+            if ($word === '') {
+                continue;
+            }
+
+            // Whole-word / phrase boundary check first.
+            if (str_contains($padded, ' '.$word.' ')) {
+                return true;
+            }
+
+            // For words >= 4 chars, also catch spaced-out or embedded obfuscation (e.g. "f u c k", "ك س م ك").
+            $wordSquashed = str_replace(' ', '', $word);
+            if (mb_strlen($wordSquashed, 'UTF-8') >= 4 && str_contains($squashed, $wordSquashed)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Throws GameRuleViolation('inappropriate_content') if $text fails the moderation filter. */
+    public function assertClean(?string $text, string $field = 'text'): void
+    {
+        if ($this->containsBlockedWord($text)) {
+            throw new GameRuleViolation(
+                'inappropriate_content',
+                "The {$field} contains inappropriate or prohibited language.",
+            );
+        }
+    }
+
+    /** File a moderation report against a player (city_id) or an alliance (alliance_id). */
+    public function submitReport(
+        User $reporter,
+        string $targetType,
+        int $targetId,
+        string $reason,
+        ?string $details = null,
+    ): ContentReport {
+        $allowedReasons = GameConfig::moderationConfig()['report_reasons'] ?? ['other'];
+        if (! in_array($reason, $allowedReasons, true)) {
+            throw new GameRuleViolation('invalid_report_reason', 'Unknown report reason.');
+        }
+
+        if (! in_array($targetType, [ContentReport::TARGET_PLAYER, ContentReport::TARGET_ALLIANCE], true)) {
+            throw new GameRuleViolation('invalid_report_target', 'Report target must be player or alliance.');
+        }
+
+        return DB::transaction(function () use ($reporter, $targetType, $targetId, $reason, $details) {
+            $snapshot = [];
+
+            if ($targetType === ContentReport::TARGET_PLAYER) {
+                $city = City::query()->with('user:id,name')->find($targetId);
+                if ($city === null) {
+                    throw new GameRuleViolation('target_not_found', 'Reported player/city not found.');
+                }
+                if ((int) $city->user_id === (int) $reporter->id) {
+                    throw new GameRuleViolation('cannot_report_self', 'You cannot report your own city.');
+                }
+                $snapshot = [
+                    'city_id' => $city->id,
+                    'city_name' => $city->name,
+                    'user_id' => $city->user_id,
+                    'user_name' => $city->user?->name,
+                ];
+            } else {
+                $alliance = Alliance::query()->find($targetId);
+                if ($alliance === null) {
+                    throw new GameRuleViolation('target_not_found', 'Reported alliance not found.');
+                }
+                $snapshot = [
+                    'alliance_id' => $alliance->id,
+                    'name' => $alliance->name,
+                    'tag' => $alliance->tag,
+                    'description' => $alliance->description,
+                ];
+            }
+
+            $duplicate = ContentReport::query()
+                ->where('reporter_user_id', $reporter->id)
+                ->where('target_type', $targetType)
+                ->where('target_id', $targetId)
+                ->where('status', ContentReport::STATUS_OPEN)
+                ->exists();
+
+            if ($duplicate) {
+                throw new GameRuleViolation('already_reported', 'You already have an open report for this target.');
+            }
+
+            return ContentReport::query()->create([
+                'reporter_user_id' => $reporter->id,
+                'target_type' => $targetType,
+                'target_id' => $targetId,
+                'target_snapshot' => $snapshot,
+                'reason' => $reason,
+                'details' => $details !== null && trim($details) !== '' ? trim($details) : null,
+                'status' => ContentReport::STATUS_OPEN,
+            ]);
+        });
+    }
+
+    /** Moderator action: reset offending name and/or description for a report and mark it resolved. */
+    public function resolveWithReset(ContentReport $report, bool $resetName, bool $resetDescription, ?string $note = null): ContentReport
+    {
+        $cfg = GameConfig::moderationConfig();
+
+        return DB::transaction(function () use ($report, $resetName, $resetDescription, $note, $cfg) {
+            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
+
+            if ($report->target_type === ContentReport::TARGET_PLAYER) {
+                $city = City::query()->lockForUpdate()->find($report->target_id);
+                if ($city !== null && $resetName) {
+                    $prefix = (string) ($cfg['default_city_name_prefix'] ?? 'مدينة الأندلس');
+                    $city->name = "{$prefix} #{$city->id}";
+                    $city->save();
+                }
+            } elseif ($report->target_type === ContentReport::TARGET_ALLIANCE) {
+                $alliance = Alliance::query()->lockForUpdate()->find($report->target_id);
+                if ($alliance !== null) {
+                    if ($resetName) {
+                        $prefix = (string) ($cfg['default_alliance_name_prefix'] ?? 'تحالف الأندلس');
+                        $alliance->name = "{$prefix} #{$alliance->id}";
+                    }
+                    if ($resetDescription) {
+                        $alliance->description = null;
+                    }
+                    $alliance->save();
+                }
+            }
+
+            $action = match (true) {
+                $resetName && $resetDescription => 'reset_both',
+                $resetName => 'reset_name',
+                $resetDescription => 'reset_description',
+                default => 'resolved',
+            };
+
+            $report->status = ContentReport::STATUS_RESOLVED;
+            $report->moderator_action = $action;
+            $report->moderator_note = $note !== null && trim($note) !== '' ? trim($note) : null;
+            $report->resolved_at = now();
+            $report->save();
+
+            return $report;
+        });
+    }
+
+    /** Moderator action: dismiss a report without altering target content. */
+    public function dismissReport(ContentReport $report, ?string $note = null): ContentReport
+    {
+        $report->status = ContentReport::STATUS_DISMISSED;
+        $report->moderator_action = 'dismissed';
+        $report->moderator_note = $note !== null && trim($note) !== '' ? trim($note) : null;
+        $report->resolved_at = now();
+        $report->save();
+
+        return $report;
+    }
+}

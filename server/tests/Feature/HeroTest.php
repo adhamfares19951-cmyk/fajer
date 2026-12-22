@@ -147,36 +147,38 @@ class HeroTest extends TestCase
         }
     }
 
-    public function test_monthly_gold_pull_limit_enforced_and_resets_by_kingdom_timezone_while_free_pulls_bypass(): void
+    public function test_banner_pulls_use_summon_seals_only_and_never_deduct_gold(): void
     {
-        // 2026-12-31 20:30 UTC = 2026-12-31 23:30 Asia/Riyadh (still Dec 2026).
-        Carbon::setTestNow(Carbon::parse('2026-12-31T20:30:00Z'));
         $city = $this->createPlayer(hallLevel: 2);
-        UserWallet::where('user_id', $city->user_id)->update(['gold' => 5000]);
+        UserWallet::where('user_id', $city->user_id)->update(['gold' => 50000]);
 
-        HeroRecruitState::where('city_id', $city->id)->update([
-            'monthly_gold_pulls' => 30,
-            'monthly_gold_month' => '2026-12',
-            'advanced_pity' => 39,
-        ]);
+        // City payload exposes summon_seals & seal_cost, never gold_cost or monthly_gold_pulls.
+        $cityRes = $this->getJson('/api/v1/city')->assertOk();
+        $this->assertSame(5, $cityRes->json('heroes.recruit.summon_seals'));
+        $this->assertArrayNotHasKey('monthly_gold_pulls', $cityRes->json('heroes.recruit'));
+        foreach ($cityRes->json('heroes.recruit.banners') as $b) {
+            $this->assertArrayHasKey('seal_cost', $b);
+            $this->assertArrayNotHasKey('gold_cost', $b);
+        }
 
-        // Gold pull blocked by monthly_limit even when pity is 39.
-        $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'advanced', 'free' => false])
+        // Advanced pull spends 5 summon_seals (gold completely untouched).
+        $adv = $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'advanced', 'free' => false])
+            ->assertOk();
+        $this->assertSame(0, $adv->json('pull.summon_seals'));
+        $this->assertSame(0, $adv->json('heroes.recruit.summon_seals'));
+        $this->assertSame(50000, (int) UserWallet::where('user_id', $city->user_id)->value('gold'));
+
+        // With 0 seals and 50,000 gold, non-free pull is rejected with not_enough_summon_seals.
+        $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'basic', 'free' => false])
             ->assertStatus(422)
-            ->assertJsonPath('code', 'monthly_limit');
+            ->assertJsonPath('code', 'not_enough_summon_seals');
 
-        // Free pull still works and does NOT count against monthly_gold_pulls.
+        // Free pull still works independently of summon_seals.
+        HeroRecruitState::where('city_id', $city->id)->update(['advanced_pity' => 39]);
         $freeRes = $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'advanced', 'free' => true])
             ->assertOk();
         $this->assertSame('legendary', $freeRes->json('pull.rarity'));
-        $this->assertSame(30, $freeRes->json('heroes.recruit.monthly_gold_pulls'));
-
-        // 2026-12-31 21:05 UTC = 2027-01-01 00:05 Asia/Riyadh (new month in kingdom TZ, still Dec in UTC!).
-        Carbon::setTestNow(Carbon::parse('2026-12-31T21:05:00Z'));
-        $nextMonth = $this->postJson('/api/v1/city/heroes/pull', ['banner' => 'basic', 'free' => false])
-            ->assertOk();
-        $this->assertSame(1, $nextMonth->json('heroes.recruit.monthly_gold_pulls'));
-        Carbon::setTestNow();
+        $this->assertSame(50000, (int) UserWallet::where('user_id', $city->user_id)->value('gold'));
     }
 
     public function test_universal_shards_convert_one_to_one_and_hero_of_month_is_exposed(): void

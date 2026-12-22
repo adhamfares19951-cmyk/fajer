@@ -64,19 +64,19 @@
 
 ## 2. استبيان سلامة البيانات (`Google Play Data Safety`) — مبني من الكود الفعلي
 
-> **قاعدة التشفير بالنقل:** في الإنتاج يعمل الخادم عبر `HTTPS` (`docs/DEPLOY.md`). في التطوير حالياً، القيمة الافتراضية في `app/lib/core/config.dart:11` هي `http://10.0.2.2:8000/api/v1` — **بحاجة لتأكيد** تمرير `--dart-define=API_BASE_URL=https://...` عند بناء نسخة Google Play.
+> **قاعدة التشفير بالنقل:** في الإنتاج يعمل الخادم عبر `HTTPS` (`docs/DEPLOY.md`). في نسخه `release` (`kReleaseMode`) يرفض تطبيق Flutter العمل نهائياً إذا لم يبدأ `API_BASE_URL` بـ `https://` (`app/lib/core/config.dart` و `app/lib/main.dart`). في التطوير (`debug`) فقط يُسمح بـ `http://10.0.2.2:8000/api/v1`.
 
 | البيان | من يجمعه؟ | الملف والسطر الفعلي | هل يُشارك مع طرف ثالث؟ | مشفّر بالنقل؟ | هل يقدر اللاعب طلب حذفه؟ |
 | --- | --- | --- | --- | --- | --- |
 | **البريد الإلكتروني، اسم اللاعب، كلمة المرور (مشفّرة)** | خادم اللعبة (`Laravel API`) | `server/app/Http/Requests/Api/RegisterRequest.php:19-21` و `server/app/Http/Controllers/Api/V1/AuthController.php:34-37` | لا | نعم (`HTTPS` بالإنتاج — **بحاجة لتأكيد `API_BASE_URL`**) | نعم — فوراً من التطبيق (`AccountDeletionService.php:25-76`) أو خلال `7` أيام من `/account/delete` (`ComplianceController.php:34`) |
 | **معرّف الجهاز (`device_id`) واسم الجهاز (`device_name`)** | خادم اللعبة (منع التلاعب وتعدد الحسابات على نفس الجهاز) | `server/app/Http/Requests/Api/RegisterRequest.php:23-24`، `AuthController.php:28,38,61`، `AntiCheatService.php:24-62` | لا حالياً *(عند تفعيل Play Integrity لاحقاً: Google Play — **بحاجة لتأكيد**)* | نعم (`HTTPS` بالإنتاج) | نعم — يُحذف سجل المستخدم وتُجهّل سجلات التدقيق (`AccountDeletionService.php:48-56`) |
 | **عنوان الـ `IP` (`last_ip`, `ip_address`)** | خادم اللعبة (إشارة مراقبة وتدقيق سلبية فقط — بدون حظر) | `server/app/Http/Controllers/Api/V1/AuthController.php:39,61`، `AntiCheatService.php:58-59,90-112` | لا | نعم (`HTTPS` بالإنتاج) | نعم — يُصفّر `ip_address` في `anti_cheat_audit_logs` ويُحذف المستخدم (`AccountDeletionService.php:48-56`) |
-| **سجل المشتريات ورمز الإيصال (`product_id`, `purchase_token`)** | خادم اللعبة + Google Play Billing | `server/app/Http/Controllers/Api/V1/ShopVipController.php:24-33`، `GooglePlayReceiptVerifier.php:86-121` | **نعم** — Google Play Developer API (`androidpublisher`) عند تفعيل `GAME_BILLING_MODE=google_play` | نعم (`HTTPS`) | نعم حالياً (`cascadeOnDelete` عند حذف المستخدم) — **بحاجة لتأكيد** إن كان يلزم الاحتفاظ بإيصال مجهّل محاسبياً |
+| **سجل المشتريات ورمز الطلب (`product_id`, `amount_cents`, `currency`, `order_id`, `purchase_token`)** | خادم اللعبة + Google Play Billing | `server/app/Http/Controllers/Api/V1/ShopVipController.php:24-33`، `ShopVipService.php`، `GooglePlayReceiptVerifier.php:86-121` | **نعم** — Google Play Developer API (`androidpublisher`) عند تفعيل `GAME_BILLING_MODE=google_play` | نعم (`HTTPS`) | **يُجهّل تلقائياً عند حذف الحساب (الاحتفاظ المحاسبي/القانوني):** يُحذف الارتباط بالمستخدم (`user_id = null`) وتُمسح الحمولة الخام (`payload = null`) مع الإبقاء فقط على بيانات الفوترة المجهّلة (`product_id`، المبلغ، العملة، التاريخ، ورمز الطلب `order_id`) التزاماً بمتطلبات المحاسبة والضرائب ومنع تكرار الإيصالات (`AccountDeletionService.php`) |
 | **توكن الإشعارات (`fcm_token`)** | خادم اللعبة (`device_tokens`) — **هيكل جاهز فقط حالياً** | `server/app/Http/Controllers/Api/V1/AccountComplianceController.php:36-48`، `NotificationService.php:18-48` | حالياً لا (`FCM_ENABLED=false` وتطبيق Flutter لا يرسله بعد). عند التفعيل: **Firebase Cloud Messaging (Google)** — **بحاجة لتأكيد عند الربط** | نعم (`HTTPS`) | نعم — يُحذف فوراً (`AccountDeletionService.php:67`) |
 | **سجلات الأعطال (`Crash Logs`)** | `CrashReporter` — **هيكل محلي فقط حالياً** | `app/lib/core/telemetry/crash_reporter.dart:11-31` | **لا حالياً** (`debugPrint` محلي فقط). عند ربط `firebase_crashlytics` لاحقاً: **Firebase Crashlytics (Google)** — **بحاجة لتأكيد عند الربط** | غير مرسل حالياً (`HTTPS` عند الربط بـ Firebase) | **بحاجة لتأكيد** (تُدار وفق سياسة احتفاظ Firebase عند التفعيل) |
 | **الدردشة (`Chat`)** | **غير موجودة حالياً في الكود** | لا توجد مسارات أو جداول `chat` في `server/routes/` أو `server/database/migrations/` | لا | غير مطبّق حالياً | عند إضافة الدردشة لاحقاً يجب تحديث هذا الجدول — **بحاجة لتأكيد** |
 
-- **ملاحظة حول بيانات اللعب العامة:** أسماء المدن، أسماء التحالفات وأوصافها (`alliances.description`)، وسجل التحالف (`alliance_events`) مخزّنة على الخادم؛ وعند حذف الحساب تُجهّل أسماء الفاعلين في `alliance_events` إلى `أمير محذوف` (`AccountDeletionService.php:41-44`).
+- **ملاحظة حول بيانات اللعب العامة والمحتوى المنشأ من اللاعبين (UGC):** أسماء المدن، أسماء التحالفات وأوصافها (`alliances.description`)، وسجل التحالف (`alliance_events`) مخزّنة على الخادم وتخضع لفلتر كلمات عربي/إنجليزي (`config/game/moderation.php` + `ContentModerationService.php`) ونظام إبلاغ (`POST /api/v1/reports` + جدول `reports` وأمر المشرف `php artisan game:moderate`). عند حذف الحساب تُجهّل أسماء الفاعلين في `alliance_events` إلى `أمير محذوف` وتُفصل البلاغات والمشتريات عن `user_id` (`AccountDeletionService.php`).
 
 ---
 
@@ -88,7 +88,7 @@
 | **مشتريات داخل التطبيق (`In-App Purchases`)** | **نعم** | باقات ذهب، بطاقة شهرية، ومظاهر تجميلية عبر Google Play Billing |
 | **تفاعل بين اللاعبين (`Users Interact`)** | **نعم** | تحالفات، مساعدات، هجمات `PvP` على الخريطة، وترتيب أسبوعي *(وسيزيد عند إضافة الدردشة لاحقاً)* |
 | **مشاركة الموقع الجغرافي (`Shares Location`)** | **لا** | لا يطلب التطبيق إذن GPS إطلاقاً |
-| **صناديق الحظ (`Loot Boxes` / سحب الأبطال)** | **نعم** (مع عرض النسب والضمان) | نسب السحب معروضة بوضوح (`heroes.php`) مع ضمان أسطوري وحد شهري |
+| **صناديق الحظ (`Loot Boxes` / سحب الأبطال)** | **نعم** (بأختام اللعب فقط — لا شراء بالذهب أو المال) | نسب السحب معروضة بوضوح (`heroes.php`) مع ضمان أسطوري، وتُستخدم عملة `summon_seal` المكتسبة من اللعب فقط ولا تُباع في المتجر |
 | **التصنيف العمري المتوقع** | `PEGI 7` أو `PEGI 12` / `Everyone 10+` | يعتمد على صياغة IARC النهائية لمشتريات اللعبة وتفاعل اللاعبين |
 
 ---

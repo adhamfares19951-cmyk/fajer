@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HeroController;
 use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ResearchController;
 use App\Http\Controllers\Api\V1\ShopVipController;
 use App\Http\Controllers\Api\V1\TimeController;
@@ -107,6 +108,7 @@ Route::prefix('v1')->group(function () {
         Route::post('vip/daily', [ShopVipController::class, 'claimDailyVip']);
         Route::post('vip/cosmetics/equip', [ShopVipController::class, 'equipCosmetic']);
         Route::post('devices/fcm-token', [AccountComplianceController::class, 'registerFcmToken']);
+        Route::post('reports', [ReportController::class, 'store']);
         Route::delete('account', [AccountComplianceController::class, 'deleteAccount']);
         Route::get('tutorial', [TutorialController::class, 'show']);
         Route::post('tutorial/claim', [TutorialController::class, 'claim']);

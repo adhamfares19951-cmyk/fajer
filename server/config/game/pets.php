@@ -142,6 +142,10 @@ return [
             'cost_tokens' => 60,
             'reward' => ['gem_grade1' => 1],
         ],
+        'summon_seal_pack' => [
+            'cost_tokens' => 50,
+            'reward' => ['summon_seals' => 1],
+        ],
     ],
 
 ];

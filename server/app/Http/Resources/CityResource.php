@@ -198,8 +198,9 @@ class CityResource extends JsonResource
                 'recruit' => [
                     'advanced_pity' => (int) ($recruitState?->advanced_pity ?? 0),
                     'pity_threshold' => (int) (GameConfig::heroBanner('advanced')['pity_threshold'] ?? 40),
-                    'monthly_gold_pulls' => $heroService->monthlyGoldPullsUsed($this->resource, $recruitState, $now),
-                    'monthly_gold_cap' => $heroService->monthlyGoldPullsCap(),
+                    'summon_seals' => $recruitState !== null
+                        ? (int) $recruitState->summon_seals
+                        : (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
                     'universal_shards' => $recruitState !== null
                         ? (int) $recruitState->universal_shards
                         : (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
@@ -208,7 +209,7 @@ class CityResource extends JsonResource
                     'free_advanced_at' => $recruitState?->free_advanced_at?->toIso8601String(),
                     'banners' => collect(GameConfig::heroBanners())->map(fn (array $b, string $key) => [
                         'key' => $key,
-                        'gold_cost' => (int) $b['gold_cost'],
+                        'seal_cost' => (int) $b['seal_cost'],
                         'free_cooldown_hours' => (int) $b['free_cooldown_hours'],
                         'odds' => $b['odds'],
                     ])->values(),

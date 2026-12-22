@@ -11,8 +11,8 @@ return [
     'level_cap_per_hall' => 2,
     'level_growth' => 0.04,
 
-    // Monthly cap on gold-purchased recruitment pulls (reset 1st of month in kingdom timezone).
-    'monthly_gold_pulls_cap' => 30,
+    // Starting summon seals granted to a new city (non-monetized hero summon currency).
+    'starting_summon_seals' => 5,
 
     // Universal shards granted to a new city (1 universal = 1 shard for any hero).
     'starting_universal_shards' => 10,
@@ -54,15 +54,16 @@ return [
         ],
     ],
 
+    // Banners accept ONLY summon_seal (أختام الاستدعاء) or free cooldown — NEVER gold (zero pay-for-power).
     'banners' => [
         'basic' => [
-            'gold_cost' => 100,
+            'seal_cost' => 1,
             'free_cooldown_hours' => 24,
             'pity_threshold' => 0,
             'odds' => ['common' => 75, 'rare' => 22, 'legendary' => 3],
         ],
         'advanced' => [
-            'gold_cost' => 300,
+            'seal_cost' => 5,
             'free_cooldown_hours' => 72,
             'pity_threshold' => 40,
             'odds' => ['common' => 45, 'rare' => 45, 'legendary' => 10],

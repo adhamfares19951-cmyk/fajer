@@ -8,7 +8,9 @@ use App\Models\AllianceEvent;
 use App\Models\AllianceMember;
 use App\Models\AntiCheatAuditLog;
 use App\Models\City;
+use App\Models\ContentReport;
 use App\Models\DeviceToken;
+use App\Models\Purchase;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +64,20 @@ class AccountDeletionService
                     'processed_at' => now(),
                 ]);
 
+            // Anonymize purchase records for legal/accounting retention:
+            // unlink user_id and strip raw payload while keeping product_id, amount_cents, currency, order_id, created_at.
+            Purchase::query()
+                ->where('user_id', $user->id)
+                ->update([
+                    'user_id' => null,
+                    'payload' => null,
+                ]);
+
+            // Unlink moderation reports submitted by this user.
+            ContentReport::query()
+                ->where('reporter_user_id', $user->id)
+                ->update(['reporter_user_id' => null]);
+
             // Revoke all Sanctum tokens & remove FCM push tokens.
             DeviceToken::query()->where('user_id', $user->id)->delete();
             $user->tokens()->delete();
@@ -71,7 +87,7 @@ class AccountDeletionService
                 $city->delete();
             }
 
-            // Delete user (cascades wallet, vip, purchases).
+            // Delete user (cascades wallet & vip; purchases remain anonymized with user_id = null).
             $user->delete();
         });
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Game\Services\AntiCheatService;
 use App\Game\Services\CityFoundingService;
+use App\Game\Services\ContentModerationService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
 use App\Http\Requests\Api\RegisterRequest;
@@ -23,9 +24,14 @@ class AuthController extends Controller
         RegisterRequest $request,
         CityFoundingService $founding,
         AntiCheatService $antiCheat,
+        ContentModerationService $moderation,
     ): JsonResponse {
         $data = $request->validated();
         $deviceId = $data['device_id'] ?? null;
+
+        // UGC profanity/impersonation check on player name and city name.
+        $moderation->assertClean($data['name'], 'name');
+        $moderation->assertClean($data['city_name'] ?? null, 'city_name');
 
         // Enforced strictly by device_id — NEVER by IP address (CLAUDE.md §19c).
         $antiCheat->assertDeviceRegistrationAllowed($deviceId);

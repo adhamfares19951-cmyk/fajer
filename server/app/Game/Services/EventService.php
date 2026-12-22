@@ -485,11 +485,21 @@ class EventService
         if ((int) ($bundle['universal_shards'] ?? 0) > 0) {
             $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
                 ['city_id' => $city->id],
-                ['advanced_pity' => 0, 'monthly_gold_pulls' => 0, 'universal_shards' => 0],
+                ['advanced_pity' => 0, 'universal_shards' => 0, 'summon_seals' => 0],
             );
             $state->universal_shards += (int) $bundle['universal_shards'];
             $state->save();
             $granted['universal_shards'] = (int) $bundle['universal_shards'];
+        }
+
+        if ((int) ($bundle['summon_seals'] ?? 0) > 0) {
+            $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
+                ['city_id' => $city->id],
+                ['advanced_pity' => 0, 'universal_shards' => 0, 'summon_seals' => 0],
+            );
+            $state->summon_seals += (int) $bundle['summon_seals'];
+            $state->save();
+            $granted['summon_seals'] = (int) $bundle['summon_seals'];
         }
 
         if ((int) ($bundle['gold'] ?? 0) > 0) {
