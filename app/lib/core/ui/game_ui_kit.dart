@@ -853,6 +853,7 @@ class RarityFrame extends StatelessWidget {
     required this.child,
     this.size = 92,
   })  : isCard = false,
+        foreground = null,
         width = size,
         height = size;
 
@@ -862,11 +863,17 @@ class RarityFrame extends StatelessWidget {
     required this.child,
     this.width = 104,
     this.height = 136,
+    this.foreground,
   })  : isCard = true,
         size = width;
 
   final String rarity;
+
+  /// Art behind the frame.
   final Widget child;
+
+  /// Card content drawn over the frame.
+  final Widget? foreground;
   final bool isCard;
   final double size;
   final double width;
@@ -876,6 +883,22 @@ class RarityFrame extends StatelessWidget {
         'legendary' => 'legendary',
         'rare' => 'rare',
         _ => 'common',
+      };
+
+  /// How far the art behind a card frame is inset, so it fills the opening without
+  /// showing outside the frame. Fractions of the card size.
+  EdgeInsets get _cardArtInsets => switch (_normalizedRarity) {
+        'legendary' => const EdgeInsets.fromLTRB(0.05, 0.12, 0.05, 0.06),
+        'rare' => const EdgeInsets.fromLTRB(0.05, 0.06, 0.05, 0.04),
+        _ => const EdgeInsets.fromLTRB(0.035, 0.025, 0.035, 0.025),
+      };
+
+  /// The clear opening inside the card frame of [rarity], for text and buttons.
+  /// Fractions of the card size.
+  static EdgeInsets cardOpening(String rarity) => switch (rarity) {
+        'legendary' => const EdgeInsets.fromLTRB(0.12, 0.19, 0.12, 0.12),
+        'rare' => const EdgeInsets.fromLTRB(0.11, 0.17, 0.11, 0.11),
+        _ => const EdgeInsets.fromLTRB(0.08, 0.07, 0.08, 0.07),
       };
 
   Color get _fallbackColor => switch (_normalizedRarity) {
@@ -899,9 +922,11 @@ class RarityFrame extends StatelessWidget {
           if (isCard)
             Positioned.fill(
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: width * 0.09,
-                  vertical: height * 0.08,
+                padding: EdgeInsets.fromLTRB(
+                  _cardArtInsets.left * width,
+                  _cardArtInsets.top * height,
+                  _cardArtInsets.right * width,
+                  _cardArtInsets.bottom * height,
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
@@ -933,6 +958,7 @@ class RarityFrame extends StatelessWidget {
               ),
             ),
           ),
+          if (foreground != null) Positioned.fill(child: foreground!),
         ],
       ),
     );

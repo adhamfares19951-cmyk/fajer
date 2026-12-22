@@ -618,7 +618,7 @@ class _RosterViewState extends State<_RosterView> {
               crossAxisCount: 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.78,
+              childAspectRatio: 0.7,
             ),
             itemCount: filtered.length,
             itemBuilder: (context, index) => _HeroCard(
@@ -720,169 +720,185 @@ class _HeroCard extends StatelessWidget {
       onTap: onTap,
       child: Opacity(
         opacity: hero.recruited || canRecruit ? 1.0 : 0.65,
-        child: Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: frame,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              const BoxShadow(
-                color: Color(0x88000000),
-                blurRadius: 8,
-                offset: Offset(0, 4),
-              ),
-              if (canRecruit || canStarUp)
-                BoxShadow(
-                  color: color.withValues(alpha: 0.5),
-                  blurRadius: 12,
-                ),
-            ],
-          ),
-          child: Container(
-            padding: const EdgeInsetsDirectional.all(10),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color.lerp(const Color(0xFF152233), color, 0.25)!,
-                  const Color(0xFF0C1521),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final width = box.maxWidth;
+            final height = box.maxHeight;
+            final opening = RarityFrame.cardOpening(hero.rarity);
+
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                boxShadow: [
+                  if (canRecruit || canStarUp)
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.5),
+                      blurRadius: 12,
+                    ),
                 ],
               ),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: frame.first, width: 0.8),
-                      ),
-                      child: Text(
-                        s.rarity(hero.rarity),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: frame.first,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    if (hero.recruited)
-                      Text(
-                        '${s.level} ${hero.level}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFF3CF7A),
-                        ),
-                      ),
-                  ],
-                ),
-                const Spacer(),
-                HeroPortrait(
-                  heroKey: hero.key,
-                  heroName: s.hero(hero.key),
-                  rarity: hero.rarity,
-                  specialty: hero.specialty,
-                  size: 86,
-                ),
-                const Spacer(),
-                Text(
-                  s.hero(hero.key),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13.5,
-                    color: AppTheme.ivory,
+              child: RarityFrame.card(
+                rarity: hero.rarity,
+                width: width,
+                height: height,
+                foreground: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    opening.left * width,
+                    opening.top * height,
+                    opening.right * width,
+                    opening.bottom * height,
                   ),
-                ),
-                if (isHeroOfMonth) ...[
-                  const SizedBox(height: 2),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: const Color(0x44F3CF7A),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFF3CF7A)),
-                    ),
-                    child: Text(
-                      s.heroOfTheMonth,
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFFFF0B8),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                if (hero.recruited)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Column(
                     children: [
-                      for (var i = 1; i <= 5; i++)
-                        Icon(
-                          i <= hero.stars ? Icons.star : Icons.star_border,
-                          size: 14,
-                          color: i <= hero.stars
-                              ? const Color(0xFFF3CF7A)
-                              : const Color(0x55CBB88B),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: frame.first, width: 0.8),
+                            ),
+                            child: Text(
+                              s.rarity(hero.rarity),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: frame.first,
+                              ),
+                            ),
+                          ),
+                          if (hero.recruited) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '${s.level} ${hero.level}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFF3CF7A),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Expanded(
+                        child: Center(
+                          child: LayoutBuilder(
+                            builder: (context, space) => HeroPortrait(
+                              heroKey: hero.key,
+                              heroName: s.hero(hero.key),
+                              rarity: hero.rarity,
+                              specialty: hero.specialty,
+                              size: space.biggest.shortestSide.clamp(0.0, 92.0),
+                            ),
+                          ),
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          s.hero(hero.key),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                            color: AppTheme.ivory,
+                          ),
+                        ),
+                      ),
+                      if (isHeroOfMonth) ...[
+                        const SizedBox(height: 2),
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: const Color(0x44F3CF7A),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFF3CF7A)),
+                          ),
+                          child: Text(
+                            s.heroOfTheMonth,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFFFFF0B8),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      if (hero.recruited)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 1; i <= 5; i++)
+                              Icon(
+                                i <= hero.stars ? Icons.star : Icons.star_border,
+                                size: 14,
+                                color: i <= hero.stars
+                                    ? const Color(0xFFF3CF7A)
+                                    : const Color(0x55CBB88B),
+                              ),
+                          ],
+                        )
+                      else
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: canRecruit
+                                ? const Color(0xFF2F6F36)
+                                : const Color(0xFF132030),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: canRecruit
+                                  ? const Color(0xFF8FCB92)
+                                  : const Color(0x55D9A441),
+                            ),
+                          ),
+                          child: Text(
+                            '${hero.shards}/${hero.recruitShards} ${s.heroShards}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ivory,
+                            ),
+                          ),
+                        ),
+                      if (hero.recruited && hero.nextStarShards != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          '${hero.shards}/${hero.nextStarShards} ${s.heroShards}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: canStarUp
+                                ? const Color(0xFF8FCB92)
+                                : AppTheme.sand,
+                          ),
+                        ),
+                      ],
                     ],
-                  )
-                else
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: canRecruit
-                          ? const Color(0xFF2F6F36)
-                          : const Color(0xFF132030),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: canRecruit
-                            ? const Color(0xFF8FCB92)
-                            : const Color(0x55D9A441),
-                      ),
-                    ),
-                    child: Text(
-                      '${hero.shards}/${hero.recruitShards} ${s.heroShards}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ivory,
-                      ),
+                  ),
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color.lerp(const Color(0xFF152233), color, 0.25)!,
+                        const Color(0xFF0C1521),
+                      ],
                     ),
                   ),
-                if (hero.recruited && hero.nextStarShards != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    '${hero.shards}/${hero.nextStarShards} ${s.heroShards}',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: canStarUp
-                          ? const Color(0xFF8FCB92)
-                          : AppTheme.sand,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
