@@ -62,13 +62,13 @@ void main() {
           body: Column(
             children: [
               HeroPortrait(
-                heroKey: 'tariq_ibn_ziyad',
+                heroKey: 'missing_infantry_hero',
                 heroName: 'طارق بن زياد',
                 rarity: 'legendary',
                 specialty: 'infantry_attack',
               ),
               HeroFullPortrait(
-                heroKey: 'abd_al_mumin_ibn_ali',
+                heroKey: 'missing_siege_hero',
                 heroName: 'عبد المؤمن بن علي',
                 rarity: 'legendary',
                 specialty: 'siege_attack',

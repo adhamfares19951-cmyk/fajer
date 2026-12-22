@@ -38,3 +38,9 @@ flutter:
     - assets/icons/
     - assets/icons/materials/
     - assets/icons/gems/
+    - assets/icons/gear/
+    - assets/icons/sets/
+    - assets/icons/emir_skills/
+    - assets/icons/research/
+    - assets/ui/bg/
+    - assets/ui/kit/

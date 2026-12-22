@@ -11,7 +11,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: HeroPortrait(
-              heroKey: 'abd_al_mumin_ibn_ali',
+              heroKey: 'missing_hero_placeholder',
               heroName: 'عبد المؤمن بن علي',
               rarity: 'legendary',
               specialty: 'siege_attack',

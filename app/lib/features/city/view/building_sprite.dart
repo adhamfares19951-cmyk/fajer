@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'building_art.dart';
 
-/// A building picture: the PNG in `assets/buildings/<type>.png` when it exists,
+/// A building picture: `.webp` in `assets/buildings/<type>.webp` when it exists,
 /// otherwise the code-drawn placeholder ([BuildingPainter]).
-/// Dropping a new PNG in that folder is enough to change the look of the city.
+/// Building images are cropped to their base bounds: width = slot width, bottom = slot bottom.
 class BuildingSprite extends StatelessWidget {
   const BuildingSprite(
       {super.key,
@@ -24,23 +24,28 @@ class BuildingSprite extends StatelessWidget {
   static Set<String> _available = const {};
   static bool _hasGround = false;
 
-  /// True when `assets/city/ground.png` (the painted city ground) is in the app.
+  /// True when `assets/city/ground.webp` is in the app.
   static bool get hasGround => _hasGround;
+
+  /// Path to the bundled city ground asset (`assets/city/ground.webp`).
+  static String? get groundAsset =>
+      _hasGround ? 'assets/city/ground.webp' : null;
 
   /// Reads the asset list once at start-up (see main.dart).
   static Future<void> loadAvailableArt() async {
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       final assets = manifest.listAssets();
-      _hasGround = assets.contains('assets/city/ground.png');
+      _hasGround = assets.contains('assets/city/ground.webp');
       _available = assets
           .where((path) =>
-              path.startsWith('assets/buildings/') && path.endsWith('.png'))
+              path.startsWith('assets/buildings/') && path.endsWith('.webp'))
           .map((path) =>
-              path.substring('assets/buildings/'.length, path.length - 4))
+              path.substring('assets/buildings/'.length, path.length - 5))
           .toSet();
     } catch (_) {
       _available = const {};
+      _hasGround = false;
     }
   }
 
@@ -55,8 +60,8 @@ class BuildingSprite extends StatelessWidget {
     }
 
     Widget image = Image.asset(
-      'assets/buildings/$type.png',
-      fit: BoxFit.contain,
+      'assets/buildings/$type.webp',
+      fit: BoxFit.fitWidth,
       alignment: Alignment.bottomCenter,
       filterQuality: FilterQuality.medium,
     );

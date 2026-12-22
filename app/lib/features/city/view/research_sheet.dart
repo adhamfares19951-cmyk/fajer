@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'slot_sheet.dart';
@@ -83,8 +85,9 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
     final s = AppStrings.of(context);
     final accent = _branchAccent(_branch);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A131E),
+    return GameScreenScaffold(
+      bgKey: 'research',
+      scrimOpacity: 0.34,
       body: BlocBuilder<CityCubit, CityState>(
         builder: (context, state) {
           final city = state.city;
@@ -97,68 +100,51 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
           final activeAction =
               research.actions.isEmpty ? null : research.actions.first;
 
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0, -0.35),
-                radius: 1.15,
-                colors: [
-                  Color.lerp(const Color(0xFF132436), accent, 0.22)!,
-                  const Color(0xFF0C1724),
-                  const Color(0xFF070E17),
-                ],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _TopHeader(
+                title: s.building('house_of_wisdom'),
+                levelLabel: '${s.level} ${research.houseLevel}',
+                gold: city.gold,
+                onClose: () => Navigator.of(context).pop(),
               ),
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _TopHeader(
-                    title: s.building('house_of_wisdom'),
-                    levelLabel: '${s.level} ${research.houseLevel}',
-                    gold: city.gold,
-                    onClose: () => Navigator.of(context).pop(),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 10),
+                child: _BranchBar(
+                  current: _branch,
+                  onChanged: (b) {
+                    context.read<CityCubit>().clearActionError();
+                    setState(() => _branch = b);
+                  },
+                ),
+              ),
+              if (activeAction != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
+                  child: _ActiveResearchBanner(
+                    action: activeAction,
+                    state: state,
                   ),
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 10),
-                    child: _BranchBar(
-                      current: _branch,
-                      onChanged: (b) {
-                        context.read<CityCubit>().clearActionError();
-                        setState(() => _branch = b);
-                      },
-                    ),
-                  ),
-                  if (activeAction != null)
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
-                      child: _ActiveResearchBanner(
-                        action: activeAction,
-                        state: state,
+                ),
+              Expanded(
+                child: research.houseLevel < 1
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: _LockedNotice(text: s.needsHouse(1)),
+                        ),
+                      )
+                    : _VisualTechTree(
+                        techs: techs,
+                        houseLevel: research.houseLevel,
+                        activeTechKey: activeAction?.techKey,
+                        accent: accent,
+                        onSelectTech: (tech) =>
+                            _openTechModal(context, tech.key),
                       ),
-                    ),
-                  Expanded(
-                    child: research.houseLevel < 1
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: _LockedNotice(text: s.needsHouse(1)),
-                            ),
-                          )
-                        : _VisualTechTree(
-                            techs: techs,
-                            houseLevel: research.houseLevel,
-                            activeTechKey: activeAction?.techKey,
-                            accent: accent,
-                            onSelectTech: (tech) =>
-                                _openTechModal(context, tech.key),
-                          ),
-                  ),
-                ],
               ),
-            ),
+            ],
           );
         },
       ),
@@ -334,12 +320,17 @@ class _BranchBar extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        _branchIcon(b),
-                        size: 18,
-                        color: current == b
-                            ? Colors.white
-                            : const Color(0xFFCBB88B),
+                      GameAssetImage(
+                        assetPath: GameAssetImage.researchBranch(b),
+                        width: 24,
+                        height: 24,
+                        fallback: Icon(
+                          _branchIcon(b),
+                          size: 18,
+                          color: current == b
+                              ? Colors.white
+                              : const Color(0xFFCBB88B),
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -678,21 +669,30 @@ class _TechMedallionNode extends StatelessWidget {
                     border:
                         Border.all(color: const Color(0x66000000), width: 1.2),
                   ),
-                  child: Icon(
-                    _techIcon(tech.key),
-                    size: 32,
-                    color: locked
-                        ? const Color(0xFF7B8B9C)
-                        : isResearching
-                            ? const Color(0xFFBCEBFF)
-                            : const Color(0xFFFFF2CC),
-                    shadows: const [
-                      Shadow(
-                        color: Color(0xAA000000),
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
+                  child: ClipOval(
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: GameAssetImage(
+                        assetPath: GameAssetImage.researchTech(tech.key),
+                        fit: BoxFit.contain,
+                        fallback: Icon(
+                          _techIcon(tech.key),
+                          size: 32,
+                          color: locked
+                              ? const Color(0xFF7B8B9C)
+                              : isResearching
+                                  ? const Color(0xFFBCEBFF)
+                                  : const Color(0xFFFFF2CC),
+                          shadows: const [
+                            Shadow(
+                              color: Color(0xAA000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

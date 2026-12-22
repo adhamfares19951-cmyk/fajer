@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 
 Future<void> showAllianceScreen(BuildContext context) {
@@ -132,8 +133,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
 
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0E1621),
+      child: GameScreenScaffold(
+        bgKey: 'alliance',
+        scrimOpacity: 0.32,
+        useSafeArea: false,
         appBar: AppBar(
           backgroundColor: AppTheme.panel,
           foregroundColor: AppTheme.ivory,
@@ -364,8 +367,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
 
     return DefaultTabController(
       length: 4,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0E1621),
+      child: GameScreenScaffold(
+        bgKey: 'alliance',
+        scrimOpacity: 0.32,
+        useSafeArea: false,
         appBar: AppBar(
           backgroundColor: AppTheme.panel,
           foregroundColor: AppTheme.ivory,

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -109,37 +110,17 @@ class HeroPortrait extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final frame = _rarityFrame(rarity);
     final color = _rarityColor(rarity);
 
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(colors: frame),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.45),
-            blurRadius: 10,
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: Image.asset(
-          GameAssetImage.hero(heroKey),
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => Image.asset(
-            'assets/heroes/$heroKey.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => _iconFallback(color),
-          ),
-        ),
+    return RarityFrame.circle(
+      rarity: rarity,
+      size: size,
+      child: Image.asset(
+        GameAssetImage.hero(heroKey),
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => _iconFallback(color),
       ),
     );
   }
@@ -199,53 +180,29 @@ class HeroFullPortrait extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final frame = _rarityFrame(rarity);
     final color = _rarityColor(rarity);
 
-    return Container(
+    return RarityFrame.card(
+      rarity: rarity,
       width: width,
       height: height,
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: frame,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(const Color(0xFF162538), color, 0.28)!,
+              const Color(0xFF0A121C),
+            ],
+          ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.4),
-            blurRadius: 12,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.lerp(const Color(0xFF162538), color, 0.28)!,
-                const Color(0xFF0A121C),
-              ],
-            ),
-          ),
-          child: Image.asset(
-            GameAssetImage.hero(heroKey),
-            fit: BoxFit.contain,
-            alignment: Alignment.bottomCenter,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => Image.asset(
-              'assets/heroes/$heroKey.png',
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => _iconFallback(color),
-            ),
-          ),
+        child: Image.asset(
+          GameAssetImage.hero(heroKey),
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => _iconFallback(color),
         ),
       ),
     );
@@ -286,8 +243,9 @@ class _HeroesScreenState extends State<HeroesScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A131E),
+    return GameScreenScaffold(
+      bgKey: 'heroes',
+      scrimOpacity: 0.32,
       body: BlocBuilder<CityCubit, CityState>(
         builder: (context, state) {
           final city = state.city;
@@ -297,78 +255,65 @@ class _HeroesScreenState extends State<HeroesScreen> {
 
           final heroes = city.heroes;
 
-          return DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0, -0.4),
-                radius: 1.2,
-                colors: [
-                  Color(0xFF231D30),
-                  Color(0xFF0F1826),
-                  Color(0xFF070D15),
-                ],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _HeroesHeader(
+                title: s.building('hero_hall'),
+                subtitle: heroes.hallLevel > 0
+                    ? '${s.level} ${heroes.hallLevel} · ${s.heroLevelCap(heroes.levelCap)}'
+                    : s.error('no_hero_hall'),
+                summonSeals: heroes.recruit.summonSeals,
+                universalShards: heroes.recruit.universalShards,
+                onClose: () => Navigator.of(context).pop(),
               ),
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _HeroesHeader(
-                    title: s.building('hero_hall'),
-                    subtitle: heroes.hallLevel > 0
-                        ? '${s.level} ${heroes.hallLevel} · ${s.heroLevelCap(heroes.levelCap)}'
-                        : s.error('no_hero_hall'),
-                    summonSeals: heroes.recruit.summonSeals,
-                    universalShards: heroes.recruit.universalShards,
-                    onClose: () => Navigator.of(context).pop(),
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
-                    child: _HeroesTabBar(
-                      current: _tab,
-                      onChanged: (t) {
-                        context.read<CityCubit>().clearActionError();
-                        setState(() => _tab = t);
-                      },
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+                child: GameTabs<HeroesTab>(
+                  current: _tab,
+                  items: [
+                    (HeroesTab.roster, s.heroesTab, Icons.groups),
+                    (HeroesTab.recruit, s.recruitTab, Icons.auto_awesome),
+                  ],
+                  onChanged: (t) {
+                    context.read<CityCubit>().clearActionError();
+                    setState(() => _tab = t);
+                  },
+                ),
+              ),
+              if (state.actionError != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
+                  child: Container(
+                    padding: const EdgeInsetsDirectional.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0x33D9534F),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x99D9534F)),
                     ),
-                  ),
-                  if (state.actionError != null)
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
-                      child: Container(
-                        padding: const EdgeInsetsDirectional.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0x33D9534F),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0x99D9534F)),
-                        ),
-                        child: Text(
-                          s.error(
-                            state.actionError!.code,
-                            network: state.actionError!.isNetwork,
-                          ),
-                          style: const TextStyle(color: Color(0xFFFF9A90)),
-                        ),
+                    child: Text(
+                      s.error(
+                        state.actionError!.code,
+                        network: state.actionError!.isNetwork,
                       ),
+                      style: const TextStyle(color: Color(0xFFFF9A90)),
                     ),
-                  Expanded(
-                    child: _tab == HeroesTab.roster
-                        ? _RosterView(
-                            heroes: heroes,
-                            onTapHero: (h) => _openHeroDetail(context, h.key),
-                          )
-                        : _RecruitView(
-                            state: state,
-                            city: city,
-                            onPullResult: (result) =>
-                                _showPullReveal(context, result),
-                          ),
                   ),
-                ],
+                ),
+              Expanded(
+                child: _tab == HeroesTab.roster
+                    ? _RosterView(
+                        heroes: heroes,
+                        onTapHero: (h) => _openHeroDetail(context, h.key),
+                      )
+                    : _RecruitView(
+                        state: state,
+                        city: city,
+                        onPullResult: (result) =>
+                            _showPullReveal(context, result),
+                      ),
               ),
-            ),
+            ],
           );
         },
       ),
@@ -521,20 +466,7 @@ class _HeroesHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: onClose,
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF152538),
-                border: Border.all(color: const Color(0x88D9A441)),
-              ),
-              child: const Icon(Icons.arrow_back_ios_new,
-                  size: 17, color: Color(0xFFF3CF7A)),
-            ),
-          ),
+          GameCloseButton(onTap: onClose),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -619,75 +551,6 @@ class _HeroesHeader extends StatelessWidget {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroesTabBar extends StatelessWidget {
-  const _HeroesTabBar({required this.current, required this.onChanged});
-
-  final HeroesTab current;
-  final ValueChanged<HeroesTab> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final items = [
-      (HeroesTab.roster, s.heroesTab, Icons.groups),
-      (HeroesTab.recruit, s.recruitTab, Icons.auto_awesome),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0C1520),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x66D9A441)),
-      ),
-      child: Row(
-        children: [
-          for (final (tab, label, icon) in items)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(tab),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    gradient: current == tab
-                        ? const LinearGradient(
-                            colors: [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                          )
-                        : null,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        icon,
-                        size: 18,
-                        color: current == tab
-                            ? const Color(0xFF241704)
-                            : AppTheme.sand,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: current == tab
-                              ? const Color(0xFF241704)
-                              : AppTheme.ivory,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

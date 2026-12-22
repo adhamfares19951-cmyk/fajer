@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 
@@ -250,8 +251,10 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
       child: DefaultTabController(
         length: 3,
         initialIndex: widget.initialTab.index,
-        child: Scaffold(
-          backgroundColor: const Color(0xFF0E1621),
+        child: GameScreenScaffold(
+          bgKey: 'pets_hunt',
+          scrimOpacity: 0.32,
+          useSafeArea: false,
           appBar: AppBar(
             backgroundColor: AppTheme.panel,
             foregroundColor: AppTheme.ivory,

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/auth_cubit.dart';
 
 /// Shared frame for the login and register screens: title, error banner, fields, button, switch link.
@@ -29,14 +30,17 @@ class AuthFrame extends StatelessWidget {
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+    return GameScreenScaffold(
+      bgKey: 'login',
+      scrimOpacity: 0.34,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 24, vertical: 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: GamePanel(
+              padding: const EdgeInsetsDirectional.all(22),
               child: Form(
                 key: formKey,
                 child: Column(

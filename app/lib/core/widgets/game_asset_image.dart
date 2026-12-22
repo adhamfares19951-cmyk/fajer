@@ -54,6 +54,23 @@ class GameAssetImage extends StatelessWidget {
 
   static String gem(String gemKey) => 'assets/icons/gems/$gemKey.webp';
 
+  static String gear(String slotType) => 'assets/icons/gear/$slotType.webp';
+
+  static String setBadge(String setKey) => 'assets/icons/sets/$setKey.webp';
+
+  static String emirSkill(String skillKey) =>
+      'assets/icons/emir_skills/$skillKey.webp';
+
+  static String researchBranch(String branchKey) =>
+      'assets/icons/research/branch_$branchKey.webp';
+
+  static String researchTech(String techKey) =>
+      'assets/icons/research/$techKey.webp';
+
+  static String uiBg(String screenKey) => 'assets/ui/bg/$screenKey.webp';
+
+  static String uiKit(String pieceKey) => 'assets/ui/kit/$pieceKey.webp';
+
   static const String summonSeal = 'assets/icons/summon_seal.webp';
 
   @override

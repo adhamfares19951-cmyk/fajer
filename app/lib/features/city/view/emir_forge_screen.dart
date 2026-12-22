@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -92,8 +93,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A131E),
+    return GameScreenScaffold(
+      bgKey: _tab == EmirForgeTab.forge ? 'forge' : 'emir',
+      scrimOpacity: 0.32,
       body: BlocBuilder<CityCubit, CityState>(
         builder: (context, state) {
           final city = state.city;
@@ -101,75 +103,62 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          return DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0, -0.35),
-                radius: 1.2,
-                colors: [
-                  Color(0xFF231D2A),
-                  Color(0xFF0F1826),
-                  Color(0xFF070D15),
-                ],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EmirHeader(
+                title: s.emirTab,
+                subtitle:
+                    '${s.level} ${city.emir.level}/${city.emir.maxLevel} · ${s.power} ${formatAmount(city.power)}',
+                gold: city.gold,
+                onClose: () => Navigator.of(context).pop(),
+                onInfo: widget.onCityInfo,
               ),
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _EmirHeader(
-                    title: s.emirTab,
-                    subtitle:
-                        '${s.level} ${city.emir.level}/${city.emir.maxLevel} · ${s.power} ${formatAmount(city.power)}',
-                    gold: city.gold,
-                    onClose: () => Navigator.of(context).pop(),
-                    onInfo: widget.onCityInfo,
-                  ),
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
-                    child: _HubTabBar(
-                      current: _tab,
-                      onChanged: (t) {
-                        context.read<CityCubit>().clearActionError();
-                        setState(() => _tab = t);
-                      },
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
+                child: GameTabs<EmirForgeTab>(
+                  current: _tab,
+                  items: [
+                    (EmirForgeTab.emir, s.emirTab, Icons.person),
+                    (EmirForgeTab.skills, s.skillsTab, Icons.auto_fix_high),
+                    (EmirForgeTab.forge, s.forgeTab, Icons.handyman),
+                    (EmirForgeTab.inventory, s.inventoryTab, Icons.inventory_2),
+                  ],
+                  onChanged: (t) {
+                    context.read<CityCubit>().clearActionError();
+                    setState(() => _tab = t);
+                  },
+                ),
+              ),
+              if (state.actionError != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
+                  child: Container(
+                    padding: const EdgeInsetsDirectional.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0x33D9534F),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x99D9534F)),
                     ),
-                  ),
-                  if (state.actionError != null)
-                    Padding(
-                      padding:
-                          const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
-                      child: Container(
-                        padding: const EdgeInsetsDirectional.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0x33D9534F),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0x99D9534F)),
-                        ),
-                        child: Text(
-                          s.error(
-                            state.actionError!.code,
-                            network: state.actionError!.isNetwork,
-                          ),
-                          style: const TextStyle(color: Color(0xFFFF9A90)),
-                        ),
+                    child: Text(
+                      s.error(
+                        state.actionError!.code,
+                        network: state.actionError!.isNetwork,
                       ),
+                      style: const TextStyle(color: Color(0xFFFF9A90)),
                     ),
-                  Expanded(
-                    child: switch (_tab) {
-                      EmirForgeTab.emir => _buildEmirTab(context, state, city),
-                      EmirForgeTab.skills =>
-                        _buildSkillsTab(context, state, city),
-                      EmirForgeTab.forge =>
-                        _buildForgeTab(context, state, city),
-                      EmirForgeTab.inventory =>
-                        _buildInventoryTab(context, state, city),
-                    },
                   ),
-                ],
+                ),
+              Expanded(
+                child: switch (_tab) {
+                  EmirForgeTab.emir => _buildEmirTab(context, state, city),
+                  EmirForgeTab.skills => _buildSkillsTab(context, state, city),
+                  EmirForgeTab.forge => _buildForgeTab(context, state, city),
+                  EmirForgeTab.inventory =>
+                    _buildInventoryTab(context, state, city),
+                },
               ),
-            ),
+            ],
           );
         },
       ),
@@ -492,11 +481,17 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.flash_on,
-                        color: unlocked
-                            ? const Color(0xFFF3CF7A)
-                            : AppTheme.sand,
+                      GameAssetImage(
+                        assetPath: GameAssetImage.emirSkill(act.key),
+                        width: 34,
+                        height: 34,
+                        borderRadius: BorderRadius.circular(8),
+                        fallback: Icon(
+                          Icons.flash_on,
+                          color: unlocked
+                              ? const Color(0xFFF3CF7A)
+                              : AppTheme.sand,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -533,6 +528,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFFD9A441),
                           foregroundColor: const Color(0xFF241704),
+                          minimumSize: const Size(0, 36),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         child: Text(
@@ -576,6 +572,15 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 decoration: _box(),
                 child: Row(
                   children: [
+                    GameAssetImage(
+                      assetPath: GameAssetImage.emirSkill(node.key),
+                      width: 34,
+                      height: 34,
+                      borderRadius: BorderRadius.circular(8),
+                      fallback: const Icon(Icons.auto_fix_high,
+                          size: 20, color: Color(0xFFF3CF7A)),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1356,82 +1361,6 @@ class _EmirHeader extends StatelessWidget {
   }
 }
 
-class _HubTabBar extends StatelessWidget {
-  const _HubTabBar({required this.current, required this.onChanged});
-
-  final EmirForgeTab current;
-  final ValueChanged<EmirForgeTab> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final items = [
-      (EmirForgeTab.emir, s.emirTab, Icons.person),
-      (EmirForgeTab.skills, s.skillsTab, Icons.auto_fix_high),
-      (EmirForgeTab.forge, s.forgeTab, Icons.handyman),
-      (EmirForgeTab.inventory, s.inventoryTab, Icons.backpack),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0C1520),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x66D9A441)),
-      ),
-      child: Row(
-        children: [
-          for (final (tab, label, icon) in items)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(tab),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    gradient: current == tab
-                        ? const LinearGradient(
-                            colors: [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                          )
-                        : null,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        icon,
-                        size: 16,
-                        color: current == tab
-                            ? const Color(0xFF241704)
-                            : AppTheme.sand,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: current == tab
-                                ? const Color(0xFF241704)
-                                : AppTheme.ivory,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SlotTile extends StatelessWidget {
   const _SlotTile({required this.slot, required this.item, required this.onTap});
 
@@ -1457,10 +1386,12 @@ class _SlotTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              _slotIcon(slot),
-              size: 18,
-              color: item == null ? AppTheme.sand : qColor,
+            GearIcon(
+              slotType: slot,
+              qualityColor: qColor,
+              fallbackIcon: _slotIcon(slot),
+              setKey: item?.setKey,
+              size: 38,
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -1635,7 +1566,13 @@ class _InventoryItemCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(_slotIcon(item.slotType), color: qColor, size: 20),
+              GearIcon(
+                slotType: item.slotType,
+                qualityColor: qColor,
+                fallbackIcon: _slotIcon(item.slotType),
+                setKey: item.setKey,
+                size: 40,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

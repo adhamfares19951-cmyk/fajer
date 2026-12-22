@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -60,8 +61,10 @@ class _BattleScreenState extends State<BattleScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A131E),
+    return GameScreenScaffold(
+      bgKey: 'battle',
+      scrimOpacity: 0.34,
+      useSafeArea: false,
       body: BlocBuilder<CityCubit, CityState>(
         builder: (context, state) {
           final city = state.city;

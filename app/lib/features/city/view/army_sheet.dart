@@ -34,40 +34,55 @@ Future<void> showArmySheet(
     backgroundColor: Colors.transparent,
     builder: (_) => BlocProvider.value(
       value: cubit,
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xF7162536), Color(0xF90C1520)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: Color(0xBBD9A441), width: 1.8),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0xCC000000),
-              blurRadius: 18,
-              offset: Offset(0, -4),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Color(0xF90C1520),
+            border: Border(
+              top: BorderSide(color: Color(0xBBD9A441), width: 1.8),
             ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 44,
-              height: 4.5,
-              decoration: BoxDecoration(
-                color: const Color(0x99D9A441),
-                borderRadius: BorderRadius.circular(3),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0xCC000000),
+                blurRadius: 18,
+                offset: Offset(0, -4),
               ),
-            ),
-            const SizedBox(height: 12),
-            Flexible(child: ArmySheet(initialTab: initialTab)),
-          ],
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  GameAssetImage.uiBg(
+                    initialTab == ArmyTab.heal ? 'hospital' : 'barracks',
+                  ),
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+              Positioned.fill(
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 44,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: const Color(0x99D9A441),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Flexible(child: ArmySheet(initialTab: initialTab)),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     ),

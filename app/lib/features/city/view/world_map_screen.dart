@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -99,8 +100,10 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
 
         final shielded = city.hasShieldAt(now);
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF142117),
+        return GameScreenScaffold(
+          bgKey: 'world_map',
+          scrimOpacity: 0.28,
+          useSafeArea: false,
           appBar: AppBar(
             backgroundColor: AppTheme.panel,
             foregroundColor: AppTheme.ivory,
