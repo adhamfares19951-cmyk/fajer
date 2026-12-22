@@ -584,5 +584,19 @@ void main() {
     });
     expect(cityHero.troopType, 'city');
     expect(cityHero.scope, 'city');
+
+    final recruit = HeroRecruitInfo.fromJson({
+      'advanced_pity': 12,
+      'pity_threshold': 40,
+      'summon_seals': 7,
+      'universal_shards': 15,
+      'legendary_universal_weekly_cap': 10,
+      'legendary_universal_weekly_used': 6,
+      'hero_of_the_month': 'tariq_ibn_ziyad',
+      'banners': const [],
+    });
+    expect(recruit.legendaryUniversalWeeklyCap, 10);
+    expect(recruit.legendaryUniversalWeeklyUsed, 6);
+    expect(recruit.legendaryUniversalWeeklyRemaining, 4);
   });
 }

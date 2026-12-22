@@ -882,6 +882,8 @@ class HeroRecruitInfo extends Equatable {
     this.pityThreshold = 40,
     this.summonSeals = 0,
     this.universalShards = 0,
+    this.legendaryUniversalWeeklyCap = 10,
+    this.legendaryUniversalWeeklyUsed = 0,
     this.heroOfTheMonth = '',
     this.freeBasicAt,
     this.freeAdvancedAt,
@@ -895,6 +897,10 @@ class HeroRecruitInfo extends Equatable {
       pityThreshold: (json['pity_threshold'] as num?)?.toInt() ?? 40,
       summonSeals: (json['summon_seals'] as num?)?.toInt() ?? 0,
       universalShards: (json['universal_shards'] as num?)?.toInt() ?? 0,
+      legendaryUniversalWeeklyCap:
+          (json['legendary_universal_weekly_cap'] as num?)?.toInt() ?? 10,
+      legendaryUniversalWeeklyUsed:
+          (json['legendary_universal_weekly_used'] as num?)?.toInt() ?? 0,
       heroOfTheMonth: (json['hero_of_the_month'] as String?) ?? '',
       freeBasicAt: json['free_basic_at'] == null
           ? null
@@ -912,10 +918,16 @@ class HeroRecruitInfo extends Equatable {
   final int pityThreshold;
   final int summonSeals;
   final int universalShards;
+  final int legendaryUniversalWeeklyCap;
+  final int legendaryUniversalWeeklyUsed;
   final String heroOfTheMonth;
   final DateTime? freeBasicAt;
   final DateTime? freeAdvancedAt;
   final List<HeroBannerInfo> banners;
+
+  int get legendaryUniversalWeeklyRemaining =>
+      (legendaryUniversalWeeklyCap - legendaryUniversalWeeklyUsed)
+          .clamp(0, legendaryUniversalWeeklyCap);
 
   DateTime? freeReadyAt(String banner) =>
       banner == 'advanced' ? freeAdvancedAt : freeBasicAt;
@@ -926,6 +938,8 @@ class HeroRecruitInfo extends Equatable {
         pityThreshold,
         summonSeals,
         universalShards,
+        legendaryUniversalWeeklyCap,
+        legendaryUniversalWeeklyUsed,
         heroOfTheMonth,
         freeBasicAt,
         freeAdvancedAt,

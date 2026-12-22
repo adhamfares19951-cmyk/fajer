@@ -1487,62 +1487,129 @@ class _HeroDetailSheet extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 10),
-                    if (heroes.recruit.universalShards > 0) ...[
-                      Container(
-                        padding: const EdgeInsetsDirectional.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF171329),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0x77C084FC)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.auto_awesome,
-                                size: 18, color: Color(0xFFD8B4FE)),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${s.universalShards}: ${heroes.recruit.universalShards}',
-                                style: const TextStyle(
-                                  color: AppTheme.ivory,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12.5,
-                                ),
+                    if (heroes.recruit.universalShards > 0 ||
+                        hero.rarity == 'legendary') ...[
+                      Builder(
+                        builder: (_) {
+                          final isLegendary = hero.rarity == 'legendary';
+                          final cap = heroes.recruit.legendaryUniversalWeeklyCap;
+                          final used =
+                              heroes.recruit.legendaryUniversalWeeklyUsed;
+                          final remaining =
+                              heroes.recruit.legendaryUniversalWeeklyRemaining;
+                          final capReached = isLegendary && remaining <= 0;
+                          final maxBatch = isLegendary
+                              ? (heroes.recruit.universalShards < remaining
+                                  ? heroes.recruit.universalShards
+                                  : remaining)
+                              : heroes.recruit.universalShards;
+                          final canConvert = !state.busy &&
+                              heroes.recruit.universalShards > 0 &&
+                              !capReached;
+
+                          return Container(
+                            padding: const EdgeInsetsDirectional.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF171329),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: capReached
+                                    ? const Color(0x99D9534F)
+                                    : const Color(0x77C084FC),
                               ),
                             ),
-                            TextButton(
-                              onPressed: state.busy
-                                  ? null
-                                  : () => cubit.convertUniversalShards(
-                                        heroKey: hero.key,
-                                        count: 1,
-                                      ),
-                              style: TextButton.styleFrom(
-                                foregroundColor: const Color(0xFFD8B4FE),
-                                minimumSize: const Size(0, 32),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                              ),
-                              child: const Text('+1'),
-                            ),
-                            if (heroes.recruit.universalShards > 1)
-                              TextButton(
-                                onPressed: state.busy
-                                    ? null
-                                    : () => cubit.convertUniversalShards(
-                                          heroKey: hero.key,
-                                          count: heroes.recruit.universalShards,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.auto_awesome,
+                                        size: 18, color: Color(0xFFD8B4FE)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '${s.universalShards}: ${heroes.recruit.universalShards}',
+                                        style: const TextStyle(
+                                          color: AppTheme.ivory,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12.5,
                                         ),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFFF3CF7A),
-                                  minimumSize: const Size(0, 32),
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 8),
+                                      ),
+                                    ),
+                                    if (heroes.recruit.universalShards > 0)
+                                      TextButton(
+                                        onPressed: canConvert
+                                            ? () =>
+                                                cubit.convertUniversalShards(
+                                                  heroKey: hero.key,
+                                                  count: 1,
+                                                )
+                                            : null,
+                                        style: TextButton.styleFrom(
+                                          foregroundColor:
+                                              const Color(0xFFD8B4FE),
+                                          minimumSize: const Size(0, 32),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8),
+                                        ),
+                                        child: const Text('+1'),
+                                      ),
+                                    if (maxBatch > 1)
+                                      TextButton(
+                                        onPressed: canConvert
+                                            ? () =>
+                                                cubit.convertUniversalShards(
+                                                  heroKey: hero.key,
+                                                  count: maxBatch,
+                                                )
+                                            : null,
+                                        style: TextButton.styleFrom(
+                                          foregroundColor:
+                                              const Color(0xFFF3CF7A),
+                                          minimumSize: const Size(0, 32),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8),
+                                        ),
+                                        child: Text(
+                                          maxBatch ==
+                                                  heroes.recruit.universalShards
+                                              ? s.all
+                                              : '+$maxBatch',
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                child: Text(s.all),
-                              ),
-                          ],
-                        ),
+                                if (isLegendary) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    s
+                                        .get('legendary_weekly_cap_status')
+                                        .replaceAll('{used}', '$used')
+                                        .replaceAll('{cap}', '$cap'),
+                                    style: TextStyle(
+                                      color: capReached
+                                          ? const Color(0xFFFF9A90)
+                                          : AppTheme.sand,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (capReached) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      s.get('legendary_weekly_cap_reached'),
+                                      style: const TextStyle(
+                                        color: Color(0xFFFF9A90),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ],
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 10),
                     ],
