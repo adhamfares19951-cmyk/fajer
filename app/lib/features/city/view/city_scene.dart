@@ -111,6 +111,17 @@ class CityScene extends StatefulWidget {
   static double minScaleFor(Size viewport) =>
       (viewport.width / 2600.0).clamp(0.05, 1.0).toDouble();
 
+  static const maxScale = 1.8;
+
+  /// Opening zoom: slightly closer than [minScaleFor].
+  static double startScaleFor(Size viewport) {
+    final minScale = minScaleFor(viewport);
+    return (minScale * 1.15).clamp(minScale, maxScale).toDouble();
+  }
+
+  /// Building names and unlock hints appear from this zoom (1.4× the opening zoom).
+  static double namesScaleFor(Size viewport) => startScaleFor(viewport) * 1.4;
+
   /// Transparent padding around the world inside the pannable canvas: at least 10% of the
   /// world on every side, and enough that the canvas still covers the screen at [minScaleFor].
   static Offset canvasPadding(Size viewport) {
@@ -135,6 +146,15 @@ class _CitySceneState extends State<CityScene>
   )..repeat();
   Size? _viewport;
 
+  /// Last tapped place: its name stays visible at any zoom until another tap.
+  CitySlot? _selected;
+
+  void _tapSlot(CitySlot slot) {
+    HapticFeedback.selectionClick();
+    setState(() => _selected = slot);
+    if (!slot.isReserved) widget.onTapSlot(slot);
+  }
+
   @override
   void dispose() {
     _ambient.dispose();
@@ -142,14 +162,12 @@ class _CitySceneState extends State<CityScene>
     super.dispose();
   }
 
-  static const _maxScale = 1.8;
   static double minScaleFor(Size v) => CityScene.minScaleFor(v);
   static Offset canvasPadding(Size v) => CityScene.canvasPadding(v);
 
   /// Opening camera: `minScale × 1.15`, centered on world point (1450, 780).
   Matrix4 _startView(Size viewport, Offset pad) {
-    final minScale = minScaleFor(viewport);
-    final scale = (minScale * 1.15).clamp(minScale, _maxScale).toDouble();
+    final scale = CityScene.startScaleFor(viewport);
     final canvas = CityLayout.world + pad * 2;
     final focus = const Offset(1450, 780) + pad;
 
@@ -160,7 +178,9 @@ class _CitySceneState extends State<CityScene>
     final tx = rawTx.clamp(math.min(0.0, minTx), 0.0).toDouble();
     final ty = rawTy.clamp(math.min(0.0, minTy), 0.0).toDouble();
 
-    return Matrix4.diagonal3Values(scale, scale, 1)
+    // Uniform on z too: InteractiveViewer reads the zoom with getMaxScaleOnAxis(),
+    // so a z of 1 would break its min/max limits.
+    return Matrix4.diagonal3Values(scale, scale, scale)
       ..setEntry(0, 3, tx)
       ..setEntry(1, 3, ty);
   }
@@ -201,7 +221,7 @@ class _CitySceneState extends State<CityScene>
                   transformationController: _controller,
                   constrained: false,
                   minScale: minScaleFor(viewport),
-                  maxScale: _maxScale,
+                  maxScale: CityScene.maxScale,
                   child: SizedBox.fromSize(
                     size: canvas,
                     child: Padding(
@@ -213,7 +233,12 @@ class _CitySceneState extends State<CityScene>
                           alignment: Alignment.topLeft,
                           clipBehavior: Clip.none,
                           children: [
-                            const Positioned.fill(child: _Ground()),
+                            Positioned.fill(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _selected = null),
+                                child: const _Ground(),
+                              ),
+                            ),
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: AnimatedBuilder(
@@ -235,12 +260,7 @@ class _CitySceneState extends State<CityScene>
                                   child: _SlotView(
                                     slot: slot,
                                     state: widget.state,
-                                    onTap: slot.isReserved
-                                        ? () {}
-                                        : () {
-                                            HapticFeedback.selectionClick();
-                                            widget.onTapSlot(slot);
-                                          },
+                                    onTap: () => _tapSlot(slot),
                                   ),
                                 ),
                               ),
@@ -261,10 +281,8 @@ class _CitySceneState extends State<CityScene>
                 safeTop: safeTop,
                 safeBottom: safeBottom,
                 state: widget.state,
-                onTapSlot: (slot) {
-                  HapticFeedback.selectionClick();
-                  widget.onTapSlot(slot);
-                },
+                selected: _selected,
+                onTapSlot: _tapSlot,
               ),
             ),
           ],
@@ -360,7 +378,7 @@ class _SlotView extends StatelessWidget {
     if (slot.badgeOnly) {
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTap: slot.isReserved ? null : onTap,
+        onTap: onTap,
         child: const SizedBox.expand(),
       );
     }
@@ -370,23 +388,8 @@ class _SlotView extends StatelessWidget {
         ? city.buildingOnPlot(slot.plot!)
         : city.buildingOfType(slot.type!);
 
-    String? artType;
-    var locked = false;
-
-    if (building != null) {
-      artType = building.type;
-    } else if (slot.isPlot) {
-      final opensAt = city.plots
-              .where((p) => p.plot == slot.plot)
-              .firstOrNull
-              ?.opensAtPalace ??
-          99;
-      locked = city.palaceLevel < opensAt;
-    } else {
-      final unlock = city.entry(slot.type!)?.unlockPalace ?? 99;
-      locked = city.palaceLevel < unlock;
-      artType = slot.type;
-    }
+    // Empty outer plots show the painted field; their badge lives in the overlay.
+    final artType = building?.type ?? slot.type;
 
     final artHeight = slot.width;
 
@@ -440,9 +443,9 @@ class _SlotView extends StatelessWidget {
             top: 0,
             height: artHeight,
             child: artType == null
-                ? CustomPaint(painter: _EmptyPlotPainter(locked: locked))
+                ? const SizedBox.expand()
                 : building == null
-                    ? _Construction(type: artType, locked: locked)
+                    ? BuildingSprite(type: artType, faded: true)
                     : BuildingSprite(
                         type: artType,
                         scaffold: building.level == 0,
@@ -464,6 +467,7 @@ class _OverlayLayer extends StatelessWidget {
     required this.safeTop,
     required this.safeBottom,
     required this.state,
+    required this.selected,
     required this.onTapSlot,
   });
 
@@ -475,6 +479,7 @@ class _OverlayLayer extends StatelessWidget {
   final double safeTop;
   final double safeBottom;
   final CityState state;
+  final CitySlot? selected;
   final void Function(CitySlot slot) onTapSlot;
 
   @override
@@ -487,6 +492,8 @@ class _OverlayLayer extends StatelessWidget {
       valueListenable: controller,
       builder: (context, matrix, _) {
         final children = <Widget>[];
+        final zoomedIn =
+            matrix.entry(0, 0) >= CityScene.namesScaleFor(viewport);
 
         for (final slot in CityLayout.byDepth) {
           final building = slot.isReserved
@@ -524,34 +531,54 @@ class _OverlayLayer extends StatelessWidget {
             level = null;
           }
 
-          // Label anchor right below the building base in world space.
-          final labelPos = MatrixUtils.transformPoint(
+          // Right below the building base; on an empty plot, over the painted field.
+          final onField = slot.isPlot && building == null;
+          var labelPos = MatrixUtils.transformPoint(
             matrix,
-            origin + Offset(slot.center.dx, slot.center.dy + 14),
+            origin + slot.center - Offset(0, onField ? slot.width * 0.22 : 0),
           );
-          final behindSideButtons = labelPos.dx < 82 &&
-              labelPos.dy >= safeTop - 4 &&
-              labelPos.dy <= safeTop + 260;
+          final isSelected = identical(slot, selected);
+          final showName = zoomedIn || isSelected;
+          final edge = showName ? 58.0 : 14.0;
+          final besideButtons =
+              labelPos.dy >= safeTop - 4 && labelPos.dy <= safeTop + 260;
+          // The tapped place keeps its name on screen even near an edge.
+          if (isSelected && labelPos.dx >= 0 && labelPos.dx <= viewport.width) {
+            labelPos = Offset(
+              labelPos.dx
+                  .clamp(besideButtons ? 122.0 : edge, viewport.width - edge)
+                  .toDouble(),
+              labelPos.dy,
+            );
+          }
+          final behindSideButtons = besideButtons && labelPos.dx < 82;
           final labelVisible = !behindSideButtons &&
               labelPos.dy >= safeTop &&
-              labelPos.dy <= safeBottom - 16 &&
-              labelPos.dx >= 58 &&
-              labelPos.dx <= viewport.width - 58;
+              labelPos.dy <= safeBottom - 24 &&
+              labelPos.dx >= edge &&
+              labelPos.dx <= viewport.width - edge;
 
           if (labelVisible) {
-            const boxWidth = 170.0;
+            const boxWidth = 190.0;
             children.add(
               Positioned(
                 left: labelPos.dx - boxWidth / 2,
-                top: labelPos.dy - 11,
+                top: labelPos.dy + 1,
                 width: boxWidth,
                 child: Align(
                   alignment: Alignment.topCenter,
-                  child: GestureDetector(
-                    onTap: slot.isReserved ? null : () => onTapSlot(slot),
-                    child: level != null
-                        ? _LevelShield(level: level, name: label)
-                        : _HintTag(text: label, locked: locked),
+                  child: Semantics(
+                    button: true,
+                    label: level == null ? label : '$label $level',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: () => onTapSlot(slot),
+                      child: _SlotLabel(
+                        level: level,
+                        locked: locked,
+                        name: showName ? label : null,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -601,63 +628,34 @@ class _OverlayLayer extends StatelessWidget {
   }
 }
 
-/// A place where a building can stand: a pale picture with a plus, or a lock.
-class _Construction extends StatelessWidget {
-  const _Construction({required this.type, required this.locked});
+/// Round badge (level, lock or plus) with the name beside it only when [name] is given.
+class _SlotLabel extends StatelessWidget {
+  const _SlotLabel({required this.level, required this.locked, this.name});
 
-  final String type;
+  final int? level;
   final bool locked;
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        BuildingSprite(type: type, faded: true),
-        Center(
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xAA14181F),
-              border: Border.all(
-                  color: locked ? Colors.white38 : AppTheme.gold, width: 2),
-            ),
-            child: Icon(
-              locked ? Icons.lock : Icons.add,
-              size: 34,
-              color: locked ? Colors.white70 : AppTheme.gold,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+    final size = level != null ? 22.0 : (locked ? 16.0 : 20.0);
+    final accent = locked ? Colors.white54 : AppTheme.gold;
 
-class _LevelShield extends StatelessWidget {
-  const _LevelShield({required this.level, required this.name});
-
-  final int level;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 22,
-            height: 22,
+            width: size,
+            height: size,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: const RadialGradient(
                 colors: [Color(0xFF3A4A66), Color(0xFF1C2433)],
               ),
-              border: Border.all(color: AppTheme.gold, width: 1.8),
+              border: Border.all(color: accent, width: locked ? 1 : 1.8),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0xAA000000),
@@ -666,93 +664,63 @@ class _LevelShield extends StatelessWidget {
                 ),
               ],
             ),
-            child: Text(
-              '$level',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                height: 1.0,
-              ),
-            ),
+            child: level != null
+                ? Text(
+                    '$level',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                      height: 1.0,
+                    ),
+                  )
+                : Icon(
+                    locked ? Icons.lock : Icons.add,
+                    size: locked ? 9 : 14,
+                    color: locked ? Colors.white70 : AppTheme.gold,
+                  ),
           ),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 7,
-              vertical: 2,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xCC0E1824),
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: const Color(0x66D9A441), width: 0.8),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x88000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 1),
+          if (name != null) ...[
+            const SizedBox(width: 4),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 7,
+                  vertical: 2,
                 ),
-              ],
-            ),
-            child: Text(
-              name,
-              maxLines: 1,
-              softWrap: false,
-              style: const TextStyle(
-                color: AppTheme.ivory,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                height: 1.15,
+                decoration: BoxDecoration(
+                  color: const Color(0xCC0E1824),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: locked ? Colors.white24 : const Color(0x66D9A441),
+                    width: 0.8,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x88000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  name!,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: locked
+                        ? Colors.white70
+                        : (level == null ? AppTheme.gold : AppTheme.ivory),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HintTag extends StatelessWidget {
-  const _HintTag({required this.text, required this.locked});
-
-  final String text;
-  final bool locked;
-
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Container(
-        padding: EdgeInsetsDirectional.symmetric(
-          horizontal: locked ? 5 : 8,
-          vertical: locked ? 1 : 2.5,
-        ),
-        decoration: BoxDecoration(
-          color: locked ? const Color(0x990E1824) : const Color(0xCC0E1824),
-          borderRadius: BorderRadius.circular(locked ? 5 : 7),
-          border: Border.all(
-            color: locked ? Colors.white24 : const Color(0x99D9A441),
-            width: locked ? 0.6 : 0.8,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x77000000),
-              blurRadius: 3,
-              offset: Offset(0, 1),
             ),
           ],
-        ),
-        child: Text(
-          text,
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            color: locked ? Colors.white70 : AppTheme.gold,
-            fontSize: locked ? 9 : 11.5,
-            fontWeight: locked ? FontWeight.w600 : FontWeight.w700,
-            height: 1.15,
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -816,57 +784,6 @@ class _TimerBubble extends StatelessWidget {
       ),
     );
   }
-}
-
-/// An empty outer plot: only a small round badge (+ or lock) over the painted field.
-class _EmptyPlotPainter extends CustomPainter {
-  const _EmptyPlotPainter({required this.locked});
-
-  final bool locked;
-
-  /// Badge radius in world units (small: the painted field stays visible).
-  static const radius = 46.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Centered on the plot (the slot box is a square standing on its base point).
-    final c = Offset(size.width / 2, size.height * .78);
-
-    canvas.drawCircle(
-      c + const Offset(0, 5),
-      radius + 2,
-      Paint()
-        ..color = const Color(0x66000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
-    );
-    canvas.drawCircle(c, radius, Paint()..color = const Color(0xB314181F));
-    canvas.drawCircle(
-      c,
-      radius,
-      Paint()
-        ..color = locked ? const Color(0x88FFFFFF) : AppTheme.gold
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5,
-    );
-
-    final icon = locked ? Icons.lock : Icons.add;
-    final text = TextPainter(
-      text: TextSpan(
-        text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(
-          fontSize: 50,
-          fontFamily: icon.fontFamily,
-          package: icon.fontPackage,
-          color: locked ? Colors.white70 : AppTheme.gold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    text.paint(canvas, c - Offset(text.width / 2, text.height / 2));
-  }
-
-  @override
-  bool shouldRepaint(_EmptyPlotPainter old) => old.locked != locked;
 }
 
 /// Placeholder ground until `assets/city/ground.png` exists: grass, cliffs, a river with
