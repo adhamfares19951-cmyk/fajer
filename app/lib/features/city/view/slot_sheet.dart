@@ -11,6 +11,7 @@ import 'building_sprite.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
 import 'heroes_screen.dart';
+import 'pets_hunt_screen.dart';
 import 'research_sheet.dart';
 
 IconData resourceIcon(String type) => switch (type) {
@@ -234,6 +235,19 @@ class _BuildingDetails extends StatelessWidget {
           foreground: Colors.white,
         ),
       ],
+      if (building.type == 'mews' && building.level > 0) ...[
+        const SizedBox(height: 12),
+        _OrnateButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+            showPetsHuntScreen(hostContext);
+          },
+          icon: Icons.pets,
+          label: s.petsHuntTitle,
+          gradient: const [Color(0xFF2E8B6E), Color(0xFF195240)],
+          foreground: Colors.white,
+        ),
+      ],
       const SizedBox(height: 16),
     ];
 
@@ -320,7 +334,9 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: AppStrings.clock(Duration(seconds: next.seconds)),
+            value: (next.baseSeconds != null && next.baseSeconds! > next.seconds)
+                ? '${AppStrings.clock(Duration(seconds: next.baseSeconds!))} → ${AppStrings.clock(Duration(seconds: next.seconds))}'
+                : AppStrings.clock(Duration(seconds: next.seconds)),
             ltr: true),
         _InfoRow(
             icon: Icons.shield,
@@ -483,7 +499,10 @@ class _BuildOption extends StatelessWidget {
           _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: AppStrings.clock(Duration(seconds: entry.buildSeconds)),
+            value: (entry.buildBaseSeconds != null &&
+                    entry.buildBaseSeconds! > entry.buildSeconds)
+                ? '${AppStrings.clock(Duration(seconds: entry.buildBaseSeconds!))} → ${AppStrings.clock(Duration(seconds: entry.buildSeconds))}'
+                : AppStrings.clock(Duration(seconds: entry.buildSeconds)),
             ltr: true,
           ),
           if (city.builderBusy) _Warning(text: s.buildersBusy),

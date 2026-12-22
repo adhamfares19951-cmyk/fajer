@@ -71,6 +71,7 @@ class BuildingService
         return [
             'level' => $next,
             'cost' => $this->costFor($building->type, $next),
+            'base_seconds' => $this->secondsFor($building->type, $next),
             'seconds' => $this->secondsFor($building->type, $next, $city),
             'power_gain' => Formulas::power($definition['base_power'], $next) - $currentPower,
             'requires_palace' => $this->palaceNeededFor($building->type, $next),

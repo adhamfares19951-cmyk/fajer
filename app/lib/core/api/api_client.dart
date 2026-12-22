@@ -40,6 +40,10 @@ class ApiClient {
           [Map<String, dynamic>? body]) =>
       _send(() => _dio.post(path, data: body));
 
+  Future<Map<String, dynamic>> delete(String path,
+          [Map<String, dynamic>? body]) =>
+      _send(() => _dio.delete(path, data: body));
+
   Future<Map<String, dynamic>> _send(
     Future<Response<dynamic>> Function() request,
   ) async {

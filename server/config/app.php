@@ -123,4 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Secret header (`X-Health-Secret`) required to view detailed /api/v1/health diagnostics.
+    'health_secret' => env('HEALTH_CHECK_SECRET'),
+
 ];

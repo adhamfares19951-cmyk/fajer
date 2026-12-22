@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import 'bonus_breakdown_screen.dart';
 import 'slot_sheet.dart';
 
 enum EmirForgeTab { emir, skills, forge, inventory }
@@ -188,7 +189,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Emir Level / XP / Energy / Stamina card
+          // Emir Level / XP / Energy card (Stamina hidden until Phase 2 Campaign/Arena)
           Container(
             padding: const EdgeInsetsDirectional.all(12),
             decoration: _box(),
@@ -239,11 +240,18 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: _MiniStat(
-                        icon: Icons.favorite,
-                        label: s.emirStamina,
-                        value: '${emir.stamina}',
+                    OutlinedButton.icon(
+                      onPressed: () => showBonusBreakdownScreen(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.gold,
+                        side: const BorderSide(color: AppTheme.gold),
+                        padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 10, vertical: 8),
+                      ),
+                      icon: const Icon(Icons.bar_chart, size: 16),
+                      label: Text(
+                        s.bonusBreakdownTitle,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],

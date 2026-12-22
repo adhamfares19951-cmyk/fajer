@@ -16,6 +16,7 @@ import 'emir_forge_screen.dart';
 import 'events_screen.dart';
 import 'heroes_screen.dart';
 import 'research_sheet.dart';
+import 'shop_vip_screen.dart';
 import 'slot_sheet.dart';
 import 'world_map_screen.dart';
 
@@ -84,6 +85,11 @@ class CityPage extends StatelessWidget {
                     onAllianceTap: () => showAllianceScreen(context),
                     onEventsTap: (tab) =>
                         showEventsScreen(context, initialTab: tab),
+                    onShopTap: () => showShopVipScreen(context),
+                    onTutorialClaim: (stepKey) =>
+                        context.read<CityCubit>().claimTutorialStep(stepKey),
+                    onTutorialSkip: () =>
+                        context.read<CityCubit>().skipTutorial(),
                   ),
                 ),
               ],
@@ -100,7 +106,9 @@ class CityPage extends StatelessWidget {
       for (final slot in CityLayout.slots) {
         if (building.plot != null
             ? slot.plot == building.plot
-            : slot.type == building.type) return slot;
+            : slot.type == building.type) {
+          return slot;
+        }
       }
     }
     return null;

@@ -21,6 +21,7 @@ class RegisterRequest extends FormRequest
             'password' => ['required', 'string', Password::min(8)],
             'city_name' => ['nullable', 'string', 'min:2', 'max:40'],
             'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['nullable', 'string', 'max:128'],
         ];
     }
 }

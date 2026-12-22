@@ -9,3 +9,6 @@ Artisan::command('inspire', function () {
 
 // Timers also finish lazily when a player opens the city; this covers players who are offline.
 \Illuminate\Support\Facades\Schedule::command('game:finish-actions')->everyMinute()->withoutOverlapping();
+
+// Daily compressed database backup keeping the latest 14 snapshots.
+\Illuminate\Support\Facades\Schedule::command('game:backup-db --keep=14')->dailyAt('03:00')->withoutOverlapping();

@@ -368,4 +368,28 @@ final class GameConfig
     {
         return config('game.events');
     }
+
+    /** @return array<string, mixed> */
+    public static function petsConfig(): array
+    {
+        return config('game.pets');
+    }
+
+    /** @return array<string, mixed> */
+    public static function shopConfig(): array
+    {
+        return config('game.shop');
+    }
+
+    /** @return array<string, mixed> */
+    public static function antiCheatConfig(): array
+    {
+        return config('game.anti_cheat');
+    }
+
+    /** @return array<string, mixed> */
+    public static function tutorialConfig(): array
+    {
+        return config('game.tutorial');
+    }
 }

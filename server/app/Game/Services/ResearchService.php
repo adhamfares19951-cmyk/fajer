@@ -134,6 +134,7 @@ class ResearchService
         return [
             'level' => $next,
             'cost' => $this->costFor($techKey, $next),
+            'base_seconds' => $this->baseSecondsFor($techKey, $next),
             'seconds' => $this->secondsFor($techKey, $next, $city),
             'power_gain' => Formulas::power((int) $def['base_power'], $next) - $currentPower,
             'requires_house' => $this->requiredHouseLevel($techKey, $next),

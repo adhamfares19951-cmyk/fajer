@@ -8,6 +8,7 @@ import '../data/city.dart';
 import 'army_sheet.dart';
 import 'events_screen.dart';
 import 'slot_sheet.dart';
+import 'tutorial_banner.dart';
 
 /// Everything that floats over the city: the emir, power and gold on top,
 /// resources under them, event buttons on the side, the main menu at the bottom.
@@ -25,6 +26,9 @@ class CityHud extends StatelessWidget {
     required this.onMapTap,
     required this.onAllianceTap,
     required this.onEventsTap,
+    required this.onShopTap,
+    required this.onTutorialClaim,
+    required this.onTutorialSkip,
   });
 
   final CityState state;
@@ -38,6 +42,9 @@ class CityHud extends StatelessWidget {
   final VoidCallback onMapTap;
   final VoidCallback onAllianceTap;
   final void Function(EventsTab tab) onEventsTap;
+  final VoidCallback onShopTap;
+  final void Function(String stepKey) onTutorialClaim;
+  final VoidCallback onTutorialSkip;
 
   void _soon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -65,9 +72,30 @@ class CityHud extends StatelessWidget {
                 _TopBar(
                     city: city,
                     onAvatar: onAvatar,
-                    onShop: () => _soon(context)),
+                    onShop: onShopTap),
                 const SizedBox(height: 6),
                 _ResourceRow(state: state),
+                if (city.tutorial != null &&
+                    (city.tutorial!['active'] as bool? ?? false)) ...[
+                  const SizedBox(height: 6),
+                  TutorialBanner(
+                    tutorial: city.tutorial!,
+                    busy: state.busy,
+                    onClaim: onTutorialClaim,
+                    onSkip: onTutorialSkip,
+                    onNavigateHint: (hint) {
+                      if (hint == 'army') {
+                        onArmyTap(ArmyTab.train);
+                      } else if (hint == 'research') {
+                        onResearchTap();
+                      } else if (hint == 'heroes') {
+                        onHeroesTap();
+                      } else if (hint == 'map') {
+                        onMapTap();
+                      }
+                    },
+                  ),
+                ],
                 if (city.hungry) ...[
                   const SizedBox(height: 6),
                   GestureDetector(

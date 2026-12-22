@@ -572,6 +572,100 @@ class AppStrings {
       'err_achievement_not_ready': 'لم يكتمل شرط الإنجاز بعد.',
       'err_title_locked': 'افتح هذا اللقب من الإنجازات أولاً.',
       'err_event_not_active': 'هذا الحدث الموسمي غير نشط اليوم.',
+      'pets_hunt_title': 'دار الصقور والصيد',
+      'tab_hunt': 'الصيد اليومي',
+      'tab_pets': 'الحيوانات',
+      'tab_hunt_shop': 'متجر الصيد',
+      'daily_arrows_label': 'الأسهم اليومية',
+      'pet_food_label': 'طعام الحيوانات',
+      'hunt_tokens_label': 'عملات الصيد',
+      'weekly_hunt_points': 'نقاط الصيد الأسبوعية',
+      'start_hunt': 'ابدأ جولة صيد',
+      'tap_to_shoot': 'اضغط على الطريدة لإطلاق الصقر!',
+      'hunt_summary': 'نتيجة جولة الصيد',
+      'bullseye_label': 'إصابة دقيقة',
+      'hit_label': 'إصابة',
+      'miss_label': 'أخطأت',
+      'feed_pet': 'إطعام ({n})',
+      'activate_pet': 'تفعيل',
+      'unlock_pet': 'فتح ({n} شظية)',
+      'active_pet_badge': 'الحيوان النشط',
+      'pet_saker_falcon': 'صقر الشاهين',
+      'pet_arabian_horse': 'الحصان العربي',
+      'pet_saluki': 'السلوقي',
+      'pet_andalusian_lynx': 'الوشق الأندلسي',
+      'pet_desert_eagle': 'عقاب الصحراء',
+      'animal_hare': 'أرنب بري',
+      'animal_partridge': 'حجل',
+      'animal_gazelle': 'غزال',
+      'animal_boar': 'خنزير بري',
+      'animal_white_oryx': 'المها البيضاء',
+      'hshop_pet_food_pack': 'حزمة طعام حيوانات (+30)',
+      'hshop_shard_arabian_horse': 'شظايا الحصان العربي (×2)',
+      'hshop_shard_saluki': 'شظايا السلوقي (×2)',
+      'hshop_shard_andalusian_lynx': 'شظايا الوشق الأندلسي (×2)',
+      'hshop_shard_desert_eagle': 'شظايا عقاب الصحراء (×2)',
+      'hshop_gem_chest': 'صندوق حجر كريم (رتبة 1)',
+      'stat_scouting_speed': 'سرعة الاستطلاع',
+      'err_mews_required': 'ابنِ دار الصقور أولاً (تفتح عند القصر مستوى 8).',
+      'err_no_arrows_left': 'نفدت أسهم الصيد اليومية، تعود الساعة 00:00.',
+      'err_pet_locked': 'افتح هذا الحيوان أولاً.',
+      'err_pet_max_level': 'وصل الحيوان إلى أعلى مستوى (60).',
+      'err_not_enough_pet_food': 'طعام الحيوانات غير كافٍ.',
+      'err_not_enough_hunt_tokens': 'عملات الصيد غير كافية.',
+      'err_invalid_hunt_run': 'جولة الصيد غير صالحة أو مكتملة مسبقاً.',
+      'err_hunt_run_expired': 'انتهت صلاحية جولة الصيد مع بداية اليوم الجديد.',
+      'shop_vip_title': 'المتجر وVIP',
+      'tab_shop': 'المتجر',
+      'tab_vip': 'VIP والمظاهر',
+      'tab_account': 'الحساب والخصوصية',
+      'billing_fake_banner': 'وضع تجربة الدفع (للتطوير فقط — بدون خصم حقيقي)',
+      'buy_test_button': 'شراء تجريبي',
+      'buy_button': 'شراء',
+      'vip_daily_claim': 'استلام نقاط VIP اليومية',
+      'vip_comfort_note': 'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
+      'vip_free_finish': 'إنهاء مجاني للبناء حتى',
+      'vip_extra_loadouts': 'خانات أطقم إضافية (راحة)',
+      'privacy_policy': 'سياسة الخصوصية',
+      'delete_account': 'حذف حسابي نهائياً',
+      'delete_account_warn': 'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
+      'confirm_delete': 'تأكيد الحذف',
+      'prod_gold_pouch_100': 'كيس ذهب (100 ذهب)',
+      'prod_gold_chest_500': 'صندوق ذهب (550 ذهب)',
+      'prod_monthly_andalus_pass': 'بطاقة الأندلس الشهرية (30 يوماً)',
+      'prod_speedup_bundle_small': 'حزمة التسريع (250 ذهب)',
+      'prod_frame_alhambra_gold': 'إطار الحمراء الذهبي',
+      'prod_castle_skin_zahra': 'مظهر قلعة الزهراء الرخامي',
+      'err_duplicate_receipt': 'تمت معالجة هذا الإيصال مسبقاً.',
+      'err_invalid_receipt': 'إيصال الشراء غير صالح.',
+      'err_monthly_cap_reached': 'وصلت للحد الشهري لهذه الحزمة.',
+      'err_google_play_not_configured': 'بوابة Google Play غير مفعّلة بعد على الخادم.',
+      'err_device_account_limit': 'تم الوصول للحد الأقصى للحسابات على هذا الجهاز.',
+      'err_invalid_password': 'كلمة المرور غير صحيحة.',
+      'err_cosmetic_locked': 'هذا المظهر غير مفتوح بعد.',
+      'tut_header': 'دليل الأمير الجديد',
+      'tut_skip': 'تخطي',
+      'tut_claim': 'استلام المكافأة',
+      'tut_go': 'انتقال',
+      'tut_welcome_palace': 'طوّر القصر أو أي مبنى إلى المستوى 2',
+      'tut_train_first_troops': 'درّب 10 جنود في الثكنة',
+      'tut_build_warehouse': 'ابنِ المخزن لحماية مواردك',
+      'tut_start_first_research': 'ابنِ بيت الحكمة أو ابدأ أول بحث',
+      'tut_recruit_first_hero': 'جنّد أول بطل أندلسي من قاعة الأبطال',
+      'tut_first_world_march': 'أرسل أول حملة على الخريطة العالمية',
+      'err_tutorial_step_not_ready': 'أكمل هدف هذه الخطوة أولاً.',
+      'err_tutorial_skipped': 'تم تخطي الشرح مسبقاً.',
+      'bonus_breakdown_title': 'تفاصيل التعزيزات',
+      'bonus_empty': 'لا توجد تعزيزات نشطة بعد. طوّر الأبحاث أو جهّز عتاد الأمير والألقاب.',
+      'bonus_cap_label': 'السقف',
+      'src_research': 'بيت الحكمة (الأبحاث)',
+      'src_hero': 'الأبطال',
+      'src_emir_gear': 'عتاد الأمير والأحجار',
+      'src_emir_skills': 'مهارات الأمير',
+      'src_pets': 'الحيوانات الأندلسية',
+      'src_titles': 'الألقاب',
+      'src_buffs': 'التأثيرات المؤقتة',
+      'src_alliance': 'تقنيات التحالف',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1128,6 +1222,100 @@ class AppStrings {
       'err_achievement_not_ready': 'Achievement requirement not met yet.',
       'err_title_locked': 'Unlock this title via achievements first.',
       'err_event_not_active': 'This seasonal event is not active today.',
+      'pets_hunt_title': 'Mews & Daily Hunt',
+      'tab_hunt': 'Daily Hunt',
+      'tab_pets': 'Pets',
+      'tab_hunt_shop': 'Hunt Shop',
+      'daily_arrows_label': 'Daily Arrows',
+      'pet_food_label': 'Pet Food',
+      'hunt_tokens_label': 'Hunt Tokens',
+      'weekly_hunt_points': 'Weekly Hunt Points',
+      'start_hunt': 'Start Hunt Wave',
+      'tap_to_shoot': 'Tap a passing animal to strike!',
+      'hunt_summary': 'Hunt Wave Results',
+      'bullseye_label': 'Bullseye',
+      'hit_label': 'Hit',
+      'miss_label': 'Miss',
+      'feed_pet': 'Feed ({n})',
+      'activate_pet': 'Activate',
+      'unlock_pet': 'Unlock ({n} shards)',
+      'active_pet_badge': 'Active Pet',
+      'pet_saker_falcon': 'Saker Falcon',
+      'pet_arabian_horse': 'Arabian Horse',
+      'pet_saluki': 'Saluki',
+      'pet_andalusian_lynx': 'Andalusian Lynx',
+      'pet_desert_eagle': 'Desert Eagle',
+      'animal_hare': 'Wild Hare',
+      'animal_partridge': 'Partridge',
+      'animal_gazelle': 'Gazelle',
+      'animal_boar': 'Wild Boar',
+      'animal_white_oryx': 'White Oryx',
+      'hshop_pet_food_pack': 'Pet Food Pack (+30)',
+      'hshop_shard_arabian_horse': 'Arabian Horse Shards (×2)',
+      'hshop_shard_saluki': 'Saluki Shards (×2)',
+      'hshop_shard_andalusian_lynx': 'Andalusian Lynx Shards (×2)',
+      'hshop_shard_desert_eagle': 'Desert Eagle Shards (×2)',
+      'hshop_gem_chest': 'Gem Chest (Grade 1)',
+      'stat_scouting_speed': 'Scouting Speed',
+      'err_mews_required': 'Build the Mews first (unlocks at Palace Lv 8).',
+      'err_no_arrows_left': 'No daily arrows left; resets at 00:00 kingdom time.',
+      'err_pet_locked': 'Unlock this pet first.',
+      'err_pet_max_level': 'Pet is already at max level (60).',
+      'err_not_enough_pet_food': 'Not enough pet food.',
+      'err_not_enough_hunt_tokens': 'Not enough hunt tokens.',
+      'err_invalid_hunt_run': 'Hunt run is invalid or already completed.',
+      'err_hunt_run_expired': 'This hunt run expired with the daily reset.',
+      'shop_vip_title': 'Shop & VIP',
+      'tab_shop': 'Shop',
+      'tab_vip': 'VIP & Cosmetics',
+      'tab_account': 'Account & Privacy',
+      'billing_fake_banner': 'Dev Fake Billing Mode — No real charge',
+      'buy_test_button': 'Test Buy',
+      'buy_button': 'Buy',
+      'vip_daily_claim': 'Claim Daily VIP Points',
+      'vip_comfort_note': 'VIP grants comfort & cosmetics only — never combat power.',
+      'vip_free_finish': 'Free build finish up to',
+      'vip_extra_loadouts': 'Extra loadout slots (comfort)',
+      'privacy_policy': 'Privacy Policy',
+      'delete_account': 'Delete My Account',
+      'delete_account_warn': 'Your account and city will be permanently deleted. Enter your password to confirm.',
+      'confirm_delete': 'Confirm Delete',
+      'prod_gold_pouch_100': 'Gold Pouch (100 Gold)',
+      'prod_gold_chest_500': 'Gold Chest (550 Gold)',
+      'prod_monthly_andalus_pass': 'Monthly Andalus Pass (30d)',
+      'prod_speedup_bundle_small': 'Speed-Up Bundle (250 Gold)',
+      'prod_frame_alhambra_gold': 'Alhambra Gold Frame',
+      'prod_castle_skin_zahra': 'Zahra Marble Castle Skin',
+      'err_duplicate_receipt': 'This purchase receipt was already processed.',
+      'err_invalid_receipt': 'Invalid purchase receipt.',
+      'err_monthly_cap_reached': 'Monthly purchase cap reached.',
+      'err_google_play_not_configured': 'Google Play Billing is not enabled on the server yet.',
+      'err_device_account_limit': 'Maximum accounts reached on this device.',
+      'err_invalid_password': 'Incorrect password.',
+      'err_cosmetic_locked': 'This cosmetic is not unlocked yet.',
+      'tut_header': 'New Emir Guide',
+      'tut_skip': 'Skip',
+      'tut_claim': 'Claim Reward',
+      'tut_go': 'Go',
+      'tut_welcome_palace': 'Upgrade Palace or any building to Level 2',
+      'tut_train_first_troops': 'Train 10 troops in the Barracks',
+      'tut_build_warehouse': 'Build the Warehouse to protect resources',
+      'tut_start_first_research': 'Build House of Wisdom or start research',
+      'tut_recruit_first_hero': 'Recruit your first Andalusian Hero',
+      'tut_first_world_march': 'Send your first march on the World Map',
+      'err_tutorial_step_not_ready': 'Complete this tutorial objective first.',
+      'err_tutorial_skipped': 'Tutorial was already skipped.',
+      'bonus_breakdown_title': 'Bonus Breakdown',
+      'bonus_empty': 'No active bonuses yet. Upgrade research or equip Emir gear and titles.',
+      'bonus_cap_label': 'Cap',
+      'src_research': 'Research',
+      'src_hero': 'Heroes',
+      'src_emir_gear': 'Emir Gear & Gems',
+      'src_emir_skills': 'Emir Skills',
+      'src_pets': 'Pets',
+      'src_titles': 'Titles',
+      'src_buffs': 'Active Buffs',
+      'src_alliance': 'Alliance Tech',
     },
   };
 
@@ -1319,6 +1507,52 @@ class AppStrings {
   String seasonalName(String key) => get('seas_$key');
   String dayLabel(int n) => fill('day_n', n);
   String pointsLabel(int n) => fill('points_n', n);
+  String get petsHuntTitle => get('pets_hunt_title');
+  String get tabHunt => get('tab_hunt');
+  String get tabPets => get('tab_pets');
+  String get tabHuntShop => get('tab_hunt_shop');
+  String get dailyArrowsLabel => get('daily_arrows_label');
+  String get petFoodLabel => get('pet_food_label');
+  String get huntTokensLabel => get('hunt_tokens_label');
+  String get weeklyHuntPoints => get('weekly_hunt_points');
+  String get startHunt => get('start_hunt');
+  String get tapToShoot => get('tap_to_shoot');
+  String get huntSummary => get('hunt_summary');
+  String get bullseyeLabel => get('bullseye_label');
+  String get hitLabel => get('hit_label');
+  String get missLabel => get('miss_label');
+  String get activatePetLabel => get('activate_pet');
+  String get activePetBadge => get('active_pet_badge');
+  String feedPetLabel(int cost) => fill('feed_pet', cost);
+  String unlockPetLabel(int shards) => fill('unlock_pet', shards);
+  String petName(String key) => get('pet_$key');
+  String animalName(String key) => get('animal_$key');
+  String huntShopName(String key) => get('hshop_$key');
+  String get shopVipTitle => get('shop_vip_title');
+  String get tabShop => get('tab_shop');
+  String get tabVip => get('tab_vip');
+  String get tabAccount => get('tab_account');
+  String get billingFakeBanner => get('billing_fake_banner');
+  String get buyTestButton => get('buy_test_button');
+  String get buyButton => get('buy_button');
+  String get vipDailyClaim => get('vip_daily_claim');
+  String get vipComfortNote => get('vip_comfort_note');
+  String get vipFreeFinish => get('vip_free_finish');
+  String get vipExtraLoadouts => get('vip_extra_loadouts');
+  String get privacyPolicy => get('privacy_policy');
+  String get deleteAccount => get('delete_account');
+  String get deleteAccountWarn => get('delete_account_warn');
+  String get confirmDelete => get('confirm_delete');
+  String productName(String id) => get('prod_$id');
+  String get tutHeader => get('tut_header');
+  String get tutSkip => get('tut_skip');
+  String get tutClaim => get('tut_claim');
+  String get tutGo => get('tut_go');
+  String tutorialStepTitle(String key) => get('tut_$key');
+  String get bonusBreakdownTitle => get('bonus_breakdown_title');
+  String get bonusEmpty => get('bonus_empty');
+  String get bonusCapLabel => get('bonus_cap_label');
+  String bonusSourceName(String key) => get('src_$key');
 
   String get upgrade => get('upgrade');
   String get build => get('build');
@@ -1402,8 +1636,9 @@ class AppStrings {
   String error(String? code, {bool network = false}) {
     if (network) return get('error_network');
     if (code == 'no_kingdom') return get('error_no_kingdom');
-    if (code != null && _values['ar']!.containsKey('err_$code'))
+    if (code != null && _values['ar']!.containsKey('err_$code')) {
       return get('err_$code');
+    }
     return get('error_unknown');
   }
 }

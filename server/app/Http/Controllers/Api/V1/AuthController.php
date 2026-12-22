@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Game\Services\AntiCheatService;
 use App\Game\Services\CityFoundingService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
@@ -18,15 +19,24 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function register(RegisterRequest $request, CityFoundingService $founding): JsonResponse
-    {
+    public function register(
+        RegisterRequest $request,
+        CityFoundingService $founding,
+        AntiCheatService $antiCheat,
+    ): JsonResponse {
         $data = $request->validated();
+        $deviceId = $data['device_id'] ?? null;
 
-        $user = DB::transaction(function () use ($data, $founding) {
+        // Enforced strictly by device_id — NEVER by IP address (CLAUDE.md §19c).
+        $antiCheat->assertDeviceRegistrationAllowed($deviceId);
+
+        $user = DB::transaction(function () use ($data, $founding, $deviceId, $request) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
+                'device_id' => $deviceId,
+                'last_ip' => $request->ip(),
             ]);
 
             $founding->found($user, $data['city_name'] ?? $data['name']);
@@ -37,7 +47,7 @@ class AuthController extends Controller
         return $this->tokenResponse($user, $data['device_name'], 201);
     }
 
-    public function login(LoginRequest $request): JsonResponse
+    public function login(LoginRequest $request, AntiCheatService $antiCheat): JsonResponse
     {
         $data = $request->validated();
         $user = User::where('email', $data['email'])->first();
@@ -47,6 +57,8 @@ class AuthController extends Controller
                 'email' => [__('auth.failed')],
             ]);
         }
+
+        $antiCheat->recordAuthActivity($user, $data['device_id'] ?? null, $request->ip());
 
         return $this->tokenResponse($user, $data['device_name']);
     }

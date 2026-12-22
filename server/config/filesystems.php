@@ -15,6 +15,9 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    // Optional off-site S3-compatible disk (e.g. 's3') for daily database backups.
+    'backup_disk' => env('BACKUP_DISK'),
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks

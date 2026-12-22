@@ -50,6 +50,32 @@ class BonusResolver
     }
 
     /**
+     * Read-only per-source raw (uncapped) bonus map for inspection/UI breakdown.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, array<string, float>>
+     */
+    public function breakdown(City $city, array $context = []): array
+    {
+        return $this->collectBySource($city, $context);
+    }
+
+    /** Per-source cap fraction for a single bonus source. */
+    public function sourceCap(string $source): float
+    {
+        $sourceCaps = GameConfig::bonusSourceCaps();
+        $globalCap = GameConfig::bonusGlobalCap();
+
+        return (float) ($sourceCaps[$source] ?? $globalCap);
+    }
+
+    /** Clamp a raw source value to [0, sourceCap($source)] — single source of truth shared with breakdown UI. */
+    public function clampSourceValue(string $source, float $value): float
+    {
+        return min($this->sourceCap($source), max(0.0, $value));
+    }
+
+    /**
      * Pure aggregation: clamps each source to its cap, sums across sources,
      * and clamps each stat total to the global cap.
      *
@@ -58,15 +84,12 @@ class BonusResolver
      */
     public function aggregate(array $bySource): array
     {
-        $sourceCaps = GameConfig::bonusSourceCaps();
         $globalCap = GameConfig::bonusGlobalCap();
         $totals = [];
 
         foreach ($bySource as $source => $stats) {
-            $cap = (float) ($sourceCaps[$source] ?? $globalCap);
-
             foreach ($stats as $stat => $value) {
-                $clamped = min($cap, max(0.0, (float) $value));
+                $clamped = $this->clampSourceValue($source, (float) $value);
                 if ($clamped <= 0.0) {
                     continue;
                 }
@@ -164,7 +187,7 @@ class BonusResolver
     /** @return array<string, float> */
     protected function petBonuses(City $city): array
     {
-        return [];
+        return app(PetHuntService::class)->petBonusesFor($city);
     }
 
     /** @return array<string, float> */

@@ -1087,7 +1087,10 @@ class _TechDetailModal extends StatelessWidget {
                     _MetaRow(
                       icon: Icons.schedule,
                       label: s.duration,
-                      value: AppStrings.clock(Duration(seconds: next.seconds)),
+                      value: (next.baseSeconds != null &&
+                              next.baseSeconds! > next.seconds)
+                          ? '${AppStrings.clock(Duration(seconds: next.baseSeconds!))} → ${AppStrings.clock(Duration(seconds: next.seconds))}'
+                          : AppStrings.clock(Duration(seconds: next.seconds)),
                       ltr: true,
                     ),
                     _MetaRow(

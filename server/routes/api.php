@@ -1,18 +1,24 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountComplianceController;
 use App\Http\Controllers\Api\V1\AllianceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BattleController;
+use App\Http\Controllers\Api\V1\BonusController;
 use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\EmirController;
 use App\Http\Controllers\Api\V1\EmirExtrasController;
 use App\Http\Controllers\Api\V1\EventController;
+use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HeroController;
 use App\Http\Controllers\Api\V1\MapController;
+use App\Http\Controllers\Api\V1\PetHuntController;
 use App\Http\Controllers\Api\V1\ResearchController;
+use App\Http\Controllers\Api\V1\ShopVipController;
 use App\Http\Controllers\Api\V1\TimeController;
 use App\Http\Controllers\Api\V1\TroopController;
+use App\Http\Controllers\Api\V1\TutorialController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,8 +27,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('time', TimeController::class)->middleware('throttle:120,1');
+    Route::get('health', HealthController::class)->middleware('throttle:120,1');
+    Route::get('privacy', [AccountComplianceController::class, 'privacy'])->middleware('throttle:120,1');
 
-    Route::middleware('throttle:10,1')->group(function () {
+    Route::middleware('throttle:auth-device')->group(function () {
         Route::post('auth/register', [AuthController::class, 'register']);
         Route::post('auth/login', [AuthController::class, 'login']);
     });
@@ -31,6 +39,7 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
         Route::get('city', [CityController::class, 'show']);
+        Route::get('city/bonuses', [BonusController::class, 'show']);
         Route::post('city/buildings', [BuildingController::class, 'store']);
         Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
         Route::post('city/actions/{action}/speedup', [BuildingController::class, 'speedup']);
@@ -86,5 +95,21 @@ Route::prefix('v1')->group(function () {
         Route::post('events/titles/equip', [EventController::class, 'equipTitle']);
         Route::post('events/race/claim', [EventController::class, 'claimRaceMilestone']);
         Route::post('events/seasonal/claim', [EventController::class, 'claimSeasonal']);
+        Route::get('pets', [PetHuntController::class, 'show']);
+        Route::post('pets/hunt/start', [PetHuntController::class, 'startHunt']);
+        Route::post('pets/hunt/finish', [PetHuntController::class, 'finishHunt']);
+        Route::post('pets/shop/buy', [PetHuntController::class, 'buyShopItem']);
+        Route::post('pets/{petKey}/unlock', [PetHuntController::class, 'unlock']);
+        Route::post('pets/{petKey}/activate', [PetHuntController::class, 'activate']);
+        Route::post('pets/{petKey}/feed', [PetHuntController::class, 'feed']);
+        Route::get('shop', [ShopVipController::class, 'show']);
+        Route::post('shop/verify', [ShopVipController::class, 'verifyPurchase']);
+        Route::post('vip/daily', [ShopVipController::class, 'claimDailyVip']);
+        Route::post('vip/cosmetics/equip', [ShopVipController::class, 'equipCosmetic']);
+        Route::post('devices/fcm-token', [AccountComplianceController::class, 'registerFcmToken']);
+        Route::delete('account', [AccountComplianceController::class, 'deleteAccount']);
+        Route::get('tutorial', [TutorialController::class, 'show']);
+        Route::post('tutorial/claim', [TutorialController::class, 'claim']);
+        Route::post('tutorial/skip', [TutorialController::class, 'skip']);
     });
 });
