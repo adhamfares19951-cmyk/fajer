@@ -301,7 +301,7 @@ class GameButton extends StatelessWidget {
                 ),
                 Padding(
                   // Keeps the label clear of the ornaments, which grow with the height.
-                  padding: EdgeInsets.symmetric(horizontal: height * .52),
+                  padding: EdgeInsets.symmetric(horizontal: height * .62),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
