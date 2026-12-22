@@ -36,7 +36,7 @@ Strict rules: NO text, NO letters, NO numbers, NO Arabic or Latin calligraphy, N
 
 ## 2. أرضية المدينة الواقعية (`app/assets/city/ground.png` — `2000×1700`)
 
-*(حسب مواصفات `app/assets/city/README.md` بدقة: بدون أي مباني!)*
+*(أرض المدينة كاملة بدون أي مباني!)*
 
 ```text
 Top-down 3/4 isometric realistic aerial painting of an EMPTY medieval Andalusian fortified city terrain, aspect ratio 2000x1700, NO buildings inside the city at all.
