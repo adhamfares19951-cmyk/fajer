@@ -87,6 +87,25 @@ class BuildingTest extends TestCase
         $this->assertDatabaseHas('timed_actions', ['type' => 'building_upgrade', 'status' => 'done']);
     }
 
+    /** `cities.palace_level` is a stored copy of the palace building level: it must follow every upgrade. */
+    public function test_stored_palace_level_follows_the_palace_building_and_opens_the_next_level(): void
+    {
+        foreach ([2, 3] as $level) {
+            $this->act('city/buildings/'.$this->buildingId('palace').'/upgrade')->assertOk();
+            $this->assertDatabaseHas('cities', ['palace_level' => $level - 1]); // not before the timer ends
+
+            $this->travel(1)->hours();
+            $city = $this->city();
+
+            $this->assertSame($level, $city['palace_level']);
+            $this->assertDatabaseHas('buildings', ['type' => 'palace', 'level' => $level]);
+            $this->assertDatabaseHas('cities', ['palace_level' => $level]);
+        }
+
+        // The farm was refused at palace 1; the stored level now lets it through.
+        $this->act('city/buildings/'.$this->buildingId('farm').'/upgrade')->assertOk();
+    }
+
     public function test_only_one_building_at_a_time(): void
     {
         $this->act('city/buildings/'.$this->buildingId('palace').'/upgrade')->assertOk();
