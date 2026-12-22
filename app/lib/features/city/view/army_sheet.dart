@@ -10,12 +10,13 @@ import '../data/city.dart';
 import 'battle_screen.dart';
 import 'slot_sheet.dart';
 
-enum ArmyTab { overview, train, heal }
+enum ArmyTab { overview, train, siege, heal }
 
 IconData troopIcon(String type) => switch (type) {
       'infantry' => Icons.shield,
       'archer' => Icons.gps_fixed,
       'cavalry' => Icons.bolt,
+      'siege' => Icons.precision_manufacturing,
       _ => Icons.groups,
     };
 
@@ -127,6 +128,7 @@ class _ArmySheetState extends State<ArmySheet> {
                   switch (_tab) {
                     ArmyTab.overview => _buildOverview(context, state, city),
                     ArmyTab.train => _buildTrain(context, state, city),
+                    ArmyTab.siege => _buildSiege(context, state, city),
                     ArmyTab.heal => _buildHeal(context, state, city),
                   },
                   if (state.actionError != null) ...[
@@ -199,7 +201,9 @@ class _ArmySheetState extends State<ArmySheet> {
           _TroopTimerCard(
             action: action,
             state: state,
-            title: s.healingInProgress,
+            title: action.troopType == 'siege'
+                ? s.repairingInProgress
+                : s.healingInProgress,
           ),
         ],
         const SizedBox(height: 12),
@@ -276,7 +280,9 @@ class _ArmySheetState extends State<ArmySheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${s.troop(stack.type)} · ${s.tier} ${stack.tier}',
+                            stack.type == 'siege'
+                                ? '${s.siegeTierName(stack.tier)} · ${s.tier} ${stack.tier}'
+                                : '${s.troop(stack.type)} · ${s.tier} ${stack.tier}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               color: AppTheme.ivory,
@@ -284,7 +290,7 @@ class _ArmySheetState extends State<ArmySheet> {
                           ),
                           if (stack.wounded > 0)
                             Text(
-                              '${s.woundedTroops}: ${formatAmount(stack.wounded)}',
+                              '${stack.type == 'siege' ? s.damagedSiege : s.woundedTroops}: ${formatAmount(stack.wounded)}',
                               style: const TextStyle(
                                 color: Color(0xFFFF9A90),
                                 fontSize: 12,
@@ -322,7 +328,7 @@ class _ArmySheetState extends State<ArmySheet> {
       );
     }
 
-    final types = army.types;
+    final types = army.types.where((t) => !t.isMachine).toList();
     if (types.isNotEmpty && !types.any((t) => t.type == _selectedType)) {
       _selectedType = types.first.type;
     }
@@ -416,10 +422,12 @@ class _ArmySheetState extends State<ArmySheet> {
               ),
           ],
         ),
-        if (selectedTypeInfo != null) ...[
+        if (selectedTypeInfo != null &&
+            selectedTypeInfo.beats != null &&
+            selectedTypeInfo.weakTo != null) ...[
           const SizedBox(height: 8),
           Text(
-            '${s.beats}: ${s.troop(selectedTypeInfo.beats)}  ·  ${s.weakTo}: ${s.troop(selectedTypeInfo.weakTo)}',
+            '${s.beats}: ${s.troop(selectedTypeInfo.beats!)}  ·  ${s.weakTo}: ${s.troop(selectedTypeInfo.weakTo!)}',
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppTheme.sand, fontSize: 12),
           ),
@@ -592,6 +600,243 @@ class _ArmySheetState extends State<ArmySheet> {
     return best.clamp(0, cap);
   }
 
+  // ---------------------------------------------------------------- Siege
+
+  Widget _buildSiege(BuildContext context, CityState state, City city) {
+    final s = AppStrings.of(context);
+    final army = city.army;
+
+    if (army.barracksLevel < 1) {
+      return _EmptyNotice(
+        icon: Icons.lock_outline,
+        text: s.needsBarracks(1),
+      );
+    }
+
+    final siegeDef = army.typeInfo('siege');
+    final researchLevels = {
+      for (final t in city.research.techs) t.key: t.level,
+    };
+    var researchUnlocked = true;
+    if (siegeDef != null) {
+      for (final entry in siegeDef.requiresResearch.entries) {
+        if ((researchLevels[entry.key] ?? 0) < entry.value) {
+          researchUnlocked = false;
+          break;
+        }
+      }
+    }
+
+    if (!researchUnlocked) {
+      return _EmptyNotice(
+        icon: Icons.lock_outline,
+        text: s.needsSiegeResearch,
+      );
+    }
+
+    final tiers = army.tiers;
+    final selectedTierInfo = army.tierInfo(_selectedTier);
+    final batchCap = math.max(1, army.batchCap);
+    final count = _trainCount.clamp(1, batchCap);
+    final tierUnlocked = selectedTierInfo != null &&
+        army.barracksLevel >= selectedTierInfo.barracks;
+    final cost = army.trainingCost('siege', _selectedTier, count);
+    final seconds = army.trainingSeconds(_selectedTier, count);
+    final afford = state.canAfford(cost);
+    final trainingBusy = army.trainActions.isNotEmpty;
+    final canTrain = tierUnlocked &&
+        !city.hungry &&
+        !trainingBusy &&
+        afford &&
+        !state.busy;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (trainingBusy) ...[
+          _TroopTimerCard(
+            action: army.trainActions.first,
+            state: state,
+            title: s.trainingInProgress,
+          ),
+          const SizedBox(height: 14),
+        ],
+        Container(
+          padding: const EdgeInsetsDirectional.all(12),
+          decoration: _cardBox(),
+          child: Row(
+            children: [
+              const Icon(Icons.precision_manufacturing,
+                  color: Color(0xFFF3CF7A), size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${s.siegeTierName(_selectedTier)} · ${s.tier} $_selectedTier',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: AppTheme.ivory,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.siegeOutsideTriangle,
+                      style:
+                          const TextStyle(color: AppTheme.sand, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                formatAmount(city.troopCount('siege', _selectedTier)),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFF3CF7A),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final tier in tiers)
+              Builder(
+                builder: (context) {
+                  final unlocked = army.barracksLevel >= tier.barracks;
+                  final selected = _selectedTier == tier.tier;
+                  return ChoiceChip(
+                    selected: selected,
+                    onSelected: (_) => setState(() => _selectedTier = tier.tier),
+                    backgroundColor: const Color(0xFF0E1A28),
+                    selectedColor: const Color(0xFF284361),
+                    side: BorderSide(
+                      color: selected
+                          ? const Color(0xFFF3CF7A)
+                          : const Color(0x44D9A441),
+                    ),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!unlocked) ...[
+                          const Icon(Icons.lock,
+                              size: 13, color: AppTheme.sand),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          s.siegeTierName(tier.tier),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: unlocked ? AppTheme.ivory : AppTheme.sand,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (!tierUnlocked && selectedTierInfo != null)
+          _EmptyNotice(
+            icon: Icons.lock_outline,
+            text: s.needsBarracks(selectedTierInfo.barracks),
+          )
+        else ...[
+          Container(
+            padding: const EdgeInsetsDirectional.all(12),
+            decoration: _cardBox(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      '${s.count}: $count / $batchCap',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ivory,
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () {
+                        final maxAff = _maxAffordableTrain(
+                          army,
+                          state,
+                          'siege',
+                          _selectedTier,
+                          batchCap,
+                        );
+                        setState(() => _trainCount = math.max(1, maxAff));
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFF3CF7A),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        minimumSize: const Size(0, 32),
+                      ),
+                      child: Text(s.max),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: count.toDouble(),
+                  min: 1,
+                  max: batchCap.toDouble(),
+                  divisions: math.max(1, batchCap - 1),
+                  activeColor: const Color(0xFFD9A441),
+                  inactiveColor: const Color(0x44D9A441),
+                  onChanged: (v) => setState(() => _trainCount = v.round()),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _ResourceCostWrap(cost: cost, state: state),
+          const SizedBox(height: 10),
+          _RowFact(
+            icon: Icons.schedule,
+            label: s.duration,
+            value: () {
+              final bonus = city.bonuses['training_speed'] ?? 0.0;
+              final boosted = bonus > 0
+                  ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+                  : seconds;
+              return boosted < seconds
+                  ? '${AppStrings.clock(Duration(seconds: seconds))} → ${AppStrings.clock(Duration(seconds: boosted))}'
+                  : AppStrings.clock(Duration(seconds: seconds));
+            }(),
+            ltr: true,
+          ),
+          if (!afford) _SmallWarning(text: s.notEnough),
+          const SizedBox(height: 14),
+          _ActionButton(
+            onPressed: canTrain
+                ? () => context.read<CityCubit>().trainTroops(
+                      type: 'siege',
+                      tier: _selectedTier,
+                      count: count,
+                    )
+                : null,
+            icon: Icons.precision_manufacturing,
+            label: s.trainTroops,
+            busy: state.busy,
+            gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
+            foreground: const Color(0xFF241704),
+          ),
+        ],
+      ],
+    );
+  }
+
   // ---------------------------------------------------------------- Heal
 
   Widget _buildHeal(BuildContext context, CityState state, City city) {
@@ -635,7 +880,9 @@ class _ArmySheetState extends State<ArmySheet> {
           _TroopTimerCard(
             action: army.healActions.first,
             state: state,
-            title: s.healingInProgress,
+            title: army.healActions.first.troopType == 'siege'
+                ? s.repairingInProgress
+                : s.healingInProgress,
           ),
           const SizedBox(height: 14),
         ],
@@ -665,7 +912,9 @@ class _ArmySheetState extends State<ArmySheet> {
                         : const Color(0x44D9A441),
                   ),
                   label: Text(
-                    '${s.troop(w.type)} ${s.tier} ${w.tier} (${formatAmount(w.wounded)})',
+                    w.type == 'siege'
+                        ? '${s.siegeTierName(w.tier)} (${formatAmount(w.wounded)})'
+                        : '${s.troop(w.type)} ${s.tier} ${w.tier} (${formatAmount(w.wounded)})',
                     style: const TextStyle(color: AppTheme.ivory),
                   ),
                 ),
@@ -754,8 +1003,8 @@ class _ArmySheetState extends State<ArmySheet> {
                               count: count,
                             )
                         : null,
-                    icon: Icons.healing,
-                    label: s.healTroops,
+                    icon: selected.type == 'siege' ? Icons.build : Icons.healing,
+                    label: selected.type == 'siege' ? s.repairSiege : s.healTroops,
                     busy: state.busy,
                     gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
                     foreground: Colors.white,
@@ -795,6 +1044,7 @@ class _TabSwitcher extends StatelessWidget {
     final items = [
       (ArmyTab.overview, s.armyOverview, Icons.groups),
       (ArmyTab.train, s.trainTroops, Icons.military_tech),
+      (ArmyTab.siege, s.siegeTab, Icons.precision_manufacturing),
       (ArmyTab.heal, s.healTroops, Icons.local_hospital),
     ];
 

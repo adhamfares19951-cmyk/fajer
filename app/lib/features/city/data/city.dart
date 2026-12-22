@@ -342,25 +342,59 @@ class TroopAction extends Equatable {
 class TroopTypeInfo extends Equatable {
   const TroopTypeInfo({
     required this.type,
-    required this.beats,
-    required this.weakTo,
     required this.baseCost,
+    this.beats,
+    this.weakTo,
+    this.isMachine = false,
+    this.repairCostBase = const {},
+    this.requiresResearch = const {},
+    this.tierNames = const {},
   });
 
-  factory TroopTypeInfo.fromJson(Map<String, dynamic> json) => TroopTypeInfo(
-        type: json['type'] as String,
-        beats: json['beats'] as String,
-        weakTo: json['weak_to'] as String,
-        baseCost: _costFrom(json['base_cost']),
-      );
+  factory TroopTypeInfo.fromJson(Map<String, dynamic> json) {
+    final rawTierNames = json['tier_names'];
+    final tierNames = <int, String>{};
+    if (rawTierNames is Map) {
+      rawTierNames.forEach((k, v) {
+        final parsed = int.tryParse('$k');
+        if (parsed != null && v != null) {
+          tierNames[parsed] = '$v';
+        }
+      });
+    }
+
+    return TroopTypeInfo(
+      type: json['type'] as String,
+      beats: json['beats'] as String?,
+      weakTo: json['weak_to'] as String?,
+      isMachine: (json['is_machine'] as bool?) ?? false,
+      baseCost: _costFrom(json['base_cost']),
+      repairCostBase: _costFrom(json['repair_cost_base']),
+      requiresResearch: _costFrom(json['requires_research']),
+      tierNames: tierNames,
+    );
+  }
 
   final String type;
-  final String beats;
-  final String weakTo;
+  final String? beats;
+  final String? weakTo;
+  final bool isMachine;
   final Map<String, int> baseCost;
+  final Map<String, int> repairCostBase;
+  final Map<String, int> requiresResearch;
+  final Map<int, String> tierNames;
 
   @override
-  List<Object?> get props => [type, beats, weakTo, baseCost];
+  List<Object?> get props => [
+        type,
+        beats,
+        weakTo,
+        isMachine,
+        baseCost,
+        repairCostBase,
+        requiresResearch,
+        tierNames,
+      ];
 }
 
 class TroopTierInfo extends Equatable {
@@ -475,12 +509,20 @@ class ArmyInfo extends Equatable {
     return math.max(1, (tierDef.seconds * count).ceil());
   }
 
-  /// Same formula as server TroopService::healingCost.
+  /// Same formula as server TroopService::healingCost (siege uses repairCostBase: wood & stone only).
   Map<String, int> healingCost(String type, int tier, int count) {
-    final train = trainingCost(type, tier, count);
-    return train.map(
-      (res, amount) =>
-          MapEntry(res, amount > 0 ? (amount * healCostFactor).ceil() : 0),
+    final typeDef = typeInfo(type);
+    final tierDef = tierInfo(tier);
+    if (typeDef == null || tierDef == null || count <= 0) return const {};
+    final base =
+        typeDef.repairCostBase.isNotEmpty ? typeDef.repairCostBase : typeDef.baseCost;
+    return base.map(
+      (res, unit) => MapEntry(
+        res,
+        unit > 0
+            ? ((unit * tierDef.costMult * count).ceil() * healCostFactor).ceil()
+            : 0,
+      ),
     );
   }
 

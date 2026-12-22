@@ -499,4 +499,55 @@ void main() {
     expect(city.alliance!.rank, 5);
     expect(city.alliance!.honorPoints, 420);
   });
+
+  test('parses siege engine type with null triangle, wood/stone repair cost, and tier names', () {
+    final withSiege = Map<String, dynamic>.of(json)
+      ..['army'] = {
+        'upkeep_per_hour': 0,
+        'batch_cap': 140,
+        'hospital_cap': 3500,
+        'hospital_level': 1,
+        'barracks_level': 5,
+        'train_actions': const <dynamic>[],
+        'heal_actions': const <dynamic>[],
+        'types': [
+          {
+            'type': 'siege',
+            'beats': null,
+            'weak_to': null,
+            'is_machine': true,
+            'base_cost': {'wheat': 0, 'wood': 85, 'stone': 75, 'dinar': 35},
+            'repair_cost_base': {'wheat': 0, 'wood': 85, 'stone': 75, 'dinar': 0},
+            'requires_research': {'siege_engineering': 1},
+            'tier_names': {'1': 'battering_ram', '5': 'siege_tower'},
+          },
+        ],
+        'tiers': [
+          {
+            'tier': 1,
+            'barracks': 1,
+            'cost_mult': 1.0,
+            'seconds': 12,
+            'power': 1,
+            'upkeep': 0.2,
+          },
+        ],
+        'heal_cost_factor': 0.3,
+        'heal_time_factor': 0.2,
+      };
+
+    final city = City.fromJson(withSiege);
+    final siege = city.army.typeInfo('siege')!;
+    expect(siege.isMachine, isTrue);
+    expect(siege.beats, isNull);
+    expect(siege.weakTo, isNull);
+    expect(siege.requiresResearch, {'siege_engineering': 1});
+    expect(siege.tierNames[1], 'battering_ram');
+    expect(siege.tierNames[5], 'siege_tower');
+    final repair = city.army.healingCost('siege', 1, 10);
+    expect(repair['wheat'], 0);
+    expect(repair['dinar'], 0);
+    expect(repair['wood'], 255);
+    expect(repair['stone'], 225);
+  });
 }
