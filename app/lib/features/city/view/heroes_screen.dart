@@ -34,15 +34,16 @@ List<Color> _rarityFrame(String rarity) => switch (rarity) {
     };
 
 IconData _heroEmblem(String specialty) => switch (specialty) {
-      'infantry_attack' => Icons.shield,
-      'cavalry_attack' => Icons.bolt,
+      'infantry_attack' || 'infantry_defense' => Icons.shield,
+      'cavalry_attack' || 'cavalry_defense' => Icons.bolt,
+      'archer_attack' || 'archer_defense' => Icons.gps_fixed,
+      'siege_attack' || 'siege_defense' => Icons.precision_manufacturing,
       'all_command' => Icons.workspace_premium,
       'defense' => Icons.security,
       'training' => Icons.military_tech,
       'building' => Icons.architecture,
       'research' => Icons.menu_book,
       'economy' => Icons.music_note,
-      'archer_defense' => Icons.gps_fixed,
       'gathering' => Icons.local_shipping,
       _ => Icons.person,
     };
@@ -514,15 +515,35 @@ class _HeroesTabBar extends StatelessWidget {
 
 // ---------------------------------------------------------------- Roster Grid
 
-class _RosterView extends StatelessWidget {
+class _RosterView extends StatefulWidget {
   const _RosterView({required this.heroes, required this.onTapHero});
 
   final HeroesInfo heroes;
   final ValueChanged<HeroInfo> onTapHero;
 
   @override
+  State<_RosterView> createState() => _RosterViewState();
+}
+
+class _RosterViewState extends State<_RosterView> {
+  String _filter = 'all';
+
+  @override
   Widget build(BuildContext context) {
-    final sorted = List<HeroInfo>.of(heroes.roster)
+    final s = AppStrings.of(context);
+    final filters = <(String, String)>[
+      ('all', s.get('all')),
+      ('infantry', s.troop('infantry')),
+      ('cavalry', s.troop('cavalry')),
+      ('archer', s.troop('archer')),
+      ('siege', s.troop('siege')),
+      ('city', s.get('hero_filter_city')),
+    ];
+
+    final filtered = widget.heroes.roster.where((h) {
+      if (_filter == 'all') return true;
+      return h.troopType == _filter;
+    }).toList()
       ..sort((a, b) {
         if (a.recruited != b.recruited) return a.recruited ? -1 : 1;
         final r = _rarityRank(b.rarity).compareTo(_rarityRank(a.rarity));
@@ -530,20 +551,74 @@ class _RosterView extends StatelessWidget {
         return b.level.compareTo(a.level);
       });
 
-    return GridView.builder(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.78,
-      ),
-      itemCount: sorted.length,
-      itemBuilder: (context, index) => _HeroCard(
-        hero: sorted[index],
-        isHeroOfMonth: sorted[index].key == heroes.recruit.heroOfTheMonth,
-        onTap: () => onTapHero(sorted[index]),
-      ),
+    return Column(
+      children: [
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
+            itemCount: filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, idx) {
+              final (key, label) = filters[idx];
+              final selected = _filter == key;
+              final count = key == 'all'
+                  ? widget.heroes.roster.length
+                  : widget.heroes.roster
+                      .where((h) => h.troopType == key)
+                      .length;
+              return GestureDetector(
+                onTap: () => setState(() => _filter = key),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? const Color(0xFFD9A441)
+                        : const Color(0xFF142130),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: selected
+                          ? const Color(0xFFFFE096)
+                          : const Color(0x55D9A441),
+                    ),
+                  ),
+                  child: Text(
+                    '$label ($count)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: selected
+                          ? const Color(0xFF241704)
+                          : AppTheme.ivory,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.78,
+            ),
+            itemCount: filtered.length,
+            itemBuilder: (context, index) => _HeroCard(
+              hero: filtered[index],
+              isHeroOfMonth:
+                  filtered[index].key == widget.heroes.recruit.heroOfTheMonth,
+              onTap: () => widget.onTapHero(filtered[index]),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

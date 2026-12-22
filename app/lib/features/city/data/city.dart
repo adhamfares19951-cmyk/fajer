@@ -778,6 +778,7 @@ class HeroInfo extends Equatable {
   const HeroInfo({
     required this.key,
     required this.rarity,
+    required this.troopType,
     required this.specialty,
     required this.scope,
     required this.recruited,
@@ -792,28 +793,34 @@ class HeroInfo extends Equatable {
     this.levelUpDinar,
   });
 
-  factory HeroInfo.fromJson(Map<String, dynamic> json) => HeroInfo(
-        id: (json['id'] as num?)?.toInt(),
-        key: json['key'] as String,
-        rarity: json['rarity'] as String,
-        specialty: json['specialty'] as String,
-        scope: (json['scope'] as String?) ?? 'march',
-        recruited: (json['recruited'] as bool?) ?? false,
-        level: (json['level'] as num?)?.toInt() ?? 1,
-        stars: (json['stars'] as num?)?.toInt() ?? 1,
-        shards: (json['shards'] as num?)?.toInt() ?? 0,
-        recruitShards: (json['recruit_shards'] as num?)?.toInt() ?? 10,
-        nextStarShards: (json['next_star_shards'] as num?)?.toInt(),
-        levelUpDinar: (json['level_up_dinar'] as num?)?.toInt(),
-        stats: HeroStats.fromJson(json['stats'] as Map<String, dynamic>),
-        skills: ((json['skills'] as List?) ?? const [])
-            .map((e) => HeroSkill.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+  factory HeroInfo.fromJson(Map<String, dynamic> json) {
+    final scope = (json['scope'] as String?) ?? 'march';
+    return HeroInfo(
+      id: (json['id'] as num?)?.toInt(),
+      key: json['key'] as String,
+      rarity: json['rarity'] as String,
+      troopType: (json['troop_type'] as String?) ??
+          (scope == 'city' ? 'city' : 'infantry'),
+      specialty: json['specialty'] as String,
+      scope: scope,
+      recruited: (json['recruited'] as bool?) ?? false,
+      level: (json['level'] as num?)?.toInt() ?? 1,
+      stars: (json['stars'] as num?)?.toInt() ?? 1,
+      shards: (json['shards'] as num?)?.toInt() ?? 0,
+      recruitShards: (json['recruit_shards'] as num?)?.toInt() ?? 10,
+      nextStarShards: (json['next_star_shards'] as num?)?.toInt(),
+      levelUpDinar: (json['level_up_dinar'] as num?)?.toInt(),
+      stats: HeroStats.fromJson(json['stats'] as Map<String, dynamic>),
+      skills: ((json['skills'] as List?) ?? const [])
+          .map((e) => HeroSkill.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
 
   final int? id;
   final String key;
   final String rarity;
+  final String troopType;
   final String specialty;
   final String scope;
   final bool recruited;
@@ -830,6 +837,7 @@ class HeroInfo extends Equatable {
   List<Object?> get props => [
         key,
         rarity,
+        troopType,
         specialty,
         scope,
         recruited,
