@@ -107,17 +107,11 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           appBar: AppBar(
             backgroundColor: AppTheme.panel,
             foregroundColor: AppTheme.ivory,
+            toolbarHeight: 66,
+            titleSpacing: 0,
             title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  s.regionName(region),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.gold,
-                  ),
-                ),
+                GameTitleRibbon(title: s.regionName(region), height: 44),
                 Text(
                   'X $_centerX · Y $_centerY',
                   style: const TextStyle(fontSize: 11, color: AppTheme.sand),

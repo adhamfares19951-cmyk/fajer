@@ -71,4 +71,37 @@ void main() {
     await tester.tap(find.text('تنفيذ'));
     expect(tapped, isTrue);
   });
+
+  testWidgets('Title ribbon and resource bar keep their text at narrow widths',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              SizedBox(width: 130, child: GameTitleRibbon(title: 'بيت الحكمة')),
+              SizedBox(
+                width: 76,
+                child:
+                    GameResourceBar(icon: Icons.grass, text: '999.9K', full: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('بيت الحكمة'), findsOneWidget);
+    expect(find.text('999.9K'), findsOneWidget);
+    // Both images are really painted, not replaced by the fallback.
+    expect(
+      find.descendant(
+          of: find.byType(KitSliceImage), matching: find.byType(CustomPaint)),
+      findsNWidgets(2),
+    );
+  });
 }

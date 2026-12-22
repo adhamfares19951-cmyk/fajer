@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -260,6 +262,307 @@ class GameButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// How one kit image is cut: fixed left/right caps and a stretched middle (source pixels).
+class KitSlice {
+  const KitSlice({
+    required this.piece,
+    required this.cap,
+    required this.top,
+    required this.bottom,
+    this.middleTop,
+    this.middleBottom,
+  });
+
+  /// `assets/ui/kit/<piece>.webp`.
+  final String piece;
+
+  /// Width of each end that must not be stretched.
+  final double cap;
+
+  /// Source rows that are fitted to the widget height.
+  final double top;
+  final double bottom;
+
+  /// Rows of the stretched middle, when it is thinner than the caps.
+  final double? middleTop;
+  final double? middleBottom;
+
+  double scaleFor(double height) => height / (bottom - top);
+
+  static const resourceBar =
+      KitSlice(piece: 'resource_bar', cap: 156, top: 0, bottom: 208);
+
+  /// The cloth and its rolled ends. The tall center medallions are left out: they would
+  /// be stretched, and would leave no room for a readable title in a 56dp bar.
+  static const titleRibbon = KitSlice(
+    piece: 'title_ribbon',
+    cap: 172,
+    top: 68,
+    bottom: 360,
+    middleTop: 135,
+    middleBottom: 296,
+  );
+}
+
+/// Paints a [KitSlice] in its box; shows [fallback] when the asset is missing.
+class KitSliceImage extends StatefulWidget {
+  const KitSliceImage({super.key, required this.slice, required this.fallback});
+
+  final KitSlice slice;
+  final Widget fallback;
+
+  @override
+  State<KitSliceImage> createState() => _KitSliceImageState();
+}
+
+class _KitSliceImageState extends State<KitSliceImage> {
+  ImageStream? _stream;
+  ImageInfo? _info;
+  bool _failed = false;
+
+  late final _listener = ImageStreamListener(
+    (info, _) {
+      if (!mounted) return info.dispose();
+      setState(() {
+        _info?.dispose();
+        _info = info;
+        _failed = false;
+      });
+    },
+    onError: (_, __) {
+      if (mounted) setState(() => _failed = true);
+    },
+  );
+
+  void _resolve() {
+    final stream = AssetImage(GameAssetImage.uiKit(widget.slice.piece))
+        .resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(KitSliceImage old) {
+    super.didUpdateWidget(old);
+    if (old.slice.piece != widget.slice.piece) _resolve();
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _info?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _info;
+    if (info != null) {
+      return CustomPaint(
+        size: Size.infinite,
+        painter: _KitSlicePainter(info.image, widget.slice),
+      );
+    }
+    return _failed ? widget.fallback : const SizedBox.expand();
+  }
+}
+
+class _KitSlicePainter extends CustomPainter {
+  const _KitSlicePainter(this.image, this.slice);
+
+  final ui.Image image;
+  final KitSlice slice;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = slice.scaleFor(size.height);
+    final imageW = image.width.toDouble();
+    final imageH = image.height.toDouble();
+    // Narrow boxes squeeze the caps instead of overlapping them.
+    final cap = (slice.cap * scale).clamp(0.0, size.width / 2).toDouble();
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+
+    void draw(double x0, double x1, double y0, double y1, double left,
+        double right) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(x0, y0, x1, y1),
+        Rect.fromLTRB(left, (y0 - slice.top) * scale, right,
+            (y1 - slice.top) * scale),
+        paint,
+      );
+    }
+
+    // The middle reaches half a pixel under the caps so no seam shows.
+    draw(slice.cap, imageW - slice.cap, slice.middleTop ?? 0,
+        slice.middleBottom ?? imageH, cap - 0.5, size.width - cap + 0.5);
+    final top = slice.top;
+    final bottom = slice.bottom;
+    draw(0, slice.cap, top, bottom, 0, cap);
+    draw(imageW - slice.cap, imageW, top, bottom, size.width - cap, size.width);
+  }
+
+  @override
+  bool shouldRepaint(_KitSlicePainter old) =>
+      old.image != image || old.slice != slice;
+}
+
+/// Screen title on the green Andalusian ribbon (`title_ribbon.webp`).
+class GameTitleRibbon extends StatelessWidget {
+  const GameTitleRibbon({super.key, required this.title, this.height = 48});
+
+  final String title;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    const slice = KitSlice.titleRibbon;
+
+    return Semantics(
+      header: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: SizedBox(
+          width: double.infinity,
+          height: height,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: KitSliceImage(
+                  slice: slice,
+                  fallback: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                          colors: [Color(0xFF1B6B47), Color(0xFF0D3F2A)]),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xCCF3CF7A)),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: slice.cap * slice.scaleFor(height) + 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: const Color(0xFFFFF4D2),
+                      fontSize: height * 0.32,
+                      fontWeight: FontWeight.w900,
+                      height: 1.1,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 4),
+                        Shadow(color: Colors.black, blurRadius: 2),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One resource on the wooden bar (`resource_bar.webp`): icon over the leading ornament,
+/// amount on the wood. [full] warns that the warehouse is full.
+class GameResourceBar extends StatelessWidget {
+  const GameResourceBar({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.full = false,
+    this.height = 28,
+  });
+
+  final IconData icon;
+  final String text;
+  final bool full;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    const slice = KitSlice.resourceBar;
+    final cap = slice.cap * slice.scaleFor(height);
+
+    return SizedBox(
+      height: height,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: KitSliceImage(
+              slice: slice,
+              fallback: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF4A2F20), Color(0xFF2A1A12)]),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0x99D9A441)),
+                ),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 1,
+            top: 0,
+            bottom: 0,
+            width: cap,
+            child: Center(
+              child: Container(
+                width: height * 0.68,
+                height: height * 0.68,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xF20E1824),
+                  border: Border.all(
+                    color:
+                        full ? const Color(0xFFE05A52) : const Color(0xFFD9A441),
+                  ),
+                ),
+                child: Icon(icon, size: height * 0.46, color: AppTheme.gold),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: cap,
+            end: cap * 0.8,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: full ? const Color(0xFFFF9A90) : AppTheme.ivory,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -209,17 +209,8 @@ class _TopHeader extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFF3CF7A),
-                    shadows: [Shadow(color: Colors.black, blurRadius: 4)],
-                  ),
-                ),
+                GameTitleRibbon(title: title),
                 Text(
                   levelLabel,
                   style: const TextStyle(

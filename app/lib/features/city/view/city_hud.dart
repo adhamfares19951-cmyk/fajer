@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'army_sheet.dart';
@@ -494,9 +495,8 @@ class _ResourceRow extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsetsDirectional.symmetric(horizontal: 2),
-                child: _Pill(
+                child: GameResourceBar(
                   icon: resourceIcon(stock.type),
-                  iconColor: AppTheme.gold,
                   text: formatAmount(state.amountOf(stock)),
                   full: state.amountOf(stock) >= stock.capacity,
                 ),
@@ -512,13 +512,11 @@ class _Pill extends StatelessWidget {
   const _Pill(
       {required this.icon,
       required this.iconColor,
-      required this.text,
-      this.full = false});
+      required this.text});
 
   final IconData icon;
   final Color iconColor;
   final String text;
-  final bool full;
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +530,7 @@ class _Pill extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: full ? const Color(0xFFE05A52) : const Color(0x99D9A441),
+          color: const Color(0x99D9A441),
           width: 1.1,
         ),
         boxShadow: const [

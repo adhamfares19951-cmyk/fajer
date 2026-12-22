@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 
 Future<void> showBonusBreakdownScreen(BuildContext context) {
@@ -64,10 +65,9 @@ class _BonusBreakdownScreenState extends State<BonusBreakdownScreen> {
       appBar: AppBar(
         backgroundColor: AppTheme.panel,
         foregroundColor: AppTheme.ivory,
-        title: Text(
-          s.bonusBreakdownTitle,
-          style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.w800),
-        ),
+        titleSpacing: 0,
+        centerTitle: true,
+        title: GameTitleRibbon(title: s.bonusBreakdownTitle),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],

@@ -85,13 +85,9 @@ class _EventsScreenState extends State<EventsScreen> {
           appBar: AppBar(
             backgroundColor: AppTheme.panel,
             foregroundColor: AppTheme.ivory,
-            title: Text(
-              s.eventsTitle,
-              style: const TextStyle(
-                color: AppTheme.gold,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            titleSpacing: 0,
+            centerTitle: true,
+            title: GameTitleRibbon(title: s.eventsTitle),
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh),

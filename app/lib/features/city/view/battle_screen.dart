@@ -95,15 +95,11 @@ class _BattleScreenState extends State<BattleScreen> {
                             color: Color(0xFFF3CF7A), size: 18),
                       ),
                       Expanded(
-                        child: Text(
-                          s.battleSim,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFFF3CF7A),
-                          ),
+                        child: Center(
+                          child: GameTitleRibbon(title: s.battleSim),
                         ),
                       ),
+                      const SizedBox(width: 48), // balances the back button
                     ],
                   ),
                 ),

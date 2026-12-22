@@ -113,7 +113,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
               backgroundColor: const Color(0xFF0E1621),
               appBar: AppBar(
                 backgroundColor: AppTheme.panel,
-                title: Text(s.allianceTitle),
+                titleSpacing: 0,
+                centerTitle: true,
+                title: GameTitleRibbon(title: s.allianceTitle),
               ),
               body: const Center(
                 child: CircularProgressIndicator(color: AppTheme.gold),
@@ -140,7 +142,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
         appBar: AppBar(
           backgroundColor: AppTheme.panel,
           foregroundColor: AppTheme.ivory,
-          title: Text(s.allianceTitle, style: const TextStyle(color: AppTheme.gold)),
+          titleSpacing: 0,
+          centerTitle: true,
+          title: GameTitleRibbon(title: s.allianceTitle),
           bottom: TabBar(
             indicatorColor: AppTheme.gold,
             labelColor: AppTheme.gold,
@@ -374,6 +378,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
         appBar: AppBar(
           backgroundColor: AppTheme.panel,
           foregroundColor: AppTheme.ivory,
+          toolbarHeight: 66,
+          titleSpacing: 0,
           title: Row(
             children: [
               Icon(
@@ -386,14 +392,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '[${d['tag']}] ${d['name']}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.gold,
-                      ),
+                    GameTitleRibbon(
+                      title: '[${d['tag']}] ${d['name']}',
+                      height: 44,
                     ),
                     Text(
                       'R$myRank · ${s.honorPoints}: $myHonor',

@@ -1309,16 +1309,8 @@ class _EmirHeader extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFF3CF7A),
-                  ),
-                ),
+                GameTitleRibbon(title: title),
                 Text(
                   subtitle,
                   style: const TextStyle(color: AppTheme.sand, fontSize: 11.5),
