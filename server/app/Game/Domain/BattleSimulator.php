@@ -102,6 +102,7 @@ final class BattleSimulator
                 $atkRng * $atkMomentum * $atkFormCounter,
                 $config,
                 $defCarry,
+                attackerIsOffensive: true,
             );
 
             $atkLosses = self::strike(
@@ -119,6 +120,7 @@ final class BattleSimulator
                 $defRng * $defMomentum * $defFormCounter,
                 $config,
                 $atkCarry,
+                attackerIsOffensive: false,
             );
 
             foreach ($defLosses as $k => $lost) {
@@ -273,6 +275,7 @@ final class BattleSimulator
         float $rngFactor,
         array $config,
         array &$dmgCarry,
+        bool $attackerIsOffensive = true,
     ): array {
         $totalDefHp = 0.0;
         foreach ($defenders as $d) {
@@ -294,6 +297,8 @@ final class BattleSimulator
         $exposedDmgMult = (float) ($siegeCfg['exposed_damage_mult'] ?? 1.50);
         $exposedAtkMult = (float) ($siegeCfg['exposed_attack_mult'] ?? 0.78);
         $spearheadVsSiege = (float) ($siegeCfg['spearhead_vs_siege_bonus'] ?? 0.14);
+        $defenderBombards = (bool) ($siegeCfg['defender_bombards'] ?? false);
+        $defenderBacklineScreen = (bool) ($siegeCfg['defender_backline_screen'] ?? false);
 
         $atkFrontlineRatio = self::frontlineRatio($attackers);
         $defFrontlineRatio = self::frontlineRatio($defenders);
@@ -328,7 +333,7 @@ final class BattleSimulator
 
             if ($typeA === 'siege') {
                 if ($atkFrontlineRatio >= $frontlineMinRatio) {
-                    if ($round <= $bombardRounds) {
+                    if ($round <= $bombardRounds && ($attackerIsOffensive || $defenderBombards)) {
                         $atkMult *= $bombardAtkMult;
                     }
                 } else {
@@ -367,9 +372,15 @@ final class BattleSimulator
 
                 $siegeTakenMult = 1.0;
                 if ($typeD === 'siege') {
-                    $siegeTakenMult = $defFrontlineRatio < $frontlineMinRatio
-                        ? $exposedDmgMult
-                        : $backlineDmgMult;
+                    // When $attackerIsOffensive is true, the target ($defenders) is the city/field defender.
+                    $targetIsDefender = $attackerIsOffensive;
+                    if ($defFrontlineRatio < $frontlineMinRatio) {
+                        $siegeTakenMult = $exposedDmgMult;
+                    } elseif (! $targetIsDefender || $defenderBacklineScreen) {
+                        $siegeTakenMult = $backlineDmgMult;
+                    } else {
+                        $siegeTakenMult = 1.0;
+                    }
                     if ($atkFormation === 'spearhead') {
                         $siegeTakenMult *= (1.0 + $spearheadVsSiege);
                     }

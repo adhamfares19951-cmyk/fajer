@@ -163,7 +163,7 @@ class SiegeEngineTest extends TestCase
             ['type' => 'resource', 'resource' => 'wood', 'level' => 3, 'remaining' => 50000],
         );
 
-        // March 1: 50 infantry (no siege).
+        // March 1: 50 infantry (0% siege).
         $mInf = $this->postJson('/api/v1/map/march', [
             'to_x' => $targetX,
             'to_y' => $targetY,
@@ -171,7 +171,18 @@ class SiegeEngineTest extends TestCase
             'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 50]],
         ])->assertOk();
 
-        // March 2: 50 siege (100% siege -> ~28% slower, within 25-30%).
+        // March 2: 25 infantry + 25 siege (50% siege -> ~14% slower, proportional to siege share).
+        $mHalf = $this->postJson('/api/v1/map/march', [
+            'to_x' => $targetX,
+            'to_y' => $targetY,
+            'purpose' => 'gather',
+            'troops' => [
+                ['type' => 'infantry', 'tier' => 1, 'count' => 25],
+                ['type' => 'siege', 'tier' => 1, 'count' => 25],
+            ],
+        ])->assertOk();
+
+        // March 3: 50 siege (100% siege -> ~28% slower, within 25-30%).
         $mSiege = $this->postJson('/api/v1/map/march', [
             'to_x' => $targetX,
             'to_y' => $targetY,
@@ -180,11 +191,17 @@ class SiegeEngineTest extends TestCase
         ])->assertOk();
 
         $infSec = Carbon::parse($mInf->json('march.departs_at'))->diffInSeconds(Carbon::parse($mInf->json('march.arrives_at')));
+        $halfSec = Carbon::parse($mHalf->json('march.departs_at'))->diffInSeconds(Carbon::parse($mHalf->json('march.arrives_at')));
         $siegeSec = Carbon::parse($mSiege->json('march.departs_at'))->diffInSeconds(Carbon::parse($mSiege->json('march.arrives_at')));
 
-        $ratio = $siegeSec / max(1, $infSec);
-        $this->assertGreaterThanOrEqual(1.25, $ratio, 'Pure siege march must be at least 25% slower.');
-        $this->assertLessThanOrEqual(1.31, $ratio, 'Pure siege march must be at most ~30% slower.');
+        $halfRatio = $halfSec / max(1, $infSec);
+        $fullRatio = $siegeSec / max(1, $infSec);
+        $this->assertGreaterThan($infSec, $halfSec);
+        $this->assertGreaterThan($halfSec, $siegeSec);
+        $this->assertGreaterThanOrEqual(1.12, $halfRatio, '50% siege march must slow proportionally (~14%).');
+        $this->assertLessThanOrEqual(1.18, $halfRatio);
+        $this->assertGreaterThanOrEqual(1.25, $fullRatio, 'Pure siege march must be at least 25% slower.');
+        $this->assertLessThanOrEqual(1.31, $fullRatio, 'Pure siege march must be at most ~30% slower.');
     }
 
     public function test_siege_combat_invariants_and_bonuses_via_bonus_resolver(): void
@@ -255,7 +272,53 @@ class SiegeEngineTest extends TestCase
         [$siegeTraps] = $winRate($siege25, 'balanced', $balanced, 'balanced', 0.0, 0.25);
         $this->assertGreaterThan($noSiegeTraps, $siegeTraps);
 
-        // 6) Siege bonuses from research, obsidian_siege gem, and siege_engineers set flow through BonusResolver.
+        // 6) Siege share sweep 0%..50% (step 5%) in Field: NO share may exceed 60% win rate.
+        for ($pct = 0; $pct <= 50; $pct += 5) {
+            $sCount = (int) round(300 * ($pct / 100.0));
+            $rem = 300 - $sCount;
+            $inf = intdiv($rem, 3);
+            $arc = intdiv($rem, 3);
+            $cav = $rem - $inf - $arc;
+            $mix = array_values(array_filter([
+                $sCount > 0 ? ['type' => 'siege', 'tier' => 1, 'count' => $sCount] : null,
+                $inf > 0 ? ['type' => 'infantry', 'tier' => 1, 'count' => $inf] : null,
+                $arc > 0 ? ['type' => 'archer', 'tier' => 1, 'count' => $arc] : null,
+                $cav > 0 ? ['type' => 'cavalry', 'tier' => 1, 'count' => $cav] : null,
+            ]));
+            [$fieldWin] = $winRate($mix, 'balanced', $balanced, 'balanced', 0.0);
+            $this->assertLessThanOrEqual(60.0, $fieldWin, "Siege share {$pct}% exceeded 60% in field ({$fieldWin}%).");
+        }
+
+        // 7) Defending 25% siege (wall=0 and wall=0.30): attacker win rate never drops > 5 pts vs non-siege defender.
+        [$baseFieldAtk] = $winRate($balanced, 'balanced', $balanced, 'balanced', 0.0);
+        [$defSiegeFieldAtk] = $winRate($balanced, 'balanced', $siege25, 'balanced', 0.0);
+        $this->assertGreaterThanOrEqual($baseFieldAtk - 5.0, $defSiegeFieldAtk);
+
+        [$defSiegeWallAtk] = $winRate($balanced, 'balanced', $siege25, 'balanced', 0.30);
+        $this->assertGreaterThanOrEqual($noSiegeWall - 5.0, $defSiegeWallAtk);
+
+        // 8) Displayed power parity: siege uses exact same power = count * 2^(tier-1) as other types,
+        //    and equal displayed power across tiers (150 T2 vs 300 T1) fights near parity (~45-60%).
+        $siegeT2EqualPower = [
+            ['type' => 'siege', 'tier' => 2, 'count' => 38],
+            ['type' => 'infantry', 'tier' => 2, 'count' => 38],
+            ['type' => 'archer', 'tier' => 2, 'count' => 37],
+            ['type' => 'cavalry', 'tier' => 2, 'count' => 37],
+        ]; // 150 * 2 = 300 power
+        $sampleBattle = BattleSimulator::run(
+            ['troops' => $siegeT2EqualPower, 'formation' => 'balanced'],
+            ['troops' => $balanced, 'formation' => 'balanced'],
+            $cfg,
+            'pvp',
+            1,
+        );
+        $this->assertSame(300, $sampleBattle['attacker']['initial_power']);
+        $this->assertSame(300, $sampleBattle['defender']['initial_power']);
+        [$t2ParityWin] = $winRate($siegeT2EqualPower, 'balanced', $balanced, 'balanced', 0.0);
+        $this->assertGreaterThanOrEqual(40.0, $t2ParityWin);
+        $this->assertLessThanOrEqual(65.0, $t2ParityWin);
+
+        // 9) Siege bonuses from research, obsidian_siege gem, and siege_engineers set flow through BonusResolver.
         $city = $this->createPlayer();
         Research::create(['city_id' => $city->id, 'tech_key' => 'siege_engineering', 'level' => 2]); // +0.08
         $item = EmirItem::create([

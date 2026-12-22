@@ -156,7 +156,47 @@ class SimulateBattles extends Command
         $this->info('--- 4. Power Scaling (Balanced vs Balanced) ---');
         $this->table(['Attacker Advantage', 'Atk Win%', 'Draw%', 'Avg Losses'], $scaleRows);
 
-        // 5. Siege Engine Balance Invariants (Milestone 16 — CLAUDE.md §19c)
+        // 5a. Siege Share Sweep (0%..50% step 5%) vs Balanced (Field & High-Wall 0.30)
+        $sweepRows = [];
+        for ($pct = 0; $pct <= 50; $pct += 5) {
+            $sCount = (int) round($size * ($pct / 100.0));
+            $rem = $size - $sCount;
+            $inf = intdiv($rem, 3);
+            $arc = intdiv($rem, 3);
+            $cav = $rem - $inf - $arc;
+            $mix = [];
+            if ($sCount > 0) {
+                $mix[] = ['type' => 'siege', 'tier' => $tier, 'count' => $sCount];
+            }
+            if ($inf > 0) {
+                $mix[] = ['type' => 'infantry', 'tier' => $tier, 'count' => $inf];
+            }
+            if ($arc > 0) {
+                $mix[] = ['type' => 'archer', 'tier' => $tier, 'count' => $arc];
+            }
+            if ($cav > 0) {
+                $mix[] = ['type' => 'cavalry', 'tier' => $tier, 'count' => $cav];
+            }
+
+            [$fWin, $fDraw, $fLoss] = $this->runBatch($mix, 'balanced', $compositions['Balanced'], 'balanced', $cfg, $battles, [], 0.0);
+            [$wWin, $wDraw, $wLoss] = $this->runBatch($mix, 'balanced', $compositions['Balanced'], 'balanced', $cfg, $battles, [], 0.30);
+            $sweepRows[] = [
+                "{$pct}%",
+                sprintf('%.1f%%', $fWin),
+                sprintf('%.1f%%', $fDraw),
+                sprintf('%.1f', $fLoss),
+                sprintf('%.1f%%', $wWin),
+                sprintf('%.1f%%', $wDraw),
+                sprintf('%.1f', $wLoss),
+            ];
+        }
+        $this->info('--- 5a. Siege Share Sweep (0%-50% step 5% vs Balanced, Equal Power) ---');
+        $this->table(
+            ['Siege %', 'Field Atk Win%', 'Field Draw%', 'Field Loss', 'Wall(0.30) Atk Win%', 'Wall Draw%', 'Wall Loss'],
+            $sweepRows,
+        );
+
+        // 5b. Siege Engine Balance Invariants & Defending Siege (Milestone 16 — CLAUDE.md §19c)
         $siege90 = [
             ['type' => 'siege', 'tier' => $tier, 'count' => (int) round($size * 0.90)],
             ['type' => 'infantry', 'tier' => $tier, 'count' => $size - (int) round($size * 0.90)],
@@ -179,6 +219,8 @@ class SimulateBattles extends Command
             ['No Siege vs High-Wall City (wall=0.30)', $compositions['Balanced'], 'balanced', $compositions['Balanced'], 'balanced', 0.30],
             ['25% Siege vs High-Wall City (wall=0.30)', $siege25, 'balanced', $compositions['Balanced'], 'balanced', 0.30],
             ['Spearhead vs 25% Siege (Field — spearhead adv)', $compositions['Balanced'], 'spearhead', $siege25, 'balanced', 0.0],
+            ['Balanced vs Defending 25% Siege (wall=0.00)', $compositions['Balanced'], 'balanced', $siege25, 'balanced', 0.0],
+            ['Balanced vs Defending 25% Siege (wall=0.30)', $compositions['Balanced'], 'balanced', $siege25, 'balanced', 0.30],
         ];
         foreach ($siegeCases as [$label, $atkArmy, $af, $defArmy, $df, $wall]) {
             [$win, $draw, $loss] = $this->runBatch(
@@ -194,7 +236,7 @@ class SimulateBattles extends Command
             $defWin = max(0.0, 100.0 - $win - $draw);
             $siegeRows[] = [$label, sprintf('%.1f%%', $win), sprintf('%.1f%%', $draw), sprintf('%.1f%%', $defWin), sprintf('%.1f', $loss)];
         }
-        $this->info('--- 5. Siege Engine Invariants (Milestone 16) ---');
+        $this->info('--- 5b. Siege Engine Invariants & Defending Siege (Milestone 16) ---');
         $this->table(['Matchup', 'Atk Win%', 'Draw%', 'Def Win%', 'Avg Losses'], $siegeRows);
 
         return self::SUCCESS;

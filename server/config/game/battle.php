@@ -47,6 +47,8 @@ return [
         'wall_reduction_full_share' => 0.20, // Siege share needed for full wall reduction
         'trap_reduction_max' => 0.50,       // Phase 2 trap hook (structured for future traps)
         'spearhead_vs_siege_bonus' => 0.25, // Small spearhead advantage against enemy siege (avg <= 65%)
+        'defender_bombards' => false,       // Defending siege never bombards; defends as a fragile unit
+        'defender_backline_screen' => false,
     ],
 
     'tier_stat_mult' => [
