@@ -212,6 +212,10 @@ class CityResource extends JsonResource
                     'universal_shards' => $recruitState !== null
                         ? (int) $recruitState->universal_shards
                         : (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                    'legendary_universal_weekly_cap' => (int) (GameConfig::heroesConfig()['legendary_universal_weekly_cap'] ?? 10),
+                    'legendary_universal_weekly_used' => $recruitState !== null
+                        ? $heroService->legendaryUniversalWeeklyUsed($this->resource, $recruitState)
+                        : 0,
                     'hero_of_the_month' => $heroService->heroOfTheMonth(),
                     'free_basic_at' => $recruitState?->free_basic_at?->toIso8601String(),
                     'free_advanced_at' => $recruitState?->free_advanced_at?->toIso8601String(),
@@ -234,6 +238,7 @@ class CityResource extends JsonResource
                         'id' => $row?->id,
                         'key' => $key,
                         'rarity' => $def['rarity'],
+                        'troop_type' => $def['troop_type'] ?? ($def['scope'] === 'city' ? 'city' : 'infantry'),
                         'specialty' => $def['specialty'],
                         'scope' => $def['scope'],
                         'recruited' => $recruited,

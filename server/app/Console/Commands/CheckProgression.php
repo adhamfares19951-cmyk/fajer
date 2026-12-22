@@ -86,6 +86,21 @@ class CheckProgression extends Command
             $errors[] = 'Anti-cheat enforce_by_ip MUST remain false (shared-IP policy).';
         }
 
+        // Verify Milestone 17 hero roster parity (±3%) and F2P ★5 gate (<= +25%, Legendary within ±15%).
+        $star5Sim = self::simulateF2pTimeToFiveStars();
+        foreach ($star5Sim['rarities'] as $rarity => $row) {
+            if ($row['delta_pct'] > 25.0) {
+                $errors[] = "F2P time-to-★5 for [{$rarity}] increased by {$row['delta_pct']}% (> 25% limit).";
+            }
+            if ($rarity === 'legendary' && abs($row['delta_pct']) > 15.0) {
+                $errors[] = "F2P time-to-★5 for [legendary] shifted by {$row['delta_pct']}% (outside ±15% target).";
+            }
+        }
+        $parity = self::checkArmyHeroPowerParity();
+        foreach ($parity['errors'] as $pe) {
+            $errors[] = $pe;
+        }
+
         if (! empty($errors)) {
             foreach ($errors as $e) {
                 $this->error($e);
@@ -96,7 +111,7 @@ class CheckProgression extends Command
 
         // F2P monthly summon simulation (30-day month, 4.286 weeks).
         $sim = self::simulateMonthlyF2pSummons();
-        $this->info('Progression, VIP non-P2W, zero-paid-summons, caps, and device-based anti-cheat checks passed.');
+        $this->info('Progression, VIP non-P2W, zero-paid-summons, caps, hero parity (±3%), F2P ★5 gate (<=+25%), and device-based anti-cheat checks passed.');
         $this->table(
             ['F2P Tier', 'Seals/Month', 'Seal Adv Pulls', 'Free Adv Pulls', 'Total Adv Pulls/Mo', 'Free Basic/Mo'],
             [
@@ -104,6 +119,24 @@ class CheckProgression extends Command
                 ['Active (80%)', $sim['active']['seals'], $sim['active']['seal_advanced_pulls'], $sim['free_advanced_pulls'], $sim['active']['total_advanced_pulls'], $sim['free_basic_pulls']],
                 ['Max (100%)', $sim['max']['seals'], $sim['max']['seal_advanced_pulls'], $sim['free_advanced_pulls'], $sim['max']['total_advanced_pulls'], $sim['free_basic_pulls']],
             ],
+        );
+
+        $starRows = [];
+        foreach ($star5Sim['rarities'] as $rarity => $row) {
+            $starRows[] = [
+                ucfirst($rarity),
+                $row['pre_m17_days'].' d',
+                $row['post_m17_days'].' d',
+                ($row['delta_pct'] >= 0 ? '+' : '').$row['delta_pct'].'%',
+                $row['shards_per_month'].'/mo',
+                $row['delta_pct'] <= 25.0 ? 'PASS' : 'FAIL',
+            ];
+        }
+        $this->newLine();
+        $this->info('F2P Active (80%) Time-to-★5 Comparison (Pre-M17 10 Heroes vs Post-M17 26 Heroes):');
+        $this->table(
+            ['Rarity', 'Pre-M17 (10 Heroes)', 'Post-M17 (26 Heroes)', 'Delta %', 'Shards/Mo', 'Gate (<=+25%)'],
+            $starRows,
         );
 
         return self::SUCCESS;
@@ -181,6 +214,149 @@ class CheckProgression extends Command
             'active' => $computeTier(0.80, 4.0, 6, 0.75, $huntWeeklyActive * 4),
             'max' => $computeTier(1.00, $weeks, 15, 1.00, $huntWeeklyActive * 8),
         ];
+    }
+
+    /**
+     * Compare Active (80%) F2P days to reach ★5 on a focused hero:
+     * Pre-M17 baseline (10 heroes: 3L/4R/3C, 38 universal shards/mo, dupes 5/10/15)
+     * vs live Post-M17 config (26 heroes: 5L/11R/10C, live free universal shards/mo, live dupes).
+     *
+     * @return array{universal_shards_per_month: int, rarities: array<string, array{pre_m17_days: float, post_m17_days: float, delta_pct: float, shards_per_month: float}>}
+     */
+    public static function simulateF2pTimeToFiveStars(): array
+    {
+        $sim = self::simulateMonthlyF2pSummons();
+        $basicPerMo = (float) $sim['free_basic_pulls'];
+        $advPerMo = (float) $sim['active']['total_advanced_pulls'];
+
+        $banners = GameConfig::heroBanners();
+        $basicOdds = $banners['basic']['odds'];
+        $advOdds = $banners['advanced']['odds'];
+        $pity = max(1, (int) ($banners['advanced']['pity_threshold'] ?? 40));
+
+        // Effective legendary rate on advanced banner including 40-pull pity.
+        $baseAdvLeg = ((float) ($advOdds['legendary'] ?? 10)) / 100.0;
+        $effAdvLeg = $baseAdvLeg + ((1.0 - $baseAdvLeg) ** $pity) / $pity;
+
+        // Live Active (80%) F2P universal shards/month from events.php (daily chests + 7-day sign-in + weekly race).
+        $events = GameConfig::eventsConfig();
+        $dailyUniv = 0;
+        foreach ($events['daily_chests'] ?? [] as $b) {
+            $dailyUniv += (int) ($b['universal_shards'] ?? 0);
+        }
+        $signInUniv = 0;
+        foreach ($events['sign_in_rewards'] ?? [] as $b) {
+            $signInUniv += (int) ($b['universal_shards'] ?? 0);
+        }
+        $raceUniv = 0;
+        foreach ($events['weekly_race']['milestones'] ?? [] as $b) {
+            $raceUniv += (int) ($b['universal_shards'] ?? 0);
+        }
+        $liveUnivPerMo = (int) round($dailyUniv * 30 * 0.80) + (int) round($signInUniv * 4.0) + ($raceUniv * 6);
+
+        // Pre-M17 fixed baseline (Milestone 15b: 10 heroes = 3L, 4R, 3C; dupes 5/10/15; 38 universal/mo).
+        $prePool = ['common' => 3, 'rare' => 4, 'legendary' => 3];
+        $preDupes = ['common' => 5, 'rare' => 10, 'legendary' => 15];
+        $preUnivPerMo = 38;
+
+        // Live pool counts.
+        $livePool = ['common' => 0, 'rare' => 0, 'legendary' => 0];
+        foreach (GameConfig::heroRoster() as $def) {
+            $r = (string) ($def['rarity'] ?? 'common');
+            if (isset($livePool[$r])) {
+                $livePool[$r]++;
+            }
+        }
+
+        $featuredWeight = max(1, (int) (GameConfig::heroesConfig()['hero_of_the_month_weight'] ?? 3));
+        $raritiesOut = [];
+
+        foreach (['common', 'rare', 'legendary'] as $rarity) {
+            $cfg = GameConfig::heroRarity($rarity);
+            $totalNeeded = (int) $cfg['recruit_shards'] + array_sum($cfg['star_shards']);
+            $bRate = ((float) ($basicOdds[$rarity] ?? 0)) / 100.0;
+            $aRate = $rarity === 'legendary' ? $effAdvLeg : (((float) ($advOdds[$rarity] ?? 0)) / 100.0);
+
+            $calcDays = function (int $poolSize, int $dupeShards, int $univPerMo) use ($rarity, $basicPerMo, $advPerMo, $bRate, $aRate, $featuredWeight, $totalNeeded): array {
+                $advDenom = $rarity === 'legendary' ? ($poolSize - 1 + $featuredWeight) : max(1, $poolSize);
+                $specificPulls = ($basicPerMo * $bRate / max(1, $poolSize)) + ($advPerMo * $aRate / max(1, $advDenom));
+                $shardsPerMo = $specificPulls * $dupeShards + $univPerMo;
+                $days = ($totalNeeded / max(0.01, $shardsPerMo)) * 30.0;
+
+                return [round($days, 1), round($shardsPerMo, 2)];
+            };
+
+            $legWeeklyCap = (int) (GameConfig::heroesConfig()['legendary_universal_weekly_cap'] ?? 10);
+            $effectiveLiveUniv = ($rarity === 'legendary' && $legWeeklyCap > 0)
+                ? min($liveUnivPerMo, (int) round($legWeeklyCap * 4.0))
+                : $liveUnivPerMo;
+
+            [$preDays] = $calcDays($prePool[$rarity], $preDupes[$rarity], $preUnivPerMo);
+            [$postDays, $postShardsMo] = $calcDays($livePool[$rarity], (int) $cfg['duplicate_shards'], $effectiveLiveUniv);
+            $deltaPct = round((($postDays - $preDays) / max(0.1, $preDays)) * 100.0, 1);
+
+            $raritiesOut[$rarity] = [
+                'pre_m17_days' => $preDays,
+                'post_m17_days' => $postDays,
+                'delta_pct' => $deltaPct,
+                'shards_per_month' => $postShardsMo,
+            ];
+        }
+
+        return [
+            'universal_shards_per_month' => $liveUnivPerMo,
+            'rarities' => $raritiesOut,
+        ];
+    }
+
+    /**
+     * Verify equal-rarity army heroes across all 4 troop types stay within ±3% power parity
+     * (both base stats power and ★5 total skill bonus).
+     *
+     * @return array{errors: list<string>}
+     */
+    public static function checkArmyHeroPowerParity(): array
+    {
+        $errors = [];
+        $roster = GameConfig::heroRoster();
+        $byRarity = ['common' => [], 'rare' => [], 'legendary' => []];
+
+        foreach ($roster as $key => $def) {
+            if (($def['scope'] ?? 'march') !== 'march') {
+                continue;
+            }
+            $r = (string) ($def['rarity'] ?? 'common');
+            $weightSum = (float) ($def['weights']['attack'] ?? 0)
+                + (float) ($def['weights']['defense'] ?? 0)
+                + (float) ($def['weights']['leadership'] ?? 0);
+
+            $skillSum = 0.0;
+            foreach ($def['skills'] ?? [] as $unlockStar => $sk) {
+                $extra = max(0, 5 - (int) $unlockStar);
+                $skillSum += (float) $sk['base'] + $extra * (float) $sk['per_star'];
+            }
+
+            $byRarity[$r][$key] = ['weights' => $weightSum, 'skills' => $skillSum];
+        }
+
+        foreach ($byRarity as $rarity => $entries) {
+            if (empty($entries)) {
+                continue;
+            }
+            $avgW = array_sum(array_column($entries, 'weights')) / count($entries);
+            $avgS = array_sum(array_column($entries, 'skills')) / count($entries);
+
+            foreach ($entries as $key => $vals) {
+                if (abs($vals['weights'] - $avgW) / max(0.001, $avgW) > 0.03) {
+                    $errors[] = "Hero [{$key}] ({$rarity}) stat weights ({$vals['weights']}) diverge >3% from rarity average ({$avgW}).";
+                }
+                if (abs($vals['skills'] - $avgS) / max(0.001, $avgS) > 0.03) {
+                    $errors[] = "Hero [{$key}] ({$rarity}) ★5 skill total ({$vals['skills']}) diverges >3% from rarity average ({$avgS}).";
+                }
+            }
+        }
+
+        return ['errors' => $errors];
     }
 
     /** @param array<mixed> $data */

@@ -550,4 +550,39 @@ void main() {
     expect(repair['wood'], 255);
     expect(repair['stone'], 225);
   });
+
+  test('parses HeroInfo troop_type for siege army heroes and city heroes', () {
+    final siegeHero = HeroInfo.fromJson({
+      'key': 'abd_al_mumin_ibn_ali',
+      'rarity': 'legendary',
+      'troop_type': 'siege',
+      'specialty': 'siege_attack',
+      'scope': 'march',
+      'recruited': true,
+      'level': 10,
+      'stars': 3,
+      'shards': 12,
+      'recruit_shards': 10,
+      'stats': {'attack': 300, 'defense': 240, 'leadership': 270, 'power': 405},
+      'skills': const [],
+    });
+    expect(siegeHero.troopType, 'siege');
+    expect(siegeHero.scope, 'march');
+
+    final cityHero = HeroInfo.fromJson({
+      'key': 'abd_al_rahman_i',
+      'rarity': 'legendary',
+      'specialty': 'all_command',
+      'scope': 'city',
+      'recruited': false,
+      'level': 1,
+      'stars': 1,
+      'shards': 0,
+      'recruit_shards': 10,
+      'stats': {'attack': 170, 'defense': 170, 'leadership': 195, 'power': 268},
+      'skills': const [],
+    });
+    expect(cityHero.troopType, 'city');
+    expect(cityHero.scope, 'city');
+  });
 }

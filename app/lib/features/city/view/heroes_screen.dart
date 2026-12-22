@@ -34,15 +34,16 @@ List<Color> _rarityFrame(String rarity) => switch (rarity) {
     };
 
 IconData _heroEmblem(String specialty) => switch (specialty) {
-      'infantry_attack' => Icons.shield,
-      'cavalry_attack' => Icons.bolt,
+      'infantry_attack' || 'infantry_defense' => Icons.shield,
+      'cavalry_attack' || 'cavalry_defense' => Icons.bolt,
+      'archer_attack' || 'archer_defense' => Icons.gps_fixed,
+      'siege_attack' || 'siege_defense' => Icons.precision_manufacturing,
       'all_command' => Icons.workspace_premium,
       'defense' => Icons.security,
       'training' => Icons.military_tech,
       'building' => Icons.architecture,
       'research' => Icons.menu_book,
       'economy' => Icons.music_note,
-      'archer_defense' => Icons.gps_fixed,
       'gathering' => Icons.local_shipping,
       _ => Icons.person,
     };
@@ -52,6 +53,85 @@ int _rarityRank(String rarity) => switch (rarity) {
       'rare' => 2,
       _ => 1,
     };
+
+/// Circular hero portrait with automatic troop-type icon + name fallback
+/// when `assets/heroes/<heroKey>.png` is not bundled yet (Milestone 17).
+class HeroPortrait extends StatelessWidget {
+  const HeroPortrait({
+    super.key,
+    required this.heroKey,
+    required this.heroName,
+    required this.rarity,
+    required this.specialty,
+    this.size = 86,
+  });
+
+  final String heroKey;
+  final String heroName;
+  final String rarity;
+  final String specialty;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = _rarityFrame(rarity);
+    final color = _rarityColor(rarity);
+
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: frame),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.45),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/heroes/$heroKey.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color.lerp(const Color(0xFF121E2C), color, 0.38),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _heroEmblem(specialty),
+                    size: size * 0.34,
+                    color: const Color(0xFFFFF4D2),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    heroName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: (size * 0.11).clamp(8.0, 11.0),
+                      fontWeight: FontWeight.w800,
+                      height: 1.05,
+                      color: const Color(0xFFFFF4D2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Opens the full-screen Andalusian Hero Hall (Roster + Recruit).
 Future<void> showHeroesScreen(
@@ -514,15 +594,35 @@ class _HeroesTabBar extends StatelessWidget {
 
 // ---------------------------------------------------------------- Roster Grid
 
-class _RosterView extends StatelessWidget {
+class _RosterView extends StatefulWidget {
   const _RosterView({required this.heroes, required this.onTapHero});
 
   final HeroesInfo heroes;
   final ValueChanged<HeroInfo> onTapHero;
 
   @override
+  State<_RosterView> createState() => _RosterViewState();
+}
+
+class _RosterViewState extends State<_RosterView> {
+  String _filter = 'all';
+
+  @override
   Widget build(BuildContext context) {
-    final sorted = List<HeroInfo>.of(heroes.roster)
+    final s = AppStrings.of(context);
+    final filters = <(String, String)>[
+      ('all', s.get('all')),
+      ('infantry', s.troop('infantry')),
+      ('cavalry', s.troop('cavalry')),
+      ('archer', s.troop('archer')),
+      ('siege', s.troop('siege')),
+      ('city', s.get('hero_filter_city')),
+    ];
+
+    final filtered = widget.heroes.roster.where((h) {
+      if (_filter == 'all') return true;
+      return h.troopType == _filter;
+    }).toList()
       ..sort((a, b) {
         if (a.recruited != b.recruited) return a.recruited ? -1 : 1;
         final r = _rarityRank(b.rarity).compareTo(_rarityRank(a.rarity));
@@ -530,20 +630,74 @@ class _RosterView extends StatelessWidget {
         return b.level.compareTo(a.level);
       });
 
-    return GridView.builder(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.78,
-      ),
-      itemCount: sorted.length,
-      itemBuilder: (context, index) => _HeroCard(
-        hero: sorted[index],
-        isHeroOfMonth: sorted[index].key == heroes.recruit.heroOfTheMonth,
-        onTap: () => onTapHero(sorted[index]),
-      ),
+    return Column(
+      children: [
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
+            itemCount: filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, idx) {
+              final (key, label) = filters[idx];
+              final selected = _filter == key;
+              final count = key == 'all'
+                  ? widget.heroes.roster.length
+                  : widget.heroes.roster
+                      .where((h) => h.troopType == key)
+                      .length;
+              return GestureDetector(
+                onTap: () => setState(() => _filter = key),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? const Color(0xFFD9A441)
+                        : const Color(0xFF142130),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: selected
+                          ? const Color(0xFFFFE096)
+                          : const Color(0x55D9A441),
+                    ),
+                  ),
+                  child: Text(
+                    '$label ($count)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: selected
+                          ? const Color(0xFF241704)
+                          : AppTheme.ivory,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.78,
+            ),
+            itemCount: filtered.length,
+            itemBuilder: (context, index) => _HeroCard(
+              hero: filtered[index],
+              isHeroOfMonth:
+                  filtered[index].key == widget.heroes.recruit.heroOfTheMonth,
+              onTap: () => widget.onTapHero(filtered[index]),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -642,38 +796,12 @@ class _HeroCard extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                Container(
-                  width: 86,
-                  height: 86,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: frame),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.45),
-                        blurRadius: 10,
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/heroes/${hero.key}.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              Color.lerp(const Color(0xFF121E2C), color, 0.38),
-                        ),
-                        child: Icon(
-                          _heroEmblem(hero.specialty),
-                          size: 34,
-                          color: const Color(0xFFFFF4D2),
-                        ),
-                      ),
-                    ),
-                  ),
+                HeroPortrait(
+                  heroKey: hero.key,
+                  heroName: s.hero(hero.key),
+                  rarity: hero.rarity,
+                  specialty: hero.specialty,
+                  size: 86,
                 ),
                 const Spacer(),
                 Text(
@@ -1140,7 +1268,6 @@ class _HeroDetailSheet extends StatelessWidget {
 
         final cubit = context.read<CityCubit>();
         final frame = _rarityFrame(hero.rarity);
-        final color = _rarityColor(hero.rarity);
 
         final canRecruit = !hero.recruited &&
             heroes.hallLevel >= 1 &&
@@ -1196,29 +1323,12 @@ class _HeroDetailSheet extends StatelessWidget {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Container(
-                          width: 76,
-                          height: 76,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: frame),
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              'assets/heroes/${hero.key}.png',
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color.lerp(
-                                      const Color(0xFF132232), color, 0.38),
-                                ),
-                                child: Icon(_heroEmblem(hero.specialty),
-                                    size: 34, color: const Color(0xFFFFF4D2)),
-                              ),
-                            ),
-                          ),
+                        HeroPortrait(
+                          heroKey: hero.key,
+                          heroName: s.hero(hero.key),
+                          rarity: hero.rarity,
+                          specialty: hero.specialty,
+                          size: 76,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
