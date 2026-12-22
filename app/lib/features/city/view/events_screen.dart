@@ -173,18 +173,13 @@ class _EventsScreenState extends State<EventsScreen> {
                   runSpacing: 8,
                   children: [
                     for (final c in chests)
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: c['claimed'] == true
-                              ? Colors.white12
-                              : (c['ready'] == true
-                                  ? AppTheme.gold
-                                  : const Color(0xFF1F2D3D)),
-                          foregroundColor: c['ready'] == true
-                              ? const Color(0xFF1A140B)
-                              : AppTheme.ivory,
-                        ),
-                        onPressed: c['ready'] == true
+                      GameButton(
+                        label: c['claimed'] == true
+                              ? '${c['threshold']} ✓'
+                              : '${c['threshold']}',
+                        variant: GameButtonVariant.green,
+                        height: 38,
+                        onTap: c['ready'] == true
                             ? () async {
                                 final updated = await context
                                     .read<CityCubit>()
@@ -195,12 +190,6 @@ class _EventsScreenState extends State<EventsScreen> {
                                 }
                               }
                             : null,
-                        child: Text(
-                          c['claimed'] == true
-                              ? '${c['threshold']} ✓'
-                              : '${c['threshold']}',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
                       ),
                   ],
                 ),
@@ -253,18 +242,11 @@ class _EventsScreenState extends State<EventsScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppTheme.gold,
-            foregroundColor: const Color(0xFF1A140B),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-          ),
-          icon: const Icon(Icons.card_giftcard),
-          label: Text(
-            canClaim ? '${s.claim} · ${s.dayLabel(nextDay)}' : s.claimed,
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          onPressed: canClaim
+        GameButton(
+          label: canClaim ? '${s.claim} · ${s.dayLabel(nextDay)}' : s.claimed,
+          icon: Icons.card_giftcard,
+          variant: GameButtonVariant.green,
+          onTap: canClaim
               ? () async {
                   final updated = await context.read<CityCubit>().claimSignIn();
                   if (mounted && updated != null) {
@@ -356,8 +338,11 @@ class _EventsScreenState extends State<EventsScreen> {
               trailing: t['unlocked'] != true
                   ? null
                   : (t['equipped'] == true
-                      ? OutlinedButton(
-                          onPressed: () async {
+                      ? GameButton(
+                        label: s.unequip,
+                        variant: GameButtonVariant.red,
+                        height: 38,
+                        onTap: () async {
                             final updated = await context
                                 .read<CityCubit>()
                                 .equipTitle(null);
@@ -365,14 +350,12 @@ class _EventsScreenState extends State<EventsScreen> {
                               setState(() => _data = updated);
                             }
                           },
-                          child: Text(s.unequip),
-                        )
-                      : FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.gold,
-                            foregroundColor: const Color(0xFF1A140B),
-                          ),
-                          onPressed: () async {
+                      )
+                      : GameButton(
+                        label: s.equip,
+                        variant: GameButtonVariant.green,
+                        height: 38,
+                        onTap: () async {
                             final updated = await context
                                 .read<CityCubit>()
                                 .equipTitle(t['key'] as String);
@@ -380,8 +363,7 @@ class _EventsScreenState extends State<EventsScreen> {
                               setState(() => _data = updated);
                             }
                           },
-                          child: Text(s.equip),
-                        )),
+                      )),
             ),
           ),
         const SizedBox(height: 12),
@@ -400,12 +382,11 @@ class _EventsScreenState extends State<EventsScreen> {
               ),
               trailing: a['claimed'] == true
                   ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
-                  : FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.gold,
-                        foregroundColor: const Color(0xFF1A140B),
-                      ),
-                      onPressed: a['ready'] == true
+                  : GameButton(
+                    label: s.claim,
+                    variant: GameButtonVariant.green,
+                    height: 38,
+                    onTap: a['ready'] == true
                           ? () async {
                               final updated = await context
                                   .read<CityCubit>()
@@ -415,8 +396,7 @@ class _EventsScreenState extends State<EventsScreen> {
                               }
                             }
                           : null,
-                      child: Text(s.claim),
-                    ),
+                  ),
             ),
           ),
       ],
@@ -465,18 +445,13 @@ class _EventsScreenState extends State<EventsScreen> {
                   spacing: 8,
                   children: [
                     for (final m in milestones)
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: m['claimed'] == true
-                              ? Colors.white12
-                              : (m['ready'] == true
-                                  ? AppTheme.gold
-                                  : const Color(0xFF1F2D3D)),
-                          foregroundColor: m['ready'] == true
-                              ? const Color(0xFF1A140B)
-                              : AppTheme.ivory,
-                        ),
-                        onPressed: m['ready'] == true
+                      GameButton(
+                        label: m['claimed'] == true
+                              ? '${m['points']} ✓'
+                              : '${m['points']}',
+                        variant: GameButtonVariant.green,
+                        height: 38,
+                        onTap: m['ready'] == true
                             ? () async {
                                 final updated = await context
                                     .read<CityCubit>()
@@ -487,11 +462,6 @@ class _EventsScreenState extends State<EventsScreen> {
                                 }
                               }
                             : null,
-                        child: Text(
-                          m['claimed'] == true
-                              ? '${m['points']} ✓'
-                              : '${m['points']}',
-                        ),
                       ),
                   ],
                 ),
@@ -542,12 +512,11 @@ class _EventsScreenState extends State<EventsScreen> {
                 style: const TextStyle(color: AppTheme.sand, fontSize: 12),
               ),
               trailing: ev['active'] == true
-                  ? FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.gold,
-                        foregroundColor: const Color(0xFF1A140B),
-                      ),
-                      onPressed: ev['claimed_today'] == true
+                  ? GameButton(
+                    label: ev['claimed_today'] == true ? s.claimed : s.claim,
+                    variant: GameButtonVariant.green,
+                    height: 38,
+                    onTap: ev['claimed_today'] == true
                           ? null
                           : () async {
                               final updated = await context
@@ -557,10 +526,7 @@ class _EventsScreenState extends State<EventsScreen> {
                                 setState(() => _data = updated);
                               }
                             },
-                      child: Text(
-                        ev['claimed_today'] == true ? s.claimed : s.claim,
-                      ),
-                    )
+                  )
                   : Text(
                       s.upcomingBadge,
                       style: const TextStyle(color: AppTheme.sand, fontSize: 11),

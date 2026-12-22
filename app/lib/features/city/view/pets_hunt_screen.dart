@@ -345,18 +345,10 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  ElevatedButton.icon(
-                    onPressed: arrowsRemaining > 0 ? _startWave : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2E8B6E),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsetsDirectional.symmetric(vertical: 14),
-                    ),
-                    icon: const Icon(Icons.gps_fixed),
-                    label: Text(
-                      '${s.startHunt} ($arrowsRemaining/$dailyArrows)',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                  GameButton(
+                    label: '${s.startHunt} ($arrowsRemaining/$dailyArrows)',
+                    icon: Icons.gps_fixed,
+                    onTap: arrowsRemaining > 0 ? _startWave : null,
                   ),
                 ],
               ),
@@ -603,8 +595,10 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             children: [
               if (!unlocked)
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: shards >= recruitShards
+                  child: GameButton(
+                    label: s.unlockPetLabel(recruitShards),
+                    height: 42,
+                    onTap: shards >= recruitShards
                         ? () async {
                             final updated =
                                 await context.read<CityCubit>().unlockPet(key);
@@ -613,13 +607,14 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                             }
                           }
                         : null,
-                    child: Text(s.unlockPetLabel(recruitShards)),
                   ),
                 )
               else ...[
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: nextFood != null && petFood >= nextFood
+                  child: GameButton(
+                    label: nextFood == null ? s.maxLevel : s.feedPetLabel(nextFood),
+                    height: 42,
+                    onTap: nextFood != null && petFood >= nextFood
                         ? () async {
                             final updated =
                                 await context.read<CityCubit>().feedPet(key);
@@ -628,22 +623,21 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                             }
                           }
                         : null,
-                    child: Text(
-                      nextFood == null ? s.maxLevel : s.feedPetLabel(nextFood),
-                    ),
                   ),
                 ),
                 if (!active) ...[
                   const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: () async {
+                  GameButton(
+                    label: s.activatePetLabel,
+                    variant: GameButtonVariant.green,
+                    height: 42,
+                    onTap: () async {
                       final updated =
                           await context.read<CityCubit>().activatePet(key);
                       if (mounted && updated != null) {
                         setState(() => _data = updated);
                       }
                     },
-                    child: Text(s.activatePetLabel),
                   ),
                 ],
               ],
@@ -696,8 +690,10 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                     ],
                   ),
                 ),
-                ElevatedButton(
-                  onPressed: tokens >= ((item['cost_tokens'] as num?)?.toInt() ?? 0)
+                GameButton(
+                  label: '${item['cost_tokens']}',
+                  height: 38,
+                  onTap: tokens >= ((item['cost_tokens'] as num?)?.toInt() ?? 0)
                       ? () async {
                           final updated = await context
                               .read<CityCubit>()
@@ -707,7 +703,6 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                           }
                         }
                       : null,
-                  child: Text('${item['cost_tokens']}'),
                 ),
               ],
             ),

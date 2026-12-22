@@ -134,4 +134,39 @@ void main() {
       );
     }
   });
+
+  testWidgets('GameButton keeps a long label whole and blocks taps when disabled',
+      (tester) async {
+    var taps = 0;
+    const label = 'ترقية النجمة (120/270) بطاقة';
+    Widget host({required bool enabled, bool busy = false}) => MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 150,
+              child: GameButton(
+                label: label,
+                icon: Icons.star,
+                enabled: enabled,
+                busy: busy,
+                onTap: () => taps++,
+              ),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(host(enabled: true));
+    expect(tester.takeException(), isNull);
+    final button = tester.getRect(find.byType(GameButton));
+    final text = tester.getRect(find.text(label));
+    expect(text.left, greaterThan(button.left));
+    expect(text.right, lessThan(button.right));
+    await tester.tap(find.byType(GameButton));
+    expect(taps, 1);
+
+    await tester.pumpWidget(host(enabled: false, busy: true));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsNothing);
+    await tester.tap(find.byType(GameButton));
+    expect(taps, 1);
+  });
 }

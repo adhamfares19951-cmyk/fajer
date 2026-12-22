@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -190,7 +191,7 @@ class _ErrorView extends StatelessWidget {
             children: [
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              FilledButton(onPressed: onRetry, child: Text(s.retry)),
+              GameButton(label: s.retry, onTap: onRetry),
             ],
           ),
         ),

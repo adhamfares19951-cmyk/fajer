@@ -209,19 +209,11 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                           PositionedDirectional(
                             bottom: 14,
                             start: 14,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.gold,
-                                foregroundColor: const Color(0xFF1A140B),
-                              ),
-                              onPressed: () => _loadChunk(city.x, city.y),
-                              icon: const Icon(Icons.home, size: 18),
-                              label: Text(
-                                '${s.backToCity} (${city.x},${city.y})',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                            child: GameButton(
+                              label: '${s.backToCity} (${city.x},${city.y})',
+                              icon: Icons.home,
+                              height: 42,
+                              onTap: () => _loadChunk(city.x, city.y),
                             ),
                           ),
                           PositionedDirectional(
@@ -276,14 +268,11 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.ivory,
-                    side: const BorderSide(color: AppTheme.gold),
-                  ),
-                  icon: const Icon(Icons.shield, size: 18, color: AppTheme.gold),
-                  label: Text('${s.shieldTier(tier.$1)} · ${tier.$2} ${s.gold}'),
-                  onPressed: () {
+                child: GameButton(
+                  label: '${s.shieldTier(tier.$1)} · ${tier.$2} ${s.gold}',
+                  icon: Icons.shield,
+                  height: 42,
+                  onTap: () {
                     Navigator.of(dialogCtx).pop();
                     cubit.activateShield(tier.$1).then((_) {
                       if (mounted) _loadChunk(_centerX, _centerY);
@@ -715,14 +704,10 @@ class _TileActionSheetState extends State<_TileActionSheet> {
               Text(subtitle, style: const TextStyle(color: AppTheme.sand)),
               const SizedBox(height: 12),
               if (type == 'city') ...[
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF7FD1FF),
-                    side: const BorderSide(color: Color(0xFF5FA8D3)),
-                  ),
-                  icon: const Icon(Icons.visibility),
-                  label: Text(s.scout),
-                  onPressed: () async {
+                GameButton(
+                  label: s.scout,
+                  icon: Icons.visibility,
+                  onTap: () async {
                     final cubit = context.read<CityCubit>();
                     final report =
                         await cubit.scoutTile((tile['id'] as num).toInt());
@@ -899,18 +884,10 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                   ],
                 ],
                 const SizedBox(height: 14),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.gold,
-                    foregroundColor: const Color(0xFF1A140B),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  icon: const Icon(Icons.send),
-                  label: Text(
-                    '${s.dispatchMarch} · ${s.marchPurpose(purpose)}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  onPressed: () async {
+                GameButton(
+                  label: '${s.dispatchMarch} · ${s.marchPurpose(purpose)}',
+                  icon: Icons.send,
+                  onTap: () async {
                     final troops = _troopPayload();
                     if (troops.isEmpty) return;
                     final cubit = context.read<CityCubit>();

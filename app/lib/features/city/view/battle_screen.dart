@@ -247,8 +247,10 @@ class _BattleScreenState extends State<BattleScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: FilledButton.icon(
-                                    onPressed: state.busy ||
+                                  child: GameButton(
+                                    label: s.runSimulation,
+                                    icon: Icons.play_arrow,
+                                    onTap: state.busy ||
                                             troopsPayload.isEmpty
                                         ? null
                                         : () async {
@@ -264,14 +266,14 @@ class _BattleScreenState extends State<BattleScreen> {
                                               _showPlaybackDialog(context, sim);
                                             }
                                           },
-                                    icon: const Icon(Icons.play_arrow),
-                                    label: Text(s.runSimulation),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: FilledButton.icon(
-                                    onPressed: state.busy ||
+                                  child: GameButton(
+                                    label: s.runPractice,
+                                    icon: Icons.flash_on,
+                                    onTap: state.busy ||
                                             troopsPayload.isEmpty
                                         ? null
                                         : () async {
@@ -287,12 +289,6 @@ class _BattleScreenState extends State<BattleScreen> {
                                               _showPlaybackDialog(context, rep);
                                             }
                                           },
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFFB54135),
-                                      foregroundColor: Colors.white,
-                                    ),
-                                    icon: const Icon(Icons.flash_on),
-                                    label: Text(s.runPractice),
                                   ),
                                 ),
                               ],

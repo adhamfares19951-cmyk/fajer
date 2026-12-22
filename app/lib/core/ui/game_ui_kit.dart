@@ -61,7 +61,8 @@ class GameScreenScaffold extends StatelessWidget {
           ),
           // 25–35% dark scrim for text contrast.
           ColoredBox(
-            color: Colors.black.withValues(alpha: scrimOpacity.clamp(0.0, 0.85)),
+            color:
+                Colors.black.withValues(alpha: scrimOpacity.clamp(0.0, 0.85)),
           ),
           content,
         ],
@@ -234,6 +235,7 @@ class GameButton extends StatelessWidget {
     this.variant = GameButtonVariant.gold,
     this.icon,
     this.enabled = true,
+    this.busy = false,
     this.height = 46,
   });
 
@@ -242,6 +244,9 @@ class GameButton extends StatelessWidget {
   final GameButtonVariant variant;
   final IconData? icon;
   final bool enabled;
+
+  /// Shows a spinner in place of the icon.
+  final bool busy;
   final double height;
 
   (KitSlice, List<Color>, Color) get _spec => switch (variant) {
@@ -267,56 +272,70 @@ class GameButton extends StatelessWidget {
     final (slice, fallbackGrad, fg) = _spec;
     final active = enabled && onTap != null;
 
-    return GestureDetector(
-      onTap: active ? onTap : null,
-      child: Opacity(
-        opacity: active ? 1.0 : 0.45,
-        child: SizedBox(
-          height: height,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned.fill(
-                child: KitSliceImage(
-                  slice: slice,
-                  fallback: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: fallbackGrad),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xCCF3CF7A),
-                        width: 1.2,
+    return Semantics(
+      button: true,
+      enabled: active,
+      child: GestureDetector(
+        onTap: active ? onTap : null,
+        child: Opacity(
+          opacity: active ? 1.0 : 0.45,
+          child: SizedBox(
+            height: height,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: KitSliceImage(
+                    slice: slice,
+                    fallback: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: fallbackGrad),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xCCF3CF7A),
+                          width: 1.2,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 17, color: fg),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fg,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13.5,
+                Padding(
+                  // Keeps the label clear of the ornaments, which grow with the height.
+                  padding: EdgeInsets.symmetric(horizontal: height * .52),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (busy) ...[
+                        SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: fg),
+                        ),
+                        const SizedBox(width: 6),
+                      ] else if (icon != null) ...[
+                        Icon(icon, size: 17, color: fg),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: fg,
+                              fontWeight: FontWeight.w900,
+                              fontSize: height < 40 ? 12.5 : 13.5,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -492,20 +511,25 @@ class _KitSlicePainter extends CustomPainter {
     final cap = (slice.cap * scale).clamp(0.0, size.width / 2).toDouble();
     final paint = Paint()..filterQuality = FilterQuality.medium;
 
-    void draw(double x0, double x1, double y0, double y1, double left,
-        double right) {
+    void draw(
+        double x0, double x1, double y0, double y1, double left, double right) {
       canvas.drawImageRect(
         image,
         Rect.fromLTRB(x0, y0, x1, y1),
-        Rect.fromLTRB(left, (y0 - slice.top) * scale, right,
-            (y1 - slice.top) * scale),
+        Rect.fromLTRB(
+            left, (y0 - slice.top) * scale, right, (y1 - slice.top) * scale),
         paint,
       );
     }
 
     // The middle reaches half a pixel under the caps so no seam shows.
-    draw(slice.cap, slice.middleRight ?? imageW - slice.cap, slice.middleTop ?? 0,
-        slice.middleBottom ?? imageH, cap - 0.5, size.width - cap + 0.5);
+    draw(
+        slice.cap,
+        slice.middleRight ?? imageW - slice.cap,
+        slice.middleTop ?? 0,
+        slice.middleBottom ?? imageH,
+        cap - 0.5,
+        size.width - cap + 0.5);
     final top = slice.top;
     final bottom = slice.bottom;
     draw(0, slice.cap, top, bottom, 0, cap);
@@ -631,8 +655,9 @@ class GameResourceBar extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: const Color(0xF20E1824),
                   border: Border.all(
-                    color:
-                        full ? const Color(0xFFE05A52) : const Color(0xFFD9A441),
+                    color: full
+                        ? const Color(0xFFE05A52)
+                        : const Color(0xFFD9A441),
                   ),
                 ),
                 child: Icon(icon, size: height * 0.46, color: AppTheme.gold),
@@ -733,7 +758,8 @@ class GameTabs<T> extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Flex(
-                            direction: compact ? Axis.vertical : Axis.horizontal,
+                            direction:
+                                compact ? Axis.vertical : Axis.horizontal,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
@@ -909,8 +935,7 @@ class RarityFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final frameKey =
-        '${isCard ? 'card_frame' : 'frame'}_$_normalizedRarity';
+    final frameKey = '${isCard ? 'card_frame' : 'frame'}_$_normalizedRarity';
 
     return SizedBox(
       width: width,
@@ -1003,7 +1028,8 @@ class GearIcon extends StatelessWidget {
             child: GameAssetImage(
               assetPath: GameAssetImage.gear(slotType),
               fit: BoxFit.contain,
-              fallback: Icon(fallbackIcon, color: qualityColor, size: size * 0.5),
+              fallback:
+                  Icon(fallbackIcon, color: qualityColor, size: size * 0.5),
             ),
           ),
           if (setKey != null && setKey!.isNotEmpty)

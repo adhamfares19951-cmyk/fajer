@@ -105,10 +105,11 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFB33A2E)),
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: Text(s.confirmDelete, style: const TextStyle(color: Colors.white)),
+          GameButton(
+            label: s.confirmDelete,
+            variant: GameButtonVariant.red,
+            height: 42,
+            onTap: () => Navigator.of(ctx).pop(controller.text),
           ),
         ],
       ),
@@ -233,9 +234,10 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                     ],
                   ),
                 ),
-                ElevatedButton(
-                  onPressed: () => _buyProduct((p['id'] as String?) ?? ''),
-                  child: Text(isFake ? s.buyTestButton : s.buyButton),
+                GameButton(
+                  label: isFake ? s.buyTestButton : s.buyButton,
+                  height: 40,
+                  onTap: () => _buyProduct((p['id'] as String?) ?? ''),
                 ),
               ],
             ),
@@ -284,8 +286,10 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
               ),
               const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: dailyClaimed
+              GameButton(
+                label: '${s.vipDailyClaim} (+${vip['daily_points'] ?? 25})',
+                variant: GameButtonVariant.green,
+                onTap: dailyClaimed
                     ? null
                     : () async {
                         final updated =
@@ -294,7 +298,6 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                           setState(() => _data = updated);
                         }
                       },
-                child: Text('${s.vipDailyClaim} (+${vip['daily_points'] ?? 25})'),
               ),
             ],
           ),
@@ -350,14 +353,11 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 style: const TextStyle(color: AppTheme.sand, fontSize: 12),
               ),
               const SizedBox(height: 12),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFB33A2E),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => _confirmDeleteAccount(context),
-                icon: const Icon(Icons.delete_forever),
-                label: Text(s.deleteAccount),
+              GameButton(
+                label: s.deleteAccount,
+                icon: Icons.delete_forever,
+                variant: GameButtonVariant.red,
+                onTap: () => _confirmDeleteAccount(context),
               ),
             ],
           ),

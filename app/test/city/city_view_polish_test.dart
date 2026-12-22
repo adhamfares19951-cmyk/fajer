@@ -1,3 +1,4 @@
+import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
 import 'package:fajr_andalus/features/city/view/tutorial_banner.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +48,7 @@ void main() {
     await tester.tap(banner);
     await tester.pumpAndSettle();
     expect(tester.getSize(banner).height, greaterThan(56));
-    expect(find.byType(OutlinedButton), findsOneWidget); // "اذهب"
+    expect(find.byType(GameButton), findsOneWidget); // "اذهب"
     await tester.tap(find.byType(TextButton)); // "تخطي"
     expect(skipped, isTrue);
 

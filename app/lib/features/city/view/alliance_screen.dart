@@ -227,16 +227,13 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                     color: AppTheme.sand,
                                   ),
                                 ),
-                                trailing: FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: requested
-                                        ? Colors.white24
-                                        : AppTheme.gold,
-                                    foregroundColor: requested
-                                        ? AppTheme.sand
-                                        : const Color(0xFF1A140B),
-                                  ),
-                                  onPressed: requested
+                                trailing: GameButton(
+                                  label: requested
+                                        ? s.requestSent
+                                        : (open ? s.joinNow : s.requestJoin),
+                                  variant: GameButtonVariant.green,
+                                  height: 38,
+                                  onTap: requested
                                       ? null
                                       : () async {
                                           final res = await context
@@ -249,11 +246,6 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                             _load(query: _searchCtrl.text);
                                           }
                                         },
-                                  child: Text(
-                                    requested
-                                        ? s.requestSent
-                                        : (open ? s.joinNow : s.requestJoin),
-                                  ),
                                 ),
                               ),
                             );
@@ -331,18 +323,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.gold,
-                      foregroundColor: const Color(0xFF1A140B),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    icon: const Icon(Icons.flag),
-                    label: Text(
-                      '${s.allianceCreate} · $costDinar ${s.resource('dinar')}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    onPressed: () async {
+                  GameButton(
+                    label: '${s.allianceCreate} · $costDinar ${s.resource('dinar')}',
+                    icon: Icons.flag,
+                    onTap: () async {
                       final detail =
                           await context.read<CityCubit>().createAlliance(
                                 name: _nameCtrl.text,
@@ -613,17 +597,11 @@ class _AllianceScreenState extends State<AllianceScreen> {
           padding: const EdgeInsets.all(12),
           child: SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.gold,
-                foregroundColor: const Color(0xFF1A140B),
-              ),
-              icon: const Icon(Icons.volunteer_activism),
-              label: Text(
-                s.helpAll,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              onPressed: anyHelpable
+            child: GameButton(
+              label: s.helpAll,
+              icon: Icons.volunteer_activism,
+              variant: GameButtonVariant.green,
+              onTap: anyHelpable
                   ? () async {
                       final res =
                           await context.read<CityCubit>().helpAllAllianceActions();
@@ -656,8 +634,11 @@ class _AllianceScreenState extends State<AllianceScreen> {
                           '${h['helps']} / ${h['max_helps']}',
                           style: const TextStyle(color: AppTheme.sand),
                         ),
-                        trailing: FilledButton(
-                          onPressed: canHelp
+                        trailing: GameButton(
+                          label: s.helpOne,
+                          variant: GameButtonVariant.green,
+                          height: 38,
+                          onTap: canHelp
                               ? () async {
                                   final res = await context
                                       .read<CityCubit>()
@@ -668,7 +649,6 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                   }
                                 }
                               : null,
-                          child: Text(s.helpOne),
                         ),
                       ),
                     );
@@ -748,12 +728,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
                       runSpacing: 6,
                       children: [
                         for (final entry in donations.entries)
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.ivory,
-                              side: const BorderSide(color: AppTheme.gold),
-                            ),
-                            onPressed: used >= cap
+                          GameButton(
+                            label: '${s.donate} ${(entry.value as Map)['amount']} ${s.resource(entry.key)}',
+                            height: 38,
+                            onTap: used >= cap
                                 ? null
                                 : () async {
                                     final res = await context
@@ -766,10 +744,6 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                       setState(() => _detail = res);
                                     }
                                   },
-                            child: Text(
-                              '${s.donate} ${(entry.value as Map)['amount']} ${s.resource(entry.key)}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
                           ),
                       ],
                     ),
@@ -826,12 +800,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
                       : '$cost ${s.honorPoints}',
                   style: const TextStyle(color: AppTheme.sand, fontSize: 12),
                 ),
-                trailing: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.gold,
-                    foregroundColor: const Color(0xFF1A140B),
-                  ),
-                  onPressed: canBuy
+                trailing: GameButton(
+                  label: s.buy,
+                  height: 38,
+                  onTap: canBuy
                       ? () async {
                           final res = await context
                               .read<CityCubit>()
@@ -841,7 +813,6 @@ class _AllianceScreenState extends State<AllianceScreen> {
                           }
                         }
                       : null,
-                  child: Text(s.buy),
                 ),
               ),
             );

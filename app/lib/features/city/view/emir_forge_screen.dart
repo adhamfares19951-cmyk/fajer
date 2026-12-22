@@ -228,19 +228,11 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => showBonusBreakdownScreen(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.gold,
-                        side: const BorderSide(color: AppTheme.gold),
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 10, vertical: 8),
-                      ),
-                      icon: const Icon(Icons.bar_chart, size: 16),
-                      label: Text(
-                        s.bonusBreakdownTitle,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
+                    GameButton(
+                      label: s.bonusBreakdownTitle,
+                      icon: Icons.bar_chart,
+                      height: 38,
+                      onTap: () => showBonusBreakdownScreen(context),
                     ),
                   ],
                 ),
@@ -518,19 +510,10 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                           ],
                         ),
                       ),
-                      FilledButton(
-                        onPressed:
-                            ready ? () => cubit.activateEmirSkill(act.key) : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFD9A441),
-                          foregroundColor: const Color(0xFF241704),
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        child: Text(
-                          s.activateSkill,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
+                      GameButton(
+                        label: s.activateSkill,
+                        height: 38,
+                        onTap: ready ? () => cubit.activateEmirSkill(act.key) : null,
                       ),
                     ],
                   ),
@@ -945,12 +928,10 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  _OrnateHubButton(
+                  GameButton(
                     label: s.craft,
                     icon: Icons.handyman,
                     enabled: canCraft,
-                    gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                    foreground: const Color(0xFF241704),
                     onTap: () => context.read<CityCubit>().craftItem(
                           setKey: _selectedSet,
                           slotType: _selectedSlotType,
@@ -994,26 +975,23 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
             children: [
               if (!emir.starterChestClaimed) ...[
                 Expanded(
-                  child: _OrnateHubButton(
+                  child: GameButton(
                     label: s.starterChest,
                     icon: Icons.card_giftcard,
+                    variant: GameButtonVariant.green,
                     enabled: !state.busy,
-                    gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
-                    foreground: Colors.white,
                     onTap: () => cubit.claimStarterChest(),
                   ),
                 ),
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: _OrnateHubButton(
+                child: GameButton(
                   label: dailyReady
                       ? s.dailyChest
                       : AppStrings.clock(dailyLeft),
                   icon: Icons.inventory_2,
                   enabled: dailyReady && !state.busy,
-                  gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                  foreground: const Color(0xFF241704),
                   onTap: () => cubit.claimDailyChest(),
                 ),
               ),
@@ -1745,14 +1723,11 @@ class _ForgeTimerBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _OrnateHubButton(
+          GameButton(
             label: price == 0 ? s.finishFree : s.finishGold(price),
             icon: price == 0 ? Icons.bolt : Icons.monetization_on,
+            variant: price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
             enabled: !state.busy && (price == 0 || city.gold >= price),
-            gradient: price == 0
-                ? const [Color(0xFF56AD5E), Color(0xFF2F6F36)]
-                : const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-            foreground: price == 0 ? Colors.white : const Color(0xFF241704),
             onTap: () => cubit.speedupForge(action, withGold: price > 0),
           ),
         ],
@@ -2015,61 +1990,4 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
       ),
     ),
   );
-}
-
-class _OrnateHubButton extends StatelessWidget {
-  const _OrnateHubButton({
-    required this.label,
-    required this.icon,
-    required this.enabled,
-    required this.gradient,
-    required this.foreground,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool enabled;
-  final List<Color> gradient;
-  final Color foreground;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: enabled ? 1.0 : 0.45,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: gradient),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xCCFFF0C4)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: foreground,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

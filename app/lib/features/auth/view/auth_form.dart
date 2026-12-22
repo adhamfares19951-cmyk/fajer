@@ -85,15 +85,11 @@ class AuthFrame extends StatelessWidget {
                     const SizedBox(height: 8),
                     BlocBuilder<AuthCubit, AuthState>(
                       buildWhen: (a, b) => a.busy != b.busy,
-                      builder: (context, state) => FilledButton(
-                        onPressed: state.busy ? null : onSubmit,
-                        child: state.busy
-                            ? const SizedBox.square(
-                                dimension: 22,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2.5),
-                              )
-                            : Text(submitLabel),
+                      builder: (context, state) => GameButton(
+                        label: submitLabel,
+                        height: 50,
+                        busy: state.busy,
+                        onTap: state.busy ? null : onSubmit,
                       ),
                     ),
                     const SizedBox(height: 12),

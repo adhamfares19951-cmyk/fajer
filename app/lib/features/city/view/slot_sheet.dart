@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'army_sheet.dart';
@@ -172,80 +173,75 @@ class _BuildingDetails extends StatelessWidget {
       ],
       if (building.type == 'barracks' && building.level > 0) ...[
         const SizedBox(height: 12),
-        _OrnateButton(
-          onPressed: () {
+        GameButton(
+          label: s.trainTroops,
+          icon: Icons.military_tech,
+          height: 48,
+          onTap: () {
             Navigator.of(context).pop();
             showArmySheet(hostContext, initialTab: ArmyTab.train);
           },
-          icon: Icons.military_tech,
-          label: s.trainTroops,
-          gradient: const [Color(0xFFB54135), Color(0xFF7B241B)],
-          foreground: Colors.white,
         ),
       ],
       if (building.type == 'hospital' && building.level > 0) ...[
         const SizedBox(height: 12),
-        _OrnateButton(
-          onPressed: () {
+        GameButton(
+          label: s.healTroops,
+          icon: Icons.local_hospital,
+          variant: GameButtonVariant.green,
+          height: 48,
+          onTap: () {
             Navigator.of(context).pop();
             showArmySheet(hostContext, initialTab: ArmyTab.heal);
           },
-          icon: Icons.local_hospital,
-          label: s.healTroops,
-          gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
-          foreground: Colors.white,
         ),
       ],
       if (building.type == 'house_of_wisdom' && building.level > 0) ...[
         const SizedBox(height: 12),
-        _OrnateButton(
-          onPressed: () {
+        GameButton(
+          label: s.researchTree,
+          icon: Icons.menu_book,
+          height: 48,
+          onTap: () {
             Navigator.of(context).pop();
             showResearchSheet(hostContext);
           },
-          icon: Icons.menu_book,
-          label: s.researchTree,
-          gradient: const [Color(0xFF3E7CB1), Color(0xFF214A6E)],
-          foreground: Colors.white,
         ),
       ],
       if (building.type == 'hero_hall' && building.level > 0) ...[
         const SizedBox(height: 12),
-        _OrnateButton(
-          onPressed: () {
+        GameButton(
+          label: s.menu('heroes'),
+          icon: Icons.military_tech,
+          height: 48,
+          onTap: () {
             Navigator.of(context).pop();
             showHeroesScreen(hostContext);
           },
-          icon: Icons.military_tech,
-          label: s.menu('heroes'),
-          gradient: const [Color(0xFF8A54C9), Color(0xFF4F2B7F)],
-          foreground: Colors.white,
         ),
       ],
       if (building.type == 'forge' && building.level > 0) ...[
         const SizedBox(height: 12),
-        _OrnateButton(
-          onPressed: () {
+        GameButton(
+          label: s.forgeTab,
+          icon: Icons.handyman,
+          height: 48,
+          onTap: () {
             Navigator.of(context).pop();
             showEmirForgeScreen(hostContext, initialTab: EmirForgeTab.forge);
           },
-          icon: Icons.handyman,
-          label: s.forgeTab,
-          gradient: const [Color(0xFFC97A2B), Color(0xFF7D4512)],
-          foreground: Colors.white,
         ),
       ],
       if (building.type == 'mews' && building.level > 0) ...[
         const SizedBox(height: 12),
-        _OrnateButton(
-          onPressed: () {
+        GameButton(
+          label: s.petsHuntTitle,
+          icon: Icons.pets,
+          height: 48,
+          onTap: () {
             Navigator.of(context).pop();
             showPetsHuntScreen(hostContext);
           },
-          icon: Icons.pets,
-          label: s.petsHuntTitle,
-          gradient: const [Color(0xFF2E8B6E), Color(0xFF195240)],
-          foreground: Colors.white,
         ),
       ],
       const SizedBox(height: 16),
@@ -295,24 +291,23 @@ class _BuildingDetails extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (price == 0)
-          _OrnateButton(
-            onPressed: state.busy
+          GameButton(
+            label: s.finishFree,
+            icon: Icons.bolt,
+            variant: GameButtonVariant.green,
+            height: 48,
+            onTap: state.busy
                 ? null
                 : () => cubit.speedup(action, withGold: false),
-            icon: Icons.bolt,
-            label: s.finishFree,
-            gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
-            foreground: Colors.white,
           )
         else
-          _OrnateButton(
-            onPressed: state.busy || city.gold < price
+          GameButton(
+            label: s.finishGold(price),
+            icon: Icons.monetization_on,
+            height: 48,
+            onTap: state.busy || city.gold < price
                 ? null
                 : () => cubit.speedup(action, withGold: true),
-            icon: Icons.monetization_on,
-            label: s.finishGold(price),
-            gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-            foreground: const Color(0xFF241704),
           ),
       ]);
     } else if (next == null) {
@@ -346,13 +341,12 @@ class _BuildingDetails extends StatelessWidget {
         if (palaceOk && city.builderBusy) _Warning(text: s.buildersBusy),
         if (palaceOk && !afford) _Warning(text: s.notEnough),
         const SizedBox(height: 14),
-        _OrnateButton(
-          onPressed: enabled ? () => cubit.upgrade(building) : null,
-          icon: Icons.upgrade,
+        GameButton(
           label: s.upgrade,
+          icon: Icons.upgrade,
+          height: 48,
           busy: state.busy,
-          gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-          foreground: const Color(0xFF241704),
+          onTap: enabled ? () => cubit.upgrade(building) : null,
         ),
       ]);
     }
@@ -508,15 +502,14 @@ class _BuildOption extends StatelessWidget {
           if (city.builderBusy) _Warning(text: s.buildersBusy),
           if (!afford) _Warning(text: s.notEnough),
           const SizedBox(height: 10),
-          _OrnateButton(
-            onPressed: enabled
+          GameButton(
+            label: s.build,
+            icon: Icons.construction,
+            height: 48,
+            busy: state.busy,
+            onTap: enabled
                 ? () => context.read<CityCubit>().build(entry.type, plot: plot)
                 : null,
-            icon: Icons.construction,
-            label: s.build,
-            busy: state.busy,
-            gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-            foreground: const Color(0xFF241704),
           ),
         ],
       ],
@@ -753,82 +746,4 @@ class _ErrorLine extends StatelessWidget {
       child: Text(text, style: const TextStyle(color: Color(0xFFFF9A90))),
     );
   }
-}
-
-class _OrnateButton extends StatelessWidget {
-  const _OrnateButton({
-    required this.onPressed,
-    required this.icon,
-    required this.label,
-    required this.gradient,
-    required this.foreground,
-    this.busy = false,
-  });
-
-  final VoidCallback? onPressed;
-  final IconData icon;
-  final String label;
-  final List<Color> gradient;
-  final Color foreground;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-
-    return GestureDetector(
-      onTap: onPressed,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: enabled ? 1.0 : 0.45,
-        child: Container(
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: gradient,
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xCCFFF0C4), width: 1.2),
-            boxShadow: enabled
-                ? const [
-                    BoxShadow(
-                      color: Color(0x77000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (busy)
-                const _Spinner()
-              else
-                Icon(icon, size: 20, color: foreground),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Spinner extends StatelessWidget {
-  const _Spinner();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2));
 }

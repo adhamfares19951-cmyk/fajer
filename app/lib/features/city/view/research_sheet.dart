@@ -903,30 +903,15 @@ class _ActiveResearchBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          GestureDetector(
+          GameButton(
+            label: price == 0 ? s.finishFree : '$price',
+            icon: price == 0 ? null : Icons.monetization_on,
+            variant:
+                price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
+            height: 36,
             onTap: state.busy || (price > 0 && city.gold < price)
                 ? null
                 : () => cubit.speedupResearch(action, withGold: price > 0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: price == 0
-                      ? const [Color(0xFF56AD5E), Color(0xFF2F6F36)]
-                      : const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                ),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xCCFFF0C4)),
-              ),
-              child: Text(
-                price == 0 ? s.finishFree : '$price',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: price == 0 ? Colors.white : const Color(0xFF241704),
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -1127,8 +1112,12 @@ class _TechDetailModal extends StatelessWidget {
                             state.canAfford(next.cost) &&
                             !state.busy;
 
-                        return _ResearchButton(
-                          onPressed: enabled
+                        return GameButton(
+                          label: s.startResearch,
+                          icon: Icons.science,
+                          height: 48,
+                          busy: state.busy,
+                          onTap: enabled
                               ? () async {
                                   await cubit.startResearch(tech!.key);
                                   if (context.mounted &&
@@ -1137,14 +1126,6 @@ class _TechDetailModal extends StatelessWidget {
                                   }
                                 }
                               : null,
-                          icon: Icons.science,
-                          label: s.startResearch,
-                          busy: state.busy,
-                          gradient: const [
-                            Color(0xFFE9BA58),
-                            Color(0xFFA86F16),
-                          ],
-                          foreground: const Color(0xFF241704),
                         );
                       },
                     ),
@@ -1317,80 +1298,6 @@ class _LockedNotice extends StatelessWidget {
             style: const TextStyle(color: AppTheme.sand, fontSize: 15),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ResearchButton extends StatelessWidget {
-  const _ResearchButton({
-    required this.onPressed,
-    required this.icon,
-    required this.label,
-    required this.gradient,
-    required this.foreground,
-    this.busy = false,
-  });
-
-  final VoidCallback? onPressed;
-  final IconData icon;
-  final String label;
-  final List<Color> gradient;
-  final Color foreground;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-
-    return GestureDetector(
-      onTap: onPressed,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: enabled ? 1.0 : 0.45,
-        child: Container(
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: gradient,
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xCCFFF0C4), width: 1.2),
-            boxShadow: enabled
-                ? const [
-                    BoxShadow(
-                      color: Color(0x77000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (busy)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(icon, size: 20, color: foreground),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

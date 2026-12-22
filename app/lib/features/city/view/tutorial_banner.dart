@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 
 /// Floating, skippable new-player tutorial banner shown over the city HUD (Milestone 13).
 ///
@@ -48,18 +49,11 @@ class _TutorialBannerState extends State<TutorialBanner> {
     final skippable = (tutorial['skippable'] as bool?) ?? true;
     final accent = ready ? const Color(0xFF63BD69) : AppTheme.gold;
 
-    final claimButton = ElevatedButton(
-      onPressed: widget.busy ? null : () => widget.onClaim(key),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2E8B6E),
-        foregroundColor: Colors.white,
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
-        minimumSize: const Size(0, 30),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      child: Text(s.tutClaim,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+    final claimButton = GameButton(
+      label: s.tutClaim,
+      variant: GameButtonVariant.green,
+      height: 30,
+      onTap: widget.busy ? null : () => widget.onClaim(key),
     );
 
     // One compact line: icon · progress chip · title · (claim | chevron).
@@ -160,19 +154,10 @@ class _TutorialBannerState extends State<TutorialBanner> {
                     if (ready)
                       claimButton
                     else if (targetHint != 'city')
-                      OutlinedButton(
-                        onPressed: () => widget.onNavigateHint(targetHint),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.gold,
-                          side: const BorderSide(color: AppTheme.gold),
-                          padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: 12, vertical: 4),
-                          minimumSize: const Size(0, 30),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(s.tutGo,
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w700)),
+                      GameButton(
+                        label: s.tutGo,
+                        height: 30,
+                        onTap: () => widget.onNavigateHint(targetHint),
                       ),
                     const Spacer(),
                     if (skippable)

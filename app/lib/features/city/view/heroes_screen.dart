@@ -420,16 +420,10 @@ class _HeroesScreenState extends State<HeroesScreen> {
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFD9A441),
-                    foregroundColor: const Color(0xFF241704),
-                  ),
-                  child: const Text(
-                    'OK',
-                    style: TextStyle(fontWeight: FontWeight.w900),
-                  ),
+                child: GameButton(
+                  label: 'OK',
+                  variant: GameButtonVariant.green,
+                  onTap: () => Navigator.of(dialogContext).pop(),
                 ),
               ),
             ],
@@ -1170,86 +1164,26 @@ class _BannerCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _SummonBtn(
+                child: GameButton(
                   label: freeReady ? s.freePull : AppStrings.clock(left),
                   icon: Icons.card_giftcard,
+                  variant: GameButtonVariant.green,
                   enabled: freeReady && !busy,
-                  gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
-                  foreground: Colors.white,
                   onTap: () => onPull(true),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _SummonBtn(
+                child: GameButton(
                   label: s.pullSeals(banner.sealCost),
                   icon: Icons.verified,
                   enabled: canSeal && !busy,
-                  gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                  foreground: const Color(0xFF241704),
                   onTap: () => onPull(false),
                 ),
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SummonBtn extends StatelessWidget {
-  const _SummonBtn({
-    required this.label,
-    required this.icon,
-    required this.enabled,
-    required this.gradient,
-    required this.foreground,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool enabled;
-  final List<Color> gradient;
-  final Color foreground;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: enabled ? 1.0 : 0.45,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: gradient),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xCCFFF0C4)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 17, color: foreground),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
-                    color: foreground,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1622,46 +1556,33 @@ class _HeroDetailSheet extends StatelessWidget {
                       const SizedBox(height: 10),
                     ],
                     if (!hero.recruited)
-                      _SummonBtn(
-                        label:
-                            '${s.heroSummon} (${hero.shards}/${hero.recruitShards})',
+                      GameButton(
+                        label: '${s.heroSummon} (${hero.shards}/${hero.recruitShards})',
                         icon: Icons.person_add,
                         enabled: canRecruit,
-                        gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                        foreground: const Color(0xFF241704),
                         onTap: () => cubit.recruitHero(hero.key),
                       )
                     else
                       Row(
                         children: [
                           Expanded(
-                            child: _SummonBtn(
+                            child: GameButton(
                               label: hero.level >= heroes.levelCap
                                   ? s.heroLevelCap(heroes.levelCap)
                                   : '${s.heroLevelUp} · ${formatAmount(hero.levelUpDinar ?? 0)}',
                               icon: Icons.arrow_upward,
                               enabled: canLevelUp,
-                              gradient: const [
-                                Color(0xFF3E7CB1),
-                                Color(0xFF214A6E),
-                              ],
-                              foreground: Colors.white,
                               onTap: () => cubit.levelUpHero(hero.key),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: _SummonBtn(
+                            child: GameButton(
                               label: hero.nextStarShards == null
                                   ? s.heroMaxStars
                                   : '${s.heroStarUp} (${hero.shards}/${hero.nextStarShards})',
                               icon: Icons.star,
                               enabled: canStarUp,
-                              gradient: const [
-                                Color(0xFFE9BA58),
-                                Color(0xFFA86F16),
-                              ],
-                              foreground: const Color(0xFF241704),
                               onTap: () => cubit.starUpHero(hero.key),
                             ),
                           ),

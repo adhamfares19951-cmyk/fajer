@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -223,8 +224,10 @@ class _ArmySheetState extends State<ArmySheet> {
           ),
         ],
         const SizedBox(height: 12),
-        _ActionButton(
-          onPressed: () {
+        GameButton(
+          label: s.battleSim,
+          icon: Icons.play_arrow,
+          onTap: () {
             final nav = Navigator.of(context);
             final cubit = context.read<CityCubit>();
             nav.pop();
@@ -238,10 +241,6 @@ class _ArmySheetState extends State<ArmySheet> {
               ),
             );
           },
-          icon: Icons.play_arrow,
-          label: s.battleSim,
-          gradient: const [Color(0xFF3E7CB1), Color(0xFF214A6E)],
-          foreground: Colors.white,
         ),
         const SizedBox(height: 14),
         if (activeTroops.isEmpty)
@@ -259,12 +258,10 @@ class _ArmySheetState extends State<ArmySheet> {
                   style: const TextStyle(color: AppTheme.sand),
                 ),
                 const SizedBox(height: 12),
-                _ActionButton(
-                  onPressed: () => setState(() => _tab = ArmyTab.train),
-                  icon: Icons.military_tech,
+                GameButton(
                   label: s.trainTroops,
-                  gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-                  foreground: const Color(0xFF241704),
+                  icon: Icons.military_tech,
+                  onTap: () => setState(() => _tab = ArmyTab.train),
                 ),
               ],
             ),
@@ -590,19 +587,17 @@ class _ArmySheetState extends State<ArmySheet> {
           ],
           if (!afford) _SmallWarning(text: s.notEnough),
           const SizedBox(height: 14),
-          _ActionButton(
-            onPressed: canTrain
+          GameButton(
+            label: s.trainTroops,
+            icon: Icons.military_tech,
+            busy: state.busy,
+            onTap: canTrain
                 ? () => context.read<CityCubit>().trainTroops(
                       type: _selectedType,
                       tier: _selectedTier,
                       count: count,
                     )
                 : null,
-            icon: Icons.military_tech,
-            label: s.trainTroops,
-            busy: state.busy,
-            gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-            foreground: const Color(0xFF241704),
           ),
         ],
       ],
@@ -844,19 +839,17 @@ class _ArmySheetState extends State<ArmySheet> {
           ),
           if (!afford) _SmallWarning(text: s.notEnough),
           const SizedBox(height: 14),
-          _ActionButton(
-            onPressed: canTrain
+          GameButton(
+            label: s.trainTroops,
+            icon: Icons.precision_manufacturing,
+            busy: state.busy,
+            onTap: canTrain
                 ? () => context.read<CityCubit>().trainTroops(
                       type: 'siege',
                       tier: _selectedTier,
                       count: count,
                     )
                 : null,
-            icon: Icons.precision_manufacturing,
-            label: s.trainTroops,
-            busy: state.busy,
-            gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-            foreground: const Color(0xFF241704),
           ),
         ],
       ],
@@ -1021,19 +1014,18 @@ class _ArmySheetState extends State<ArmySheet> {
                   ),
                   if (!afford) _SmallWarning(text: s.notEnough),
                   const SizedBox(height: 14),
-                  _ActionButton(
-                    onPressed: canHeal
+                  GameButton(
+                    label: selected.type == 'siege' ? s.repairSiege : s.healTroops,
+                    icon: selected.type == 'siege' ? Icons.build : Icons.healing,
+                    variant: GameButtonVariant.green,
+                    busy: state.busy,
+                    onTap: canHeal
                         ? () => context.read<CityCubit>().healTroops(
                               type: selected!.type,
                               tier: selected.tier,
                               count: count,
                             )
                         : null,
-                    icon: selected.type == 'siege' ? Icons.build : Icons.healing,
-                    label: selected.type == 'siege' ? s.repairSiege : s.healTroops,
-                    busy: state.busy,
-                    gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
-                    foreground: Colors.white,
                   ),
                 ],
               );
@@ -1256,24 +1248,21 @@ class _TroopTimerCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (price == 0)
-            _ActionButton(
-              onPressed: state.busy
+            GameButton(
+              label: s.finishFree,
+              icon: Icons.bolt,
+              variant: GameButtonVariant.green,
+              onTap: state.busy
                   ? null
                   : () => cubit.speedupTroop(action, withGold: false),
-              icon: Icons.bolt,
-              label: s.finishFree,
-              gradient: const [Color(0xFF56AD5E), Color(0xFF2F6F36)],
-              foreground: Colors.white,
             )
           else
-            _ActionButton(
-              onPressed: state.busy || city.gold < price
+            GameButton(
+              label: s.finishGold(price),
+              icon: Icons.monetization_on,
+              onTap: state.busy || city.gold < price
                   ? null
                   : () => cubit.speedupTroop(action, withGold: true),
-              icon: Icons.monetization_on,
-              label: s.finishGold(price),
-              gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
-              foreground: const Color(0xFF241704),
             ),
         ],
       ),
@@ -1470,80 +1459,6 @@ class _ArmyErrorBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(text, style: const TextStyle(color: Color(0xFFFF9A90))),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.onPressed,
-    required this.icon,
-    required this.label,
-    required this.gradient,
-    required this.foreground,
-    this.busy = false,
-  });
-
-  final VoidCallback? onPressed;
-  final IconData icon;
-  final String label;
-  final List<Color> gradient;
-  final Color foreground;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-
-    return GestureDetector(
-      onTap: onPressed,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: enabled ? 1.0 : 0.45,
-        child: Container(
-          height: 46,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: gradient,
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xCCFFF0C4), width: 1.2),
-            boxShadow: enabled
-                ? const [
-                    BoxShadow(
-                      color: Color(0x77000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (busy)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(icon, size: 20, color: foreground),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
