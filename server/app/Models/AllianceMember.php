@@ -29,6 +29,7 @@ class AllianceMember extends Model
         'donations_day',
         'weekly_shard_buys',
         'weekly_shard_week',
+        'weekly_shop_buys',
         'last_active_at',
         'joined_at',
     ];
@@ -42,6 +43,7 @@ class AllianceMember extends Model
             'total_donated' => 'integer',
             'donations_today' => 'integer',
             'weekly_shard_buys' => 'integer',
+            'weekly_shop_buys' => 'array',
             'last_active_at' => 'datetime',
             'joined_at' => 'datetime',
         ];

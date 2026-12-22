@@ -17,7 +17,10 @@ class Purchase extends Model
         'user_id',
         'platform',
         'product_id',
+        'amount_cents',
+        'currency',
         'purchase_token',
+        'order_id',
         'status',
         'gold_granted',
         'vip_points_granted',
@@ -28,6 +31,7 @@ class Purchase extends Model
     protected function casts(): array
     {
         return [
+            'amount_cents' => 'integer',
             'gold_granted' => 'integer',
             'vip_points_granted' => 'integer',
             'payload' => 'array',

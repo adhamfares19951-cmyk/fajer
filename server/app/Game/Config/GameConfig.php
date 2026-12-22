@@ -392,4 +392,10 @@ final class GameConfig
     {
         return config('game.tutorial');
     }
+
+    /** @return array<string, mixed> */
+    public static function moderationConfig(): array
+    {
+        return config('game.moderation');
+    }
 }

@@ -85,6 +85,11 @@ class AllianceService
         $name = trim($name);
         $tag = mb_strtoupper(trim($tag));
 
+        $moderation = app(ContentModerationService::class);
+        $moderation->assertClean($name, 'alliance_name');
+        $moderation->assertClean($tag, 'alliance_tag');
+        $moderation->assertClean($description, 'alliance_description');
+
         if (mb_strlen($tag) !== (int) $cfg['tag_length']) {
             throw new GameRuleViolation('invalid_tag', 'Alliance tag must be exactly 3 characters.');
         }
@@ -762,14 +767,30 @@ class AllianceService
 
             if (isset($def['weekly_cap'])) {
                 $week = now($city->kingdom->timezone)->format('o-W');
-                if ($member->weekly_shard_week !== $week) {
-                    $member->weekly_shard_week = $week;
-                    $member->weekly_shard_buys = 0;
+                $weeklyMap = is_array($member->weekly_shop_buys) ? $member->weekly_shop_buys : [];
+                if (($weeklyMap['week'] ?? null) !== $week) {
+                    $weeklyMap = ['week' => $week, 'counts' => []];
                 }
-                if ($member->weekly_shard_buys >= (int) $def['weekly_cap']) {
+                $counts = is_array($weeklyMap['counts'] ?? null) ? $weeklyMap['counts'] : [];
+                $used = (int) ($counts[$itemKey] ?? 0);
+
+                // Keep legacy weekly_shard_buys synced for universal_shard backwards compatibility.
+                if ($itemKey === 'universal_shard' && $member->weekly_shard_week === $week) {
+                    $used = max($used, (int) $member->weekly_shard_buys);
+                }
+
+                if ($used >= (int) $def['weekly_cap']) {
                     throw new GameRuleViolation('weekly_shop_limit', 'Weekly purchase limit reached for this item.');
                 }
-                $member->weekly_shard_buys += 1;
+
+                $counts[$itemKey] = $used + 1;
+                $weeklyMap['counts'] = $counts;
+                $member->weekly_shop_buys = $weeklyMap;
+
+                if ($itemKey === 'universal_shard') {
+                    $member->weekly_shard_week = $week;
+                    $member->weekly_shard_buys = $counts[$itemKey];
+                }
             }
 
             $member->honor_points -= $costHonor;
@@ -810,11 +831,21 @@ class AllianceService
                 case 'universal_shard':
                     $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
                         ['city_id' => $city->id],
-                        ['advanced_pity' => 0, 'monthly_gold_pulls' => 0, 'universal_shards' => 0],
+                        ['advanced_pity' => 0, 'universal_shards' => 0, 'summon_seals' => 0],
                     );
                     $state->universal_shards += (int) $def['count'];
                     $state->save();
                     $reward = ['universal_shards' => (int) $def['count']];
+                    break;
+
+                case 'summon_seal':
+                    $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
+                        ['city_id' => $city->id],
+                        ['advanced_pity' => 0, 'universal_shards' => 0, 'summon_seals' => 0],
+                    );
+                    $state->summon_seals += (int) $def['count'];
+                    $state->save();
+                    $reward = ['summon_seals' => (int) $def['count']];
                     break;
 
                 case 'resource':

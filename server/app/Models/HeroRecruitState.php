@@ -10,9 +10,8 @@ class HeroRecruitState extends Model
     protected $fillable = [
         'city_id',
         'advanced_pity',
-        'monthly_gold_pulls',
-        'monthly_gold_month',
         'universal_shards',
+        'summon_seals',
         'free_basic_at',
         'free_advanced_at',
     ];
@@ -21,8 +20,8 @@ class HeroRecruitState extends Model
     {
         return [
             'advanced_pity' => 'integer',
-            'monthly_gold_pulls' => 'integer',
             'universal_shards' => 'integer',
+            'summon_seals' => 'integer',
             'free_basic_at' => 'datetime',
             'free_advanced_at' => 'datetime',
         ];

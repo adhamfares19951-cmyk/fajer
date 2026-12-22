@@ -119,7 +119,7 @@ class _HeroesScreenState extends State<HeroesScreen> {
                     subtitle: heroes.hallLevel > 0
                         ? '${s.level} ${heroes.hallLevel} · ${s.heroLevelCap(heroes.levelCap)}'
                         : s.error('no_hero_hall'),
-                    gold: city.gold,
+                    summonSeals: heroes.recruit.summonSeals,
                     universalShards: heroes.recruit.universalShards,
                     onClose: () => Navigator.of(context).pop(),
                   ),
@@ -324,14 +324,14 @@ class _HeroesHeader extends StatelessWidget {
   const _HeroesHeader({
     required this.title,
     required this.subtitle,
-    required this.gold,
+    required this.summonSeals,
     required this.universalShards,
     required this.onClose,
   });
 
   final String title;
   final String subtitle;
-  final int gold;
+  final int summonSeals;
   final int universalShards;
   final VoidCallback onClose;
 
@@ -423,11 +423,11 @@ class _HeroesHeader extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.monetization_on,
-                    size: 16, color: Color(0xFFF3CF7A)),
+                const Icon(Icons.verified,
+                    size: 16, color: Color(0xFF63BD69)),
                 const SizedBox(width: 4),
                 Text(
-                  formatAmount(gold),
+                  '$summonSeals',
                   style: const TextStyle(
                     color: AppTheme.ivory,
                     fontWeight: FontWeight.w800,
@@ -826,34 +826,23 @@ class _RecruitView extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF0E1A28),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: recruit.monthlyLimitReached
-                  ? const Color(0xFFD9534F)
-                  : const Color(0x66D9A441),
-            ),
+            border: Border.all(color: const Color(0x6663BD69)),
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.monetization_on,
+              const Icon(
+                Icons.verified,
                 size: 18,
-                color: recruit.monthlyLimitReached
-                    ? const Color(0xFFFF7A70)
-                    : const Color(0xFFF3CF7A),
+                color: Color(0xFF63BD69),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  s.monthlyGoldPulls(
-                    recruit.monthlyGoldPulls,
-                    recruit.monthlyGoldCap,
-                  ),
-                  style: TextStyle(
+                  s.summonSealsBalance(recruit.summonSeals),
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: recruit.monthlyLimitReached
-                        ? const Color(0xFFFF9A90)
-                        : AppTheme.ivory,
+                    color: AppTheme.ivory,
                   ),
                 ),
               ),
@@ -910,8 +899,7 @@ class _BannerCard extends StatelessWidget {
         ? Duration.zero
         : readyAt.difference(now);
     final freeReady = left == Duration.zero;
-    final canGold =
-        city.gold >= banner.goldCost && !recruit.monthlyLimitReached;
+    final canSeal = recruit.summonSeals >= banner.sealCost;
 
     return Container(
       padding: const EdgeInsetsDirectional.all(16),
@@ -1057,9 +1045,9 @@ class _BannerCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _SummonBtn(
-                  label: s.pullGold(banner.goldCost),
-                  icon: Icons.monetization_on,
-                  enabled: canGold && !busy,
+                  label: s.pullSeals(banner.sealCost),
+                  icon: Icons.verified,
+                  enabled: canSeal && !busy,
                   gradient: const [Color(0xFFE9BA58), Color(0xFFA86F16)],
                   foreground: const Color(0xFF241704),
                   onTap: () => onPull(false),

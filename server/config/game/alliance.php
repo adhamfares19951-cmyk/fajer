@@ -93,6 +93,12 @@ return [
             'count' => 1,
             'weekly_cap' => 5,
         ],
+        'summon_seal' => [
+            'honor' => 400,
+            'reward_type' => 'summon_seal',
+            'count' => 1,
+            'weekly_cap' => 2,
+        ],
         'wheat_crate' => [
             'honor' => 200,
             'reward_type' => 'resource',

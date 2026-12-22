@@ -6,6 +6,7 @@ use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\CityPetState;
+use App\Models\HeroRecruitState;
 use App\Models\HuntRun;
 use App\Models\PlayerPet;
 use Illuminate\Support\Carbon;
@@ -608,6 +609,21 @@ class PetHuntService
                 $gemKey = $gemTypes[array_rand($gemTypes)];
                 $this->gems->grantGem($city, $gemKey, 1, $qty);
                 $granted['gem'] = ['gem_key' => $gemKey, 'grade' => 1, 'qty' => $qty];
+            }
+
+            if (isset($reward['summon_seals'])) {
+                $qty = (int) $reward['summon_seals'];
+                $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
+                    ['city_id' => $city->id],
+                    [
+                        'advanced_pity' => 0,
+                        'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                        'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
+                    ],
+                );
+                $state->summon_seals += $qty;
+                $state->save();
+                $granted['summon_seals'] = $qty;
             }
 
             return [

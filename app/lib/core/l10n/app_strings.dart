@@ -234,7 +234,7 @@ class AppStrings {
       'banner_basic': 'استدعاء عادي',
       'banner_advanced': 'استدعاء متقدّم',
       'free_pull': 'استدعاء مجاني',
-      'pull_gold': 'استدعاء · {n} ذهب',
+      'pull_seals': 'استدعاء · {n} ختم',
       'pity_label': 'ضمان بطل أسطوري',
       'odds_label': 'نسب الاستدعاء',
       'new_hero_title': 'انضمّ بطل جديد!',
@@ -287,9 +287,12 @@ class AppStrings {
       'err_hero_max_stars': 'وصل البطل لأعلى عدد نجوم.',
       'err_hero_already_recruited': 'البطل مجنّد بالفعل.',
       'err_hero_not_recruited': 'جنّد البطل أولاً.',
-      'err_monthly_limit': 'وصلت للحد الشهري لسحبات الذهب. يتجدّد بداية الشهر القادم.',
+      'err_not_enough_summon_seals': 'أختام الاستدعاء غير كافية. اجمعها من المهام والأحداث والصيد والتحالف.',
       'err_not_enough_universal_shards': 'البطاقات الشاملة غير كافية.',
-      'monthly_gold_pulls': 'سحبات الذهب هالشهر: {used} / {cap}',
+      'err_inappropriate_content': 'النص يحتوي على كلمات غير مسموحة.',
+      'err_cannot_report_self': 'لا يمكنك الإبلاغ عن نفسك.',
+      'err_already_reported': 'تم إرسال بلاغ مفتوح مسبقاً.',
+      'summon_seals_balance': 'أختام الاستدعاء: {n} (تُجمع من اللعب فقط)',
       'universal_shards': 'بطاقات شاملة',
       'convert_universal': 'تحويل بطاقة شاملة',
       'hero_of_the_month': 'بطل الشهر',
@@ -502,6 +505,7 @@ class AppStrings {
       'ashop_material_chest': 'صندوق 3 مواد',
       'ashop_gem_pouch': 'كيس حجر درجة 1',
       'ashop_universal_shard': 'بطاقة بطل شاملة',
+      'ashop_summon_seal': 'ختم استدعاء أبطال',
       'ashop_wheat_crate': 'صندوق قمح (2,500)',
       'ashop_dinar_pouch': 'كيس دينار (1,500)',
       'aev_created': 'أسّس التحالف',
@@ -606,6 +610,7 @@ class AppStrings {
       'hshop_shard_andalusian_lynx': 'شظايا الوشق الأندلسي (×2)',
       'hshop_shard_desert_eagle': 'شظايا عقاب الصحراء (×2)',
       'hshop_gem_chest': 'صندوق حجر كريم (رتبة 1)',
+      'hshop_summon_seal_pack': 'ختم استدعاء أبطال',
       'stat_scouting_speed': 'سرعة الاستطلاع',
       'err_mews_required': 'ابنِ دار الصقور أولاً (تفتح عند القصر مستوى 8).',
       'err_no_arrows_left': 'نفدت أسهم الصيد اليومية، تعود الساعة 00:00.',
@@ -884,7 +889,7 @@ class AppStrings {
       'banner_basic': 'Basic Recruit',
       'banner_advanced': 'Advanced Recruit',
       'free_pull': 'Free recruit',
-      'pull_gold': 'Recruit · {n} gold',
+      'pull_seals': 'Recruit · {n} seals',
       'pity_label': 'Legendary guarantee',
       'odds_label': 'Odds',
       'new_hero_title': 'New Hero Joined!',
@@ -937,9 +942,12 @@ class AppStrings {
       'err_hero_max_stars': 'Hero is already at 5 stars.',
       'err_hero_already_recruited': 'Hero is already recruited.',
       'err_hero_not_recruited': 'Recruit this hero first.',
-      'err_monthly_limit': 'Monthly gold pull limit reached. Resets next month.',
+      'err_not_enough_summon_seals': 'Not enough summon seals. Earn them from quests, events, hunt, and alliance.',
       'err_not_enough_universal_shards': 'Not enough universal shards.',
-      'monthly_gold_pulls': 'Gold pulls this month: {used} / {cap}',
+      'err_inappropriate_content': 'Text contains prohibited language.',
+      'err_cannot_report_self': 'You cannot report yourself.',
+      'err_already_reported': 'You already submitted an open report.',
+      'summon_seals_balance': 'Summon Seals: {n} (earned via gameplay only)',
       'universal_shards': 'Universal shards',
       'convert_universal': 'Convert universal shards',
       'hero_of_the_month': 'Hero of the Month',
@@ -1152,6 +1160,7 @@ class AppStrings {
       'ashop_material_chest': '3x Materials Chest',
       'ashop_gem_pouch': 'Grade-1 Gem Pouch',
       'ashop_universal_shard': 'Universal Hero Shard',
+      'ashop_summon_seal': 'Hero Summon Seal',
       'ashop_wheat_crate': 'Wheat Crate (2,500)',
       'ashop_dinar_pouch': 'Dinar Pouch (1,500)',
       'aev_created': 'founded the alliance',
@@ -1256,6 +1265,7 @@ class AppStrings {
       'hshop_shard_andalusian_lynx': 'Andalusian Lynx Shards (×2)',
       'hshop_shard_desert_eagle': 'Desert Eagle Shards (×2)',
       'hshop_gem_chest': 'Gem Chest (Grade 1)',
+      'hshop_summon_seal_pack': 'Hero Summon Seal',
       'stat_scouting_speed': 'Scouting Speed',
       'err_mews_required': 'Build the Mews first (unlocks at Palace Lv 8).',
       'err_no_arrows_left': 'No daily arrows left; resets at 00:00 kingdom time.',
@@ -1596,7 +1606,7 @@ class AppStrings {
   String heroScope(String scope) => get('hero_scope_$scope');
   String bannerName(String key) => get('banner_$key');
   String heroLevelCap(int cap) => fill('hero_level_cap', cap);
-  String pullGold(int gold) => fill('pull_gold', gold);
+  String pullSeals(int seals) => fill('pull_seals', seals);
   String shardsGained(int count) => fill('shards_gained', count);
   String slotName(String key) => get('slot_$key');
   String qualityName(String key) => get('q_$key');
@@ -1615,9 +1625,7 @@ class AppStrings {
   String formationName(String key) => get('formation_$key');
   String presetName(String key) => get('preset_$key');
   String roundLabel(int round) => fill('round_n', round);
-  String monthlyGoldPulls(int used, int cap) => get('monthly_gold_pulls')
-      .replaceAll('{used}', '$used')
-      .replaceAll('{cap}', '$cap');
+  String summonSealsBalance(int count) => fill('summon_seals_balance', count);
 
   /// 1:05:09 or 4:07 — digits read the same in Arabic and English.
   static String clock(Duration d) {

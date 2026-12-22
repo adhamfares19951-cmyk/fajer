@@ -260,8 +260,7 @@ void main() {
         'recruit': {
           'advanced_pity': 12,
           'pity_threshold': 40,
-          'monthly_gold_pulls': 12,
-          'monthly_gold_cap': 30,
+          'summon_seals': 8,
           'universal_shards': 10,
           'hero_of_the_month': 'tariq_ibn_ziyad',
           'free_basic_at': null,
@@ -269,7 +268,7 @@ void main() {
           'banners': [
             {
               'key': 'advanced',
-              'gold_cost': 300,
+              'seal_cost': 5,
               'free_cooldown_hours': 72,
               'odds': {'common': 45, 'rare': 45, 'legendary': 10},
             },
@@ -311,8 +310,8 @@ void main() {
     expect(city.heroes.hallLevel, 3);
     expect(city.heroes.levelCap, 6);
     expect(city.heroes.recruit.advancedPity, 12);
-    expect(city.heroes.recruit.monthlyGoldPulls, 12);
-    expect(city.heroes.recruit.monthlyGoldCap, 30);
+    expect(city.heroes.recruit.summonSeals, 8);
+    expect(city.heroes.recruit.banners.single.sealCost, 5);
     expect(city.heroes.recruit.universalShards, 10);
     expect(city.heroes.recruit.heroOfTheMonth, 'tariq_ibn_ziyad');
     final tariq = city.heroes.byKey('tariq_ibn_ziyad')!;

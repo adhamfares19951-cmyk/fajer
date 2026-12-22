@@ -7,7 +7,6 @@ use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\HeroRecruitState;
 use App\Models\PlayerHero;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -167,32 +166,32 @@ class HeroService
             ['city_id' => $city->id],
             [
                 'advanced_pity' => 0,
-                'monthly_gold_pulls' => 0,
                 'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
             ],
         );
     }
 
-    /** Current YYYY-MM month key in the city's kingdom timezone. */
-    public function currentMonthKey(City $city, ?Carbon $now = null): string
+    /** Grant non-monetized summon seals (earned via quests, events, hunt, alliance). */
+    public function grantSummonSeals(City $city, int $count): int
     {
-        $tz = $city->kingdom->timezone ?? 'UTC';
+        if ($count <= 0) {
+            return (int) $this->recruitState($city)->summon_seals;
+        }
 
-        return ($now ?? now())->copy()->setTimezone($tz)->format('Y-m');
-    }
+        $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
+            ['city_id' => $city->id],
+            [
+                'advanced_pity' => 0,
+                'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
+            ],
+        );
 
-    /** Gold recruitment pulls used in the current kingdom month. */
-    public function monthlyGoldPullsUsed(City $city, ?HeroRecruitState $state = null, ?Carbon $now = null): int
-    {
-        $state ??= $this->recruitState($city);
-        $monthKey = $this->currentMonthKey($city, $now);
+        $state->summon_seals += $count;
+        $state->save();
 
-        return $state->monthly_gold_month === $monthKey ? (int) $state->monthly_gold_pulls : 0;
-    }
-
-    public function monthlyGoldPullsCap(): int
-    {
-        return (int) (GameConfig::heroesConfig()['monthly_gold_pulls_cap'] ?? 30);
+        return (int) $state->summon_seals;
     }
 
     public function heroOfTheMonth(): string
@@ -201,9 +200,9 @@ class HeroService
     }
 
     /**
-     * Perform a recruitment pull on `basic` or `advanced` banner (free or gold).
+     * Perform a recruitment pull on `basic` or `advanced` banner (free cooldown or summon_seal ONLY — never gold).
      *
-     * @return array{banner: string, hero_key: string, rarity: string, is_duplicate: bool, shards_gained: int, advanced_pity: int, monthly_gold_pulls: int}
+     * @return array{banner: string, hero_key: string, rarity: string, is_duplicate: bool, shards_gained: int, advanced_pity: int, summon_seals: int}
      */
     public function pull(City $city, string $banner, bool $useFree, ?int $roll = null): array
     {
@@ -223,18 +222,12 @@ class HeroService
                 ['city_id' => $city->id],
                 [
                     'advanced_pity' => 0,
-                    'monthly_gold_pulls' => 0,
                     'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                    'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
                 ],
             );
 
             $now = now();
-            $monthKey = $this->currentMonthKey($city, $now);
-            if ($state->monthly_gold_month !== $monthKey) {
-                $state->monthly_gold_month = $monthKey;
-                $state->monthly_gold_pulls = 0;
-            }
-
             $freeCol = $banner === 'advanced' ? 'free_advanced_at' : 'free_basic_at';
 
             if ($useFree) {
@@ -244,19 +237,11 @@ class HeroService
                 }
                 $state->{$freeCol} = $now->copy()->addHours((int) $bannerDef['free_cooldown_hours']);
             } else {
-                // Enforce monthly gold pull cap (free pulls and event rewards do not count).
-                $cap = $this->monthlyGoldPullsCap();
-                if ($state->monthly_gold_pulls >= $cap) {
-                    throw new GameRuleViolation('monthly_limit', "Monthly gold recruit limit ({$cap}) reached.");
+                $cost = (int) $bannerDef['seal_cost'];
+                if ($state->summon_seals < $cost) {
+                    throw new GameRuleViolation('not_enough_summon_seals', "Needs {$cost} summon seals.");
                 }
-
-                $cost = (int) $bannerDef['gold_cost'];
-                $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-                if ($wallet->gold < $cost) {
-                    throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
-                }
-                $wallet->decrement('gold', $cost);
-                $state->monthly_gold_pulls += 1;
+                $state->summon_seals -= $cost;
             }
 
             $pityThreshold = (int) ($bannerDef['pity_threshold'] ?? 0);
@@ -301,7 +286,7 @@ class HeroService
                 'is_duplicate' => $isDuplicate,
                 'shards_gained' => $shardsGained,
                 'advanced_pity' => $state->advanced_pity,
-                'monthly_gold_pulls' => $state->monthly_gold_pulls,
+                'summon_seals' => (int) $state->summon_seals,
             ];
         });
     }
@@ -324,8 +309,8 @@ class HeroService
                 ['city_id' => $city->id],
                 [
                     'advanced_pity' => 0,
-                    'monthly_gold_pulls' => 0,
                     'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                    'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
                 ],
             );
 

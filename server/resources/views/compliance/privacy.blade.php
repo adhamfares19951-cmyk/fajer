@@ -21,7 +21,7 @@
         <li><strong>بيانات الحساب:</strong> اسم الأمير، البريد الإلكتروني، وكلمة المرور (مشفّرة بالكامل ولا يمكن قراءتها).</li>
         <li><strong>بيانات اللعب:</strong> تقدم المدينة، المباني، الجيوش، الأبطال، الحيوانات، التحالفات، وتقارير المعارك.</li>
         <li><strong>معرّفات تقنية:</strong> رمز الإشعارات (FCM) ومعرّف الجهاز (<code>device_id</code>) لمنع التلاعب، وسجل تدقيق مؤقت لحماية اللعب العادل. لا نبيع بياناتك لأي طرف ثالث.</li>
-        <li><strong>المشتريات:</strong> تُعالج حصراً عبر Google Play، ونحتفظ بسجل إيصالات التحقق لمنع التكرار.</li>
+        <li><strong>المشتريات:</strong> تُعالج حصراً عبر Google Play. عند حذف حسابك يُفصل سجل الشراء عن هويتك (<code>user_id = null</code>) ونحتفظ فقط بسجل محاسبي مجهّل (<code>product_id</code>، المبلغ، التاريخ، ورمز الطلب) للالتزام المالي ومنع الاحتيال.</li>
     </ul>
     <p>يمكنك حذف حسابك وجميع بياناتك في أي وقت من داخل التطبيق أو عبر صفحة <a href="{{ route('compliance.account-delete') }}">طلب حذف الحساب</a>.</p>
 
@@ -34,7 +34,7 @@
             <li><strong>Account data:</strong> Emir name, email address, and securely hashed password.</li>
             <li><strong>Gameplay data:</strong> City progress, buildings, troops, heroes, pets, alliances, and battle reports.</li>
             <li><strong>Technical identifiers:</strong> Push notification token (FCM) and device identifier (<code>device_id</code>) for fair-play enforcement. We never sell player data to third parties.</li>
-            <li><strong>Purchases:</strong> Processed exclusively via Google Play Billing; purchase tokens are stored solely for server-side verification and fraud prevention.</li>
+            <li><strong>Purchases:</strong> Processed exclusively via Google Play Billing. On account deletion, purchase records are unlinked from your identity (<code>user_id = null</code>) and retained strictly in anonymized form (product ID, amount, date, order ID) for tax/accounting and anti-fraud compliance.</li>
         </ul>
         <p>You may permanently delete your account and data at any time from inside the app or via our <a href="{{ route('compliance.account-delete') }}">Account Deletion page</a>.</p>
     </div>

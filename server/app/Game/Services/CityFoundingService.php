@@ -28,6 +28,7 @@ class CityFoundingService
 
     public function found(User $user, string $cityName): City
     {
+        app(ContentModerationService::class)->assertClean($cityName, 'city_name');
         $kingdom = $this->pickKingdom();
 
         $city = DB::transaction(function () use ($user, $cityName, $kingdom) {
@@ -89,8 +90,8 @@ class CityFoundingService
                 ['city_id' => $city->id],
                 [
                     'advanced_pity' => 0,
-                    'monthly_gold_pulls' => 0,
                     'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
+                    'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
                 ],
             );
             Emir::firstOrCreate(

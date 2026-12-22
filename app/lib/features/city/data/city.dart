@@ -805,33 +805,32 @@ class HeroInfo extends Equatable {
 class HeroBannerInfo extends Equatable {
   const HeroBannerInfo({
     required this.key,
-    required this.goldCost,
+    required this.sealCost,
     required this.freeCooldownHours,
     required this.odds,
   });
 
   factory HeroBannerInfo.fromJson(Map<String, dynamic> json) => HeroBannerInfo(
         key: json['key'] as String,
-        goldCost: (json['gold_cost'] as num).toInt(),
+        sealCost: (json['seal_cost'] as num?)?.toInt() ?? 1,
         freeCooldownHours: (json['free_cooldown_hours'] as num).toInt(),
         odds: _costFrom(json['odds']),
       );
 
   final String key;
-  final int goldCost;
+  final int sealCost;
   final int freeCooldownHours;
   final Map<String, int> odds;
 
   @override
-  List<Object?> get props => [key, goldCost, freeCooldownHours, odds];
+  List<Object?> get props => [key, sealCost, freeCooldownHours, odds];
 }
 
 class HeroRecruitInfo extends Equatable {
   const HeroRecruitInfo({
     this.advancedPity = 0,
     this.pityThreshold = 40,
-    this.monthlyGoldPulls = 0,
-    this.monthlyGoldCap = 30,
+    this.summonSeals = 0,
     this.universalShards = 0,
     this.heroOfTheMonth = '',
     this.freeBasicAt,
@@ -844,8 +843,7 @@ class HeroRecruitInfo extends Equatable {
     return HeroRecruitInfo(
       advancedPity: (json['advanced_pity'] as num?)?.toInt() ?? 0,
       pityThreshold: (json['pity_threshold'] as num?)?.toInt() ?? 40,
-      monthlyGoldPulls: (json['monthly_gold_pulls'] as num?)?.toInt() ?? 0,
-      monthlyGoldCap: (json['monthly_gold_cap'] as num?)?.toInt() ?? 30,
+      summonSeals: (json['summon_seals'] as num?)?.toInt() ?? 0,
       universalShards: (json['universal_shards'] as num?)?.toInt() ?? 0,
       heroOfTheMonth: (json['hero_of_the_month'] as String?) ?? '',
       freeBasicAt: json['free_basic_at'] == null
@@ -862,16 +860,12 @@ class HeroRecruitInfo extends Equatable {
 
   final int advancedPity;
   final int pityThreshold;
-  final int monthlyGoldPulls;
-  final int monthlyGoldCap;
+  final int summonSeals;
   final int universalShards;
   final String heroOfTheMonth;
   final DateTime? freeBasicAt;
   final DateTime? freeAdvancedAt;
   final List<HeroBannerInfo> banners;
-
-  bool get monthlyLimitReached =>
-      monthlyGoldCap > 0 && monthlyGoldPulls >= monthlyGoldCap;
 
   DateTime? freeReadyAt(String banner) =>
       banner == 'advanced' ? freeAdvancedAt : freeBasicAt;
@@ -880,8 +874,7 @@ class HeroRecruitInfo extends Equatable {
   List<Object?> get props => [
         advancedPity,
         pityThreshold,
-        monthlyGoldPulls,
-        monthlyGoldCap,
+        summonSeals,
         universalShards,
         heroOfTheMonth,
         freeBasicAt,
