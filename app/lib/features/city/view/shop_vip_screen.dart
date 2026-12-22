@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -305,7 +306,9 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
 
   Widget _buildAccountTab(BuildContext context, Map<String, dynamic> data) {
     final s = AppStrings.of(context);
-    final privacyUrl = (data['privacy_policy_url'] as String?) ?? '';
+    final privacyUrl = AppConfig.privacyPolicyUrl(
+      (data['privacy_policy_url'] as String?) ?? '',
+    );
 
     return ListView(
       padding: const EdgeInsetsDirectional.all(14),

@@ -50,7 +50,7 @@ nano server/.env
 - `DB_PASSWORD` بكلمة مرور قوية (وضع نفس القيمة في ملف `.env` بجوار `docker-compose.yml` لـ `DB_PASSWORD` و `DB_ROOT_PASSWORD`).
 - `GAME_BILLING_MODE=google_play` (ملاحظة: وضع `fake` مرفوض تلقائياً عند `APP_ENV=production`).
 - `LOG_CHANNEL=daily` و `LOG_DAILY_DAYS=14`.
-- روابط الامتثال: `GAME_PRIVACY_POLICY_URL` و `GAME_ACCOUNT_DELETE_URL`.
+- روابط الامتثال تُبنى تلقائياً من `APP_URL`؛ لا تضبط `GAME_PRIVACY_POLICY_URL` و `GAME_ACCOUNT_DELETE_URL` إلا إذا كانت الصفحات على نطاق آخر.
 
 ---
 

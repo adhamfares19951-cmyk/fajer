@@ -31,7 +31,7 @@
   - `CACHE_STORE=redis` و`QUEUE_CONNECTION=redis` و`SESSION_DRIVER=redis`.
   - `GAME_BILLING_MODE=google_play` (ممنوع `fake` في الإنتاج؛ يرفضه `game:progression` تلقائياً).
   - `LOG_CHANNEL=daily` و`LOG_DAILY_DAYS=14`.
-  - روابط الامتثال لـ Google Play: `GAME_PRIVACY_POLICY_URL` و`GAME_ACCOUNT_DELETE_URL`.
+  - روابط الامتثال لـ Google Play تُبنى تلقائياً من `APP_URL` (`/privacy` و`/account/delete`). لا تضبط `GAME_PRIVACY_POLICY_URL` و`GAME_ACCOUNT_DELETE_URL` إلا إذا كانت الصفحات على نطاق آخر.
   - **مهم:** التأكد أن `anti_cheat.enforce_by_ip = false` (سياسة الإنترنت المشترك/غزة — الحد على `device_id` فقط).
 - [ ] تشغيل الحاويات والترحيلات لأول مرة:
   ```bash

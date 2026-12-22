@@ -34,4 +34,41 @@ class AppConfig {
 
     return scheme == 'https' || scheme == 'http';
   }
+
+  /// The privacy policy link to show.
+  ///
+  /// The server sends it (`APP_URL`, or `GAME_PRIVACY_POLICY_URL`). A release build only
+  /// accepts an `https://` link on a real domain. Anything else (localhost, a private
+  /// address, a sample domain) is replaced by `/privacy` on the `API_BASE_URL` host.
+  static String privacyPolicyUrl(
+    String fromServer, {
+    String baseUrl = apiBaseUrl,
+    bool releaseMode = kReleaseMode,
+  }) {
+    final own = Uri.tryParse(baseUrl.trim());
+    final fallback = own == null || !own.hasAuthority || own.host.isEmpty
+        ? ''
+        : '${own.scheme}://${own.authority}/privacy';
+
+    for (final url in [fromServer.trim(), fallback]) {
+      if (url.isEmpty) continue;
+      if (!releaseMode || _isPublicHttps(url)) return url;
+    }
+    return '';
+  }
+
+  static bool _isPublicHttps(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme.toLowerCase() != 'https') return false;
+
+    final host = uri.host.toLowerCase();
+    // A real domain has a dot and ends in letters: this drops localhost and IP addresses.
+    if (!RegExp(r'^[a-z0-9.-]+\.[a-z][a-z0-9-]+$').hasMatch(host)) return false;
+
+    const notReal = [
+      'localhost', 'local', 'test', 'invalid', 'example', //
+      'example.com', 'example.net', 'example.org',
+    ];
+    return !notReal.any((d) => host == d || host.endsWith('.$d'));
+  }
 }
