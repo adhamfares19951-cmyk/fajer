@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -106,6 +107,21 @@ class CityScene extends StatefulWidget {
   final CityState state;
   final void Function(CitySlot slot) onTapSlot;
 
+  /// Widest zoom: the whole walled city (≈2600 world units) fits the screen width.
+  static double minScaleFor(Size viewport) =>
+      (viewport.width / 2600.0).clamp(0.05, 1.0).toDouble();
+
+  /// Transparent padding around the world inside the pannable canvas: at least 10% of the
+  /// world on every side, and enough that the canvas still covers the screen at [minScaleFor].
+  static Offset canvasPadding(Size viewport) {
+    final s = minScaleFor(viewport);
+    const w = CityLayout.world;
+    return Offset(
+      math.max(w.width * 0.10, (viewport.width / s - w.width) / 2),
+      math.max(w.height * 0.10, (viewport.height / s - w.height) / 2),
+    );
+  }
+
   @override
   State<CityScene> createState() => _CitySceneState();
 }
@@ -126,21 +142,21 @@ class _CitySceneState extends State<CityScene>
     super.dispose();
   }
 
-  /// Start framed so BOTH the Palace (top) and the City Gate (bottom) are visible on open.
-  Matrix4 _startView(Size viewport, {double safeTop = 130, double safeBottom = 0}) {
-    final usableHeight =
-        math.max(240.0, (safeBottom > safeTop ? safeBottom - safeTop : viewport.height * 0.7));
-    // Vertical span from Palace top (~180) to Gate label (~1480) = 1300 world units.
-    final scaleForPalaceAndGate = usableHeight / 1380.0;
-    final scale = scaleForPalaceAndGate.clamp(_minScale(viewport), 1.4);
+  static const _maxScale = 1.8;
+  static double minScaleFor(Size v) => CityScene.minScaleFor(v);
+  static Offset canvasPadding(Size v) => CityScene.canvasPadding(v);
 
-    const focus = CityLayout.center; // (1448, 860) — midpoint between Palace & Gate
+  /// Opening camera: `minScale × 1.15`, centered on world point (1450, 780).
+  Matrix4 _startView(Size viewport, Offset pad) {
+    final minScale = minScaleFor(viewport);
+    final scale = (minScale * 1.15).clamp(minScale, _maxScale).toDouble();
+    final canvas = CityLayout.world + pad * 2;
+    final focus = const Offset(1450, 780) + pad;
+
     final rawTx = viewport.width / 2 - focus.dx * scale;
-    final rawTy =
-        (safeBottom > safeTop ? (safeTop + safeBottom) / 2 : viewport.height / 2) -
-            focus.dy * scale;
-    final minTx = viewport.width - CityLayout.world.width * scale;
-    final minTy = viewport.height - CityLayout.world.height * scale;
+    final rawTy = viewport.height / 2 - focus.dy * scale;
+    final minTx = viewport.width - canvas.width * scale;
+    final minTy = viewport.height - canvas.height * scale;
     final tx = rawTx.clamp(math.min(0.0, minTx), 0.0).toDouble();
     final ty = rawTy.clamp(math.min(0.0, minTy), 0.0).toDouble();
 
@@ -148,11 +164,6 @@ class _CitySceneState extends State<CityScene>
       ..setEntry(0, 3, tx)
       ..setEntry(1, 3, ty);
   }
-
-  double _minScale(Size viewport) => math.max(
-        viewport.width / CityLayout.world.width,
-        viewport.height / CityLayout.world.height,
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -165,10 +176,12 @@ class _CitySceneState extends State<CityScene>
         final safeTop = padding.top + 118.0;
         final safeBottom = viewport.height - padding.bottom - 142.0;
 
+        final pad = canvasPadding(viewport);
+        final canvas = CityLayout.world + pad * 2;
+
         if (_viewport != viewport) {
           _viewport = viewport;
-          final target =
-              _startView(viewport, safeTop: safeTop, safeBottom: safeBottom);
+          final target = _startView(viewport, pad);
           _controller.value = target;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -179,52 +192,61 @@ class _CitySceneState extends State<CityScene>
 
         return Stack(
           children: [
+            // Blurred, darkened copy of the ground behind everything: no black borders.
+            const Positioned.fill(child: _AtmosphericBackdrop()),
             Positioned.fill(
               child: Directionality(
                 textDirection: TextDirection.ltr,
                 child: InteractiveViewer(
                   transformationController: _controller,
                   constrained: false,
-                  minScale: _minScale(viewport),
-                  maxScale: 1.8,
+                  minScale: minScaleFor(viewport),
+                  maxScale: _maxScale,
                   child: SizedBox.fromSize(
-                    size: CityLayout.world,
-                    child: Stack(
-                      alignment: Alignment.topLeft,
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Positioned.fill(child: _Ground()),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: AnimatedBuilder(
-                              animation: _ambient,
-                              builder: (_, __) => CustomPaint(
-                                painter: _AmbientPainter(t: _ambient.value),
+                    size: canvas,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: pad.dx, vertical: pad.dy),
+                      child: SizedBox.fromSize(
+                        size: CityLayout.world,
+                        child: Stack(
+                          alignment: Alignment.topLeft,
+                          clipBehavior: Clip.none,
+                          children: [
+                            const Positioned.fill(child: _Ground()),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: AnimatedBuilder(
+                                  animation: _ambient,
+                                  builder: (_, __) => CustomPaint(
+                                    painter: _AmbientPainter(t: _ambient.value),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            for (final slot in CityLayout.byDepth)
+                              Positioned(
+                                left: slot.center.dx - slot.width / 2,
+                                top: slot.center.dy - slot.width,
+                                width: slot.width,
+                                height: slot.width,
+                                child: Directionality(
+                                  textDirection: TextDirection.rtl,
+                                  child: _SlotView(
+                                    slot: slot,
+                                    state: widget.state,
+                                    onTap: slot.isReserved
+                                        ? () {}
+                                        : () {
+                                            HapticFeedback.selectionClick();
+                                            widget.onTapSlot(slot);
+                                          },
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        for (final slot in CityLayout.byDepth)
-                          Positioned(
-                            left: slot.center.dx - slot.width / 2,
-                            top: slot.center.dy - slot.width,
-                            width: slot.width,
-                            height: slot.width,
-                            child: Directionality(
-                              textDirection: TextDirection.rtl,
-                              child: _SlotView(
-                                slot: slot,
-                                state: widget.state,
-                                onTap: slot.isReserved
-                                    ? () {}
-                                    : () {
-                                        HapticFeedback.selectionClick();
-                                        widget.onTapSlot(slot);
-                                      },
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -234,6 +256,7 @@ class _CitySceneState extends State<CityScene>
             Positioned.fill(
               child: _OverlayLayer(
                 controller: _controller,
+                origin: pad,
                 viewport: viewport,
                 safeTop: safeTop,
                 safeBottom: safeBottom,
@@ -258,11 +281,68 @@ class _Ground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final asset = BuildingSprite.groundAsset;
-    if (asset != null) {
-      return Image.asset(asset,
-          fit: BoxFit.fill, filterQuality: FilterQuality.medium);
-    }
-    return const CustomPaint(painter: GroundPainter());
+    if (asset == null) return const CustomPaint(painter: GroundPainter());
+
+    // Feather the world edges into the blurred backdrop (no hard seam).
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0x00FFFFFF),
+          Colors.white,
+          Colors.white,
+          Color(0x00FFFFFF)
+        ],
+        stops: [0.0, 0.05, 0.95, 1.0],
+      ).createShader(r),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => const LinearGradient(
+          colors: [
+            Color(0x00FFFFFF),
+            Colors.white,
+            Colors.white,
+            Color(0x00FFFFFF)
+          ],
+          stops: [0.0, 0.04, 0.96, 1.0],
+        ).createShader(r),
+        child: Image.asset(asset,
+            fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+      ),
+    );
+  }
+}
+
+/// Screen-fixed backdrop: the ground ×1.6, blurred (σ12) and 40% darker.
+class _AtmosphericBackdrop extends StatelessWidget {
+  const _AtmosphericBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = BuildingSprite.groundAsset;
+    return RepaintBoundary(
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Color(0xFF2E3A22)),
+            if (asset != null)
+              Transform.scale(
+                scale: 1.6,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(
+                      sigmaX: 12, sigmaY: 12, tileMode: TileMode.mirror),
+                  child: Image.asset(asset,
+                      fit: BoxFit.cover, filterQuality: FilterQuality.low),
+                ),
+              ),
+            const ColoredBox(color: Color(0x66000000)),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -379,6 +459,7 @@ class _SlotView extends StatelessWidget {
 class _OverlayLayer extends StatelessWidget {
   const _OverlayLayer({
     required this.controller,
+    required this.origin,
     required this.viewport,
     required this.safeTop,
     required this.safeBottom,
@@ -387,6 +468,9 @@ class _OverlayLayer extends StatelessWidget {
   });
 
   final TransformationController controller;
+
+  /// Where world (0,0) sits inside the padded canvas.
+  final Offset origin;
   final Size viewport;
   final double safeTop;
   final double safeBottom;
@@ -443,7 +527,7 @@ class _OverlayLayer extends StatelessWidget {
           // Label anchor right below the building base in world space.
           final labelPos = MatrixUtils.transformPoint(
             matrix,
-            Offset(slot.center.dx, slot.center.dy + 14),
+            origin + Offset(slot.center.dx, slot.center.dy + 14),
           );
           final behindSideButtons = labelPos.dx < 82 &&
               labelPos.dy >= safeTop - 4 &&
@@ -477,7 +561,8 @@ class _OverlayLayer extends StatelessWidget {
           if (action != null) {
             final timerPos = MatrixUtils.transformPoint(
               matrix,
-              Offset(slot.center.dx, slot.center.dy - slot.width * 0.62),
+              origin +
+                  Offset(slot.center.dx, slot.center.dy - slot.width * 0.62),
             );
             final timerVisible = timerPos.dy >= safeTop &&
                 timerPos.dy <= safeBottom &&
@@ -638,16 +723,16 @@ class _HintTag extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
-        padding: const EdgeInsetsDirectional.symmetric(
-          horizontal: 8,
-          vertical: 2.5,
+        padding: EdgeInsetsDirectional.symmetric(
+          horizontal: locked ? 5 : 8,
+          vertical: locked ? 1 : 2.5,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xCC0E1824),
-          borderRadius: BorderRadius.circular(7),
+          color: locked ? const Color(0x990E1824) : const Color(0xCC0E1824),
+          borderRadius: BorderRadius.circular(locked ? 5 : 7),
           border: Border.all(
             color: locked ? Colors.white24 : const Color(0x99D9A441),
-            width: 0.8,
+            width: locked ? 0.6 : 0.8,
           ),
           boxShadow: const [
             BoxShadow(
@@ -663,8 +748,8 @@ class _HintTag extends StatelessWidget {
           softWrap: false,
           style: TextStyle(
             color: locked ? Colors.white70 : AppTheme.gold,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
+            fontSize: locked ? 9 : 11.5,
+            fontWeight: locked ? FontWeight.w600 : FontWeight.w700,
             height: 1.15,
           ),
         ),
@@ -733,42 +818,33 @@ class _TimerBubble extends StatelessWidget {
   }
 }
 
-/// An empty farm plot: a ploughed diamond with a little fence.
+/// An empty outer plot: only a small round badge (+ or lock) over the painted field.
 class _EmptyPlotPainter extends CustomPainter {
   const _EmptyPlotPainter({required this.locked});
 
   final bool locked;
 
+  /// Badge radius in world units (small: the painted field stays visible).
+  static const radius = 46.0;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height * .62);
-    final hw = size.width * .46;
-    final hh = hw / 2;
-    final diamond = Path()
-      ..moveTo(c.dx, c.dy - hh)
-      ..lineTo(c.dx + hw, c.dy)
-      ..lineTo(c.dx, c.dy + hh)
-      ..lineTo(c.dx - hw, c.dy)
-      ..close();
+    // Centered on the plot (the slot box is a square standing on its base point).
+    final c = Offset(size.width / 2, size.height * .78);
 
-    canvas.drawPath(
-        diamond,
-        Paint()
-          ..color = locked ? const Color(0x55392C1C) : const Color(0xFF8C6A42));
-    canvas.save();
-    canvas.clipPath(diamond);
-    final furrow = Paint()
-      ..color = const Color(0x40000000)
-      ..strokeWidth = 4;
-    for (var k = -6; k <= 6; k++) {
-      final o = c + Offset(k * hw / 6, 0);
-      canvas.drawLine(o + Offset(-hw, -hh), o + Offset(hw, hh), furrow);
-    }
-    canvas.restore();
-    canvas.drawPath(
-      diamond,
+    canvas.drawCircle(
+      c + const Offset(0, 5),
+      radius + 2,
       Paint()
-        ..color = locked ? const Color(0x66FFFFFF) : const Color(0xFF5E4024)
+        ..color = const Color(0x66000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+    canvas.drawCircle(c, radius, Paint()..color = const Color(0xB314181F));
+    canvas.drawCircle(
+      c,
+      radius,
+      Paint()
+        ..color = locked ? const Color(0x88FFFFFF) : AppTheme.gold
         ..style = PaintingStyle.stroke
         ..strokeWidth = 5,
     );
@@ -778,7 +854,7 @@ class _EmptyPlotPainter extends CustomPainter {
       text: TextSpan(
         text: String.fromCharCode(icon.codePoint),
         style: TextStyle(
-          fontSize: 54,
+          fontSize: 50,
           fontFamily: icon.fontFamily,
           package: icon.fontPackage,
           color: locked ? Colors.white70 : AppTheme.gold,
