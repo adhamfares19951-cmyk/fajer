@@ -175,25 +175,19 @@ class GameButton extends StatelessWidget {
   final bool enabled;
   final double height;
 
-  (String, double, Rect, List<Color>, Color) get _spec => switch (variant) {
+  (KitSlice, List<Color>, Color) get _spec => switch (variant) {
         GameButtonVariant.gold => (
-            'button_gold',
-            4.0, // 768x167 -> 192x41.75
-            const Rect.fromLTRB(28, 10, 164, 31),
+            KitSlice.buttonGold,
             const [Color(0xFFE9BA58), Color(0xFFA86F16)],
             const Color(0xFF241704),
           ),
         GameButtonVariant.green => (
-            'button_green',
-            4.0, // 768x197 -> 192x49.25
-            const Rect.fromLTRB(28, 12, 164, 37),
+            KitSlice.buttonGreen,
             const [Color(0xFF42A866), Color(0xFF22663B)],
             Colors.white,
           ),
         GameButtonVariant.red => (
-            'button_red',
-            5.0, // 768x271 -> 153.6x54.2
-            const Rect.fromLTRB(24, 14, 129, 40),
+            KitSlice.buttonRed,
             const [Color(0xFFD04F43), Color(0xFF8C2820)],
             Colors.white,
           ),
@@ -201,7 +195,7 @@ class GameButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (piece, scale, slice, fallbackGrad, fg) = _spec;
+    final (slice, fallbackGrad, fg) = _spec;
     final active = enabled && onTap != null;
 
     return GestureDetector(
@@ -214,15 +208,9 @@ class GameButton extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Positioned.fill(
-                child: Image(
-                  image: ExactAssetImage(
-                    GameAssetImage.uiKit(piece),
-                    scale: scale,
-                  ),
-                  centerSlice: slice,
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => DecoratedBox(
+                child: KitSliceImage(
+                  slice: slice,
+                  fallback: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(colors: fallbackGrad),
                       borderRadius: BorderRadius.circular(14),
@@ -276,6 +264,7 @@ class KitSlice {
     required this.bottom,
     this.middleTop,
     this.middleBottom,
+    this.middleRight,
   });
 
   /// `assets/ui/kit/<piece>.webp`.
@@ -292,7 +281,27 @@ class KitSlice {
   final double? middleTop;
   final double? middleBottom;
 
+  /// Where the stretched middle ends, when a center ornament must be skipped.
+  final double? middleRight;
+
   double scaleFor(double height) => height / (bottom - top);
+
+  static const buttonGold =
+      KitSlice(piece: 'button_gold', cap: 130, top: 0, bottom: 167);
+  static const buttonGreen =
+      KitSlice(piece: 'button_green', cap: 130, top: 0, bottom: 197);
+
+  /// The red art has ornaments above and below its body (rows 25–247). Only the body is
+  /// fitted to the height, so all three buttons look equally tall.
+  static const buttonRed = KitSlice(
+    piece: 'button_red',
+    cap: 130,
+    top: 25,
+    bottom: 247,
+    middleTop: 25,
+    middleBottom: 247,
+    middleRight: 330,
+  );
 
   static const resourceBar =
       KitSlice(piece: 'resource_bar', cap: 156, top: 0, bottom: 208);
@@ -406,7 +415,7 @@ class _KitSlicePainter extends CustomPainter {
     }
 
     // The middle reaches half a pixel under the caps so no seam shows.
-    draw(slice.cap, imageW - slice.cap, slice.middleTop ?? 0,
+    draw(slice.cap, slice.middleRight ?? imageW - slice.cap, slice.middleTop ?? 0,
         slice.middleBottom ?? imageH, cap - 0.5, size.width - cap + 0.5);
     final top = slice.top;
     final bottom = slice.bottom;
