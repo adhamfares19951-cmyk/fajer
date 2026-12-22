@@ -236,6 +236,23 @@ return [
                 6 => ['research_speed' => 0.08],
             ],
         ],
+        'siege_engineers' => [
+            'enemy' => 'rebel_fortresses',
+            'recipe_materials' => ['manuscript' => 1, 'hilt' => 1, 'bone' => 1, 'lantern' => 1],
+            'piece_stats' => [
+                'head' => ['siege_attack' => 0.012, 'siege_defense' => 0.010],
+                'chest' => ['siege_attack' => 0.014, 'all_defense' => 0.010],
+                'weapon' => ['siege_attack' => 0.016, 'all_attack' => 0.008],
+                'gloves' => ['siege_attack' => 0.014, 'training_speed' => 0.008],
+                'boots' => ['siege_defense' => 0.012, 'stone_production' => 0.012],
+                'accessory' => ['siege_attack' => 0.010, 'siege_defense' => 0.010],
+            ],
+            'set_bonuses' => [
+                2 => ['siege_attack' => 0.03],
+                4 => ['all_attack' => 0.04],
+                6 => ['siege_attack' => 0.06, 'siege_defense' => 0.05],
+            ],
+        ],
     ],
 
 ];

@@ -9,13 +9,14 @@ import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'slot_sheet.dart';
 
-const _branches = ['economy', 'city', 'military', 'defense'];
+const _branches = ['economy', 'city', 'military', 'defense', 'siege'];
 
 IconData _branchIcon(String branch) => switch (branch) {
       'economy' => Icons.agriculture,
       'city' => Icons.account_balance,
       'military' => Icons.military_tech,
       'defense' => Icons.security,
+      'siege' => Icons.precision_manufacturing,
       _ => Icons.auto_stories,
     };
 
@@ -24,6 +25,7 @@ Color _branchAccent(String branch) => switch (branch) {
       'city' => const Color(0xFF3E7CB1),
       'military' => const Color(0xFFB54135),
       'defense' => const Color(0xFF7B5EA7),
+      'siege' => const Color(0xFFC87D2F),
       _ => const Color(0xFFD9A441),
     };
 
@@ -43,6 +45,10 @@ IconData _techIcon(String key) => switch (key) {
       'war_command' => Icons.workspace_premium,
       'fortification' => Icons.castle,
       'iron_shields' => Icons.verified_user,
+      'siege_engineering' => Icons.precision_manufacturing,
+      'reinforced_frames' => Icons.construction,
+      'counterweight_arms' => Icons.bolt,
+      'siege_logistics' => Icons.local_shipping,
       'field_hospitals' => Icons.local_hospital,
       _ => Icons.science,
     };

@@ -52,11 +52,14 @@ class TroopService
     /** @return array<string, int> */
     public function healingCost(string $type, int $tier, int $count): array
     {
+        $troopDef = GameConfig::troop($type);
+        $base = $troopDef['repair_cost_base'] ?? $troopDef['base_cost'];
+        $mult = (float) GameConfig::troopTier($tier)['cost_mult'];
         $factor = GameConfig::healCostFactor();
 
         return array_map(
-            fn ($amount) => $amount > 0 ? (int) ceil($amount * $factor) : 0,
-            $this->trainingCost($type, $tier, $count),
+            fn ($unit) => $unit > 0 ? (int) ceil(ceil($unit * $mult * $count) * $factor) : 0,
+            $base,
         );
     }
 
@@ -78,12 +81,13 @@ class TroopService
         return (int) round($this->bonuses->applyMultiplier($base, $this->bonuses->forStat($city, 'hospital_capacity')));
     }
 
-    /** Total wheat/hour upkeep for all living troops in the city. */
+    /** Total wheat/hour upkeep for all living troops in the city (machines like siege have upkeep_mult = 0). */
     public function upkeepPerHour(City $city): float
     {
         $total = 0.0;
         foreach ($city->troops()->get() as $troop) {
-            $total += $troop->count * (float) GameConfig::troopTier($troop->tier)['upkeep'];
+            $upkeepMult = (float) (GameConfig::troop($troop->type)['upkeep_mult'] ?? 1.0);
+            $total += $troop->count * (float) GameConfig::troopTier($troop->tier)['upkeep'] * $upkeepMult;
         }
 
         return round($total, 4);
@@ -152,6 +156,20 @@ class TroopService
             $neededLvl = (int) GameConfig::troopTier($tier)['barracks'];
             if ($barracksLvl < $neededLvl) {
                 throw new GameRuleViolation('barracks_too_low', "Upgrade barracks to level {$neededLvl} first.");
+            }
+
+            // Enforce optional research unlock (e.g. siege_engineering Lv1 for siege engines).
+            $requiredResearch = GameConfig::troop($type)['requires_research'] ?? [];
+            if (! empty($requiredResearch)) {
+                $techLevels = $city->research()->pluck('level', 'tech_key');
+                foreach ($requiredResearch as $techKey => $reqLvl) {
+                    if ((int) ($techLevels[$techKey] ?? 0) < (int) $reqLvl) {
+                        throw new GameRuleViolation(
+                            'research_required',
+                            "Research [{$techKey}] level {$reqLvl} is required before training {$type}.",
+                        );
+                    }
+                }
             }
 
             $batchCap = GameConfig::trainingBatchCap($barracksLvl);

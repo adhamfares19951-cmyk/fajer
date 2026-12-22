@@ -160,7 +160,7 @@ class MarchService
                 $row->save();
             }
 
-            $travelSeconds = $this->travelSeconds($city->x, $city->y, $toX, $toY);
+            $travelSeconds = $this->travelSeconds($city->x, $city->y, $toX, $toY, $normalized);
             $now = now();
 
             $march = March::create([
@@ -307,7 +307,7 @@ class MarchService
 
         $resType = (string) ($tile->data['resource'] ?? 'wheat');
         $totalTroops = array_sum(array_column($march->troops, 'count'));
-        $load = $totalTroops * (int) GameConfig::map()['march']['load_per_troop'];
+        $load = $this->armyLoad($march->troops ?? []);
         $taken = min((int) $tile->remaining, $load);
 
         $tile->remaining -= $taken;
@@ -483,8 +483,13 @@ class MarchService
         if ($res['winner'] === 'attacker') {
             $marchCfg = GameConfig::map()['march'];
             $surviving = (int) $res['attacker']['remaining_total'];
+            $survivingStacks = array_map(fn ($s) => [
+                'type' => $s['type'],
+                'tier' => (int) $s['tier'],
+                'count' => (int) $s['remaining'],
+            ], $res['attacker']['stacks']);
             $loadLeft = min(
-                $surviving * (int) $marchCfg['load_per_troop'],
+                $this->armyLoad($survivingStacks),
                 (int) ($marchCfg['pvp_max_loot_per_attack'] ?? 25000),
             );
             $ratio = (float) $marchCfg['pvp_loot_ratio'];
@@ -583,12 +588,48 @@ class MarchService
         });
     }
 
-    private function travelSeconds(int $x1, int $y1, int $x2, int $y2): int
+    /** @param list<array{type: string, tier: int, count: int}> $troops */
+    private function travelSeconds(int $x1, int $y1, int $x2, int $y2, array $troops = []): int
     {
         $cfg = GameConfig::map()['march'];
         $dist = hypot($x2 - $x1, $y2 - $y1);
+        $base = $dist * (float) $cfg['base_seconds_per_tile'];
 
-        return max((int) $cfg['min_seconds'], (int) ceil($dist * (float) $cfg['base_seconds_per_tile']));
+        // Siege engines slow march speed by 25-30% proportional to siege share (CLAUDE.md §19c).
+        $total = 0;
+        $siege = 0;
+        foreach ($troops as $stack) {
+            $c = (int) ($stack['count'] ?? 0);
+            $total += $c;
+            if (($stack['type'] ?? '') === 'siege') {
+                $siege += $c;
+            }
+        }
+        if ($total > 0 && $siege > 0) {
+            $siegeShare = $siege / $total;
+            $slowMax = (float) (GameConfig::troop('siege')['march_slow_max'] ?? 0.28);
+            $base *= (1.0 + $siegeShare * $slowMax);
+        }
+
+        return max((int) $cfg['min_seconds'], (int) ceil($base));
+    }
+
+    /** @param list<array{type: string, tier?: int, count: int}> $troops */
+    private function armyLoad(array $troops): int
+    {
+        $basePerTroop = (int) GameConfig::map()['march']['load_per_troop'];
+        $total = 0.0;
+        foreach ($troops as $stack) {
+            $count = max(0, (int) ($stack['count'] ?? 0));
+            $type = (string) ($stack['type'] ?? '');
+            if ($count <= 0 || ! in_array($type, GameConfig::troopTypes(), true)) {
+                continue;
+            }
+            $mult = (float) (GameConfig::troop($type)['load_mult'] ?? 1.0);
+            $total += $count * $basePerTroop * $mult;
+        }
+
+        return (int) round($total);
     }
 
     /**
