@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 
 enum PetsHuntTab { hunt, pets, shop }
@@ -436,10 +437,15 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                rare ? Icons.auto_awesome : Icons.pets,
-                                color: Colors.white,
-                                size: 18,
+                              GameAssetImage(
+                                assetPath: GameAssetImage.hunt(animal),
+                                width: 32,
+                                height: 28,
+                                fallback: Icon(
+                                  rare ? Icons.auto_awesome : Icons.pets,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                               ),
                               Text(
                                 s.animalName(animal),
@@ -459,17 +465,31 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                   );
                 }
 
-                return Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF19324A), Color(0xFF2D4C2B)],
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF19324A), Color(0xFF2D4C2B)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0x88D9A441)),
                     ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0x88D9A441)),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GameAssetImage(
+                            assetPath: GameAssetImage.hunt('hunt_valley_bg'),
+                            fit: BoxFit.cover,
+                            fallback: const SizedBox.shrink(),
+                          ),
+                        ),
+                        ...activeWidgets,
+                      ],
+                    ),
                   ),
-                  child: Stack(children: activeWidgets),
                 );
               },
             ),
@@ -532,10 +552,16 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.pets,
-                color: active ? AppTheme.gold : AppTheme.sand,
-                size: 22,
+              GameAssetImage(
+                assetPath: GameAssetImage.pet(key),
+                width: 40,
+                height: 40,
+                borderRadius: BorderRadius.circular(10),
+                fallback: Icon(
+                  Icons.pets,
+                  color: active ? AppTheme.gold : AppTheme.sand,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(

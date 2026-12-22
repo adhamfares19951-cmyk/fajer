@@ -31,3 +31,10 @@ flutter:
     - assets/buildings/
     - assets/city/
     - assets/heroes/
+    - assets/battle/
+    - assets/map/
+    - assets/pets/
+    - assets/hunt/
+    - assets/icons/
+    - assets/icons/materials/
+    - assets/icons/gems/

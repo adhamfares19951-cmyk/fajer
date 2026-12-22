@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'slot_sheet.dart';
@@ -54,8 +55,9 @@ int _rarityRank(String rarity) => switch (rarity) {
       _ => 1,
     };
 
-/// Circular hero portrait with automatic troop-type icon + name fallback
-/// when `assets/heroes/<heroKey>.png` is not bundled yet (Milestone 17).
+/// Circular hero portrait framed from the top (`Alignment.topCenter` + `BoxFit.cover`)
+/// so vertical 3:4 (`768×1024`) transparent WebP portraits show the hero's face cleanly.
+/// Falls back to legacy `.png`, then to troop-type icon + hero name when missing.
 class HeroPortrait extends StatelessWidget {
   const HeroPortrait({
     super.key,
@@ -71,6 +73,39 @@ class HeroPortrait extends StatelessWidget {
   final String rarity;
   final String specialty;
   final double size;
+
+  Widget _iconFallback(Color color) => DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color.lerp(const Color(0xFF121E2C), color, 0.38),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _heroEmblem(specialty),
+                size: size * 0.34,
+                color: const Color(0xFFFFF4D2),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                heroName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: (size * 0.11).clamp(8.0, 11.0),
+                  fontWeight: FontWeight.w800,
+                  height: 1.05,
+                  color: const Color(0xFFFFF4D2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -93,38 +128,122 @@ class HeroPortrait extends StatelessWidget {
       ),
       child: ClipOval(
         child: Image.asset(
-          'assets/heroes/$heroKey.png',
+          GameAssetImage.hero(heroKey),
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Color.lerp(const Color(0xFF121E2C), color, 0.38),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _heroEmblem(specialty),
-                    size: size * 0.34,
-                    color: const Color(0xFFFFF4D2),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    heroName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: (size * 0.11).clamp(8.0, 11.0),
-                      fontWeight: FontWeight.w800,
-                      height: 1.05,
-                      color: const Color(0xFFFFF4D2),
-                    ),
-                  ),
-                ],
+          alignment: Alignment.topCenter,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => Image.asset(
+            'assets/heroes/$heroKey.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => _iconFallback(color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full vertical 3:4 (`768×1024`) hero portrait for the Hero Detail sheet.
+class HeroFullPortrait extends StatelessWidget {
+  const HeroFullPortrait({
+    super.key,
+    required this.heroKey,
+    required this.heroName,
+    required this.rarity,
+    required this.specialty,
+    this.width = 96,
+    this.height = 128,
+  });
+
+  final String heroKey;
+  final String heroName;
+  final String rarity;
+  final String specialty;
+  final double width;
+  final double height;
+
+  Widget _iconFallback(Color color) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: Color.lerp(const Color(0xFF121E2C), color, 0.35),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _heroEmblem(specialty),
+                size: width * 0.42,
+                color: const Color(0xFFFFF4D2),
               ),
+              const SizedBox(height: 6),
+              Text(
+                heroName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                  color: Color(0xFFFFF4D2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = _rarityFrame(rarity);
+    final color = _rarityColor(rarity);
+
+    return Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: frame,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.4),
+            blurRadius: 12,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.lerp(const Color(0xFF162538), color, 0.28)!,
+                const Color(0xFF0A121C),
+              ],
+            ),
+          ),
+          child: Image.asset(
+            GameAssetImage.hero(heroKey),
+            fit: BoxFit.contain,
+            alignment: Alignment.bottomCenter,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => Image.asset(
+              'assets/heroes/$heroKey.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => _iconFallback(color),
             ),
           ),
         ),
@@ -307,34 +426,12 @@ class _HeroesScreenState extends State<HeroesScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                width: 92,
-                height: 92,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: frame),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.6),
-                      blurRadius: 18,
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/heroes/${result.heroKey}.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color.lerp(const Color(0xFF142334), color, 0.35),
-                      ),
-                      child: const Icon(Icons.military_tech,
-                          size: 46, color: Color(0xFFFFF5D6)),
-                    ),
-                  ),
-                ),
+              HeroPortrait(
+                heroKey: result.heroKey,
+                heroName: s.hero(result.heroKey),
+                rarity: result.rarity,
+                specialty: 'all_command',
+                size: 92,
               ),
               const SizedBox(height: 14),
               Text(
@@ -503,8 +600,13 @@ class _HeroesHeader extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.verified,
-                    size: 16, color: Color(0xFF63BD69)),
+                const GameAssetImage(
+                  assetPath: GameAssetImage.summonSeal,
+                  width: 18,
+                  height: 18,
+                  fallback: Icon(Icons.verified,
+                      size: 16, color: Color(0xFF63BD69)),
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '$summonSeals',
@@ -1323,12 +1425,11 @@ class _HeroDetailSheet extends StatelessWidget {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        HeroPortrait(
+                        HeroFullPortrait(
                           heroKey: hero.key,
                           heroName: s.hero(hero.key),
                           rarity: hero.rarity,
                           specialty: hero.specialty,
-                          size: 76,
                         ),
                         const SizedBox(width: 14),
                         Expanded(

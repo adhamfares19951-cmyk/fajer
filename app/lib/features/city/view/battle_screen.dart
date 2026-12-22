@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 
@@ -179,6 +180,13 @@ class _BattleScreenState extends State<BattleScreen> {
                                     selected: _formation == f,
                                     onSelected: (_) =>
                                         setState(() => _formation = f),
+                                    avatar: GameAssetImage(
+                                      assetPath: GameAssetImage.formation(f),
+                                      width: 20,
+                                      height: 20,
+                                      fallback: const Icon(Icons.shield,
+                                          size: 15, color: AppTheme.gold),
+                                    ),
                                     label: Text(
                                       s.formationName(f),
                                       style: const TextStyle(
@@ -308,20 +316,33 @@ class _BattleScreenState extends State<BattleScreen> {
                                   itemCount: _reports.length,
                                   itemBuilder: (context, i) {
                                     final r = _reports[i];
-                                    final won = r['winner'] == 'attacker';
+                                    final winner = r['winner'] as String?;
+                                    final won = winner == 'attacker';
+                                    final draw = winner == 'draw';
+                                    final outcomeKey = won
+                                        ? 'victory'
+                                        : draw
+                                            ? 'draw'
+                                            : 'defeat';
                                     final target =
                                         (r['target_label'] as String?) ??
                                             'bandits_1';
                                     return Card(
                                       color: const Color(0xFF0E1A28),
                                       child: ListTile(
-                                        leading: Icon(
-                                          won
-                                              ? Icons.emoji_events
-                                              : Icons.shield_outlined,
-                                          color: won
-                                              ? const Color(0xFFF3CF7A)
-                                              : const Color(0xFFFF7A70),
+                                        leading: GameAssetImage(
+                                          assetPath: GameAssetImage.battleReport(
+                                              outcomeKey),
+                                          width: 32,
+                                          height: 32,
+                                          fallback: Icon(
+                                            won
+                                                ? Icons.emoji_events
+                                                : Icons.shield_outlined,
+                                            color: won
+                                                ? const Color(0xFFF3CF7A)
+                                                : const Color(0xFFFF7A70),
+                                          ),
                                         ),
                                         title: Text(
                                           '${won ? s.victory : s.defeat} · ${s.presetName(target)}',

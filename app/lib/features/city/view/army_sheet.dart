@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'battle_screen.dart';
@@ -271,8 +272,13 @@ class _ArmySheetState extends State<ArmySheet> {
                         color: const Color(0xFF1A2C40),
                         border: Border.all(color: const Color(0x88D9A441)),
                       ),
-                      child: Icon(troopIcon(stack.type),
-                          color: AppTheme.gold, size: 20),
+                      child: GameAssetImage(
+                        assetPath: GameAssetImage.troop(stack.type),
+                        width: 28,
+                        height: 28,
+                        fallback: Icon(troopIcon(stack.type),
+                            color: AppTheme.gold, size: 20),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -388,12 +394,17 @@ class _ArmySheetState extends State<ArmySheet> {
                       ),
                       child: Column(
                         children: [
-                          Icon(
-                            troopIcon(t.type),
-                            color: _selectedType == t.type
-                                ? const Color(0xFFF3CF7A)
-                                : AppTheme.sand,
-                            size: 24,
+                          GameAssetImage(
+                            assetPath: GameAssetImage.troop(t.type),
+                            width: 30,
+                            height: 30,
+                            fallback: Icon(
+                              troopIcon(t.type),
+                              color: _selectedType == t.type
+                                  ? const Color(0xFFF3CF7A)
+                                  : AppTheme.sand,
+                              size: 24,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(

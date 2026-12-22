@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'bonus_breakdown_screen.dart';
@@ -873,9 +874,14 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(_materialIcon(e.key),
-                                      size: 15,
-                                      color: _qualityColor(_selectedQuality)),
+                                  GameAssetImage(
+                                    assetPath: GameAssetImage.material(e.key),
+                                    width: 18,
+                                    height: 18,
+                                    fallback: Icon(_materialIcon(e.key),
+                                        size: 15,
+                                        color: _qualityColor(_selectedQuality)),
+                                  ),
                                   const SizedBox(width: 5),
                                   Text(
                                     '${s.materialName(e.key)} $have/${e.value}',
@@ -1085,8 +1091,13 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(_materialIcon(mat.materialKey),
-                          color: _qualityColor(mat.quality), size: 22),
+                      GameAssetImage(
+                        assetPath: GameAssetImage.material(mat.materialKey),
+                        width: 26,
+                        height: 26,
+                        fallback: Icon(_materialIcon(mat.materialKey),
+                            color: _qualityColor(mat.quality), size: 22),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1170,10 +1181,15 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.diamond,
-                        color: _qualityColor(
-                          _qualityOrder[(gem.grade - 1).clamp(0, 4)],
+                      GameAssetImage(
+                        assetPath: GameAssetImage.gem(gem.gemKey),
+                        width: 26,
+                        height: 26,
+                        fallback: Icon(
+                          Icons.diamond,
+                          color: _qualityColor(
+                            _qualityOrder[(gem.grade - 1).clamp(0, 4)],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),

@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+
+/// Displays a bundled `.webp` (or any) game asset when present, and falls back
+/// cleanly to [fallback] with zero exceptions when the art file has not been
+/// dropped into `app/assets/` yet.
+class GameAssetImage extends StatelessWidget {
+  const GameAssetImage({
+    super.key,
+    required this.assetPath,
+    required this.fallback,
+    this.width,
+    this.height,
+    this.fit = BoxFit.contain,
+    this.alignment = Alignment.center,
+    this.borderRadius,
+  });
+
+  final String assetPath;
+  final Widget fallback;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final AlignmentGeometry alignment;
+  final BorderRadius? borderRadius;
+
+  /// Canonical asset path helpers matching the game's `.webp` art layout.
+  static String hero(String heroKey) => 'assets/heroes/$heroKey.webp';
+
+  static String troop(String troopType) {
+    final normalized = troopType == 'archer' ? 'archers' : troopType;
+    return 'assets/battle/troop_$normalized.webp';
+  }
+
+  static String formation(String formationKey) =>
+      'assets/battle/formation_$formationKey.webp';
+
+  static String battleReport(String outcome) =>
+      'assets/battle/report_$outcome.webp';
+
+  static String mapRegion(String regionKey) =>
+      'assets/map/region_$regionKey.webp';
+
+  static String mapTile(String tileKey) => 'assets/map/tile_$tileKey.webp';
+
+  static String mapEnemy(String setOrEnemyKey) =>
+      'assets/map/enemy_$setOrEnemyKey.webp';
+
+  static String pet(String petKey) => 'assets/pets/$petKey.webp';
+
+  static String hunt(String key) => 'assets/hunt/$key.webp';
+
+  static String material(String materialKey) =>
+      'assets/icons/materials/$materialKey.webp';
+
+  static String gem(String gemKey) => 'assets/icons/gems/$gemKey.webp';
+
+  static const String summonSeal = 'assets/icons/summon_seal.webp';
+
+  @override
+  Widget build(BuildContext context) {
+    Widget child = Image.asset(
+      assetPath,
+      width: width,
+      height: height,
+      fit: fit,
+      alignment: alignment,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => fallback,
+    );
+
+    if (borderRadius != null) {
+      child = ClipRRect(borderRadius: borderRadius!, child: child);
+    }
+
+    return child;
+  }
+}

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'battle_screen.dart';
@@ -179,13 +180,31 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                             boundaryMargin: const EdgeInsets.all(80),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
-                              child: _MapGrid(
-                                centerX: _centerX,
-                                centerY: _centerY,
-                                radius: radius,
-                                tileByCoord: tileByCoord,
-                                onTapTile: (tile) =>
-                                    _openTileSheet(context, city, tile),
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Opacity(
+                                        opacity: 0.28,
+                                        child: GameAssetImage(
+                                          assetPath:
+                                              GameAssetImage.mapRegion(region),
+                                          fit: BoxFit.cover,
+                                          fallback: const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  _MapGrid(
+                                    centerX: _centerX,
+                                    centerY: _centerY,
+                                    radius: radius,
+                                    tileByCoord: tileByCoord,
+                                    onTapTile: (tile) =>
+                                        _openTileSheet(context, city, tile),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -461,6 +480,7 @@ class _TileCell extends StatelessWidget {
     Color iconColor = AppTheme.ivory;
     String label = 'Lv$lvl';
 
+    String? tileAsset;
     if (type == 'city') {
       final isMine = city?['is_mine'] == true;
       bg = isMine ? const Color(0xFF3E3114) : const Color(0xFF3D1E22);
@@ -468,6 +488,7 @@ class _TileCell extends StatelessWidget {
       icon = Icons.account_balance;
       iconColor = isMine ? AppTheme.gold : const Color(0xFFFFA5A5);
       label = (city?['name'] as String?) ?? 'City';
+      tileAsset = GameAssetImage.mapTile('city_castle');
     } else if (type == 'resource') {
       final res = (data['resource'] as String?) ?? 'wheat';
       bg = const Color(0xFF1F3834);
@@ -484,11 +505,16 @@ class _TileCell extends StatelessWidget {
         'stone' => const Color(0xFFB5C4D0),
         _ => const Color(0xFFFFD166),
       };
+      tileAsset = GameAssetImage.mapTile(res);
     } else if (type == 'enemy') {
       bg = const Color(0xFF3B1F1B);
       border = const Color(0xFFD96B43);
       icon = Icons.local_fire_department;
       iconColor = const Color(0xFFFF9F68);
+      final enemySet = data['set_key'] as String?;
+      tileAsset = enemySet != null && enemySet.isNotEmpty
+          ? GameAssetImage.mapEnemy(enemySet)
+          : GameAssetImage.mapTile('bandit_camp');
     }
 
     return GestureDetector(
@@ -505,7 +531,15 @@ class _TileCell extends StatelessWidget {
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 22, color: iconColor),
+                if (tileAsset != null)
+                  GameAssetImage(
+                    assetPath: tileAsset,
+                    width: 28,
+                    height: 28,
+                    fallback: Icon(icon, size: 22, color: iconColor),
+                  )
+                else
+                  Icon(icon, size: 22, color: iconColor),
                 const SizedBox(height: 2),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
