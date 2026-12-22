@@ -272,7 +272,9 @@ class SiegeEngineTest extends TestCase
         [$siegeTraps] = $winRate($siege25, 'balanced', $balanced, 'balanced', 0.0, 0.25);
         $this->assertGreaterThan($noSiegeTraps, $siegeTraps);
 
-        // 6) Siege share sweep 0%..50% (step 5%) in Field: NO share may exceed 60% win rate.
+        // 6) Siege share sweep 0%..50% (step 5%) in Field:
+        //    NO share may exceed 60%, peak at 20-25% (~54-58%), 40% <= 50%, 50% <= 45%.
+        $sweepWins = [];
         for ($pct = 0; $pct <= 50; $pct += 5) {
             $sCount = (int) round(300 * ($pct / 100.0));
             $rem = 300 - $sCount;
@@ -286,16 +288,40 @@ class SiegeEngineTest extends TestCase
                 $cav > 0 ? ['type' => 'cavalry', 'tier' => 1, 'count' => $cav] : null,
             ]));
             [$fieldWin] = $winRate($mix, 'balanced', $balanced, 'balanced', 0.0);
+            $sweepWins[$pct] = $fieldWin;
             $this->assertLessThanOrEqual(60.0, $fieldWin, "Siege share {$pct}% exceeded 60% in field ({$fieldWin}%).");
         }
+        $this->assertGreaterThanOrEqual(52.0, $sweepWins[25]);
+        $this->assertLessThanOrEqual(50.0, $sweepWins[40], '40% siege must drop <= 50%.');
+        $this->assertLessThanOrEqual(45.0, $sweepWins[50], '50% siege must drop <= 45%.');
 
-        // 7) Defending 25% siege (wall=0 and wall=0.30): attacker win rate never drops > 5 pts vs non-siege defender.
+        // 7) Defending siege NEVER enters city/garrison defense (0 dead, 0 wounded, exact same battle outcome ±2 pts).
+        $cityWithParkedSiege = array_merge($balanced, [['type' => 'siege', 'tier' => 1, 'count' => 100]]);
         [$baseFieldAtk] = $winRate($balanced, 'balanced', $balanced, 'balanced', 0.0);
-        [$defSiegeFieldAtk] = $winRate($balanced, 'balanced', $siege25, 'balanced', 0.0);
-        $this->assertGreaterThanOrEqual($baseFieldAtk - 5.0, $defSiegeFieldAtk);
+        [$parkedFieldAtk] = $winRate($balanced, 'balanced', $cityWithParkedSiege, 'balanced', 0.0);
+        $this->assertEqualsWithDelta($baseFieldAtk, $parkedFieldAtk, 2.0);
 
-        [$defSiegeWallAtk] = $winRate($balanced, 'balanced', $siege25, 'balanced', 0.30);
-        $this->assertGreaterThanOrEqual($noSiegeWall - 5.0, $defSiegeWallAtk);
+        [$parkedWallAtk] = $winRate($balanced, 'balanced', $cityWithParkedSiege, 'balanced', 0.30);
+        $this->assertEqualsWithDelta($noSiegeWall, $parkedWallAtk, 2.0);
+
+        // Even when the defender loses badly, parked defending siege takes 0 dead and 0 wounded.
+        $overwhelmingAtk = [
+            ['type' => 'infantry', 'tier' => 3, 'count' => 300],
+            ['type' => 'cavalry', 'tier' => 3, 'count' => 300],
+        ];
+        $pvpRes = BattleSimulator::run(
+            ['troops' => $overwhelmingAtk, 'formation' => 'balanced'],
+            ['troops' => $cityWithParkedSiege, 'formation' => 'balanced'],
+            $cfg,
+            'pvp',
+            42,
+        );
+        $this->assertSame('attacker', $pvpRes['winner']);
+        $defSiegeStack = collect($pvpRes['defender']['stacks'])->firstWhere('type', 'siege');
+        $this->assertNotNull($defSiegeStack);
+        $this->assertSame(100, $defSiegeStack['remaining']);
+        $this->assertSame(0, $defSiegeStack['wounded']);
+        $this->assertSame(0, $defSiegeStack['dead']);
 
         // 8) Displayed power parity: siege uses exact same power = count * 2^(tier-1) as other types,
         //    and equal displayed power across tiers (150 T2 vs 300 T1) fights near parity (~45-60%).

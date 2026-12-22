@@ -49,7 +49,21 @@ final class BattleSimulator
             : 1.0;
 
         $atkUnits = self::normalizeStacks($attacker['troops'] ?? [], $config);
-        $defUnits = self::normalizeStacks($defender['troops'] ?? [], $config);
+        $defAllUnits = self::normalizeStacks($defender['troops'] ?? [], $config);
+
+        // Defending siege (city or allied garrison) never enters defense combat:
+        // it remains parked in the Barracks (0 killed, 0 wounded, 0 looted).
+        $excludeDefSiege = (bool) (($config['siege']['defender_excludes_siege'] ?? true)
+            && ($defender['exclude_siege'] ?? true));
+        $defUnits = [];
+        $defShelteredSiege = [];
+        foreach ($defAllUnits as $k => $stack) {
+            if ($excludeDefSiege && $stack['type'] === 'siege') {
+                $defShelteredSiege[$k] = $stack;
+            } else {
+                $defUnits[$k] = $stack;
+            }
+        }
 
         $atkInitial = $atkUnits;
         $defInitial = $defUnits;
@@ -178,6 +192,18 @@ final class BattleSimulator
             config: $config,
         );
 
+        // Append sheltered defending siege stacks as 100% intact (0 wounded, 0 dead) so city/garrison sync preserves them.
+        foreach ($defShelteredSiege as $sheltered) {
+            $defLossSplit['stacks'][] = [
+                'type' => $sheltered['type'],
+                'tier' => $sheltered['tier'],
+                'initial' => $sheltered['count'],
+                'remaining' => $sheltered['count'],
+                'wounded' => 0,
+                'dead' => 0,
+            ];
+        }
+
         return [
             'seed' => $seed,
             'mode' => $mode,
@@ -291,17 +317,25 @@ final class BattleSimulator
 
         $siegeCfg = $config['siege'] ?? [];
         $bombardRounds = (int) ($siegeCfg['bombard_rounds'] ?? 2);
-        $bombardAtkMult = (float) ($siegeCfg['bombard_attack_mult'] ?? 1.32);
-        $backlineDmgMult = (float) ($siegeCfg['backline_damage_mult'] ?? 0.55);
+        $bombardAtkMult = (float) ($siegeCfg['bombard_attack_mult'] ?? 1.24);
+        $backlineDmgMult = (float) ($siegeCfg['backline_damage_mult'] ?? 0.78);
+        $optimalMaxShare = (float) ($siegeCfg['optimal_max_share'] ?? 0.25);
         $frontlineMinRatio = (float) ($siegeCfg['frontline_min_ratio'] ?? 0.50);
         $exposedDmgMult = (float) ($siegeCfg['exposed_damage_mult'] ?? 1.50);
-        $exposedAtkMult = (float) ($siegeCfg['exposed_attack_mult'] ?? 0.78);
-        $spearheadVsSiege = (float) ($siegeCfg['spearhead_vs_siege_bonus'] ?? 0.14);
-        $defenderBombards = (bool) ($siegeCfg['defender_bombards'] ?? false);
-        $defenderBacklineScreen = (bool) ($siegeCfg['defender_backline_screen'] ?? false);
+        $exposedAtkMult = (float) ($siegeCfg['exposed_attack_mult'] ?? 0.72);
+        $spearheadVsSiege = (float) ($siegeCfg['spearhead_vs_siege_bonus'] ?? 0.25);
 
-        $atkFrontlineRatio = self::frontlineRatio($attackers);
-        $defFrontlineRatio = self::frontlineRatio($defenders);
+        // Graduated over-concentration exposure:
+        // 0.0 when siege share <= optimal_max_share (25%); ramps smoothly to 1.0 at siege share >= 1 - frontline_min_ratio (50%).
+        $maxScreenedSiege = max($optimalMaxShare + 0.01, 1.0 - $frontlineMinRatio);
+        $atkSiegeShare = self::siegeShare($attackers);
+        $defSiegeShare = self::siegeShare($defenders);
+        $atkExposure = $atkSiegeShare <= $optimalMaxShare
+            ? 0.0
+            : min(1.0, ($atkSiegeShare - $optimalMaxShare) / ($maxScreenedSiege - $optimalMaxShare));
+        $defExposure = $defSiegeShare <= $optimalMaxShare
+            ? 0.0
+            : min(1.0, ($defSiegeShare - $optimalMaxShare) / ($maxScreenedSiege - $optimalMaxShare));
 
         // Relative battlefield frontage: when both sides have equal power, scale is 1.0.
         // A larger army engages with (minPower / ownPower)^(1 - frontage_exponent) so headcount
@@ -332,13 +366,10 @@ final class BattleSimulator
             $atkMult = max(0.1, (1.0 + $atkBonus) * (1.0 - $hungryPenalty) * (1.0 + (float) ($atkForm['damage_dealt'] ?? 0.0)));
 
             if ($typeA === 'siege') {
-                if ($atkFrontlineRatio >= $frontlineMinRatio) {
-                    if ($round <= $bombardRounds && ($attackerIsOffensive || $defenderBombards)) {
-                        $atkMult *= $bombardAtkMult;
-                    }
-                } else {
-                    $atkMult *= $exposedAtkMult;
-                }
+                $baseRoundMult = $round <= $bombardRounds ? $bombardAtkMult : 1.0;
+                // Smoothly degrades from full bombardment/normal attack down to exposedAtkMult as siege share exceeds optimal_max_share.
+                $siegeAtkMult = $baseRoundMult - ($baseRoundMult - $exposedAtkMult) * $atkExposure;
+                $atkMult *= $siegeAtkMult;
             }
 
             foreach ($defenders as $dKey => $d) {
@@ -372,15 +403,8 @@ final class BattleSimulator
 
                 $siegeTakenMult = 1.0;
                 if ($typeD === 'siege') {
-                    // When $attackerIsOffensive is true, the target ($defenders) is the city/field defender.
-                    $targetIsDefender = $attackerIsOffensive;
-                    if ($defFrontlineRatio < $frontlineMinRatio) {
-                        $siegeTakenMult = $exposedDmgMult;
-                    } elseif (! $targetIsDefender || $defenderBacklineScreen) {
-                        $siegeTakenMult = $backlineDmgMult;
-                    } else {
-                        $siegeTakenMult = 1.0;
-                    }
+                    // Smoothly ramps from backlineDmgMult (<=25% siege) up to exposedDmgMult (x1.50 at >=50% siege).
+                    $siegeTakenMult = $backlineDmgMult + ($exposedDmgMult - $backlineDmgMult) * $defExposure;
                     if ($atkFormation === 'spearhead') {
                         $siegeTakenMult *= (1.0 + $spearheadVsSiege);
                     }
