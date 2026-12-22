@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'building_art.dart';
 
-/// A building picture: the PNG in `assets/buildings/<type>.png` when it exists,
-/// otherwise the code-drawn placeholder ([BuildingPainter]).
-/// Dropping a new PNG in that folder is enough to change the look of the city.
+/// A building picture: `.webp` (preferred) or `.png` in `assets/buildings/<type>.*`
+/// when it exists, otherwise the code-drawn placeholder ([BuildingPainter]).
+/// Building images are cropped to their base bounds: width = slot width, bottom = slot bottom.
 class BuildingSprite extends StatelessWidget {
   const BuildingSprite(
       {super.key,
@@ -21,42 +21,62 @@ class BuildingSprite extends StatelessWidget {
   /// First construction still running.
   final bool scaffold;
 
-  static Set<String> _available = const {};
-  static bool _hasGround = false;
+  static Map<String, String> _available = const {};
+  static String? _groundAsset;
 
-  /// True when `assets/city/ground.png` (the painted city ground) is in the app.
-  static bool get hasGround => _hasGround;
+  /// True when `assets/city/ground.webp` or `assets/city/ground.png` is in the app.
+  static bool get hasGround => _groundAsset != null;
+
+  /// Path to the bundled city ground asset (prefers `.webp` over `.png`).
+  static String? get groundAsset => _groundAsset;
 
   /// Reads the asset list once at start-up (see main.dart).
   static Future<void> loadAvailableArt() async {
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       final assets = manifest.listAssets();
-      _hasGround = assets.contains('assets/city/ground.png');
-      _available = assets
-          .where((path) =>
-              path.startsWith('assets/buildings/') && path.endsWith('.png'))
-          .map((path) =>
-              path.substring('assets/buildings/'.length, path.length - 4))
-          .toSet();
+      if (assets.contains('assets/city/ground.webp')) {
+        _groundAsset = 'assets/city/ground.webp';
+      } else if (assets.contains('assets/city/ground.png')) {
+        _groundAsset = 'assets/city/ground.png';
+      } else {
+        _groundAsset = null;
+      }
+
+      final map = <String, String>{};
+      for (final path in assets) {
+        if (!path.startsWith('assets/buildings/')) continue;
+        if (path.endsWith('.png')) {
+          final key =
+              path.substring('assets/buildings/'.length, path.length - 4);
+          map.putIfAbsent(key, () => path);
+        } else if (path.endsWith('.webp')) {
+          final key =
+              path.substring('assets/buildings/'.length, path.length - 5);
+          map[key] = path; // .webp overrides .png when both exist
+        }
+      }
+      _available = map;
     } catch (_) {
       _available = const {};
+      _groundAsset = null;
     }
   }
 
-  static bool hasArt(String type) => _available.contains(type);
+  static bool hasArt(String type) => _available.containsKey(type);
 
   @override
   Widget build(BuildContext context) {
-    if (!hasArt(type)) {
+    final assetPath = _available[type];
+    if (assetPath == null) {
       return CustomPaint(
           painter:
               BuildingPainter(type: type, faded: faded, scaffold: scaffold));
     }
 
     Widget image = Image.asset(
-      'assets/buildings/$type.png',
-      fit: BoxFit.contain,
+      assetPath,
+      fit: BoxFit.fitWidth,
       alignment: Alignment.bottomCenter,
       filterQuality: FilterQuality.medium,
     );

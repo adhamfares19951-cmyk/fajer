@@ -9,61 +9,89 @@ import '../bloc/city_cubit.dart';
 import 'building_sprite.dart';
 
 /// A place in the city: a fixed spot inside the walls for one building type,
-/// or a numbered resource plot outside the walls.
+/// a reserved future plot ("قريباً"), or a numbered resource plot outside the walls.
 class CitySlot {
-  const CitySlot.inside(this.type, this.center, this.width) : plot = null;
-  const CitySlot.plot(this.plot, this.center, this.width) : type = null;
+  const CitySlot.inside(
+    this.type,
+    this.center,
+    this.width, {
+    this.badgeOnly = false,
+  })  : plot = null,
+        isReserved = false;
+
+  const CitySlot.reserved(this.center, this.width)
+      : type = null,
+        plot = null,
+        badgeOnly = true,
+        isReserved = true;
+
+  const CitySlot.plot(this.plot, this.center, this.width)
+      : type = null,
+        badgeOnly = false,
+        isReserved = false;
 
   final String? type;
   final int? plot;
 
-  /// Where the building touches the ground (world units).
+  /// Bottom-center anchor where the building base meets the ground (world units).
   final Offset center;
 
-  /// Picture width in world units; pictures are square.
+  /// Slot width in world units; building images are base-cropped to match this width.
   final double width;
+
+  /// True for structures painted into the ground (e.g. city wall/gate) or reserved spots.
+  final bool badgeOnly;
+
+  /// True for reserved future building plots showing a "قريباً" badge.
+  final bool isReserved;
 
   bool get isPlot => plot != null;
 }
 
-/// The city is one large isometric ground. Buildings stand on a diamond grid around
-/// the palace; resource plots lie outside the walls, below the gate.
+/// City Ground v2 layout (`2896×2172` world space, 2× of `1448×1086` design coordinates).
 class CityLayout {
   const CityLayout._();
 
-  static const world = Size(2000, 1700);
-  static const center = Offset(1000, 780);
+  static const world = Size(2896, 2172);
+  static const center = Offset(1448, 860);
 
-  /// Half-diagonals of the diamond-shaped walls.
-  static const wallHalfWidth = 880.0;
-  static const wallHalfHeight = 620.0;
+  /// Half-diagonals for fallback code-drawn ground.
+  static const wallHalfWidth = 1150.0;
+  static const wallHalfHeight = 760.0;
 
-  /// Isometric grid step: one cell is 260 × 132 world units (gives labels room to breathe).
+  /// Isometric grid helper used by the fallback code-drawn ground painter.
   static Offset iso(double i, double j) =>
-      center + Offset((i - j) * 130, (i + j) * 66);
+      center + Offset((i - j) * 160, (i + j) * 80);
 
-  static final List<CitySlot> slots = const [
-    CitySlot.inside('watchtower', Offset(1000, 325), 225),
-    CitySlot.inside('embassy', Offset(485, 515), 245),
-    CitySlot.inside('mews', Offset(1525, 515), 245),
-    CitySlot.inside('house_of_wisdom', Offset(740, 648), 255),
-    CitySlot.inside('hero_hall', Offset(1260, 648), 255),
-    CitySlot.inside('palace', Offset(1000, 775), 420),
-    CitySlot.inside('forge', Offset(485, 765), 245),
-    CitySlot.inside('warehouse', Offset(1515, 765), 245),
-    CitySlot.inside('hospital', Offset(745, 905), 250),
-    CitySlot.inside('barracks', Offset(1255, 905), 250),
-    CitySlot.inside('drill_ground', Offset(1000, 1020), 235),
-    CitySlot.inside('market', Offset(1520, 1015), 255),
-    CitySlot.inside('wall', Offset(1000, 1345), 315),
-    CitySlot.plot(1, Offset(760, 1465), 220),
-    CitySlot.plot(2, Offset(1240, 1465), 220),
-    CitySlot.plot(3, Offset(535, 1385), 220),
-    CitySlot.plot(4, Offset(1465, 1385), 220),
-    CitySlot.plot(5, Offset(385, 1205), 215),
-    CitySlot.plot(6, Offset(1615, 1205), 215),
-    CitySlot.plot(7, Offset(600, 1575), 215),
-    CitySlot.plot(8, Offset(1400, 1575), 215),
+  /// Maps `(x, y, w)` from the 1448×1086 ground design space to bottom-center world anchor.
+  static Offset _ground(double x, double y, double w) =>
+      Offset(x * 2, (y + w * .25) * 2);
+
+  static final List<CitySlot> slots = [
+    CitySlot.inside('palace', _ground(725, 143, 270), 270 * 2),
+    CitySlot.inside('hero_hall', _ground(460, 183, 180), 180 * 2),
+    CitySlot.inside('house_of_wisdom', _ground(990, 183, 180), 180 * 2),
+    CitySlot.inside('barracks', _ground(340, 256, 290), 290 * 2),
+    CitySlot.inside('market', _ground(1108, 257, 285), 285 * 2),
+    CitySlot.inside('drill_ground', _ground(229, 464, 178), 178 * 2),
+    CitySlot.inside('mews', _ground(412, 441, 125), 125 * 2),
+    CitySlot.inside('watchtower', _ground(1035, 442, 120), 120 * 2),
+    CitySlot.inside('hospital', _ground(1216, 464, 177), 177 * 2),
+    CitySlot.inside('forge', _ground(394, 570, 252), 252 * 2),
+    CitySlot.inside('embassy', _ground(630, 588, 130), 130 * 2),
+    CitySlot.reserved(_ground(817, 588, 130), 130 * 2),
+    CitySlot.inside('warehouse', _ground(1052, 571, 247), 247 * 2),
+    // Wall / Gate is painted directly on the ground artwork — badge & tap target only.
+    CitySlot.inside('wall', _ground(722, 690, 120), 120 * 2, badgeOnly: true),
+    // Resource plots 1..8 (farm / sawmill / quarry) outside the walls.
+    CitySlot.plot(1, _ground(288, 796, 170), 170 * 2),
+    CitySlot.plot(2, _ground(458, 828, 170), 170 * 2),
+    CitySlot.plot(3, _ground(245, 888, 180), 180 * 2),
+    CitySlot.plot(4, _ground(428, 922, 180), 180 * 2),
+    CitySlot.plot(5, _ground(984, 828, 170), 170 * 2),
+    CitySlot.plot(6, _ground(1155, 795, 170), 170 * 2),
+    CitySlot.plot(7, _ground(1013, 922, 180), 180 * 2),
+    CitySlot.plot(8, _ground(1195, 885, 180), 180 * 2),
   ];
 
   /// Drawing order: what stands lower on the screen is in front.
@@ -98,12 +126,24 @@ class _CitySceneState extends State<CityScene>
     super.dispose();
   }
 
-  /// Start centered on the palace with a wide view of the surrounding buildings.
-  Matrix4 _startView(Size viewport) {
-    final scale = (viewport.width / 1220).clamp(_minScale(viewport), 1.6);
-    final focus = CityLayout.center + const Offset(0, 10);
-    final tx = viewport.width / 2 - focus.dx * scale;
-    final ty = viewport.height / 2 - focus.dy * scale;
+  /// Start framed so BOTH the Palace (top) and the City Gate (bottom) are visible on open.
+  Matrix4 _startView(Size viewport, {double safeTop = 130, double safeBottom = 0}) {
+    final usableHeight =
+        math.max(240.0, (safeBottom > safeTop ? safeBottom - safeTop : viewport.height * 0.7));
+    // Vertical span from Palace top (~180) to Gate label (~1480) = 1300 world units.
+    final scaleForPalaceAndGate = usableHeight / 1380.0;
+    final scale = scaleForPalaceAndGate.clamp(_minScale(viewport), 1.4);
+
+    const focus = CityLayout.center; // (1448, 860) — midpoint between Palace & Gate
+    final rawTx = viewport.width / 2 - focus.dx * scale;
+    final rawTy =
+        (safeBottom > safeTop ? (safeTop + safeBottom) / 2 : viewport.height / 2) -
+            focus.dy * scale;
+    final minTx = viewport.width - CityLayout.world.width * scale;
+    final minTy = viewport.height - CityLayout.world.height * scale;
+    final tx = rawTx.clamp(math.min(0.0, minTx), 0.0).toDouble();
+    final ty = rawTy.clamp(math.min(0.0, minTy), 0.0).toDouble();
+
     return Matrix4.diagonal3Values(scale, scale, 1)
       ..setEntry(0, 3, tx)
       ..setEntry(1, 3, ty);
@@ -121,19 +161,23 @@ class _CitySceneState extends State<CityScene>
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewport = constraints.biggest;
-        if (_viewport == null) {
-          _viewport = viewport;
-          _controller.value = _startView(viewport);
-        } else if (_viewport != viewport) {
-          _viewport = viewport;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _controller.value = _startView(viewport);
-          });
-        }
-
         // Vertical band not covered by the top bars or the bottom builder pill + menu.
         final safeTop = padding.top + 118.0;
         final safeBottom = viewport.height - padding.bottom - 142.0;
+
+        if (_viewport == null) {
+          _viewport = viewport;
+          _controller.value =
+              _startView(viewport, safeTop: safeTop, safeBottom: safeBottom);
+        } else if (_viewport != viewport) {
+          _viewport = viewport;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _controller.value = _startView(viewport,
+                  safeTop: safeTop, safeBottom: safeBottom);
+            }
+          });
+        }
 
         return Stack(
           children: [
@@ -144,7 +188,7 @@ class _CitySceneState extends State<CityScene>
                   transformationController: _controller,
                   constrained: false,
                   minScale: _minScale(viewport),
-                  maxScale: 1.6,
+                  maxScale: 1.8,
                   child: SizedBox.fromSize(
                     size: CityLayout.world,
                     child: Stack(
@@ -165,18 +209,20 @@ class _CitySceneState extends State<CityScene>
                         for (final slot in CityLayout.byDepth)
                           Positioned(
                             left: slot.center.dx - slot.width / 2,
-                            top: slot.center.dy - slot.width * .78,
+                            top: slot.center.dy - slot.width,
                             width: slot.width,
-                            height: slot.width * .78 + 14,
+                            height: slot.width,
                             child: Directionality(
                               textDirection: TextDirection.rtl,
                               child: _SlotView(
                                 slot: slot,
                                 state: widget.state,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  widget.onTapSlot(slot);
-                                },
+                                onTap: slot.isReserved
+                                    ? () {}
+                                    : () {
+                                        HapticFeedback.selectionClick();
+                                        widget.onTapSlot(slot);
+                                      },
                               ),
                             ),
                           ),
@@ -207,14 +253,15 @@ class _CitySceneState extends State<CityScene>
   }
 }
 
-/// The painted ground image when it exists (`assets/city/ground.png`), otherwise drawn in code.
+/// The painted ground image when it exists (`assets/city/ground.webp` or `.png`), otherwise drawn in code.
 class _Ground extends StatelessWidget {
   const _Ground();
 
   @override
   Widget build(BuildContext context) {
-    if (BuildingSprite.hasGround) {
-      return Image.asset('assets/city/ground.png',
+    final asset = BuildingSprite.groundAsset;
+    if (asset != null) {
+      return Image.asset(asset,
           fit: BoxFit.fill, filterQuality: FilterQuality.medium);
     }
     return const CustomPaint(painter: GroundPainter());
@@ -231,6 +278,15 @@ class _SlotView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Wall/gate (drawn into the ground) & reserved spots show badge/tap area only.
+    if (slot.badgeOnly) {
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: slot.isReserved ? null : onTap,
+        child: const SizedBox.expand(),
+      );
+    }
+
     final city = state.city!;
     final building = slot.isPlot
         ? city.buildingOnPlot(slot.plot!)
@@ -254,7 +310,7 @@ class _SlotView extends StatelessWidget {
       artType = slot.type;
     }
 
-    final artHeight = slot.width * .78 + 14;
+    final artHeight = slot.width;
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -351,16 +407,22 @@ class _OverlayLayer extends StatelessWidget {
         final children = <Widget>[];
 
         for (final slot in CityLayout.byDepth) {
-          final building = slot.isPlot
-              ? city.buildingOnPlot(slot.plot!)
-              : city.buildingOfType(slot.type!);
+          final building = slot.isReserved
+              ? null
+              : slot.isPlot
+                  ? city.buildingOnPlot(slot.plot!)
+                  : city.buildingOfType(slot.type!);
           final action = building == null ? null : city.actionFor(building.id);
 
           final String label;
           final bool locked;
           final int? level;
 
-          if (building != null) {
+          if (slot.isReserved) {
+            label = s.get('coming_soon');
+            locked = true;
+            level = null;
+          } else if (building != null) {
             label = s.building(building.type);
             locked = false;
             level = building.level;
@@ -404,7 +466,7 @@ class _OverlayLayer extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: GestureDetector(
-                    onTap: () => onTapSlot(slot),
+                    onTap: slot.isReserved ? null : () => onTapSlot(slot),
                     child: level != null
                         ? _LevelShield(level: level, name: label)
                         : _HintTag(text: label, locked: locked),
