@@ -753,6 +753,79 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                 ],
                 if (purpose != 'gather') ...[
                   const SizedBox(height: 6),
+                  Builder(
+                    builder: (context) {
+                      var totalSel = 0;
+                      var siegeSel = 0;
+                      _selected.forEach((key, qty) {
+                        totalSel += qty;
+                        if (key.startsWith('siege:')) {
+                          siegeSel += qty;
+                        }
+                      });
+                      if (siegeSel <= 0 || totalSel <= 0) {
+                        return const SizedBox.shrink();
+                      }
+                      final ratio = siegeSel / totalSel;
+                      final pct = (ratio * 100).round();
+                      final barColor = ratio <= 0.25
+                          ? const Color(0xFF56AD5E)
+                          : ratio <= 0.35
+                              ? const Color(0xFFE9A825)
+                              : const Color(0xFFD9534F);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E1A28),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: barColor.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.precision_manufacturing,
+                                    size: 16, color: barColor),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    s.siegeRatioLabel(pct),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: barColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: ratio.clamp(0.0, 1.0),
+                                minHeight: 7,
+                                backgroundColor: const Color(0xFF1A293A),
+                                color: barColor,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              s.siegeOptimalHint,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppTheme.sand,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   Wrap(
                     spacing: 6,
                     children: [
