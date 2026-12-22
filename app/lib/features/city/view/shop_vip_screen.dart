@@ -366,13 +366,5 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
     );
   }
 
-  Widget _card({required Widget child}) => Container(
-        padding: const EdgeInsetsDirectional.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF152232),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0x55D9A441)),
-        ),
-        child: child,
-      );
+  Widget _card({required Widget child}) => GamePanel.card(child: child);
 }

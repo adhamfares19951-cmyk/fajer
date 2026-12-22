@@ -180,9 +180,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Emir Level / XP / Energy card (Stamina hidden until Phase 2 Campaign/Arena)
-          Container(
-            padding: const EdgeInsetsDirectional.all(12),
-            decoration: _box(),
+          GamePanel.card(
             child: Column(
               children: [
                 Row(
@@ -337,9 +335,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
           // Active Set Bonuses
           if (emir.setCounts.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsetsDirectional.all(12),
-              decoration: _box(),
+            GamePanel.card(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1367,15 +1363,9 @@ class _SlotTile extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: item == null
-              ? const Color(0xFF0E1A28)
-              : qColor.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: qColor, width: item == null ? 1 : 1.5),
-        ),
+      child: GamePanel.card(
+        frame: 11,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
         child: Row(
           children: [
             GearIcon(
@@ -1383,21 +1373,23 @@ class _SlotTile extends StatelessWidget {
               qualityColor: qColor,
               fallbackIcon: _slotIcon(slot),
               setKey: item?.setKey,
-              size: 38,
+              size: 36,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    s.slotName(slot),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ivory,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      s.slotName(slot),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ivory,
+                      ),
                     ),
                   ),
                   if (item != null)
@@ -1821,9 +1813,7 @@ class _LoadoutsCard extends StatelessWidget {
     final emir = city.emir;
     final cubit = context.read<CityCubit>();
 
-    return Container(
-      padding: const EdgeInsetsDirectional.all(12),
-      decoration: _box(),
+    return GamePanel.card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

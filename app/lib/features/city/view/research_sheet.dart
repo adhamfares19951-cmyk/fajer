@@ -362,11 +362,11 @@ class _VisualTechTree extends StatelessWidget {
   final Color accent;
   final ValueChanged<ResearchTech> onSelectTech;
 
-  static const double _rowHeight = 176;
-  static const double _topPad = 48;
-  static const double _bottomPad = 60;
-  static const double _nodeWidth = 140;
-  static const double _nodeHeight = 144;
+  static const double _rowHeight = 188;
+  static const double _topPad = 12;
+  static const double _bottomPad = 12;
+  static const double _nodeWidth = 144;
+  static const double _nodeHeight = 156;
 
   @override
   Widget build(BuildContext context) {
@@ -387,7 +387,7 @@ class _VisualTechTree extends StatelessWidget {
         final canvasHeight =
             _topPad + (maxY + 1) * _rowHeight + _bottomPad;
 
-        // Compute center Offset of each medallion node.
+        // Compute center Offset of each tech card.
         final centers = <String, Offset>{};
         final techMap = <String, ResearchTech>{};
 
@@ -395,11 +395,11 @@ class _VisualTechTree extends StatelessWidget {
           final y = entry.key;
           final rowTechs = entry.value;
           final count = rowTechs.length;
-          final centerY = _topPad + y * _rowHeight + 44;
+          final centerY = _topPad + y * _rowHeight + _nodeHeight / 2;
 
           for (var i = 0; i < count; i++) {
             final tech = rowTechs[i];
-            final centerX = canvasWidth * (i + 1) / (count + 1);
+            final centerX = canvasWidth * (2 * i + 1) / (2 * count);
             centers[tech.key] = Offset(centerX, centerY);
             techMap[tech.key] = tech;
           }
@@ -442,7 +442,7 @@ class _VisualTechTree extends StatelessWidget {
                   if (centers[tech.key] != null)
                     Positioned(
                       left: centers[tech.key]!.dx - _nodeWidth / 2,
-                      top: centers[tech.key]!.dy - 44,
+                      top: centers[tech.key]!.dy - _nodeHeight / 2,
                       width: _nodeWidth,
                       height: _nodeHeight,
                       child: _TechMedallionNode(
@@ -503,8 +503,10 @@ class _TreeBackdropPainter extends CustomPainter {
 
     // Draw connector pipes between prerequisite nodes and children.
     for (final edge in edges) {
-      final start = Offset(edge.from.dx, edge.from.dy + 34);
-      final end = Offset(edge.to.dx, edge.to.dy - 36);
+      final start = Offset(
+          edge.from.dx, edge.from.dy + _VisualTechTree._nodeHeight / 2);
+      final end = Offset(
+          edge.to.dx, edge.to.dy - _VisualTechTree._nodeHeight / 2);
       final midY = (start.dy + end.dy) / 2;
 
       final path = Path()
@@ -608,196 +610,187 @@ class _TechMedallionNode extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
+      child: GamePanel.card(
+        frame: 15,
+        padding: const EdgeInsets.fromLTRB(15, 16, 15, 14),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Outer ornate medallion ring
-              Container(
-                width: 78,
-                height: 78,
-                padding: const EdgeInsets.all(3.5),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: ringColors,
-                  ),
-                  boxShadow: [
-                    const BoxShadow(
-                      color: Color(0xAA000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                    if (isResearching)
-                      const BoxShadow(
-                        color: Color(0x885DA9E9),
-                        blurRadius: 16,
-                      )
-                    else if (maxed || tech.level > 0)
-                      BoxShadow(
-                        color: const Color(0x55D9A441),
-                        blurRadius: maxed ? 14 : 8,
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  // Outer ornate medallion ring
+                  Container(
+                    width: 74,
+                    height: 74,
+                    padding: const EdgeInsets.all(3.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: ringColors,
                       ),
-                  ],
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      center: const Alignment(-0.25, -0.3),
-                      radius: 0.9,
-                      colors: [
-                        Color.lerp(coreColor, Colors.white, 0.16)!,
-                        coreColor,
-                        Color.lerp(coreColor, Colors.black, 0.4)!,
+                      boxShadow: [
+                        const BoxShadow(
+                          color: Color(0xAA000000),
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
+                        ),
+                        if (isResearching)
+                          const BoxShadow(
+                            color: Color(0x885DA9E9),
+                            blurRadius: 16,
+                          )
+                        else if (maxed || tech.level > 0)
+                          BoxShadow(
+                            color: const Color(0x55D9A441),
+                            blurRadius: maxed ? 14 : 8,
+                          ),
                       ],
                     ),
-                    border:
-                        Border.all(color: const Color(0x66000000), width: 1.2),
-                  ),
-                  child: ClipOval(
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: GameAssetImage(
-                        assetPath: GameAssetImage.researchTech(tech.key),
-                        fit: BoxFit.contain,
-                        fallback: Icon(
-                          _techIcon(tech.key),
-                          size: 32,
-                          color: locked
-                              ? const Color(0xFF7B8B9C)
-                              : isResearching
-                                  ? const Color(0xFFBCEBFF)
-                                  : const Color(0xFFFFF2CC),
-                          shadows: const [
-                            Shadow(
-                              color: Color(0xAA000000),
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.25, -0.3),
+                          radius: 0.9,
+                          colors: [
+                            Color.lerp(coreColor, Colors.white, 0.16)!,
+                            coreColor,
+                            Color.lerp(coreColor, Colors.black, 0.4)!,
                           ],
+                        ),
+                        border:
+                            Border.all(color: const Color(0x66000000), width: 1.2),
+                      ),
+                      child: ClipOval(
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: GameAssetImage(
+                            assetPath: GameAssetImage.researchTech(tech.key),
+                            fit: BoxFit.contain,
+                            fallback: Icon(
+                              _techIcon(tech.key),
+                              size: 32,
+                              color: locked
+                                  ? const Color(0xFF7B8B9C)
+                                  : isResearching
+                                      ? const Color(0xFFBCEBFF)
+                                      : const Color(0xFFFFF2CC),
+                              shadows: const [
+                                Shadow(
+                                  color: Color(0xAA000000),
+                                  blurRadius: 4,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  // Lock badge top-end
+                  if (locked)
+                    PositionedDirectional(
+                      top: -2,
+                      end: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFF15202B),
+                          border: Border.all(color: const Color(0xFF6B7C8E)),
+                        ),
+                        child: const Icon(Icons.lock,
+                            size: 12, color: Color(0xFFB5C2CF)),
+                      ),
+                    ),
+                  // Active researching badge top-end
+                  if (isResearching)
+                    PositionedDirectional(
+                      top: -2,
+                      end: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFF1C649E),
+                          border: Border.all(color: const Color(0xFFBCEBFF)),
+                        ),
+                        child: const Icon(Icons.hourglass_top,
+                            size: 12, color: Colors.white),
+                      ),
+                    ),
+                  // Level pill overlapping bottom edge
+                  Positioned(
+                    bottom: -8,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: maxed
+                              ? const [Color(0xFF56AD5E), Color(0xFF2F6F36)]
+                              : tech.level > 0
+                                  ? const [Color(0xFFE9BA58), Color(0xFFA86F16)]
+                                  : const [Color(0xFF1C2C3E), Color(0xFF0E1824)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: maxed || tech.level > 0
+                              ? const Color(0xFFFFF0C4)
+                              : const Color(0x77D9A441),
+                          width: 1,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x88000000), blurRadius: 4),
+                        ],
+                      ),
+                      child: Text(
+                        '${tech.level}/${tech.maxLevel}',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: tech.level > 0 && !maxed
+                              ? const Color(0xFF1F1403)
+                              : Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              // Lock badge top-end
-              if (locked)
-                PositionedDirectional(
-                  top: -2,
-                  end: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF15202B),
-                      border: Border.all(color: const Color(0xFF6B7C8E)),
-                    ),
-                    child: const Icon(Icons.lock,
-                        size: 12, color: Color(0xFFB5C2CF)),
-                  ),
-                ),
-              // Active researching badge top-end
-              if (isResearching)
-                PositionedDirectional(
-                  top: -2,
-                  end: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF1C649E),
-                      border: Border.all(color: const Color(0xFFBCEBFF)),
-                    ),
-                    child: const Icon(Icons.hourglass_top,
-                        size: 12, color: Colors.white),
-                  ),
-                ),
-              // Level pill overlapping bottom edge
-              Positioned(
-                bottom: -8,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: maxed
-                          ? const [Color(0xFF56AD5E), Color(0xFF2F6F36)]
-                          : tech.level > 0
-                              ? const [Color(0xFFE9BA58), Color(0xFFA86F16)]
-                              : const [Color(0xFF1C2C3E), Color(0xFF0E1824)],
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: maxed || tech.level > 0
-                          ? const Color(0xFFFFF0C4)
-                          : const Color(0x77D9A441),
-                      width: 1,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x88000000), blurRadius: 4),
-                    ],
-                  ),
-                  child: Text(
-                    '${tech.level}/${tech.maxLevel}',
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: tech.level > 0 && !maxed
-                          ? const Color(0xFF1F1403)
-                          : Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xCC0B141E),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: locked
-                    ? const Color(0x335B6E82)
-                    : const Color(0x55D9A441),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                   s.tech(tech.key),
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: locked ? const Color(0xFF98A7B8) : AppTheme.ivory,
+                    color: locked ? const Color(0xFFB9AD97) : AppTheme.ivory,
                   ),
                 ),
-                if (currentPct > 0)
-                  Text(
-                    '+$currentPct%',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF8FCB92),
-                    ),
+              ),
+              if (currentPct > 0)
+                Text(
+                  '+$currentPct%',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF8FCB92),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -820,18 +813,9 @@ class _ActiveResearchBanner extends StatelessWidget {
     final left = action.leftAt(now);
     final price = city.rules.speedupPrice(left);
 
-    return Container(
-      padding: const EdgeInsetsDirectional.all(11),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF162C42), Color(0xFF0E1D2D)],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xAA7CB9E8), width: 1.3),
-        boxShadow: const [
-          BoxShadow(color: Color(0x55000000), blurRadius: 8),
-        ],
-      ),
+    return GamePanel.card(
+      frame: 15,
+      padding: const EdgeInsetsDirectional.all(17),
       child: Row(
         children: [
           Container(

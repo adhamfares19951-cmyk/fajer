@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -109,34 +110,40 @@ class GameCloseButton extends StatelessWidget {
   }
 }
 
-/// 9-slice Andalusian parchment panel (`assets/ui/kit/panel_frame.webp`, `768×748`).
-/// Scaled at `4.0` (`192×187` logical) with `24dp` insets (~12.5% per side).
+/// Carved wooden panel with a tile border (`panel_frame.webp`).
+/// [frame] is the size of its corners; the border takes about 0.8 of it.
 class GamePanel extends StatelessWidget {
   const GamePanel({
     super.key,
     required this.child,
     this.padding = const EdgeInsetsDirectional.all(18),
     this.margin,
+    this.frame = 30,
+  });
+
+  /// Thin frame for cards inside a list.
+  const GamePanel.card({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsetsDirectional.all(20),
+    this.margin,
+    this.frame = 18,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
+  final double frame;
 
   @override
   Widget build(BuildContext context) {
     final panel = Stack(
       children: [
         Positioned.fill(
-          child: Image(
-            image: ExactAssetImage(
-              GameAssetImage.uiKit('panel_frame'),
-              scale: 4.0,
-            ),
-            centerSlice: const Rect.fromLTRB(24, 24, 168, 163),
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => DecoratedBox(
+          child: _KitImage(
+            piece: 'panel_frame',
+            painter: (image) => _PanelPainter(image, frame),
+            fallback: DecoratedBox(
               decoration: BoxDecoration(
                 color: const Color(0xDD121E2C),
                 borderRadius: BorderRadius.circular(16),
@@ -154,6 +161,68 @@ class GamePanel extends StatelessWidget {
     }
     return panel;
   }
+}
+
+/// Nine-slice painter for `panel_frame.webp`. The edges are taken from beside the gold
+/// star in the middle of each side, so the star is never stretched.
+class _PanelPainter extends CustomPainter {
+  const _PanelPainter(this.image, this.frame);
+
+  final ui.Image image;
+  final double frame;
+
+  /// Corner size in the source, and where the plain edge next to it ends.
+  static const _corner = 124.0;
+  static const _edgeEnd = 355.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = image.width.toDouble();
+    final h = image.height.toDouble();
+    final c = math.min(frame, size.shortestSide / 2);
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+
+    // Each strip: source from/to, then target from/to. Middles reach half a pixel under
+    // the corners so no seam shows.
+    List<(double, double, double, double)> strips(
+            double source, double target, double middleEnd) =>
+        [
+          (_corner, middleEnd, c - 0.5, target - c + 0.5),
+          (0, _corner, 0, c),
+          (source - _corner, source, target - c, target),
+        ];
+
+    void draw((double, double, double, double) x,
+        (double, double, double, double) y) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(x.$1, y.$1, x.$2, y.$2),
+        Rect.fromLTRB(x.$3, y.$3, x.$4, y.$4),
+        paint,
+      );
+    }
+
+    final center = (
+      strips(w, size.width, w - _corner).first,
+      strips(h, size.height, h - _corner).first,
+    );
+    final xs = strips(w, size.width, _edgeEnd);
+    final ys = strips(h, size.height, _edgeEnd);
+    draw(center.$1, center.$2);
+    for (final end in [1, 2]) {
+      draw(xs[0], ys[end]);
+      draw(xs[end], ys[0]);
+    }
+    for (final x in [1, 2]) {
+      for (final y in [1, 2]) {
+        draw(xs[x], ys[y]);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PanelPainter old) =>
+      old.image != image || old.frame != frame;
 }
 
 /// 3-slice horizontally stretched Andalusian button (`button_gold` / `button_green` / `button_red`).
@@ -319,17 +388,37 @@ class KitSlice {
 }
 
 /// Paints a [KitSlice] in its box; shows [fallback] when the asset is missing.
-class KitSliceImage extends StatefulWidget {
+class KitSliceImage extends StatelessWidget {
   const KitSliceImage({super.key, required this.slice, required this.fallback});
 
   final KitSlice slice;
   final Widget fallback;
 
   @override
-  State<KitSliceImage> createState() => _KitSliceImageState();
+  Widget build(BuildContext context) => _KitImage(
+        piece: slice.piece,
+        painter: (image) => _KitSlicePainter(image, slice),
+        fallback: fallback,
+      );
 }
 
-class _KitSliceImageState extends State<KitSliceImage> {
+/// Loads `assets/ui/kit/<piece>.webp` and hands it to [painter].
+class _KitImage extends StatefulWidget {
+  const _KitImage({
+    required this.piece,
+    required this.painter,
+    required this.fallback,
+  });
+
+  final String piece;
+  final CustomPainter Function(ui.Image image) painter;
+  final Widget fallback;
+
+  @override
+  State<_KitImage> createState() => _KitImageState();
+}
+
+class _KitImageState extends State<_KitImage> {
   ImageStream? _stream;
   ImageInfo? _info;
   bool _failed = false;
@@ -349,7 +438,7 @@ class _KitSliceImageState extends State<KitSliceImage> {
   );
 
   void _resolve() {
-    final stream = AssetImage(GameAssetImage.uiKit(widget.slice.piece))
+    final stream = AssetImage(GameAssetImage.uiKit(widget.piece))
         .resolve(createLocalImageConfiguration(context));
     if (stream.key == _stream?.key) return;
     _stream?.removeListener(_listener);
@@ -363,9 +452,9 @@ class _KitSliceImageState extends State<KitSliceImage> {
   }
 
   @override
-  void didUpdateWidget(KitSliceImage old) {
+  void didUpdateWidget(_KitImage old) {
     super.didUpdateWidget(old);
-    if (old.slice.piece != widget.slice.piece) _resolve();
+    if (old.piece != widget.piece) _resolve();
   }
 
   @override
@@ -381,7 +470,7 @@ class _KitSliceImageState extends State<KitSliceImage> {
     if (info != null) {
       return CustomPaint(
         size: Size.infinite,
-        painter: _KitSlicePainter(info.image, widget.slice),
+        painter: widget.painter(info.image),
       );
     }
     return _failed ? widget.fallback : const SizedBox.expand();
