@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="fajr_andalus"
+        android:label="فجر الأندلس"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
