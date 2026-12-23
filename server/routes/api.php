@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ResearchController;
+use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShopVipController;
 use App\Http\Controllers\Api\V1\TimeController;
 use App\Http\Controllers\Api\V1\TroopController;
@@ -46,6 +47,7 @@ Route::prefix('v1')->group(function () {
         Route::post('city/actions/{action}/speedup', [BuildingController::class, 'speedup']);
         Route::post('city/troops/train', [TroopController::class, 'train']);
         Route::post('city/troops/heal', [TroopController::class, 'heal']);
+        Route::post('city/troops/heal-all', [TroopController::class, 'healAll']);
         Route::post('city/research', [ResearchController::class, 'start']);
         Route::post('city/heroes/pull', [HeroController::class, 'pull']);
         Route::post('city/heroes/{heroKey}/recruit', [HeroController::class, 'recruit']);
@@ -109,6 +111,10 @@ Route::prefix('v1')->group(function () {
         Route::post('vip/cosmetics/equip', [ShopVipController::class, 'equipCosmetic']);
         Route::post('devices/fcm-token', [AccountComplianceController::class, 'registerFcmToken']);
         Route::post('reports', [ReportController::class, 'store']);
+        Route::get('settings', [SettingsController::class, 'show']);
+        Route::put('settings/notifications', [SettingsController::class, 'notifications']);
+        Route::post('settings/blocks', [SettingsController::class, 'block']);
+        Route::delete('settings/blocks/{cityId}', [SettingsController::class, 'unblock'])->whereNumber('cityId');
         Route::delete('account', [AccountComplianceController::class, 'deleteAccount']);
         Route::get('tutorial', [TutorialController::class, 'show']);
         Route::post('tutorial/claim', [TutorialController::class, 'claim']);

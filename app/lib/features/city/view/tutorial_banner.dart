@@ -153,7 +153,7 @@ class _TutorialBannerState extends State<TutorialBanner> {
                   children: [
                     if (ready)
                       claimButton
-                    else if (targetHint != 'city')
+                    else
                       GameButton(
                         label: s.tutGo,
                         height: 30,

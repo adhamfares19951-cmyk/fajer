@@ -8,12 +8,14 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_destination.dart';
 import 'army_sheet.dart';
 import 'building_sprite.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
 import 'heroes_screen.dart';
 import 'pets_hunt_screen.dart';
+import 'requirement_line.dart';
 import 'research_sheet.dart';
 
 /// 4,950 under 100k, then 120K / 1.2M.
@@ -44,7 +46,10 @@ Future<void> showSlotSheet(BuildContext context, CitySlot slot) {
             top: BorderSide(color: Color(0xBBD9A441), width: 1.8),
           ),
           boxShadow: [
-            BoxShadow(color: Color(0xCC000000), blurRadius: 18, offset: Offset(0, -4)),
+            BoxShadow(
+                color: Color(0xCC000000),
+                blurRadius: 18,
+                offset: Offset(0, -4)),
           ],
         ),
         child: Column(
@@ -322,7 +327,8 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: (next.baseSeconds != null && next.baseSeconds! > next.seconds)
+            value: (next.baseSeconds != null &&
+                    next.baseSeconds! > next.seconds)
                 ? '${AppStrings.clock(Duration(seconds: next.baseSeconds!))} → ${AppStrings.clock(Duration(seconds: next.seconds))}'
                 : AppStrings.clock(Duration(seconds: next.seconds)),
             ltr: true),
@@ -330,9 +336,19 @@ class _BuildingDetails extends StatelessWidget {
             icon: Icons.shield,
             label: s.powerGain,
             value: '+${formatAmount(next.powerGain)}'),
-        if (!palaceOk) _Warning(text: s.needsPalace(next.requiresPalace!)),
-        if (palaceOk && city.builderBusy) _Warning(text: s.buildersBusy),
-        if (palaceOk && !afford) _Warning(text: s.notEnough),
+        if (!palaceOk)
+          RequirementLine(
+            text: s.needsPalace(next.requiresPalace!),
+            to: const CityDestination.building('palace'),
+          ),
+        if (palaceOk && city.builderBusy)
+          RequirementLine(
+            icon: Icons.construction,
+            text: s.buildersBusy,
+            to: CityDestination.builder,
+          ),
+        if (palaceOk && !afford)
+          MissingResources(cost: next.cost, state: state),
         const SizedBox(height: 14),
         GameButton(
           label: s.upgrade,
@@ -406,6 +422,8 @@ class _PlotChoices extends StatelessWidget {
           const SizedBox(height: 4),
           Text(s.opensAtPalace(opensAt),
               style: const TextStyle(color: AppTheme.sand)),
+          const SizedBox(height: 10),
+          const GoButton(to: CityDestination.building('palace')),
         ],
       );
     }
@@ -479,7 +497,10 @@ class _BuildOption extends StatelessWidget {
           ),
         if (showTitle) const SizedBox(height: 8),
         if (!unlocked)
-          _Warning(text: s.opensAtPalace(entry.unlockPalace))
+          RequirementLine(
+            text: s.opensAtPalace(entry.unlockPalace),
+            to: const CityDestination.building('palace'),
+          )
         else ...[
           _CostRow(cost: entry.buildCost, state: state),
           const SizedBox(height: 6),
@@ -492,8 +513,13 @@ class _BuildOption extends StatelessWidget {
                 : AppStrings.clock(Duration(seconds: entry.buildSeconds)),
             ltr: true,
           ),
-          if (city.builderBusy) _Warning(text: s.buildersBusy),
-          if (!afford) _Warning(text: s.notEnough),
+          if (city.builderBusy)
+            RequirementLine(
+              icon: Icons.construction,
+              text: s.buildersBusy,
+              to: CityDestination.builder,
+            ),
+          if (!afford) MissingResources(cost: entry.buildCost, state: state),
           const SizedBox(height: 10),
           GameButton(
             label: s.build,
@@ -586,12 +612,12 @@ class _Header extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: const Color(0xFFF3CF7A),
-                      fontWeight: FontWeight.w800,
-                      shadows: const [
-                        Shadow(color: Colors.black, blurRadius: 4),
-                      ],
-                    ),
+                  color: const Color(0xFFF3CF7A),
+                  fontWeight: FontWeight.w800,
+                  shadows: const [
+                    Shadow(color: Colors.black, blurRadius: 4),
+                  ],
+                ),
               ),
               const SizedBox(height: 3),
               Text(
@@ -693,29 +719,6 @@ class _InfoRow extends StatelessWidget {
             textDirection: ltr ? TextDirection.ltr : null,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Warning extends StatelessWidget {
-  const _Warning({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(top: 6),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 16, color: Color(0xFFE0A85A)),
-          const SizedBox(width: 6),
-          Expanded(
-              child: Text(text,
-                  style:
-                      const TextStyle(color: Color(0xFFE0A85A), fontSize: 13))),
         ],
       ),
     );

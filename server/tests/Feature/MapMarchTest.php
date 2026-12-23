@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Game\Services\EmirService;
+use App\Models\BattleReport;
 use App\Models\Kingdom;
 use App\Models\MapTile;
 use App\Models\March;
@@ -304,6 +305,40 @@ class MapMarchTest extends TestCase
         $this->assertSame(5625, (int) $def->resources()->where('resource', 'wheat')->value('amount'));
 
         Carbon::setTestNow();
+    }
+
+    public function test_battle_reports_show_the_result_from_the_readers_side(): void
+    {
+        [$u1, $attacker] = $this->createPlayer('raider@andalus.test');
+        [$u2, $defender] = $this->createPlayer('keeper@andalus.test');
+
+        foreach (['defender', 'attacker', 'draw'] as $winner) {
+            BattleReport::create([
+                'attacker_city_id' => $attacker->id,
+                'defender_city_id' => $defender->id,
+                'mode' => 'pvp',
+                'target_label' => $defender->name,
+                'seed' => 1,
+                'winner' => $winner,
+                'input' => [],
+                'result' => ['attacker' => [], 'defender' => [], 'loot' => $winner === 'attacker' ? ['wheat' => 500] : []],
+                'round_log' => [],
+            ]);
+        }
+
+        // Newest first: draw, attacker won, defender won.
+        Sanctum::actingAs($u2);
+        $mine = $this->getJson('/api/v1/city/battle/reports')->assertOk();
+        $this->assertSame(['draw', 'defeat', 'victory'], array_column($mine->json('reports'), 'outcome'));
+        $mine->assertJsonPath('reports.2.side', 'defender')
+            ->assertJsonPath('reports.2.opponent', $attacker->name)
+            ->assertJsonPath('reports.1.loot.wheat', 500);
+
+        Sanctum::actingAs($u1);
+        $theirs = $this->getJson('/api/v1/city/battle/reports')->assertOk();
+        $this->assertSame(['draw', 'victory', 'defeat'], array_column($theirs->json('reports'), 'outcome'));
+        $theirs->assertJsonPath('reports.2.side', 'attacker')
+            ->assertJsonPath('reports.2.opponent', $defender->name);
     }
 
     public function test_daily_chest_grants_materials_and_a_gem(): void

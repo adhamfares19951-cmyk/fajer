@@ -149,7 +149,8 @@ class AppStrings {
       'repairing_in_progress': 'جارٍ الإصلاح',
       'damaged_siege': 'معطوب',
       'needs_siege_research': 'يتطلب بحث «هندسة الحصار» مستوى 1 في بيت الحكمة.',
-      'siege_outside_triangle': 'خارج مثلث الأنواع · قوية ضد الأسوار وتحتاج خطاً أمامياً',
+      'siege_outside_triangle':
+          'خارج مثلث الأنواع · قوية ضد الأسوار وتحتاج خطاً أمامياً',
       'siege_ratio_label': 'نسبة آلات الحصار: {n}%',
       'siege_optimal_hint': 'النسبة المثالية للحصار 20–25%',
       'err_research_required': 'يتطلب إكمال البحث المطلوب أولاً.',
@@ -377,11 +378,15 @@ class AppStrings {
       'err_hero_max_stars': 'وصل البطل لأعلى عدد نجوم.',
       'err_hero_already_recruited': 'البطل مجنّد بالفعل.',
       'err_hero_not_recruited': 'جنّد البطل أولاً.',
-      'err_not_enough_summon_seals': 'أختام الاستدعاء غير كافية. اجمعها من المهام والأحداث والصيد والتحالف.',
+      'err_not_enough_summon_seals':
+          'أختام الاستدعاء غير كافية. اجمعها من المهام والأحداث والصيد والتحالف.',
       'err_not_enough_universal_shards': 'البطاقات الشاملة غير كافية.',
-      'err_legendary_weekly_cap': 'وصلت للحد الأسبوعي للبطاقات الشاملة للأبطال الأسطوريين (10/أسبوع).',
-      'legendary_weekly_cap_status': 'الحد الأسبوعي للأسطوريين: {used}/{cap} (يتصفّر الإثنين)',
-      'legendary_weekly_cap_reached': 'انتهى الحد الأسبوعي لتحويل البطاقات الشاملة للأسطوريين؛ يتصفّر يوم الإثنين.',
+      'err_legendary_weekly_cap':
+          'وصلت للحد الأسبوعي للبطاقات الشاملة للأبطال الأسطوريين (10/أسبوع).',
+      'legendary_weekly_cap_status':
+          'الحد الأسبوعي للأسطوريين: {used}/{cap} (يتصفّر الإثنين)',
+      'legendary_weekly_cap_reached':
+          'انتهى الحد الأسبوعي لتحويل البطاقات الشاملة للأسطوريين؛ يتصفّر يوم الإثنين.',
       'err_inappropriate_content': 'النص يحتوي على كلمات غير مسموحة.',
       'err_cannot_report_self': 'لا يمكنك الإبلاغ عن نفسك.',
       'err_already_reported': 'تم إرسال بلاغ مفتوح مسبقاً.',
@@ -450,7 +455,8 @@ class AppStrings {
       'select_base_item': 'اختر القطعة السابقة للترقية',
       'no_base_item': 'تحتاج قطعة غير ملبوسة من الجودة السابقة أولاً.',
       'no_items_yet': 'لا توجد قطع عتاد بعد. اصنع أول قطعة من دار الصناعة.',
-      'no_materials_yet': 'لا توجد مواد بعد. استلم الصندوق اليومي أو صندوق البداية!',
+      'no_materials_yet':
+          'لا توجد مواد بعد. استلم الصندوق اليومي أو صندوق البداية!',
       'phase_2_locked': 'المرحلة الثانية',
       'err_no_forge': 'ابنِ دار الصناعة أولاً.',
       'err_forge_busy': 'دار الصناعة مشغولة بتصنيع قطعة حالياً.',
@@ -636,7 +642,8 @@ class AppStrings {
       'err_help_limit_reached': 'وصل هذا المؤقّت للحد الأقصى (10 مساعدات).',
       'err_already_helped': 'لقد ساعدت هذا المؤقّت مسبقاً.',
       'err_weekly_shop_limit': 'وصلت للحد الأسبوعي لشراء هذا العنصر.',
-      'err_alliance_cooldown': 'يجب الانتظار 24 ساعة بعد الخروج أو الطرد قبل الانضمام لتحالف آخر.',
+      'err_alliance_cooldown':
+          'يجب الانتظار 24 ساعة بعد الخروج أو الطرد قبل الانضمام لتحالف آخر.',
       'events_title': 'المهام والأحداث',
       'tab_daily': 'اليومية',
       'tab_sign_in': 'التسجيل',
@@ -736,39 +743,52 @@ class AppStrings {
       'buy_test_button': 'شراء تجريبي',
       'buy_button': 'شراء',
       'vip_daily_claim': 'استلام نقاط VIP اليومية',
-      'vip_comfort_note': 'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
+      'vip_comfort_note':
+          'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
       'vip_free_finish': 'إنهاء مجاني للبناء حتى',
       'vip_extra_loadouts': 'خانات أطقم إضافية (راحة)',
       'privacy_policy': 'سياسة الخصوصية',
       'delete_account': 'حذف حسابي نهائياً',
-      'delete_account_warn': 'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
+      'delete_account_warn':
+          'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
       'cancel': 'إلغاء',
-      'leave_confirm': 'بتطلع من [{tag}] {name} وبتخسر نقاط التحالف ({honor}). ما بتقدر تنضم لأي تحالف أو ترجع قبل {hours} ساعة.',
-      'leave_confirm_leader': 'أنت القائد: القيادة بتنتقل تلقائياً لأعلى عضو رتبة.',
+      'leave_confirm':
+          'بتطلع من [{tag}] {name} وبتخسر نقاط التحالف ({honor}). ما بتقدر تنضم لأي تحالف أو ترجع قبل {hours} ساعة.',
+      'leave_confirm_leader':
+          'أنت القائد: القيادة بتنتقل تلقائياً لأعلى عضو رتبة.',
       'disband_alliance': 'حل التحالف',
-      'disband_confirm': 'أنت آخر عضو: خروجك بيحل [{tag}] {name} نهائياً، وبتضيع أبحاثه ونقاطك ({honor}). ما بتقدر تنضم لتحالف أو تأسس واحد قبل {hours} ساعة.',
-      'kick_confirm': 'بيطلع {name} من التحالف وبيخسر نقاطه، وما بيقدر ينضم لأي تحالف قبل {hours} ساعة.',
-      'transfer_confirm': '{name} بيصير القائد (R5) وأنت بتصير R4. ما بترجعلك القيادة إلا إذا هو نقلها.',
-      'dismantle_confirm': 'بتختفي القطعة «{name}» نهائياً. بيرجعلك {percent}% من موادها، وكل أحجارها.',
+      'disband_confirm':
+          'أنت آخر عضو: خروجك بيحل [{tag}] {name} نهائياً، وبتضيع أبحاثه ونقاطك ({honor}). ما بتقدر تنضم لتحالف أو تأسس واحد قبل {hours} ساعة.',
+      'kick_confirm':
+          'بيطلع {name} من التحالف وبيخسر نقاطه، وما بيقدر ينضم لأي تحالف قبل {hours} ساعة.',
+      'transfer_confirm':
+          '{name} بيصير القائد (R5) وأنت بتصير R4. ما بترجعلك القيادة إلا إذا هو نقلها.',
+      'dismantle_confirm':
+          'بتختفي القطعة «{name}» نهائياً. بيرجعلك {percent}% من موادها، وكل أحجارها.',
       'merge': 'دمج',
       'split': 'تفكيك',
       'merge_confirm': '{count} × {from} بتصير 1 × {to}.',
       'merge_material_note': 'التفكيك بعدها بيرجّع {n} بس.',
       'merge_gem_note': 'ما في طريقة ترجّع الأحجار بعد الدمج.',
-      'split_confirm': '1 × {from} بتصير {count} × {to}. الدمج من جديد بدّه {n}.',
+      'split_confirm':
+          '1 × {from} بتصير {count} × {to}. الدمج من جديد بدّه {n}.',
       'upgrade_gear': 'ترقية العتاد',
-      'upgrade_gear_confirm': 'قطعة «{name}» ({from}) بتدخل بالتصنيع وبتصير ({to}). المواد والموارد بتنخصم فوراً وما بترجع.',
+      'upgrade_gear_confirm':
+          'قطعة «{name}» ({from}) بتدخل بالتصنيع وبتصير ({to}). المواد والموارد بتنخصم فوراً وما بترجع.',
       'convert_shards': 'تحويل بطاقات شاملة',
       'convert': 'تحويل',
-      'convert_confirm': 'بتتحول {n} بطاقة شاملة لبطاقات {name}، وما بترجع شاملة.',
+      'convert_confirm':
+          'بتتحول {n} بطاقة شاملة لبطاقات {name}، وما بترجع شاملة.',
       'reset_skills': 'إعادة ضبط المهارات',
       'reset': 'إعادة ضبط',
-      'reset_confirm': 'كل المهارات بترجع للصفر، ونقاطها بترجعلك لتوزعها من جديد.',
+      'reset_confirm':
+          'كل المهارات بترجع للصفر، ونقاطها بترجعلك لتوزعها من جديد.',
       'reset_confirm_gold': 'التكلفة {n} ذهب.',
       'reset_confirm_free': 'هاي إعادة الضبط المجانية.',
       'overwrite_loadout': 'استبدال الطقم',
       'replace': 'استبدال',
-      'overwrite_confirm': 'العتاد والأحجار الحالية بتحل محل المحفوظ بـ «{name}».',
+      'overwrite_confirm':
+          'العتاد والأحجار الحالية بتحل محل المحفوظ بـ «{name}».',
       'confirm_delete': 'تأكيد الحذف',
       'prod_gold_pouch_100': 'كيس ذهب (100 ذهب)',
       'prod_gold_chest_500': 'صندوق ذهب (550 ذهب)',
@@ -779,8 +799,10 @@ class AppStrings {
       'err_duplicate_receipt': 'تمت معالجة هذا الإيصال مسبقاً.',
       'err_invalid_receipt': 'إيصال الشراء غير صالح.',
       'err_monthly_cap_reached': 'وصلت للحد الشهري لهذه الحزمة.',
-      'err_google_play_not_configured': 'بوابة Google Play غير مفعّلة بعد على الخادم.',
-      'err_device_account_limit': 'تم الوصول للحد الأقصى للحسابات على هذا الجهاز.',
+      'err_google_play_not_configured':
+          'بوابة Google Play غير مفعّلة بعد على الخادم.',
+      'err_device_account_limit':
+          'تم الوصول للحد الأقصى للحسابات على هذا الجهاز.',
       'err_invalid_password': 'كلمة المرور غير صحيحة.',
       'err_cosmetic_locked': 'هذا المظهر غير مفتوح بعد.',
       'tut_header': 'دليل الأمير الجديد',
@@ -796,7 +818,8 @@ class AppStrings {
       'err_tutorial_step_not_ready': 'أكمل هدف هذه الخطوة أولاً.',
       'err_tutorial_skipped': 'تم تخطي الشرح مسبقاً.',
       'bonus_breakdown_title': 'تفاصيل التعزيزات',
-      'bonus_empty': 'لا توجد تعزيزات نشطة بعد. طوّر الأبحاث أو جهّز عتاد الأمير والألقاب.',
+      'bonus_empty':
+          'لا توجد تعزيزات نشطة بعد. طوّر الأبحاث أو جهّز عتاد الأمير والألقاب.',
       'bonus_cap_label': 'السقف',
       'src_research': 'بيت الحكمة (الأبحاث)',
       'src_hero': 'الأبطال',
@@ -806,6 +829,74 @@ class AppStrings {
       'src_titles': 'الألقاب',
       'src_buffs': 'التأثيرات المؤقتة',
       'src_alliance': 'تقنيات التحالف',
+      'report_attacked': 'هجومك',
+      'report_defended': 'دفاعك عن مدينتك',
+      'loot_gained': 'غنمت',
+      'loot_lost': 'انسرق منك',
+      'troop_mixed': 'كل الأنواع',
+      'heal_all': 'علاج الكل',
+      'heal_all_note': 'كل الجرحى وتصليح الآلات دفعة وحدة',
+      'ready_badge': 'جاهز',
+      'go_button': 'روح',
+      'ready_after': 'بتجهز بعد {n}',
+      'storage_too_small': 'السعر أكبر من سعة المخزن، وسّعه أول',
+      'no_income': '{n}: ما رح توصل بالدخل الحالي',
+      'congrats': 'مبروك!',
+      'you_received': 'وصلك',
+      'chest_contents': 'محتوى الصندوق',
+      'show_contents': 'شوف المحتوى',
+      'random_materials': 'مواد عشوائية',
+      'random_gems': 'أحجار عشوائية',
+      'vip_points': 'نقاط VIP',
+      'new_title': 'لقب «{n}»',
+      'better_gear': 'عندك أحسن',
+      'upgrade_mark': 'أحسن من الملبوس',
+      'compared_to_worn': 'مقارنة بالملبوس',
+      'compared_to_empty': 'المكان فاضي',
+      'same_stats': 'نفس الأرقام',
+      'emir_level_needed': 'بتقدر تلبسها من مستوى الأمير {n}',
+      'base_piece_needed': 'بيلزمك نفس القطعة بالجودة اللي قبلها',
+      'materials_missing': 'ناقصك مواد: بتلاقيها عند أعداء الخريطة',
+      'settings_title': 'الإعدادات',
+      'settings_language': 'اللغة',
+      'settings_notifications': 'الإشعارات',
+      'settings_notifications_note':
+          'اختيارك محفوظ، والإشعارات رح توصلك لما نشغّلها بالنسخة الجاية.',
+      'settings_blocked': 'قائمة الحظر',
+      'settings_blocked_note':
+          'اللاعب المحظور ما بتظهرلك طلباته للانضمام لتحالفك.',
+      'settings_no_blocked': 'ما حظرت حدا.',
+      'settings_help': 'المساعدة',
+      'settings_account': 'الحساب والخصوصية',
+      'settings_load_error': 'ما قدرنا نجيب إعداداتك.',
+      'copy_link': 'انسخ الرابط',
+      'link_copied': 'انتسخ الرابط',
+      'block_player': 'حظر',
+      'unblock_player': 'فك الحظر',
+      'block_player_ask': 'بدك تحظر «{n}»؟ ما رح تشوف طلباته للانضمام لتحالفك.',
+      'player_blocked': 'انحظر «{n}»',
+      'notify_timers': 'خلص البناء أو التدريب أو البحث',
+      'notify_attacks': 'هجوم جاي على مدينتك',
+      'notify_gifts': 'الهدايا والصناديق الجاهزة',
+      'notify_alliance': 'أخبار التحالف وطلبات المساعدة',
+      'help_city_title': 'البناء والموارد',
+      'help_city_body':
+          'المزارع والمناشر والمحاجر بتنتج لحالها كل ساعة، والمخزن هو اللي بيحدد كم بتقدر تجمع. طوّر القصر عشان تفتح مباني وأراضي جديدة، لأن ما في مبنى بيعلى فوق مستواه.',
+      'help_army_title': 'الجيش والجرحى',
+      'help_army_body':
+          'المشاة بيغلبوا الفرسان، والفرسان بيغلبوا الرماة، والرماة بيغلبوا المشاة. الجرحى بيتعالجوا بدار الشفاء، وفيك تعالجهم كلهم بكبسة. كل جندي بياكل قمح، وإذا خلص القمح بيضعف الجيش.',
+      'help_heroes_title': 'الأبطال',
+      'help_heroes_body':
+          'استدعِ الأبطال بالأختام اللي بتكسبها من اللعب، أو بالاستدعاء المجاني. البطاقات بترفع نجوم البطل، والدينار بيرفع مستواه.',
+      'help_gear_title': 'عتاد الأمير',
+      'help_gear_body':
+          'المواد بتجي من صندوقك اليومي ومن أعداء الخريطة. اصنع القطعة الرمادية من دار الصناعة، وبعدها ارفعها جودة ورا جودة. قطع الطقم الواحد بتعطي مكافأة زيادة.',
+      'help_map_title': 'الخريطة والتحالف',
+      'help_map_body':
+          'ابعث جيشك يجمع موارد أو يقاتل قطاع الطرق، وكل هجوم عليهم بياخد 10 همة. انضم لتحالف عشان يقصّروا وقت بنائك، والدرع بيحمي مدينتك من الهجوم.',
+      'err_unknown_player': 'ما لقينا هاللاعب.',
+      'err_cannot_block_self': 'ما بتقدر تحظر حالك.',
+      'err_block_list_full': 'قائمة الحظر مليانة، شيل حدا منها أول.',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -938,8 +1029,10 @@ class AppStrings {
       'repair_siege': 'Repair',
       'repairing_in_progress': 'Repairing',
       'damaged_siege': 'Damaged',
-      'needs_siege_research': 'Requires Siege Engineering Lv 1 in the House of Wisdom.',
-      'siege_outside_triangle': 'Outside counter triangle · Strong vs walls, needs frontline',
+      'needs_siege_research':
+          'Requires Siege Engineering Lv 1 in the House of Wisdom.',
+      'siege_outside_triangle':
+          'Outside counter triangle · Strong vs walls, needs frontline',
       'siege_ratio_label': 'Siege share: {n}%',
       'siege_optimal_hint': 'Optimal siege share is 20–25%',
       'err_research_required': 'Complete the required research first.',
@@ -1167,11 +1260,15 @@ class AppStrings {
       'err_hero_max_stars': 'Hero is already at 5 stars.',
       'err_hero_already_recruited': 'Hero is already recruited.',
       'err_hero_not_recruited': 'Recruit this hero first.',
-      'err_not_enough_summon_seals': 'Not enough summon seals. Earn them from quests, events, hunt, and alliance.',
+      'err_not_enough_summon_seals':
+          'Not enough summon seals. Earn them from quests, events, hunt, and alliance.',
       'err_not_enough_universal_shards': 'Not enough universal shards.',
-      'err_legendary_weekly_cap': 'Weekly universal shard limit for Legendary heroes reached (10/week).',
-      'legendary_weekly_cap_status': 'Legendary weekly cap: {used}/{cap} (resets Monday)',
-      'legendary_weekly_cap_reached': 'Weekly universal shard limit for Legendaries reached; resets Monday.',
+      'err_legendary_weekly_cap':
+          'Weekly universal shard limit for Legendary heroes reached (10/week).',
+      'legendary_weekly_cap_status':
+          'Legendary weekly cap: {used}/{cap} (resets Monday)',
+      'legendary_weekly_cap_reached':
+          'Weekly universal shard limit for Legendaries reached; resets Monday.',
       'err_inappropriate_content': 'Text contains prohibited language.',
       'err_cannot_report_self': 'You cannot report yourself.',
       'err_already_reported': 'You already submitted an open report.',
@@ -1426,7 +1523,8 @@ class AppStrings {
       'err_help_limit_reached': 'Timer reached the 10-help maximum.',
       'err_already_helped': 'You already helped this timer.',
       'err_weekly_shop_limit': 'Weekly purchase limit reached.',
-      'err_alliance_cooldown': 'Wait 24 hours after leaving or being kicked before joining another alliance.',
+      'err_alliance_cooldown':
+          'Wait 24 hours after leaving or being kicked before joining another alliance.',
       'events_title': 'Quests & Events',
       'tab_daily': 'Daily',
       'tab_sign_in': 'Sign-In',
@@ -1511,7 +1609,8 @@ class AppStrings {
       'stat_march_speed': 'March speed',
       'stat_gather_speed': 'Gathering speed',
       'err_mews_required': 'Build the Mews first (unlocks at Palace Lv 8).',
-      'err_no_arrows_left': 'No daily arrows left; resets at 00:00 kingdom time.',
+      'err_no_arrows_left':
+          'No daily arrows left; resets at 00:00 kingdom time.',
       'err_pet_locked': 'Unlock this pet first.',
       'err_pet_max_level': 'Pet is already at max level (60).',
       'err_not_enough_pet_food': 'Not enough pet food.',
@@ -1526,39 +1625,52 @@ class AppStrings {
       'buy_test_button': 'Test Buy',
       'buy_button': 'Buy',
       'vip_daily_claim': 'Claim Daily VIP Points',
-      'vip_comfort_note': 'VIP grants comfort & cosmetics only — never combat power.',
+      'vip_comfort_note':
+          'VIP grants comfort & cosmetics only — never combat power.',
       'vip_free_finish': 'Free build finish up to',
       'vip_extra_loadouts': 'Extra loadout slots (comfort)',
       'privacy_policy': 'Privacy Policy',
       'delete_account': 'Delete My Account',
-      'delete_account_warn': 'Your account and city will be permanently deleted. Enter your password to confirm.',
+      'delete_account_warn':
+          'Your account and city will be permanently deleted. Enter your password to confirm.',
       'cancel': 'Cancel',
-      'leave_confirm': "You leave [{tag}] {name} and lose your honor points ({honor}). You can't join any alliance, or come back, for {hours} hours.",
-      'leave_confirm_leader': 'You are the leader: leadership passes to the highest-ranked member.',
+      'leave_confirm':
+          "You leave [{tag}] {name} and lose your honor points ({honor}). You can't join any alliance, or come back, for {hours} hours.",
+      'leave_confirm_leader':
+          'You are the leader: leadership passes to the highest-ranked member.',
       'disband_alliance': 'Disband alliance',
-      'disband_confirm': "You are the last member: leaving disbands [{tag}] {name} for good, with its research and your honor points ({honor}). You can't join or found an alliance for {hours} hours.",
-      'kick_confirm': "{name} is removed and loses their honor points. They can't join any alliance for {hours} hours.",
-      'transfer_confirm': '{name} becomes the leader (R5) and you become R4. Only they can hand it back.',
-      'dismantle_confirm': '"{name}" is gone for good. You get back {percent}% of its materials and all its gems.',
+      'disband_confirm':
+          "You are the last member: leaving disbands [{tag}] {name} for good, with its research and your honor points ({honor}). You can't join or found an alliance for {hours} hours.",
+      'kick_confirm':
+          "{name} is removed and loses their honor points. They can't join any alliance for {hours} hours.",
+      'transfer_confirm':
+          '{name} becomes the leader (R5) and you become R4. Only they can hand it back.',
+      'dismantle_confirm':
+          '"{name}" is gone for good. You get back {percent}% of its materials and all its gems.',
       'merge': 'Merge',
       'split': 'Split',
       'merge_confirm': '{count} × {from} become 1 × {to}.',
       'merge_material_note': 'Splitting it later gives back only {n}.',
       'merge_gem_note': "Merged gems can't be taken apart.",
-      'split_confirm': '1 × {from} becomes {count} × {to}. Merging back takes {n}.',
+      'split_confirm':
+          '1 × {from} becomes {count} × {to}. Merging back takes {n}.',
       'upgrade_gear': 'Upgrade gear',
-      'upgrade_gear_confirm': 'Your {from} "{name}" goes into the craft and becomes {to}. Materials and resources are spent now and are not returned.',
+      'upgrade_gear_confirm':
+          'Your {from} "{name}" goes into the craft and becomes {to}. Materials and resources are spent now and are not returned.',
       'convert_shards': 'Convert universal shards',
       'convert': 'Convert',
-      'convert_confirm': "{n} universal shards become {name} shards and can't be turned back.",
+      'convert_confirm':
+          "{n} universal shards become {name} shards and can't be turned back.",
       'reset_skills': 'Reset skills',
       'reset': 'Reset',
-      'reset_confirm': 'All skills go back to zero and you get the points back to spend again.',
+      'reset_confirm':
+          'All skills go back to zero and you get the points back to spend again.',
       'reset_confirm_gold': 'It costs {n} gold.',
       'reset_confirm_free': 'This uses your free reset.',
       'overwrite_loadout': 'Replace loadout',
       'replace': 'Replace',
-      'overwrite_confirm': 'Your current gear and gems replace what is saved in "{name}".',
+      'overwrite_confirm':
+          'Your current gear and gems replace what is saved in "{name}".',
       'confirm_delete': 'Confirm Delete',
       'prod_gold_pouch_100': 'Gold Pouch (100 Gold)',
       'prod_gold_chest_500': 'Gold Chest (550 Gold)',
@@ -1569,7 +1681,8 @@ class AppStrings {
       'err_duplicate_receipt': 'This purchase receipt was already processed.',
       'err_invalid_receipt': 'Invalid purchase receipt.',
       'err_monthly_cap_reached': 'Monthly purchase cap reached.',
-      'err_google_play_not_configured': 'Google Play Billing is not enabled on the server yet.',
+      'err_google_play_not_configured':
+          'Google Play Billing is not enabled on the server yet.',
       'err_device_account_limit': 'Maximum accounts reached on this device.',
       'err_invalid_password': 'Incorrect password.',
       'err_cosmetic_locked': 'This cosmetic is not unlocked yet.',
@@ -1586,7 +1699,8 @@ class AppStrings {
       'err_tutorial_step_not_ready': 'Complete this tutorial objective first.',
       'err_tutorial_skipped': 'Tutorial was already skipped.',
       'bonus_breakdown_title': 'Bonus Breakdown',
-      'bonus_empty': 'No active bonuses yet. Upgrade research or equip Emir gear and titles.',
+      'bonus_empty':
+          'No active bonuses yet. Upgrade research or equip Emir gear and titles.',
       'bonus_cap_label': 'Cap',
       'src_research': 'Research',
       'src_hero': 'Heroes',
@@ -1596,6 +1710,76 @@ class AppStrings {
       'src_titles': 'Titles',
       'src_buffs': 'Active Buffs',
       'src_alliance': 'Alliance Tech',
+      'report_attacked': 'Your attack',
+      'report_defended': 'You defended your city',
+      'loot_gained': 'You looted',
+      'loot_lost': 'You lost',
+      'troop_mixed': 'All types',
+      'heal_all': 'Heal all',
+      'heal_all_note': 'Every wounded soldier and engine at once',
+      'ready_badge': 'Ready',
+      'go_button': 'Go',
+      'ready_after': 'Ready in {n}',
+      'storage_too_small':
+          'The price is above your storage: upgrade the warehouse',
+      'no_income': '{n}: never reached at the current income',
+      'congrats': 'Congratulations!',
+      'you_received': 'You received',
+      'chest_contents': 'Inside the chest',
+      'show_contents': 'See contents',
+      'random_materials': 'Random materials',
+      'random_gems': 'Random gems',
+      'vip_points': 'VIP points',
+      'new_title': 'Title "{n}"',
+      'better_gear': 'Better one in bag',
+      'upgrade_mark': 'Better than worn',
+      'compared_to_worn': 'Compared to worn',
+      'compared_to_empty': 'The place is empty',
+      'same_stats': 'Same numbers',
+      'emir_level_needed': 'You can wear it from Emir level {n}',
+      'base_piece_needed': 'You need the same piece in the quality below',
+      'materials_missing': 'Materials missing: enemies on the map drop them',
+      'settings_title': 'Settings',
+      'settings_language': 'Language',
+      'settings_notifications': 'Notifications',
+      'settings_notifications_note':
+          'Your choice is saved. Notifications start when we switch them on in a coming version.',
+      'settings_blocked': 'Blocked players',
+      'settings_blocked_note':
+          'You do not see a blocked player\'s requests to join your alliance.',
+      'settings_no_blocked': 'You have not blocked anyone.',
+      'settings_help': 'Help',
+      'settings_account': 'Account and privacy',
+      'settings_load_error': 'Your settings could not be loaded.',
+      'copy_link': 'Copy link',
+      'link_copied': 'Link copied',
+      'block_player': 'Block',
+      'unblock_player': 'Unblock',
+      'block_player_ask':
+          'Block "{n}"? You will not see their requests to join your alliance.',
+      'player_blocked': '"{n}" is blocked',
+      'notify_timers': 'Building, training or research done',
+      'notify_attacks': 'An attack on your city',
+      'notify_gifts': 'Gifts and chests ready',
+      'notify_alliance': 'Alliance news and help requests',
+      'help_city_title': 'Building and resources',
+      'help_city_body':
+          'Farms, sawmills and quarries produce every hour on their own, and the warehouse limits how much you can keep. Upgrade the palace to open buildings and plots: nothing goes above its level.',
+      'help_army_title': 'Army and wounded',
+      'help_army_body':
+          'Infantry beats cavalry, cavalry beats archers, archers beat infantry. The hospital heals the wounded, all at once if you like. Every soldier eats wheat, and an army without wheat gets weaker.',
+      'help_heroes_title': 'Heroes',
+      'help_heroes_body':
+          'Summon heroes with seals you earn by playing, or with the free summon. Shards raise a hero\'s stars, dinar raises the level.',
+      'help_gear_title': 'The Emir\'s gear',
+      'help_gear_body':
+          'Materials come from your daily chest and from enemies on the map. Craft a grey piece at the forge, then raise it one quality at a time. Pieces of the same set give an extra bonus.',
+      'help_map_title': 'Map and alliance',
+      'help_map_body':
+          'Send your army to gather or to fight bandits: each attack on them takes 10 energy. Allies shorten your timers, and a shield keeps your city safe from attacks.',
+      'err_unknown_player': 'Player not found.',
+      'err_cannot_block_self': 'You cannot block yourself.',
+      'err_block_list_full': 'Your block list is full. Remove someone first.',
     },
   };
 
@@ -1874,8 +2058,8 @@ class AppStrings {
   String fill(String key, Object n) => get(key).replaceAll('{n}', '$n');
 
   /// Fills several named places: `{name}`, `{hours}`...
-  String fillAll(String key, Map<String, Object> values) => values.entries.fold(
-      get(key), (text, e) => text.replaceAll('{${e.key}}', '${e.value}'));
+  String fillAll(String key, Map<String, Object> values) => values.entries
+      .fold(get(key), (text, e) => text.replaceAll('{${e.key}}', '${e.value}'));
 
   String upgradeTo(int level) => fill('upgrade_to', level);
   String buildTitle(String type) => fill('build_title', building(type));
@@ -1928,6 +2112,64 @@ class AppStrings {
 
   String resource(String type) => get('res_$type');
   String building(String type) => get('b_$type');
+
+  String get reportAttacked => get('report_attacked');
+  String get reportDefended => get('report_defended');
+  String get lootGained => get('loot_gained');
+  String get lootLost => get('loot_lost');
+  String get healAll => get('heal_all');
+  String get healAllNote => get('heal_all_note');
+  String get readyBadge => get('ready_badge');
+  String get goButton => get('go_button');
+  String get storageTooSmall => get('storage_too_small');
+  String get congrats => get('congrats');
+  String get youReceived => get('you_received');
+  String get chestContents => get('chest_contents');
+  String get showContents => get('show_contents');
+  String get randomMaterials => get('random_materials');
+  String get randomGems => get('random_gems');
+  String get vipPointsName => get('vip_points');
+  String get betterGear => get('better_gear');
+  String get upgradeMark => get('upgrade_mark');
+  String get comparedToWorn => get('compared_to_worn');
+  String get comparedToEmpty => get('compared_to_empty');
+  String get sameStats => get('same_stats');
+  String get basePieceNeeded => get('base_piece_needed');
+  String get materialsMissing => get('materials_missing');
+  String get settingsTitle => get('settings_title');
+  String get settingsLanguage => get('settings_language');
+  String get settingsNotifications => get('settings_notifications');
+  String get settingsNotificationsNote => get('settings_notifications_note');
+  String get settingsBlocked => get('settings_blocked');
+  String get settingsBlockedNote => get('settings_blocked_note');
+  String get settingsNoBlocked => get('settings_no_blocked');
+  String get settingsHelp => get('settings_help');
+  String get settingsAccount => get('settings_account');
+  String get settingsLoadError => get('settings_load_error');
+  String get copyLink => get('copy_link');
+  String get linkCopied => get('link_copied');
+  String get blockPlayer => get('block_player');
+  String get unblockPlayer => get('unblock_player');
+
+  /// Keeps a clock readable inside a right-to-left sentence.
+  String readyAfter(Duration wait) =>
+      fill('ready_after', '\u2066${clock(wait)}\u2069');
+  String noIncome(String type) => fill('no_income', resource(type));
+  String newTitle(String key) => fill('new_title', titleName(key));
+  String emirLevelNeeded(int level) => fill('emir_level_needed', level);
+  String blockPlayerAsk(String name) => fill('block_player_ask', name);
+  String playerBlocked(String name) => fill('player_blocked', name);
+  String notificationName(String type) => get('notify_$type');
+  String helpTitle(String topic) => get('help_${topic}_title');
+  String helpBody(String topic) => get('help_${topic}_body');
+
+  /// Who the battle was against: practice preset or map enemy.
+  String battleTarget(String key) {
+    for (final name in ['preset_$key', 'enemy_$key']) {
+      if (_values['ar']!.containsKey(name)) return get(name);
+    }
+    return key;
+  }
 
   /// Turns a server/network error code into a sentence for the player.
   String error(String? code, {bool network = false}) {

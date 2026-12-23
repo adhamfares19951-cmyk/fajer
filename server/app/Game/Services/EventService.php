@@ -446,6 +446,64 @@ class EventService
         ];
     }
 
+    /**
+     * How many rewards are waiting to be claimed right now, for the red badges. Reads only.
+     *
+     * @return array{sign_in: int, daily_chests: int, achievements: int, race: int, seasonal: int}
+     */
+    public function claimableCounts(City $city, ?Carbon $now = null): array
+    {
+        $cfg = GameConfig::eventsConfig();
+        $now ??= now();
+        $day = $this->kingdomDay($city, $now);
+        $daily = DailyState::query()->where('city_id', $city->id)->where('day', $day)->first();
+
+        // Being here is the daily login, so that quest counts even before the day's row exists.
+        $points = $this->dailyPointsOf(array_merge($daily?->progress ?? [], ['daily_login' => 1]));
+        $claimedChests = array_map('intval', $daily?->claimed_chests ?? []);
+        $racePoints = (int) ($daily?->race_points ?? 0);
+        $raceClaimed = array_map('intval', $daily?->race_claimed ?? []);
+        $waiting = fn (array $steps, int $have, array $claimed): int => count(array_filter(
+            array_keys($steps),
+            fn ($step) => $have >= (int) $step && ! in_array((int) $step, $claimed, true),
+        ));
+
+        $claimedAchievements = PlayerAchievement::query()
+            ->where('city_id', $city->id)
+            ->whereNotNull('claimed_at')
+            ->pluck('achievement_key')
+            ->all();
+        $achievements = 0;
+        foreach ($cfg['achievements'] as $key => $def) {
+            if (! in_array($key, $claimedAchievements, true)
+                && $this->metricValue($city, (string) $def['metric']) >= (int) $def['target']) {
+                $achievements++;
+            }
+        }
+
+        $tz = $city->kingdom?->timezone ?? GameConfig::map()['timezone'] ?? 'Asia/Riyadh';
+        $seasonal = 0;
+        foreach ($cfg['seasonal_events'] as $key => $ev) {
+            if (! ($ev['enabled'] ?? false) || in_array($key, $daily?->seasonal_claimed ?? [], true)) {
+                continue;
+            }
+            $window = $this->resolveSeasonalWindow($ev, $now, $tz);
+            if ($day >= $window['starts_at'] && $day <= $window['ends_at']) {
+                $seasonal++;
+            }
+        }
+
+        $lastSignIn = SignInState::query()->where('city_id', $city->id)->value('last_claimed_day');
+
+        return [
+            'sign_in' => $lastSignIn === $day ? 0 : 1,
+            'daily_chests' => $waiting($cfg['daily_chests'], $points, $claimedChests),
+            'achievements' => $achievements,
+            'race' => $waiting($cfg['weekly_race']['milestones'], $racePoints, $raceClaimed),
+            'seasonal' => $seasonal,
+        ];
+    }
+
     /** Grant any standard reward bundle exclusively through existing core systems. */
     /** @param array<string, mixed> $bundle */
     private function grantRewardBundle(City $city, array $bundle, string $reason): array

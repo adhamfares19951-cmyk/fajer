@@ -7,6 +7,7 @@ import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
+import 'block_player.dart';
 
 Future<void> showAllianceScreen(BuildContext context) {
   final cubit = context.read<CityCubit>();
@@ -477,7 +478,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
                 Icons.workspace_premium,
                 GameButtonVariant.gold,
               ),
-            ('kick', s.kick, Icons.person_remove, GameButtonVariant.red),
+            if (myRank >= 4 && myRank > rank)
+              ('kick', s.kick, Icons.person_remove, GameButtonVariant.red),
+            ('block', s.blockPlayer, Icons.block, GameButtonVariant.red),
           ])
             GameButton(
               label: label,
@@ -498,6 +501,14 @@ class _AllianceScreenState extends State<AllianceScreen> {
       ),
     );
     if (action == null || !mounted) return;
+    if (action == 'block') {
+      await blockPlayerFlow(
+        context,
+        cityId: (member['city_id'] as num).toInt(),
+        cityName: '${member['city_name']}',
+      );
+      return;
+    }
     if (!await _confirmMemberAction(action, member, d)) return;
 
     final updated = switch (action) {
@@ -550,6 +561,18 @@ class _AllianceScreenState extends State<AllianceScreen> {
           const SizedBox(height: 6),
           for (final r in requests)
             GameListCard(
+              leading: IconButton(
+                tooltip: s.blockPlayer,
+                icon: const Icon(Icons.block, color: Color(0xFFFF9A90)),
+                onPressed: () async {
+                  final blocked = await blockPlayerFlow(
+                    context,
+                    cityId: (r['city_id'] as num).toInt(),
+                    cityName: '${r['city_name']}',
+                  );
+                  if (blocked && mounted) _load();
+                },
+              ),
               title: Text('${r['city_name']} (${s.power}: ${r['power']})'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -622,9 +645,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
               '${s.power}: ${m['power']} · ${s.honorPoints}: ${m['honor_points']}',
               style: const TextStyle(fontSize: 12, color: AppTheme.sand),
             ),
-            trailing: (m['is_me'] == true ||
-                    myRank < 4 ||
-                    myRank <= ((m['rank'] as num?)?.toInt() ?? 1))
+            trailing: m['is_me'] == true
                 ? null
                 : IconButton(
                     tooltip: s.get('member_actions'),

@@ -5,6 +5,10 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
+import '../data/city_destination.dart';
+import '../data/reward.dart';
+import 'requirement_line.dart';
+import 'reward_dialog.dart';
 
 enum EventsTab { daily, signIn, titles, calendar }
 
@@ -167,13 +171,12 @@ class _EventsScreenState extends State<EventsScreen> {
                 runSpacing: 8,
                 children: [
                   for (final c in chests)
-                    GameButton(
+                    _RewardButton(
                       label: c['claimed'] == true
                           ? '${c['threshold']} ✓'
                           : '${c['threshold']}',
-                      variant: GameButtonVariant.green,
-                      height: 38,
-                      onTap: c['ready'] == true
+                      reward: Reward.fromJson(c['reward']),
+                      onClaim: c['ready'] == true
                           ? () async {
                               final updated = await context
                                   .read<CityCubit>()
@@ -206,13 +209,24 @@ class _EventsScreenState extends State<EventsScreen> {
               '${q['current']} / ${q['target']}',
               style: const TextStyle(color: AppTheme.sand, fontSize: 12),
             ),
-            trailing: Text(
-              '+${q['points']}',
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                color: AppTheme.gold,
-                fontWeight: FontWeight.w800,
-              ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '+${q['points']}',
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    color: AppTheme.gold,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (q['done'] != true)
+                  if (CityDestination.forQuest('${q['key']}')
+                      case final to?) ...[
+                    const SizedBox(width: 10),
+                    GoButton(to: to),
+                  ],
+              ],
             ),
           ),
       ],
@@ -412,13 +426,12 @@ class _EventsScreenState extends State<EventsScreen> {
                 spacing: 8,
                 children: [
                   for (final m in milestones)
-                    GameButton(
+                    _RewardButton(
                       label: m['claimed'] == true
                           ? '${m['points']} ✓'
                           : '${m['points']}',
-                      variant: GameButtonVariant.green,
-                      height: 38,
-                      onTap: m['ready'] == true
+                      reward: Reward.fromJson(m['reward']),
+                      onClaim: m['ready'] == true
                           ? () async {
                               final updated = await context
                                   .read<CityCubit>()
@@ -517,5 +530,40 @@ class _EventsScreenState extends State<EventsScreen> {
       parts.add('${reward['gold']} ${s.gold}');
     }
     return parts.join(' · ');
+  }
+}
+
+/// A chest or milestone: claims when ready, otherwise shows what is inside.
+class _RewardButton extends StatelessWidget {
+  const _RewardButton({
+    required this.label,
+    required this.reward,
+    required this.onClaim,
+  });
+
+  final String label;
+  final Reward reward;
+  final VoidCallback? onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = GameButton(
+      label: label,
+      icon: onClaim == null ? Icons.visibility_outlined : Icons.card_giftcard,
+      variant: GameButtonVariant.green,
+      height: 38,
+      onTap: onClaim,
+    );
+    if (onClaim != null || reward.isEmpty) return button;
+    return Semantics(
+      button: true,
+      label: '$label · ${AppStrings.of(context).showContents}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showRewardPreview(context, reward),
+        child: IgnorePointer(child: button),
+      ),
+    );
   }
 }

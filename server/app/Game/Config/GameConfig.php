@@ -398,4 +398,10 @@ final class GameConfig
     {
         return config('game.moderation');
     }
+
+    /** @return array<string, mixed> */
+    public static function settingsConfig(): array
+    {
+        return config('game.settings');
+    }
 }

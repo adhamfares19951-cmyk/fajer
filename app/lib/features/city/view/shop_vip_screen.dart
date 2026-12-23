@@ -4,11 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
+import 'delete_account.dart';
 
 enum ShopVipTab { shop, vip, account }
 
@@ -66,58 +66,13 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
   }
 
   Future<void> _buyProduct(String productId) async {
-    final token =
-        'dev_${productId}_${DateTime.now().millisecondsSinceEpoch}';
+    final token = 'dev_${productId}_${DateTime.now().millisecondsSinceEpoch}';
     final updated = await context.read<CityCubit>().verifyPurchase(
           productId: productId,
           purchaseToken: token,
         );
     if (mounted && updated != null) {
       setState(() => _data = updated);
-    }
-  }
-
-  Future<void> _confirmDeleteAccount(BuildContext context) async {
-    final s = AppStrings.of(context);
-    final controller = TextEditingController();
-    final password = await showDialog<String>(
-      context: context,
-      builder: (ctx) => GameDialog(
-        title: s.deleteAccount,
-        actions: [
-          ConfirmButtons(
-            confirmLabel: s.confirmDelete,
-            onConfirm: () => Navigator.of(ctx).pop(controller.text),
-          ),
-        ],
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              s.deleteAccountWarn,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.ivory, height: 1.6),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: s.password,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    controller.dispose();
-
-    if (password == null || password.isEmpty || !context.mounted) return;
-    final deleted = await context.read<CityCubit>().deleteAccount(password);
-    if (deleted && context.mounted) {
-      Navigator.of(context).pop();
-      context.read<AuthCubit>().logout();
     }
   }
 
@@ -165,7 +120,8 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             ),
           ),
           body: _loading || _data == null
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
+              ? const Center(
+                  child: CircularProgressIndicator(color: AppTheme.gold))
               : TabBarView(
                   children: [
                     _buildShopTab(context, _data!),
@@ -203,7 +159,10 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             child: Text(
               s.billingFakeBanner,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFFF3CF7A), fontSize: 12, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                  color: Color(0xFFF3CF7A),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700),
             ),
           ),
         for (final p in products) ...[
@@ -230,7 +189,8 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                       Text(
                         'VIP +${p['vip_points'] ?? 0} · \$${p['price_usd'] ?? ''}',
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+                        style:
+                            const TextStyle(color: AppTheme.sand, fontSize: 12),
                       ),
                     ],
                   ),
@@ -254,7 +214,8 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
     final vip = (data['vip'] as Map<String, dynamic>?) ?? const {};
     final perks = (vip['perks'] as Map<String, dynamic>?) ?? const {};
     final dailyClaimed = (vip['daily_claimed'] as bool?) ?? false;
-    final freeFinishMin = (((perks['free_finish_seconds'] as num?)?.toInt() ?? 180) / 60).round();
+    final freeFinishMin =
+        (((perks['free_finish_seconds'] as num?)?.toInt() ?? 180) / 60).round();
 
     return ListView(
       padding: const EdgeInsetsDirectional.all(14),
@@ -360,7 +321,7 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 label: s.deleteAccount,
                 icon: Icons.delete_forever,
                 variant: GameButtonVariant.red,
-                onTap: () => _confirmDeleteAccount(context),
+                onTap: () => deleteAccountFlow(context),
               ),
             ],
           ),

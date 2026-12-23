@@ -10,7 +10,13 @@ import '../../../core/widgets/emir_portrait.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_destination.dart';
+import '../data/gear_compare.dart';
+import '../data/reward.dart';
 import 'bonus_breakdown_screen.dart';
+import 'quality_color.dart';
+import 'requirement_line.dart';
+import 'reward_dialog.dart';
 import 'slot_sheet.dart';
 
 enum EmirForgeTab { emir, skills, forge, inventory }
@@ -19,15 +25,6 @@ const _leftSlots = ['head', 'chest', 'weapon', 'gloves'];
 const _rightSlots = ['boots', 'accessory_1', 'accessory_2', 'accessory_3'];
 const _slotTypes = ['head', 'chest', 'weapon', 'gloves', 'boots', 'accessory'];
 const _qualityOrder = ['grey', 'green', 'blue', 'purple', 'gold'];
-
-Color _qualityColor(String quality) => switch (quality) {
-      'green' => const Color(0xFF4CAF50),
-      'blue' => const Color(0xFF42A5F5),
-      'purple' => const Color(0xFFAB47BC),
-      'gold' => const Color(0xFFFFB300),
-      'red' => const Color(0xFFE53935),
-      _ => const Color(0xFF90A4AE),
-    };
 
 IconData _slotIcon(String slot) => switch (slot) {
       'head' => Icons.workspace_premium,
@@ -118,6 +115,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
       baseItemId: baseItemId,
     );
   }
+
   int _inventorySegment = 0; // 0 = materials, 1 = gems, 2 = gear
 
   @override
@@ -201,6 +199,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   Widget _buildEmirTab(BuildContext context, CityState state, City city) {
     final s = AppStrings.of(context);
     final emir = city.emir;
+    final advisor = GearAdvisor(city);
     final xpRatio =
         emir.xpNext <= 0 ? 1.0 : (emir.xp / emir.xpNext).clamp(0.0, 1.0);
 
@@ -283,6 +282,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         child: _SlotTile(
                           slot: slot,
                           item: emir.equippedIn(slot),
+                          better: advisor.hasBetterFor(slot),
                           onTap: () => _openSlotPicker(context, slot),
                         ),
                       ),
@@ -335,6 +335,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         child: _SlotTile(
                           slot: slot,
                           item: emir.equippedIn(slot),
+                          better: advisor.hasBetterFor(slot),
                           onTap: () => _openSlotPicker(context, slot),
                         ),
                       ),
@@ -691,10 +692,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
               padding: const EdgeInsets.all(14),
               margin: const EdgeInsets.only(bottom: 12),
               decoration: _box(),
-              child: Text(
-                s.error('no_forge'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFE0A85A)),
+              child: RequirementLine(
+                text: s.error('no_forge'),
+                to: const CityDestination.building('forge'),
               ),
             ),
           // 7 Sets selector
@@ -794,11 +794,11 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       ? (_) => setState(() => _selectedQuality = q.key)
                       : null,
                   backgroundColor: const Color(0xFF0E1A28),
-                  selectedColor: _qualityColor(q.key).withValues(alpha: 0.35),
+                  selectedColor: qualityColor(q.key).withValues(alpha: 0.35),
                   side: BorderSide(
                     color: _selectedQuality == q.key
-                        ? _qualityColor(q.key)
-                        : _qualityColor(q.key).withValues(alpha: 0.45),
+                        ? qualityColor(q.key)
+                        : qualityColor(q.key).withValues(alpha: 0.45),
                   ),
                   label: Text(
                     q.enabled
@@ -877,7 +877,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: ok
-                                      ? _qualityColor(_selectedQuality)
+                                      ? qualityColor(_selectedQuality)
                                       : const Color(0xFFD9534F),
                                 ),
                               ),
@@ -890,7 +890,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                     height: 26,
                                     fallback: Icon(_materialIcon(e.key),
                                         size: 15,
-                                        color: _qualityColor(_selectedQuality)),
+                                        color: qualityColor(_selectedQuality)),
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
@@ -951,6 +951,20 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       ),
                     ],
                   ),
+                  if (forge.level >= 1) ...[
+                    if (qInfo.enabled && qInfo.emirLevel > emir.level)
+                      RequirementLine(
+                        icon: Icons.info_outline,
+                        text: s.emirLevelNeeded(qInfo.emirLevel),
+                      ),
+                    if (!hasBase) RequirementLine(text: s.basePieceNeeded),
+                    if (!hasMaterials)
+                      RequirementLine(
+                        text: s.materialsMissing,
+                        to: CityDestination.map,
+                      ),
+                    MissingResources(cost: cost, state: state),
+                  ],
                   const SizedBox(height: 14),
                   GameButton(
                     label: s.craft,
@@ -983,35 +997,44 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
             : emir.dailyChestAt!.difference(now);
     final dailyReady = dailyLeft == Duration.zero;
     final cubit = context.read<CityCubit>();
+    final advisor = GearAdvisor(city);
 
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
       children: [
-        // Temporary chests card (Starter + Daily)
+        // Chests card (Starter + Daily), each with a look at what is inside.
         Container(
           padding: const EdgeInsetsDirectional.all(12),
           decoration: _box(),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (!emir.starterChestClaimed) ...[
                 Expanded(
-                  child: GameButton(
-                    label: s.starterChest,
-                    icon: Icons.card_giftcard,
-                    variant: GameButtonVariant.green,
-                    enabled: !state.busy,
-                    onTap: () => cubit.claimStarterChest(),
+                  child: _ChestColumn(
+                    preview: emir.chestPreviews['starter'],
+                    button: GameButton(
+                      label: s.starterChest,
+                      icon: Icons.card_giftcard,
+                      variant: GameButtonVariant.green,
+                      enabled: !state.busy,
+                      onTap: () => cubit.claimStarterChest(),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: GameButton(
-                  label:
-                      dailyReady ? s.dailyChest : AppStrings.clock(dailyLeft),
-                  icon: Icons.inventory_2,
-                  enabled: dailyReady && !state.busy,
-                  onTap: () => cubit.claimDailyChest(),
+                child: _ChestColumn(
+                  preview: emir.chestPreviews['daily'],
+                  button: GameButton(
+                    label:
+                        dailyReady ? s.dailyChest : AppStrings.clock(dailyLeft),
+                    icon: Icons.inventory_2,
+                    variant: GameButtonVariant.green,
+                    enabled: dailyReady && !state.busy,
+                    onTap: () => cubit.claimDailyChest(),
+                  ),
                 ),
               ),
             ],
@@ -1084,7 +1107,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     color: const Color(0xFF0E1A28),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _qualityColor(mat.quality).withValues(alpha: 0.7),
+                      color: qualityColor(mat.quality).withValues(alpha: 0.7),
                     ),
                   ),
                   child: Row(
@@ -1094,7 +1117,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         width: 44,
                         height: 44,
                         fallback: Icon(_materialIcon(mat.materialKey),
-                            color: _qualityColor(mat.quality), size: 22),
+                            color: qualityColor(mat.quality), size: 22),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1111,7 +1134,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                             Text(
                               '×${mat.quantity}',
                               style: TextStyle(
-                                color: _qualityColor(mat.quality),
+                                color: qualityColor(mat.quality),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -1166,7 +1189,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     color: const Color(0xFF0E1A28),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: _qualityColor(
+                      color: qualityColor(
                         _qualityOrder[(gem.grade - 1).clamp(0, 4)],
                       ).withValues(alpha: 0.75),
                     ),
@@ -1179,7 +1202,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         height: 44,
                         fallback: Icon(
                           Icons.diamond,
-                          color: _qualityColor(
+                          color: qualityColor(
                             _qualityOrder[(gem.grade - 1).clamp(0, 4)],
                           ),
                         ),
@@ -1236,7 +1259,16 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
             for (final item in emir.items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: _InventoryItemCard(item: item, busy: state.busy),
+                child: _InventoryItemCard(
+                  item: item,
+                  busy: state.busy,
+                  compareTo: item.equippedSlot != null || item.craftingLocked
+                      ? null
+                      : _Comparison(
+                          advisor.wornCounterpart(item),
+                          better: advisor.isUpgrade(item),
+                        ),
+                ),
               ),
         ],
       ],
@@ -1336,19 +1368,51 @@ class _EmirHeader extends StatelessWidget {
   }
 }
 
+/// A chest button with "see contents" under it.
+class _ChestColumn extends StatelessWidget {
+  const _ChestColumn({required this.button, this.preview});
+
+  final Widget button;
+  final Reward? preview;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          button,
+          if (preview != null && preview!.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => showRewardPreview(context, preview!),
+              style: TextButton.styleFrom(foregroundColor: AppTheme.sand),
+              icon: const Icon(Icons.visibility_outlined, size: 16),
+              label: Text(
+                AppStrings.of(context).showContents,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+        ],
+      );
+}
+
 class _SlotTile extends StatelessWidget {
   const _SlotTile(
-      {required this.slot, required this.item, required this.onTap});
+      {required this.slot,
+      required this.item,
+      required this.onTap,
+      this.better = false});
 
   final String slot;
   final EmirItemInfo? item;
+
+  /// The bag holds something better for this place.
+  final bool better;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final qColor =
-        item == null ? const Color(0x55D9A441) : _qualityColor(item!.quality);
+        item == null ? const Color(0x55D9A441) : qualityColor(item!.quality);
 
     return GestureDetector(
       onTap: onTap,
@@ -1392,6 +1456,19 @@ class _SlotTile extends StatelessWidget {
                         color: qColor,
                       ),
                     ),
+                  if (better)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '▲ ${s.betterGear}',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF7BE08A),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1419,6 +1496,7 @@ class _SlotEquipModal extends StatelessWidget {
 
         final emir = city.emir;
         final current = emir.equippedIn(slot);
+        final advisor = GearAdvisor(city);
         final candidates = emir.items
             .where((i) =>
                 i.slotType == slotType &&
@@ -1477,6 +1555,10 @@ class _SlotEquipModal extends StatelessWidget {
                           item: item,
                           busy: state.busy,
                           slotOverride: slot,
+                          compareTo: _Comparison(
+                            current,
+                            better: advisor.isBetterThan(item, current),
+                          ),
                           onEquipDone: () => Navigator.of(context).pop(),
                         ),
                       ),
@@ -1508,23 +1590,99 @@ class _SlotEquipModal extends StatelessWidget {
   }
 }
 
+/// The worn piece on the other side of a comparison (null = the place is empty).
+class _Comparison {
+  const _Comparison(this.worn, {required this.better});
+
+  final EmirItemInfo? worn;
+  final bool better;
+}
+
+/// "Compared to worn": every stat that goes up or down.
+class _ComparisonLines extends StatelessWidget {
+  const _ComparisonLines({required this.item, required this.to});
+
+  final EmirItemInfo item;
+  final _Comparison to;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final change = statChange(item, to.worn);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0x331D2E40),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: to.better ? const Color(0x9963BD69) : const Color(0x33D9A441),
+        ),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          Text(
+            to.worn == null ? s.comparedToEmpty : '${s.comparedToWorn}:',
+            style: const TextStyle(color: AppTheme.sand, fontSize: 11.5),
+          ),
+          if (to.better)
+            Text(
+              '▲ ${s.upgradeMark}',
+              style: const TextStyle(
+                color: Color(0xFF7BE08A),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          if (to.worn != null)
+            if (change.isEmpty)
+              Text(
+                s.sameStats,
+                style: const TextStyle(color: AppTheme.ivory, fontSize: 11.5),
+              )
+            else
+              for (final e in change.entries)
+                Text(
+                  '${s.stat(e.key)} \u200e${e.value > 0 ? '+' : '−'}${(e.value.abs() * 100).toStringAsFixed(1)}%',
+                  style: TextStyle(
+                    color: e.value > 0
+                        ? const Color(0xFF7BE08A)
+                        : const Color(0xFFFF9A90),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+        ],
+      ),
+    );
+  }
+}
+
 class _InventoryItemCard extends StatelessWidget {
   const _InventoryItemCard({
     required this.item,
     required this.busy,
     this.slotOverride,
+    this.compareTo,
     this.onEquipDone,
   });
 
   final EmirItemInfo item;
   final bool busy;
   final String? slotOverride;
+
+  /// Worn piece to compare with; null hides the comparison.
+  final _Comparison? compareTo;
   final VoidCallback? onEquipDone;
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final qColor = _qualityColor(item.quality);
+    final qColor = qualityColor(item.quality);
     final cubit = context.read<CityCubit>();
 
     return Container(
@@ -1592,6 +1750,7 @@ class _InventoryItemCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (compareTo != null) _ComparisonLines(item: item, to: compareTo!),
           const SizedBox(height: 8),
           // 4 Gem sockets (1..4)
           Row(
@@ -1604,7 +1763,7 @@ class _InventoryItemCard extends StatelessWidget {
                       final gem = item.gemInSocket(socket);
                       final gColor = gem == null
                           ? const Color(0x55D9A441)
-                          : _qualityColor(
+                          : qualityColor(
                               _qualityOrder[(gem.grade - 1).clamp(0, 4)],
                             );
                       return GestureDetector(
@@ -2104,7 +2263,7 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
                     height: 36,
                     fallback: Icon(
                       Icons.diamond,
-                      color: _qualityColor(
+                      color: qualityColor(
                         _qualityOrder[(g.grade - 1).clamp(0, 4)],
                       ),
                     ),

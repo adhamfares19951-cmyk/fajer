@@ -29,11 +29,16 @@ class NotificationService
 
     /**
      * Send a push notification to all registered devices of `$user`.
+     * `$type` is one of `notification_types` in config/game/settings.php.
      *
      * @param  array<string, string>  $data
      */
     public function sendToUser(User $user, string $type, string $title, string $body, array $data = []): int
     {
+        if (in_array($type, $user->muted_notifications ?? [], true)) {
+            return 0; // Switched off in the player's settings.
+        }
+
         $tokens = DeviceToken::query()
             ->where('user_id', $user->id)
             ->pluck('fcm_token')

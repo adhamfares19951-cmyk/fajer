@@ -8,7 +8,10 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_badges.dart';
+import '../data/city_destination.dart';
 import 'army_sheet.dart';
+import 'count_badge.dart';
 import 'events_screen.dart';
 import 'slot_sheet.dart';
 import 'tutorial_banner.dart';
@@ -34,6 +37,9 @@ class CityHud extends StatelessWidget {
     required this.onShopTap,
     required this.onTutorialClaim,
     required this.onTutorialSkip,
+    required this.onSettingsTap,
+    required this.onGo,
+    this.badges = const CityBadges(),
   });
 
   final CityState state;
@@ -52,6 +58,9 @@ class CityHud extends StatelessWidget {
   final VoidCallback onShopTap;
   final void Function(String stepKey) onTutorialClaim;
   final VoidCallback onTutorialSkip;
+  final VoidCallback onSettingsTap;
+  final void Function(CityDestination to) onGo;
+  final CityBadges badges;
 
   void _soon(BuildContext context) {
     ScaffoldMessenger.of(context)
@@ -78,6 +87,7 @@ class CityHud extends StatelessWidget {
               children: [
                 _TopBar(
                     city: city,
+                    emirBadge: badges.emir,
                     onAvatar: onAvatar,
                     onShop: onShopTap),
                 const SizedBox(height: 6),
@@ -99,6 +109,11 @@ class CityHud extends StatelessWidget {
                         onHeroesTap();
                       } else if (hint == 'map') {
                         onMapTap();
+                      } else {
+                        final step = city.tutorial!['current_step'];
+                        onGo(step is Map && step['key'] == 'build_warehouse'
+                            ? const CityDestination.building('warehouse')
+                            : CityDestination.upgradeAny);
                       }
                     },
                   ),
@@ -140,10 +155,22 @@ class CityHud extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: SideMenu(
-                      open: sideMenuOpen,
-                      onToggle: onToggleSideMenu,
-                      onEventsTap: onEventsTap,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _SmallTopButton(
+                          icon: Icons.settings,
+                          label: s.settingsTitle,
+                          onTap: onSettingsTap,
+                        ),
+                        SideMenu(
+                          open: sideMenuOpen,
+                          onToggle: onToggleSideMenu,
+                          onEventsTap: onEventsTap,
+                          badges: badges,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -194,21 +221,23 @@ class CityHud extends StatelessWidget {
                 ],
                 _BuilderPill(state: state, onTap: onBuilderTap),
                 const SizedBox(height: 8),
-                _BottomMenu(onTap: (key) {
-                  if (key == 'map') {
-                    onMapTap();
-                  } else if (key == 'alliance') {
-                    onAllianceTap();
-                  } else if (key == 'army') {
-                    onArmyTap(ArmyTab.overview);
-                  } else if (key == 'heroes') {
-                    onHeroesTap();
-                  } else if (key == 'bag') {
-                    onBagTap();
-                  } else {
-                    _soon(context);
-                  }
-                }),
+                _BottomMenu(
+                    badges: badges,
+                    onTap: (key) {
+                      if (key == 'map') {
+                        onMapTap();
+                      } else if (key == 'alliance') {
+                        onAllianceTap();
+                      } else if (key == 'army') {
+                        onArmyTap(ArmyTab.overview);
+                      } else if (key == 'heroes') {
+                        onHeroesTap();
+                      } else if (key == 'bag') {
+                        onBagTap();
+                      } else {
+                        _soon(context);
+                      }
+                    }),
               ],
             ),
           ),
@@ -225,11 +254,19 @@ class SideMenu extends StatelessWidget {
     required this.open,
     required this.onToggle,
     required this.onEventsTap,
+    this.badges = const CityBadges(),
   });
 
   final bool open;
   final VoidCallback onToggle;
   final void Function(EventsTab tab) onEventsTap;
+  final CityBadges badges;
+
+  int _count(String key) => switch (key) {
+        'gifts' => badges.gifts,
+        'tasks' => badges.tasks,
+        _ => badges.events,
+      };
 
   static const _items = [
     ('gifts', Icons.card_giftcard, Color(0xFFB23A2E), EventsTab.signIn),
@@ -244,33 +281,12 @@ class SideMenu extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          button: true,
+        _SmallTopButton(
+          icon: open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
           label: s.get(open ? 'side_menu_hide' : 'side_menu_show'),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onToggle,
-            child: SizedBox(
-              width: 48,
-              height: 32,
-              child: Center(
-                child: Container(
-                  width: 40,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: const Color(0xDE0C1520),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0x99D9A441)),
-                  ),
-                  child: Icon(
-                    open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                    size: 20,
-                    color: const Color(0xFFF3CF7A),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          onTap: onToggle,
+          // Folded, the arrow speaks for the buttons behind it.
+          badge: open ? 0 : badges.side,
         ),
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
@@ -286,7 +302,12 @@ class SideMenu extends StatelessWidget {
                         label: s.menu(key),
                         color: color,
                         size: 48,
-                        onTap: () => onEventsTap(tab),
+                        badge: _count(key),
+                        onTap: () => onEventsTap(
+                          key == 'tasks' && badges.titlesOnly
+                              ? EventsTab.titles
+                              : tab,
+                        ),
                       ),
                     ],
                   ],
@@ -300,9 +321,13 @@ class SideMenu extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   const _TopBar(
-      {required this.city, required this.onAvatar, required this.onShop});
+      {required this.city,
+      required this.onAvatar,
+      required this.onShop,
+      required this.emirBadge});
 
   final City city;
+  final int emirBadge;
   final VoidCallback onAvatar;
   final VoidCallback onShop;
 
@@ -327,55 +352,58 @@ class _TopBar extends StatelessWidget {
           // Emir portrait framed in a brushed-gold ring with the palace level.
           GestureDetector(
             onTap: onAvatar,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [_goldBright, _goldRim, Color(0xFF7D5413)],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Color(0x99000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 3)),
-                    ],
-                  ),
-                  child: const ClipOval(child: EmirPortrait.face()),
-                ),
-                PositionedDirectional(
-                  bottom: -3,
-                  start: -3,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      gradient:
-                          const LinearGradient(colors: [_goldBright, _goldRim]),
-                      borderRadius: BorderRadius.circular(9),
-                      border:
-                          Border.all(color: const Color(0xFF4A3109), width: 1),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x77000000), blurRadius: 4)
+            child: CountBadge(
+              count: emirBadge,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [_goldBright, _goldRim, Color(0xFF7D5413)],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Color(0x99000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 3)),
                       ],
                     ),
-                    child: Text(
-                      '${city.palaceLevel}',
-                      style: const TextStyle(
-                          color: Color(0xFF1A1205),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12),
+                    child: const ClipOval(child: EmirPortrait.face()),
+                  ),
+                  PositionedDirectional(
+                    bottom: -3,
+                    start: -3,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                            colors: [_goldBright, _goldRim]),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                            color: const Color(0xFF4A3109), width: 1),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x77000000), blurRadius: 4)
+                        ],
+                      ),
+                      child: Text(
+                        '${city.palaceLevel}',
+                        style: const TextStyle(
+                            color: Color(0xFF1A1205),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -501,9 +529,7 @@ class _ResourceRow extends StatelessWidget {
 
 class _Pill extends StatelessWidget {
   const _Pill(
-      {required this.icon,
-      required this.iconColor,
-      required this.text});
+      {required this.icon, required this.iconColor, required this.text});
 
   final IconData icon;
   final Color iconColor;
@@ -552,19 +578,65 @@ class _Pill extends StatelessWidget {
   }
 }
 
+/// The 48×32 pills on top of the side column: fold arrow and settings.
+class _SmallTopButton extends StatelessWidget {
+  const _SmallTopButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            width: 48,
+            height: 32,
+            child: Center(
+              child: CountBadge(
+                count: badge,
+                child: Container(
+                  width: 40,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: const Color(0xDE0C1520),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0x99D9A441)),
+                  ),
+                  child: Icon(icon, size: 20, color: const Color(0xFFF3CF7A)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class _RoundButton extends StatelessWidget {
   const _RoundButton(
       {required this.icon,
       required this.label,
       required this.color,
       required this.onTap,
-      this.size = 52});
+      this.size = 52,
+      this.badge = 0});
 
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
   final double size;
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -573,52 +645,55 @@ class _RoundButton extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: size,
-            height: size,
-            padding: const EdgeInsets.all(2.2),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFF6D98B),
-                  Color(0xFFC68E2D),
-                  Color(0xFF754E10)
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                    color: Color(0x99000000),
-                    blurRadius: 6,
-                    offset: Offset(0, 3))
-              ],
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
+          CountBadge(
+            count: badge,
+            child: Container(
+              width: size,
+              height: size,
+              padding: const EdgeInsets.all(2.2),
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  center: const Alignment(-0.3, -0.35),
-                  radius: 0.9,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                   colors: [
-                    Color.lerp(color, Colors.white, .28)!,
-                    color,
-                    Color.lerp(color, Colors.black, .35)!
+                    Color(0xFFF6D98B),
+                    Color(0xFFC68E2D),
+                    Color(0xFF754E10)
                   ],
                 ),
-                border: Border.all(color: const Color(0x6612100A), width: 1),
-              ),
-              child: Icon(
-                icon,
-                color: const Color(0xFFFFF8E8),
-                size: size * .48,
-                shadows: const [
-                  Shadow(
+                boxShadow: [
+                  BoxShadow(
                       color: Color(0x99000000),
-                      blurRadius: 3,
-                      offset: Offset(0, 1))
+                      blurRadius: 6,
+                      offset: Offset(0, 3))
                 ],
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.3, -0.35),
+                    radius: 0.9,
+                    colors: [
+                      Color.lerp(color, Colors.white, .28)!,
+                      color,
+                      Color.lerp(color, Colors.black, .35)!
+                    ],
+                  ),
+                  border: Border.all(color: const Color(0x6612100A), width: 1),
+                ),
+                child: Icon(
+                  icon,
+                  color: const Color(0xFFFFF8E8),
+                  size: size * .48,
+                  shadows: const [
+                    Shadow(
+                        color: Color(0x99000000),
+                        blurRadius: 3,
+                        offset: Offset(0, 1))
+                  ],
+                ),
               ),
             ),
           ),
@@ -921,9 +996,18 @@ class _BuilderPill extends StatelessWidget {
 }
 
 class _BottomMenu extends StatelessWidget {
-  const _BottomMenu({required this.onTap});
+  const _BottomMenu({required this.onTap, required this.badges});
 
   final void Function(String key) onTap;
+  final CityBadges badges;
+
+  int _count(String key) => switch (key) {
+        'heroes' => badges.heroes,
+        'army' => badges.army,
+        'alliance' => badges.alliance,
+        'bag' => badges.bag,
+        _ => 0,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -956,6 +1040,7 @@ class _BottomMenu extends StatelessWidget {
                 icon: icon,
                 label: s.menu(key),
                 color: color,
+                badge: _count(key),
                 onTap: () => onTap(key),
                 size: 52),
         ],

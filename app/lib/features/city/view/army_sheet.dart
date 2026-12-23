@@ -10,7 +10,9 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_destination.dart';
 import 'battle_screen.dart';
+import 'requirement_line.dart';
 import 'slot_sheet.dart';
 
 enum ArmyTab { overview, train, siege, heal }
@@ -130,7 +132,8 @@ class _ArmySheetState extends State<ArmySheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 18),
+                  padding:
+                      const EdgeInsetsDirectional.symmetric(horizontal: 18),
                   child: _TabSwitcher(
                     current: _tab,
                     woundedCount: city.totalWounded,
@@ -357,6 +360,7 @@ class _ArmySheetState extends State<ArmySheet> {
       return _EmptyNotice(
         icon: Icons.lock_outline,
         text: s.needsBarracks(1),
+        to: const CityDestination.building('barracks'),
       );
     }
 
@@ -483,6 +487,7 @@ class _ArmySheetState extends State<ArmySheet> {
           _EmptyNotice(
             icon: Icons.lock_outline,
             text: s.needsBarracks(selectedTierInfo.barracks),
+            to: const CityDestination.building('barracks'),
           )
         else ...[
           // Count selector
@@ -558,7 +563,7 @@ class _ArmySheetState extends State<ArmySheet> {
                   '-${(selectedTierInfo.upkeep * count).toStringAsFixed(1)}${s.perHour}',
             ),
           ],
-          if (!afford) _SmallWarning(text: s.notEnough),
+          if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 14),
           GameButton(
             label: s.trainTroops,
@@ -604,6 +609,7 @@ class _ArmySheetState extends State<ArmySheet> {
       return _EmptyNotice(
         icon: Icons.lock_outline,
         text: s.needsBarracks(1),
+        to: const CityDestination.building('barracks'),
       );
     }
 
@@ -625,6 +631,7 @@ class _ArmySheetState extends State<ArmySheet> {
       return _EmptyNotice(
         icon: Icons.lock_outline,
         text: s.needsSiegeResearch,
+        to: CityDestination.research,
       );
     }
 
@@ -716,6 +723,7 @@ class _ArmySheetState extends State<ArmySheet> {
           _EmptyNotice(
             icon: Icons.lock_outline,
             text: s.needsBarracks(selectedTierInfo.barracks),
+            to: const CityDestination.building('barracks'),
           )
         else ...[
           GamePanel.card(
@@ -777,7 +785,7 @@ class _ArmySheetState extends State<ArmySheet> {
             }(),
             ltr: true,
           ),
-          if (!afford) _SmallWarning(text: s.notEnough),
+          if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 14),
           GameButton(
             label: s.trainTroops,
@@ -806,6 +814,7 @@ class _ArmySheetState extends State<ArmySheet> {
       return _EmptyNotice(
         icon: Icons.local_hospital_outlined,
         text: s.needsHospital,
+        to: const CityDestination.building('hospital'),
       );
     }
 
@@ -851,6 +860,10 @@ class _ArmySheetState extends State<ArmySheet> {
             text: s.noWounded,
           )
         else ...[
+          if (woundedList.length > 1) ...[
+            _HealAllCard(wounded: woundedList, state: state),
+            const SizedBox(height: 14),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -935,7 +948,7 @@ class _ArmySheetState extends State<ArmySheet> {
                     }(),
                     ltr: true,
                   ),
-                  if (!afford) _SmallWarning(text: s.notEnough),
+                  if (!afford) MissingResources(cost: cost, state: state),
                   const SizedBox(height: 14),
                   GameButton(
                     label:
@@ -1074,7 +1087,8 @@ class _TroopTimerCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '$title · ${formatAmount(action.count)} ${s.troop(action.troopType)} (${s.tier} ${action.tier})',
+                  '$title · ${formatAmount(action.count)} ${s.troop(action.troopType)}'
+                  '${action.troopType == 'mixed' ? '' : ' (${s.tier} ${action.tier})'}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     color: AppTheme.ivory,
@@ -1114,6 +1128,78 @@ class _TroopTimerCard extends StatelessWidget {
                   ? null
                   : () => cubit.speedupTroop(action, withGold: true),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One button for every wounded stack: the prices and times of each, added up.
+class _HealAllCard extends StatelessWidget {
+  const _HealAllCard({required this.wounded, required this.state});
+
+  final List<TroopStack> wounded;
+  final CityState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final city = state.city!;
+    final army = city.army;
+
+    final cost = <String, int>{};
+    var seconds = 0;
+    var count = 0;
+    for (final stack in wounded) {
+      final price = army.healingCost(stack.type, stack.tier, stack.wounded);
+      for (final e in price.entries) {
+        cost[e.key] = (cost[e.key] ?? 0) + e.value;
+      }
+      seconds += army.healingSeconds(stack.tier, stack.wounded);
+      count += stack.wounded;
+    }
+    final bonus = city.bonuses['healing_speed'] ?? 0.0;
+    final boosted = math.max(1, (seconds / (1.0 + math.max(0, bonus))).ceil());
+    final afford = state.canAfford(cost);
+    final canHeal = army.healActions.isEmpty && afford && !state.busy;
+
+    return GamePanel(
+      highlight: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${s.healAll} (${formatAmount(count)})',
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 15,
+              color: Color(0xFFF3CF7A),
+            ),
+          ),
+          Text(
+            s.healAllNote,
+            style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          _ResourceCostWrap(cost: cost, state: state),
+          const SizedBox(height: 8),
+          _RowFact(
+            icon: Icons.schedule,
+            label: s.duration,
+            value: AppStrings.clock(Duration(seconds: boosted)),
+            ltr: true,
+          ),
+          if (!afford) MissingResources(cost: cost, state: state),
+          const SizedBox(height: 10),
+          GameButton(
+            label: s.healAll,
+            icon: Icons.healing,
+            variant: GameButtonVariant.green,
+            busy: state.busy,
+            onTap: canHeal
+                ? () => context.read<CityCubit>().healAllTroops()
+                : null,
+          ),
         ],
       ),
     );
@@ -1237,6 +1323,8 @@ class _HungryBanner extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 8),
+          const GoButton(to: CityDestination.building('farm')),
         ],
       ),
     );
@@ -1244,10 +1332,13 @@ class _HungryBanner extends StatelessWidget {
 }
 
 class _EmptyNotice extends StatelessWidget {
-  const _EmptyNotice({required this.icon, required this.text});
+  const _EmptyNotice({required this.icon, required this.text, this.to});
 
   final IconData icon;
   final String text;
+
+  /// Where the player goes to get what is missing.
+  final CityDestination? to;
 
   @override
   Widget build(BuildContext context) {
@@ -1261,31 +1352,10 @@ class _EmptyNotice extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppTheme.sand),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SmallWarning extends StatelessWidget {
-  const _SmallWarning({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(top: 6),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 16, color: Color(0xFFE0A85A)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(color: Color(0xFFE0A85A), fontSize: 13),
-            ),
-          ),
+          if (to != null) ...[
+            const SizedBox(height: 10),
+            GoButton(to: to!),
+          ],
         ],
       ),
     );

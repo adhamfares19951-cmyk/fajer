@@ -3,10 +3,12 @@
 namespace App\Http\Resources;
 
 use App\Game\Config\GameConfig;
+use App\Game\Services\AllianceService;
 use App\Game\Services\BonusResolver;
 use App\Game\Services\BuildingService;
 use App\Game\Services\EmirService;
 use App\Game\Services\EmirSkillService;
+use App\Game\Services\EventService;
 use App\Game\Services\ForgeService;
 use App\Game\Services\HeroService;
 use App\Game\Services\MarchService;
@@ -15,9 +17,9 @@ use App\Game\Services\ResearchService;
 use App\Game\Services\ResourceService;
 use App\Game\Services\TroopService;
 use App\Game\Services\TutorialService;
+use App\Models\City;
 use App\Models\March;
 use App\Models\TimedAction;
-use App\Models\City;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -263,6 +265,7 @@ class CityResource extends JsonResource
                 'stamina' => (int) $emir->stamina,
                 'daily_chest_at' => $emir->daily_chest_at?->toIso8601String(),
                 'starter_chest_claimed' => (bool) $emir->starter_chest_claimed,
+                'chest_previews' => $emirService->chestPreviews(),
                 'set_counts' => (object) $emirService->equippedSetCounts($this->resource),
                 'items' => $this->emirItems->map(fn ($item) => [
                     'id' => $item->id,
@@ -396,6 +399,10 @@ class CityResource extends JsonResource
             ],
             'pets' => $petHuntService->summaryForCity($this->resource, $now),
             'tutorial' => $tutorialService->present($this->resource),
+            'badges' => array_merge(
+                app(EventService::class)->claimableCounts($this->resource, $now),
+                app(AllianceService::class)->waitingCounts($this->resource),
+            ),
             'rules' => [
                 'builder_queues' => GameConfig::builderQueues(),
                 'free_finish_seconds' => GameConfig::freeFinishSeconds(),

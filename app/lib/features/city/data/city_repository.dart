@@ -1,6 +1,8 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/clock/server_clock.dart';
 import 'city.dart';
+import 'player_settings.dart';
+import 'reward.dart';
 
 /// Every city endpoint answers with the whole city, so each call returns a fresh [City].
 class CityRepository {
@@ -46,6 +48,10 @@ class CityRepository {
         'count': count,
       }));
 
+  /// Every wounded soldier and broken engine in one timer.
+  Future<City> healAllTroops() async =>
+      _read(await _api.post('/city/troops/heal-all'));
+
   Future<City> startResearch(String techKey) async =>
       _read(await _api.post('/city/research', {'tech_key': techKey}));
 
@@ -82,11 +88,11 @@ class CityRepository {
         'count': count,
       }));
 
-  Future<City> claimDailyChest() async =>
-      _read(await _api.post('/city/emir/chest/daily'));
-
-  Future<City> claimStarterChest() async =>
-      _read(await _api.post('/city/emir/chest/starter'));
+  /// [chest] is `daily` or `starter`.
+  Future<({City city, Reward reward})> claimEmirChest(String chest) async {
+    final json = await _api.post('/city/emir/chest/$chest');
+    return (city: _read(json), reward: Reward.fromJson(json['reward']));
+  }
 
   Future<City> equipItem(int itemId, {String? slot}) async => _read(
         await _api.post('/city/emir/items/$itemId/equip', {
@@ -385,7 +391,7 @@ class CityRepository {
   Future<Map<String, dynamic>> fetchEvents() async =>
       await _api.get('/events');
 
-  Future<({City city, Map<String, dynamic> events})> claimDailyQuestChest(
+  Future<({City city, Map<String, dynamic> events, Reward reward})> claimDailyQuestChest(
     int threshold,
   ) async {
     final json =
@@ -393,18 +399,20 @@ class CityRepository {
     return (
       city: _read(json),
       events: (json['events'] as Map<String, dynamic>?) ?? const {},
+      reward: Reward.fromJson(json['reward']),
     );
   }
 
-  Future<({City city, Map<String, dynamic> events})> claimSignIn() async {
+  Future<({City city, Map<String, dynamic> events, Reward reward})> claimSignIn() async {
     final json = await _api.post('/events/sign-in');
     return (
       city: _read(json),
       events: (json['events'] as Map<String, dynamic>?) ?? const {},
+      reward: Reward.fromJson((json['sign_in_claim'] as Map?)?['reward']),
     );
   }
 
-  Future<({City city, Map<String, dynamic> events})> claimAchievement(
+  Future<({City city, Map<String, dynamic> events, Reward reward})> claimAchievement(
     String achievementKey,
   ) async {
     final json = await _api.post('/events/achievements/claim', {
@@ -413,6 +421,7 @@ class CityRepository {
     return (
       city: _read(json),
       events: (json['events'] as Map<String, dynamic>?) ?? const {},
+      reward: _achievementReward(json['achievement_claim']),
     );
   }
 
@@ -428,7 +437,7 @@ class CityRepository {
     );
   }
 
-  Future<({City city, Map<String, dynamic> events})> claimRaceMilestone(
+  Future<({City city, Map<String, dynamic> events, Reward reward})> claimRaceMilestone(
     int milestone,
   ) async {
     final json =
@@ -436,10 +445,11 @@ class CityRepository {
     return (
       city: _read(json),
       events: (json['events'] as Map<String, dynamic>?) ?? const {},
+      reward: Reward.fromJson(json['reward']),
     );
   }
 
-  Future<({City city, Map<String, dynamic> events})> claimSeasonalEvent(
+  Future<({City city, Map<String, dynamic> events, Reward reward})> claimSeasonalEvent(
     String eventKey,
   ) async {
     final json =
@@ -447,6 +457,7 @@ class CityRepository {
     return (
       city: _read(json),
       events: (json['events'] as Map<String, dynamic>?) ?? const {},
+      reward: Reward.fromJson(json['reward']),
     );
   }
 
@@ -514,7 +525,7 @@ class CityRepository {
 
   Future<Map<String, dynamic>> fetchShop() async => await _api.get('/shop');
 
-  Future<({City city, Map<String, dynamic> shop})> verifyPurchase({
+  Future<({City city, Map<String, dynamic> shop, Reward reward})> verifyPurchase({
     required String productId,
     required String purchaseToken,
   }) async {
@@ -525,14 +536,16 @@ class CityRepository {
     return (
       city: _read(json),
       shop: (json['shop'] as Map<String, dynamic>?) ?? const {},
+      reward: Reward.fromJson(json['purchase']),
     );
   }
 
-  Future<({City city, Map<String, dynamic> shop})> claimDailyVip() async {
+  Future<({City city, Map<String, dynamic> shop, Reward reward})> claimDailyVip() async {
     final json = await _api.post('/vip/daily');
     return (
       city: _read(json),
       shop: (json['shop'] as Map<String, dynamic>?) ?? const {},
+      reward: Reward.fromJson(json['vip_claim']),
     );
   }
 
@@ -550,18 +563,45 @@ class CityRepository {
     );
   }
 
+  Future<PlayerSettings> fetchSettings() async =>
+      PlayerSettings.fromJson(await _api.get('/settings'));
+
+  Future<PlayerSettings> setNotification(String type, bool enabled) async =>
+      PlayerSettings.fromJson(await _api.put('/settings/notifications', {
+        'notifications': {type: enabled},
+      }));
+
+  Future<PlayerSettings> blockPlayer(int cityId) async =>
+      PlayerSettings.fromJson(
+          await _api.post('/settings/blocks', {'city_id': cityId}));
+
+  Future<PlayerSettings> unblockPlayer(int cityId) async =>
+      PlayerSettings.fromJson(await _api.delete('/settings/blocks/$cityId'));
+
   Future<void> deleteAccount(String password) async {
     await _api.delete('/account', {'password': password});
   }
 
-  Future<City> claimTutorialStep(String stepKey) async =>
-      _read(await _api.post('/tutorial/claim', {'step_key': stepKey}));
+  Future<({City city, Reward reward})> claimTutorialStep(String stepKey) async {
+    final json = await _api.post('/tutorial/claim', {'step_key': stepKey});
+    final claim = (json['tutorial_claim'] as Map?) ?? const {};
+    return (
+      city: _read(json),
+      reward: Reward.fromJson(claim['reward']) +
+          Reward.fromJson(claim['completion_bonus']),
+    );
+  }
 
   Future<City> skipTutorial() async =>
       _read(await _api.post('/tutorial/skip'));
 
   Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
       await _api.get('/city/bonuses');
+
+  static Reward _achievementReward(Object? claim) => claim is! Map
+      ? Reward.empty
+      : Reward.fromJson(claim['reward']) +
+          Reward.fromJson({'title_unlocked': claim['title_unlocked']});
 
   City _read(Map<String, dynamic> json) {
     final city = City.fromJson(json);

@@ -8,6 +8,9 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_destination.dart';
+import 'block_player.dart';
+import 'requirement_line.dart';
 import 'battle_screen.dart';
 
 Future<void> showWorldMapScreen(BuildContext context) {
@@ -125,8 +128,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                 child: SizedBox(
                   width: 96,
                   child: GameResourceBar(
-                    icon: const Icon(Icons.bolt,
-                        size: 13, color: AppTheme.gold),
+                    icon:
+                        const Icon(Icons.bolt, size: 13, color: AppTheme.gold),
                     text: '${city.emir.energy}/${city.emir.maxEnergy}',
                   ),
                 ),
@@ -778,14 +781,28 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                     );
                   },
                 ),
+                if (targetCity?['id'] case final num cityId)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFFF9A90),
+                    ),
+                    icon: const Icon(Icons.block, size: 16),
+                    label: Text(s.blockPlayer),
+                    onPressed: () => blockPlayerFlow(
+                      context,
+                      cityId: cityId.toInt(),
+                      cityName: title,
+                    ),
+                  ),
                 const SizedBox(height: 10),
               ],
               if (availableTroops.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    s.noTroopsYet,
-                    style: const TextStyle(color: AppTheme.sand),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: RequirementLine(
+                    icon: Icons.groups,
+                    text: s.noTroopsYet,
+                    to: CityDestination.train,
                   ),
                 )
               else ...[

@@ -21,6 +21,9 @@ class TroopService
 
     public const HEAL_ACTION = 'troop_heal';
 
+    /** `troop_type` of a healing timer that holds several stacks. */
+    public const MIXED_TROOPS = 'mixed';
+
     public function __construct(
         private readonly ResourceService $resources,
         private readonly BonusResolver $bonuses,
@@ -276,6 +279,78 @@ class TroopService
         });
     }
 
+    /**
+     * Send every wounded soldier to the hospital in one timer. Same prices and times as healing
+     * each stack on its own, added up; siege engines are repaired in the same go.
+     */
+    public function healAll(City $city): TimedAction
+    {
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+            if ($this->hospitalLevel($city) < 1) {
+                throw new GameRuleViolation('no_hospital', 'Build the hospital first.');
+            }
+
+            if ($this->pendingActions($city, self::HEAL_ACTION)->count() >= GameConfig::healingQueues()) {
+                throw new GameRuleViolation('healing_busy', 'The hospital is already healing troops.');
+            }
+
+            $rows = Troop::query()
+                ->where('city_id', $city->id)
+                ->where('wounded', '>', 0)
+                ->orderBy('type')
+                ->orderBy('tier')
+                ->lockForUpdate()
+                ->get();
+
+            if ($rows->isEmpty()) {
+                throw new GameRuleViolation('not_enough_wounded', 'No wounded troops.');
+            }
+
+            $cost = [];
+            $baseSeconds = 0;
+            $stacks = [];
+            foreach ($rows as $row) {
+                $count = (int) $row->wounded;
+                foreach ($this->healingCost($row->type, (int) $row->tier, $count) as $resource => $amount) {
+                    $cost[$resource] = ($cost[$resource] ?? 0) + $amount;
+                }
+                $baseSeconds += $this->healingSeconds((int) $row->tier, $count);
+                $stacks[] = ['troop_type' => $row->type, 'tier' => (int) $row->tier, 'count' => $count];
+            }
+
+            $this->pay($city, $cost, 'troop_heal');
+
+            // Reserve wounded troops while healing.
+            foreach ($rows as $row) {
+                $row->wounded = 0;
+                $row->save();
+            }
+
+            $now = now();
+            $snapshot = $this->bonuses->snapshot($city, ['healing_speed']);
+            $seconds = $this->bonuses->applySpeed($baseSeconds, $snapshot['healing_speed'] ?? 0.0);
+
+            return TimedAction::create([
+                'city_id' => $city->id,
+                'type' => self::HEAL_ACTION,
+                'payload' => count($stacks) === 1 ? $stacks[0] : [
+                    'troop_type' => self::MIXED_TROOPS,
+                    'tier' => 1,
+                    'count' => array_sum(array_column($stacks, 'count')),
+                    'stacks' => $stacks,
+                ],
+                'bonus_snapshot' => $snapshot,
+                'started_at' => $now,
+                'finishes_at' => $now->copy()->addSeconds($seconds),
+                'status' => TimedAction::STATUS_PENDING,
+            ]);
+        });
+    }
+
     /** Finish every due train/heal action for this city. */
     public function finishDue(City $city, ?Carbon $now = null): int
     {
@@ -330,16 +405,19 @@ class TroopService
             }
 
             $city = City::query()->lockForUpdate()->findOrFail($action->city_id);
-            $type = (string) ($action->payload['troop_type'] ?? '');
-            $tier = (int) ($action->payload['tier'] ?? 1);
-            $count = (int) ($action->payload['count'] ?? 0);
-
             $action->status = TimedAction::STATUS_DONE;
             $action->save();
 
-            if ($count > 0 && $type !== '') {
+            // "Heal all" carries a list of stacks; every other timer is a single stack.
+            foreach ($action->payload['stacks'] ?? [$action->payload] as $stack) {
+                $type = (string) ($stack['troop_type'] ?? '');
+                $count = (int) ($stack['count'] ?? 0);
+                if ($count <= 0 || $type === '') {
+                    continue;
+                }
+
                 $troop = Troop::query()->firstOrCreate(
-                    ['city_id' => $city->id, 'type' => $type, 'tier' => $tier],
+                    ['city_id' => $city->id, 'type' => $type, 'tier' => (int) ($stack['tier'] ?? 1)],
                     ['count' => 0, 'wounded' => 0],
                 );
                 $troop->count += $count;

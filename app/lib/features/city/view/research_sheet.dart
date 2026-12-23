@@ -10,6 +10,8 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_destination.dart';
+import 'requirement_line.dart';
 import 'slot_sheet.dart';
 
 const _branches = ['economy', 'city', 'military', 'defense', 'siege'];
@@ -151,20 +153,6 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
       ),
     );
   }
-
-  void _openTechModal(BuildContext context, String techKey) {
-    final cubit = context.read<CityCubit>()..clearActionError();
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BlocProvider.value(
-        value: cubit,
-        child: _TechDetailModal(techKey: techKey),
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------- Header & Branch Bar
@@ -224,8 +212,8 @@ class _TopHeader extends StatelessWidget {
             ),
           ),
           Container(
-            padding:
-                const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 5),
+            padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFF21344A), Color(0xFF101C2B)],
@@ -384,8 +372,7 @@ class _VisualTechTree extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final canvasWidth = math.max(constraints.maxWidth, 340.0);
-        final canvasHeight =
-            _topPad + (maxY + 1) * _rowHeight + _bottomPad;
+        final canvasHeight = _topPad + (maxY + 1) * _rowHeight + _bottomPad;
 
         // Compute center Offset of each medallion node.
         final centers = <String, Offset>{};
@@ -589,16 +576,25 @@ class _TechMedallionNode extends StatelessWidget {
         (houseLevel < next.requiresHouse || next.missingPrereqs.isNotEmpty);
 
     final effectEntry = tech.effects.entries.firstOrNull;
-    final currentPct =
-        effectEntry == null ? 0 : (effectEntry.value * tech.level * 100).round();
+    final currentPct = effectEntry == null
+        ? 0
+        : (effectEntry.value * tech.level * 100).round();
 
     final ringColors = isResearching
         ? const [Color(0xFF9BE1FF), Color(0xFF3E9CE0), Color(0xFF1A4F7A)]
         : maxed
             ? const [Color(0xFFFFF0B8), Color(0xFFE0A93B), Color(0xFF8C5B0C)]
             : locked
-                ? const [Color(0xFF566778), Color(0xFF344252), Color(0xFF1B2530)]
-                : const [Color(0xFFF6D98B), Color(0xFFC68E2D), Color(0xFF6B460E)];
+                ? const [
+                    Color(0xFF566778),
+                    Color(0xFF344252),
+                    Color(0xFF1B2530)
+                  ]
+                : const [
+                    Color(0xFFF6D98B),
+                    Color(0xFFC68E2D),
+                    Color(0xFF6B460E)
+                  ];
 
     final coreColor = locked
         ? const Color(0xFF1B2734)
@@ -921,6 +917,20 @@ class _ActiveResearchBanner extends StatelessWidget {
 
 // ---------------------------------------------------------------- Tech Detail Modal
 
+void _openTechModal(BuildContext context, String techKey) {
+  final cubit = context.read<CityCubit>()..clearActionError();
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: _TechDetailModal(techKey: techKey),
+    ),
+  );
+}
+
 class _TechDetailModal extends StatelessWidget {
   const _TechDetailModal({required this.techKey});
 
@@ -1094,15 +1104,23 @@ class _TechDetailModal extends StatelessWidget {
                       value: '+${formatAmount(next.powerGain)}',
                     ),
                     if (research.houseLevel < next.requiresHouse)
-                      _WarnLine(text: s.needsHouse(next.requiresHouse)),
-                    if (next.missingPrereqs.isNotEmpty)
-                      _WarnLine(
-                        text:
-                            '${s.requiresTech}: ${next.missingPrereqs.entries.map((e) => '${s.tech(e.key)} ${s.level} ${e.value}').join(' · ')}',
+                      RequirementLine(
+                        text: s.needsHouse(next.requiresHouse),
+                        to: const CityDestination.building('house_of_wisdom'),
                       ),
-                    if (research.busy) _WarnLine(text: s.researchBusy),
+                    for (final e in next.missingPrereqs.entries)
+                      RequirementLine(
+                        text:
+                            '${s.requiresTech}: ${s.tech(e.key)} ${s.level} ${e.value}',
+                        onGo: () => _openTechModal(context, e.key),
+                      ),
+                    if (research.busy)
+                      RequirementLine(
+                        icon: Icons.hourglass_bottom,
+                        text: s.researchBusy,
+                      ),
                     if (!state.canAfford(next.cost))
-                      _WarnLine(text: s.notEnough),
+                      MissingResources(cost: next.cost, state: state),
                     const SizedBox(height: 16),
                     Builder(
                       builder: (context) {
@@ -1247,31 +1265,6 @@ class _MetaRow extends StatelessWidget {
   }
 }
 
-class _WarnLine extends StatelessWidget {
-  const _WarnLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(top: 6),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 16, color: Color(0xFFE0A85A)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(color: Color(0xFFE0A85A), fontSize: 12.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _LockedNotice extends StatelessWidget {
   const _LockedNotice({required this.text});
 
@@ -1296,6 +1289,8 @@ class _LockedNotice extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppTheme.sand, fontSize: 15),
           ),
+          const SizedBox(height: 12),
+          const GoButton(to: CityDestination.building('house_of_wisdom')),
         ],
       ),
     );

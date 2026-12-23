@@ -269,7 +269,7 @@ class EmirService
     /**
      * Claim the temporary free daily materials chest (24h cooldown).
      *
-     * @return list<array{material_key: string, quality: string, quantity: int}>
+     * @return array{materials: list<array<string, mixed>>, gems: list<array<string, mixed>>}
      */
     public function claimDailyChest(City $city): array
     {
@@ -303,23 +303,25 @@ class EmirService
             }
 
             // Also grant 1 random grade-1 gem daily to keep gems flowing steadily.
+            $gems = [];
             $gemTypes = array_keys(GameConfig::gemsConfig()['types']);
             if ($gemTypes !== []) {
                 $gemKey = $gemTypes[random_int(0, count($gemTypes) - 1)];
                 app(GemService::class)->grantGem($city, $gemKey, 1, 1);
+                $gems[] = ['gem_key' => $gemKey, 'grade' => 1, 'quantity' => 1];
             }
 
             $emir->daily_chest_at = $now->copy()->addHours((int) $cfg['cooldown_hours']);
             $emir->save();
 
-            return $result;
+            return ['materials' => $result, 'gems' => $gems];
         });
     }
 
     /**
      * One-time starter materials chest (12 grey materials: 2 of each family) for testing before map exists.
      *
-     * @return list<array{material_key: string, quality: string, quantity: int}>
+     * @return array{materials: list<array<string, mixed>>, gems: list<array<string, mixed>>}
      */
     public function claimStarterChest(City $city): array
     {
@@ -342,16 +344,40 @@ class EmirService
             }
 
             // Also grant starter grade-1 gems so the player can socket & merge right away.
+            $gems = [];
             $gemService = app(GemService::class);
             foreach (GameConfig::gemsConfig()['starter_gems'] ?? [] as $gemKey => $qty) {
                 $gemService->grantGem($city, $gemKey, 1, (int) $qty);
+                $gems[] = ['gem_key' => $gemKey, 'grade' => 1, 'quantity' => (int) $qty];
             }
 
             $emir->starter_chest_claimed = true;
             $emir->save();
 
-            return $result;
+            return ['materials' => $result, 'gems' => $gems];
         });
+    }
+
+    /**
+     * What the two free chests hold, so the player can look before opening.
+     *
+     * @return array<string, array{materials: int, gems: int}>
+     */
+    public function chestPreviews(): array
+    {
+        $forge = GameConfig::forgeConfig();
+        $gems = GameConfig::gemsConfig();
+
+        return [
+            'daily' => [
+                'materials' => (int) $forge['daily_chest']['drop_count'],
+                'gems' => $gems['types'] === [] ? 0 : 1,
+            ],
+            'starter' => [
+                'materials' => (int) ($forge['starter_chest_per_material'] ?? 2) * count(GameConfig::materialFamilies()),
+                'gems' => (int) array_sum($gems['starter_gems'] ?? []),
+            ],
+        ];
     }
 
     public function grantMaterial(City $city, string $materialKey, string $quality, int $quantity): void

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
+import '../data/city_badges.dart';
 import 'building_sprite.dart';
 import 'city_label_layout.dart';
 
@@ -471,6 +472,35 @@ class _SlotView extends StatelessWidget {
 
 /// Screen-space overlay keeping building names, level badges and timers crisp at any zoom.
 /// Labels behind the top resource bars or bottom builder pill/menu are hidden.
+/// Green tag over a building with an idle queue or something to collect.
+class _ReadyChip extends StatelessWidget {
+  const _ReadyChip({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xF02F7D3B),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: const Color(0xFFBFF0C4), width: 1),
+          boxShadow: const [
+            BoxShadow(color: Color(0x99000000), blurRadius: 4),
+          ],
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      );
+}
+
 class _OverlayLayer extends StatelessWidget {
   const _OverlayLayer({
     required this.controller,
@@ -505,6 +535,9 @@ class _OverlayLayer extends StatelessWidget {
         DefaultTextStyle.of(context).style.merge(_SlotLabel.nameStyle);
     final textScaler = MediaQuery.textScalerOf(context);
     final nameWidths = <String, double>{};
+    final ready = CityBadges.of(city, now, state.canAfford).readyBuildings;
+    // The gifts column sits on the trailing side: left in Arabic, right in English.
+    final menuOnLeft = Directionality.of(context) == TextDirection.rtl;
 
     double nameWidth(String name) => nameWidths.putIfAbsent(name, () {
           final painter = TextPainter(
@@ -580,7 +613,11 @@ class _OverlayLayer extends StatelessWidget {
           if (isSelected && labelPos.dx >= 0 && labelPos.dx <= viewport.width) {
             labelPos = Offset(
               labelPos.dx
-                  .clamp(besideButtons ? 122.0 : edge, viewport.width - edge)
+                  .clamp(
+                    besideButtons && menuOnLeft ? 122.0 : edge,
+                    viewport.width -
+                        (besideButtons && !menuOnLeft ? 122.0 : edge),
+                  )
                   .toDouble(),
               labelPos.dy,
             );
@@ -607,7 +644,11 @@ class _OverlayLayer extends StatelessWidget {
                             : 2,
           ));
 
-          final behindSideButtons = besideButtons && labelPos.dx < 82;
+          final fromMenuSide =
+              menuOnLeft ? labelPos.dx : viewport.width - labelPos.dx;
+          // The settings pill widens the first row of the column.
+          final behindSideButtons = besideButtons &&
+              fromMenuSide < (labelPos.dy <= safeTop + 34 ? 130 : 82);
           final labelVisible = !behindSideButtons &&
               labelPos.dy >= safeTop &&
               labelPos.dy <= safeBottom - 24 &&
@@ -654,8 +695,8 @@ class _OverlayLayer extends StatelessWidget {
                 timerPos.dx <= viewport.width + 20;
 
             const timerWidth = 104.0;
-            timers.add(Rect.fromLTWH(
-                timerPos.dx - timerWidth / 2, timerPos.dy - 12, timerWidth, 22));
+            timers.add(Rect.fromLTWH(timerPos.dx - timerWidth / 2,
+                timerPos.dy - 12, timerWidth, 22));
             if (timerVisible) {
               children.add(
                 Positioned(
@@ -667,6 +708,37 @@ class _OverlayLayer extends StatelessWidget {
                     child: _TimerBubble(
                       progress: action.progressAt(now),
                       text: AppStrings.clock(action.leftAt(now)),
+                    ),
+                  ),
+                ),
+              );
+            }
+          } else if (ready.contains(building?.type)) {
+            final chipPos = MatrixUtils.transformPoint(
+              matrix,
+              origin +
+                  Offset(slot.center.dx, slot.center.dy - slot.width * 0.62),
+            );
+            final chipFromMenu =
+                menuOnLeft ? chipPos.dx : viewport.width - chipPos.dx;
+            final chipVisible = chipPos.dy >= safeTop &&
+                chipPos.dy <= safeBottom &&
+                chipPos.dx >= -20 &&
+                chipPos.dx <= viewport.width + 20 &&
+                !(chipPos.dy <= safeTop + sideMenuHeight && chipFromMenu < 90);
+            const chipWidth = 72.0;
+            if (chipVisible) {
+              timers.add(Rect.fromLTWH(
+                  chipPos.dx - chipWidth / 2, chipPos.dy - 12, chipWidth, 22));
+              children.add(
+                Positioned(
+                  left: chipPos.dx - chipWidth / 2,
+                  top: chipPos.dy - 12,
+                  width: chipWidth,
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: () => onTapSlot(slot),
+                      child: _ReadyChip(text: s.readyBadge),
                     ),
                   ),
                 ),

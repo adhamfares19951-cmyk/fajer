@@ -54,4 +54,19 @@ class TroopController extends Controller
 
         return CityController::present($city);
     }
+
+    /** POST /api/v1/city/troops/heal-all — every wounded stack in one timer. */
+    public function healAll(
+        Request $request,
+        BuildingService $buildings,
+        TroopService $troops,
+        ResearchService $research,
+    ): CityResource {
+        $city = CityController::cityOf($request);
+        $buildings->finishDue($city);
+        $research->finishDue($city);
+        $troops->healAll($city);
+
+        return CityController::present($city);
+    }
 }

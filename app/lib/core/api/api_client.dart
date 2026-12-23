@@ -24,7 +24,7 @@ class ApiClient {
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           }
-          options.headers['Accept-Language'] = 'ar';
+          options.headers['Accept-Language'] = language;
           handler.next(options);
         },
       ),
@@ -34,11 +34,18 @@ class ApiClient {
   final TokenStorage _tokenStorage;
   final Dio _dio;
 
+  /// Language of the player's screens, sent with every request.
+  String language = 'ar';
+
   Future<Map<String, dynamic>> get(String path) => _send(() => _dio.get(path));
 
   Future<Map<String, dynamic>> post(String path,
           [Map<String, dynamic>? body]) =>
       _send(() => _dio.post(path, data: body));
+
+  Future<Map<String, dynamic>> put(String path,
+          [Map<String, dynamic>? body]) =>
+      _send(() => _dio.put(path, data: body));
 
   Future<Map<String, dynamic>> delete(String path,
           [Map<String, dynamic>? body]) =>

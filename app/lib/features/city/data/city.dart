@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
 
+import 'reward.dart';
+
 Map<String, int> _costFrom(dynamic json) => json is Map
     ? json.map((key, value) => MapEntry(key.toString(), (value as num).toInt()))
     : const {};
@@ -1317,6 +1319,7 @@ class EmirInfo extends Equatable {
     this.loadoutUnlockGold = 500,
     this.loadouts = const [],
     this.skills = const EmirSkillsInfo(),
+    this.chestPreviews = const {},
   });
 
   factory EmirInfo.fromJson(Map<String, dynamic>? json) {
@@ -1351,6 +1354,10 @@ class EmirInfo extends Equatable {
           .toList(),
       skills:
           EmirSkillsInfo.fromJson(json['skills'] as Map<String, dynamic>?),
+      chestPreviews: json['chest_previews'] is Map
+          ? (json['chest_previews'] as Map)
+              .map((key, value) => MapEntry('$key', Reward.fromJson(value)))
+          : const {},
     );
   }
 
@@ -1372,6 +1379,9 @@ class EmirInfo extends Equatable {
   final int loadoutUnlockGold;
   final List<EmirLoadoutInfo> loadouts;
   final EmirSkillsInfo skills;
+
+  /// What the `daily` and `starter` chests hold.
+  final Map<String, Reward> chestPreviews;
 
   EmirLoadoutInfo? loadoutAt(int index) {
     for (final l in loadouts) {
@@ -1726,6 +1736,7 @@ class City extends Equatable {
     this.maxMarches = 1,
     this.alliance,
     this.tutorial,
+    this.badges = const {},
     this.rules = const GameRules(),
   });
 
@@ -1768,6 +1779,7 @@ class City extends Equatable {
       tutorial: json['tutorial'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['tutorial'] as Map)
           : null,
+      badges: _costFrom(json['badges']),
       rules: GameRules.fromJson(json['rules'] as Map<String, dynamic>?),
       serverTime: DateTime.parse(json['server_time'] as String),
     );
@@ -1799,6 +1811,9 @@ class City extends Equatable {
   final int maxMarches;
   final AllianceSummary? alliance;
   final Map<String, dynamic>? tutorial;
+
+  /// Claims waiting on the server, by kind (`sign_in`, `daily_chests`, `race`…).
+  final Map<String, int> badges;
   final GameRules rules;
 
   /// When the server computed `resources`.
@@ -1890,6 +1905,7 @@ class City extends Equatable {
         maxMarches,
         alliance,
         tutorial,
+        badges,
         shieldUntil,
         rules,
         serverTime,

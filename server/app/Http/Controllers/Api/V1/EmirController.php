@@ -23,7 +23,7 @@ class EmirController extends Controller
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),
-            ['chest_drops' => $drops],
+            ['chest_drops' => $drops['materials'], 'reward' => $drops],
         ));
     }
 
@@ -35,7 +35,7 @@ class EmirController extends Controller
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),
-            ['chest_drops' => $drops],
+            ['chest_drops' => $drops['materials'], 'reward' => $drops],
         ));
     }
 

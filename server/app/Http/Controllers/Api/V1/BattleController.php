@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Game\Services\BattleService;
 use App\Http\Controllers\Controller;
 use App\Models\BattleReport;
+use App\Models\City;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -68,7 +69,7 @@ class BattleController extends Controller
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),
-            ['report' => self::formatReport($report)],
+            ['report' => self::formatReport($report, $city)],
         ));
     }
 
@@ -76,20 +77,35 @@ class BattleController extends Controller
     public function reports(Request $request, BattleService $battles): JsonResponse
     {
         $city = CityController::cityOf($request);
-        $list = $battles->reportsFor($city)->map(fn (BattleReport $r) => self::formatReport($r))->values();
+        $list = $battles->reportsFor($city)->map(fn (BattleReport $r) => self::formatReport($r, $city))->values();
 
         return response()->json(['reports' => $list]);
     }
 
-    /** @return array<string, mixed> */
-    private static function formatReport(BattleReport $r): array
+    /**
+     * `winner` is about the battle; `side` and `outcome` are about the player who is reading.
+     *
+     * @return array<string, mixed>
+     */
+    private static function formatReport(BattleReport $r, City $viewer): array
     {
+        $side = $r->defender_city_id === $viewer->id ? 'defender' : 'attacker';
+        $outcome = match ($r->winner) {
+            'draw' => 'draw',
+            $side => 'victory',
+            default => 'defeat',
+        };
+
         return [
             'id' => $r->id,
             'mode' => $r->mode,
             'target_label' => $r->target_label,
             'seed' => $r->seed,
             'winner' => $r->winner,
+            'side' => $side,
+            'outcome' => $outcome,
+            'opponent' => $side === 'defender' ? $r->attackerCity?->name : $r->defenderCity?->name,
+            'loot' => (object) ($r->result['loot'] ?? []),
             'attacker' => $r->result['attacker'] ?? [],
             'defender' => $r->result['defender'] ?? [],
             'xp_gained' => (int) ($r->result['xp_gained'] ?? 0),

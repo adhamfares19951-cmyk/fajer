@@ -12,7 +12,9 @@ use App\Models\AllianceMember;
 use App\Models\AllianceTech;
 use App\Models\City;
 use App\Models\HeroRecruitState;
+use App\Models\PlayerBlock;
 use App\Models\TimedAction;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -898,6 +900,61 @@ class AllianceService
     }
 
     /**
+     * Timers this player can still help with, and join requests waiting for an answer (R4 and R5).
+     *
+     * @return array{alliance_helps: int, alliance_requests: int}
+     */
+    public function waitingCounts(City $city): array
+    {
+        $member = $city->allianceMember;
+        if ($member === null) {
+            return ['alliance_helps' => 0, 'alliance_requests' => 0];
+        }
+
+        $cfg = GameConfig::allianceConfig()['help'];
+        $open = TimedAction::query()
+            ->whereIn('city_id', AllianceMember::query()
+                ->select('city_id')
+                ->where('alliance_id', $member->alliance_id)
+                ->where('city_id', '!=', $city->id))
+            ->whereIn('type', $cfg['eligible_types'])
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->where('finishes_at', '>', now())
+            ->whereNotIn('id', AllianceHelp::query()
+                ->select('timed_action_id')
+                ->where('helper_city_id', $city->id))
+            ->pluck('id');
+        $full = $open->isEmpty() ? 0 : AllianceHelp::query()
+            ->whereIn('timed_action_id', $open)
+            ->groupBy('timed_action_id')
+            ->havingRaw('COUNT(*) >= ?', [(int) $cfg['max_per_action']])
+            ->pluck('timed_action_id')
+            ->count();
+
+        return [
+            'alliance_helps' => $open->count() - $full,
+            'alliance_requests' => $member->rank >= AllianceMember::RANK_R4
+                ? $this->openRequests($city, (int) $member->alliance_id)->count()
+                : 0,
+        ];
+    }
+
+    /**
+     * Pending join requests, without the players this one has blocked.
+     *
+     * @return Builder<AllianceJoinRequest>
+     */
+    private function openRequests(City $city, int $allianceId): Builder
+    {
+        return AllianceJoinRequest::query()
+            ->where('alliance_id', $allianceId)
+            ->where('status', AllianceJoinRequest::STATUS_PENDING)
+            ->whereDoesntHave('city', fn (Builder $q) => $q->whereIn('user_id', PlayerBlock::query()
+                ->select('blocked_user_id')
+                ->where('user_id', $city->user_id)));
+    }
+
+    /**
      * Full payload for the Alliance screen (members, pending requests, helpable timers, techs, shop, events).
      *
      * @return array<string, mixed>|null
@@ -932,9 +989,7 @@ class AllianceService
 
         $requests = [];
         if ($member->rank >= AllianceMember::RANK_R4) {
-            $requests = AllianceJoinRequest::query()
-                ->where('alliance_id', $alliance->id)
-                ->where('status', AllianceJoinRequest::STATUS_PENDING)
+            $requests = $this->openRequests($city, (int) $alliance->id)
                 ->with('city')
                 ->orderBy('created_at')
                 ->get()

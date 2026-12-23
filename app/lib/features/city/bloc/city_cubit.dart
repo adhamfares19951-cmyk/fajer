@@ -6,7 +6,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/clock/server_clock.dart';
 import '../data/city.dart';
+import '../data/affordability.dart';
+import '../data/city_destination.dart';
 import '../data/city_repository.dart';
+import '../data/player_settings.dart';
+import '../data/reward.dart';
 
 class CityState extends Equatable {
   const CityState(
@@ -54,6 +58,10 @@ class CityState extends Equatable {
   bool canAfford(Map<String, int> cost) =>
       cost.entries.every((e) => e.value <= 0 || amountOfType(e.key) >= e.value);
 
+  /// What is missing to pay [cost], and when the income covers it.
+  List<Shortage> shortages(Map<String, int> cost) =>
+      shortagesFor(cost, city?.resources ?? const [], amountOf);
+
   CityState copyWith({
     City? city,
     bool? loading,
@@ -85,6 +93,17 @@ class CityCubit extends Cubit<CityState> {
   final CityRepository _repository;
   final ServerClock _clock;
   Timer? _ticker;
+  final _rewards = StreamController<Reward>.broadcast();
+  final _destinations = StreamController<CityDestination>.broadcast();
+
+  /// Everything the player just received, whichever screen the claim came from.
+  Stream<Reward> get rewards => _rewards.stream;
+
+  /// Places the player asked to be taken to with a "Go" button.
+  Stream<CityDestination> get destinations => _destinations.stream;
+
+  void goTo(CityDestination destination) => _destinations.add(destination);
+
   bool _refreshingForTimer = false;
   DateTime? _lastTimerRefresh;
 
@@ -153,9 +172,11 @@ class CityCubit extends Cubit<CityState> {
   Future<void> speedupForge(ForgeAction action, {required bool withGold}) =>
       _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
 
-  Future<void> claimDailyChest() => _act(_repository.claimDailyChest);
+  Future<void> claimDailyChest() =>
+      _claim(() => _repository.claimEmirChest('daily'));
 
-  Future<void> claimStarterChest() => _act(_repository.claimStarterChest);
+  Future<void> claimStarterChest() =>
+      _claim(() => _repository.claimEmirChest('starter'));
 
   Future<void> equipItem(int itemId, {String? slot}) =>
       _act(() => _repository.equipItem(itemId, slot: slot));
@@ -405,6 +426,7 @@ class CityCubit extends Cubit<CityState> {
     try {
       final detail = await op();
       emit(state.copyWith(busy: false));
+      _refreshQuietly();
       return detail;
     } on ApiException catch (e) {
       emit(state.copyWith(busy: false, actionError: e));
@@ -437,6 +459,7 @@ class CityCubit extends Cubit<CityState> {
     try {
       final res = await _repository.helpAllAllianceActions();
       emit(state.copyWith(busy: false));
+      _refreshQuietly();
       return res.alliance;
     } on ApiException catch (e) {
       emit(state.copyWith(busy: false, actionError: e));
@@ -493,23 +516,39 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<Map<String, dynamic>?> _eventClaim(
+    Future<({City city, Map<String, dynamic> events, Reward reward})> Function() op,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await op();
+      _show(res.city);
+      _announce(res.reward);
+      return res.events;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> claimDailyQuestChest(int threshold) =>
-      _eventOp(() => _repository.claimDailyQuestChest(threshold));
+      _eventClaim(() => _repository.claimDailyQuestChest(threshold));
 
   Future<Map<String, dynamic>?> claimSignIn() =>
-      _eventOp(_repository.claimSignIn);
+      _eventClaim(_repository.claimSignIn);
 
   Future<Map<String, dynamic>?> claimAchievement(String key) =>
-      _eventOp(() => _repository.claimAchievement(key));
+      _eventClaim(() => _repository.claimAchievement(key));
 
   Future<Map<String, dynamic>?> equipTitle(String? titleKey) =>
       _eventOp(() => _repository.equipTitle(titleKey));
 
   Future<Map<String, dynamic>?> claimRaceMilestone(int milestone) =>
-      _eventOp(() => _repository.claimRaceMilestone(milestone));
+      _eventClaim(() => _repository.claimRaceMilestone(milestone));
 
   Future<Map<String, dynamic>?> claimSeasonalEvent(String key) =>
-      _eventOp(() => _repository.claimSeasonalEvent(key));
+      _eventClaim(() => _repository.claimSeasonalEvent(key));
 
   Future<Map<String, dynamic>> fetchPets() => _repository.fetchPets();
 
@@ -584,17 +623,33 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<Map<String, dynamic>?> _shopClaim(
+    Future<({City city, Map<String, dynamic> shop, Reward reward})> Function() op,
+  ) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await op();
+      _show(res.city);
+      _announce(res.reward);
+      return res.shop;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> verifyPurchase({
     required String productId,
     required String purchaseToken,
   }) =>
-      _shopOp(() => _repository.verifyPurchase(
+      _shopClaim(() => _repository.verifyPurchase(
             productId: productId,
             purchaseToken: purchaseToken,
           ));
 
   Future<Map<String, dynamic>?> claimDailyVip() =>
-      _shopOp(() => _repository.claimDailyVip());
+      _shopClaim(() => _repository.claimDailyVip());
 
   Future<Map<String, dynamic>?> equipCosmetic({
     String? frame,
@@ -619,7 +674,7 @@ class CityCubit extends Cubit<CityState> {
   }
 
   Future<void> claimTutorialStep(String stepKey) =>
-      _act(() => _repository.claimTutorialStep(stepKey));
+      _claim(() => _repository.claimTutorialStep(stepKey));
 
   Future<void> skipTutorial() => _act(() => _repository.skipTutorial());
 
@@ -640,6 +695,23 @@ class CityCubit extends Cubit<CityState> {
   }) =>
       _act(() => _repository.healTroops(type: type, tier: tier, count: count));
 
+  Future<void> healAllTroops() => _act(_repository.healAllTroops);
+
+  Future<PlayerSettings> fetchSettings() => _repository.fetchSettings();
+
+  Future<PlayerSettings> setNotification(String type, bool enabled) =>
+      _repository.setNotification(type, enabled);
+
+  Future<PlayerSettings> blockPlayer(int cityId) async {
+    final settings = await _repository.blockPlayer(cityId);
+    // Hidden requests also leave the alliance badge.
+    _refreshQuietly();
+    return settings;
+  }
+
+  Future<PlayerSettings> unblockPlayer(int cityId) =>
+      _repository.unblockPlayer(cityId);
+
   void clearActionError() => emit(state.copyWith(clearErrors: true));
 
   Future<void> _act(Future<City> Function() request) async {
@@ -650,6 +722,29 @@ class CityCubit extends Cubit<CityState> {
     } on ApiException catch (e) {
       emit(state.copyWith(busy: false, actionError: e));
     }
+  }
+
+  Future<void> _claim(
+    Future<({City city, Reward reward})> Function() request,
+  ) async {
+    Reward? reward;
+    await _act(() async {
+      final result = await request();
+      reward = result.reward;
+      return result.city;
+    });
+    if (reward != null) _announce(reward!);
+  }
+
+  void _announce(Reward reward) {
+    if (reward.isNotEmpty && !_rewards.isClosed) _rewards.add(reward);
+  }
+
+  /// Fresh city in the background, for answers that do not carry one.
+  void _refreshQuietly() {
+    _repository.fetch().then((city) {
+      if (!isClosed && !state.busy) _show(city);
+    }).catchError((Object _) {});
   }
 
   void _show(City city) {
@@ -689,6 +784,8 @@ class CityCubit extends Cubit<CityState> {
   @override
   Future<void> close() {
     _ticker?.cancel();
+    _rewards.close();
+    _destinations.close();
     return super.close();
   }
 }

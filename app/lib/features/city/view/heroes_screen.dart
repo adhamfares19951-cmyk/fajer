@@ -9,6 +9,8 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_destination.dart';
+import 'requirement_line.dart';
 import 'slot_sheet.dart';
 
 enum HeroesTab { roster, recruit }
@@ -524,8 +526,8 @@ class _HeroesHeader extends StatelessWidget {
                   assetPath: GameAssetImage.summonSeal,
                   width: 26,
                   height: 26,
-                  fallback: Icon(Icons.verified,
-                      size: 16, color: Color(0xFF63BD69)),
+                  fallback:
+                      Icon(Icons.verified, size: 16, color: Color(0xFF63BD69)),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -657,8 +659,7 @@ class _FilterChip extends StatelessWidget {
           color: selected ? const Color(0xFFD9A441) : const Color(0xFF142130),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color:
-                selected ? const Color(0xFFFFE096) : const Color(0x55D9A441),
+            color: selected ? const Color(0xFFFFE096) : const Color(0x55D9A441),
           ),
         ),
         child: FittedBox(
@@ -754,7 +755,8 @@ class _HeroCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: frame.first, width: 0.8),
+                              border:
+                                  Border.all(color: frame.first, width: 0.8),
                             ),
                             child: Text(
                               s.rarity(hero.rarity),
@@ -808,8 +810,8 @@ class _HeroCard extends StatelessWidget {
                       if (isHeroOfMonth) ...[
                         const SizedBox(height: 2),
                         Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(
                             color: const Color(0x44F3CF7A),
                             borderRadius: BorderRadius.circular(6),
@@ -832,7 +834,9 @@ class _HeroCard extends StatelessWidget {
                           children: [
                             for (var i = 1; i <= 5; i++)
                               Icon(
-                                i <= hero.stars ? Icons.star : Icons.star_border,
+                                i <= hero.stars
+                                    ? Icons.star
+                                    : Icons.star_border,
                                 size: 14,
                                 color: i <= hero.stars
                                     ? const Color(0xFFF3CF7A)
@@ -842,8 +846,8 @@ class _HeroCard extends StatelessWidget {
                         )
                       else
                         Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: canRecruit
                                 ? const Color(0xFF2F6F36)
@@ -942,6 +946,8 @@ class _RecruitView extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppTheme.sand, fontSize: 15),
                 ),
+                const SizedBox(height: 12),
+                const GoButton(to: CityDestination.building('hero_hall')),
               ],
             ),
           ),
@@ -1415,7 +1421,8 @@ class _HeroDetailSheet extends StatelessWidget {
                       Builder(
                         builder: (_) {
                           final isLegendary = hero.rarity == 'legendary';
-                          final cap = heroes.recruit.legendaryUniversalWeeklyCap;
+                          final cap =
+                              heroes.recruit.legendaryUniversalWeeklyCap;
                           final used =
                               heroes.recruit.legendaryUniversalWeeklyUsed;
                           final remaining =
@@ -1477,8 +1484,8 @@ class _HeroDetailSheet extends StatelessWidget {
                                     if (maxBatch > 1)
                                       TextButton(
                                         onPressed: canConvert
-                                            ? () => _confirmConvert(
-                                                context, cubit, hero.key, maxBatch)
+                                            ? () => _confirmConvert(context,
+                                                cubit, hero.key, maxBatch)
                                             : null,
                                         style: TextButton.styleFrom(
                                           foregroundColor:
@@ -1532,7 +1539,8 @@ class _HeroDetailSheet extends StatelessWidget {
                     ],
                     if (!hero.recruited)
                       GameButton(
-                        label: '${s.heroSummon} (${hero.shards}/${hero.recruitShards})',
+                        label:
+                            '${s.heroSummon} (${hero.shards}/${hero.recruitShards})',
                         icon: Icons.person_add,
                         enabled: canRecruit,
                         onTap: () => cubit.recruitHero(hero.key),
@@ -1566,6 +1574,22 @@ class _HeroDetailSheet extends StatelessWidget {
                           ),
                         ],
                       ),
+                    if (heroes.hallLevel < 1)
+                      RequirementLine(
+                        text: s.error('no_hero_hall'),
+                        to: const CityDestination.building('hero_hall'),
+                      )
+                    else if (hero.recruited && hero.levelUpDinar != null)
+                      if (hero.level >= heroes.levelCap)
+                        RequirementLine(
+                          text: s.heroLevelCap(heroes.levelCap),
+                          to: const CityDestination.building('hero_hall'),
+                        )
+                      else
+                        MissingResources(
+                          cost: {'dinar': hero.levelUpDinar!},
+                          state: state,
+                        ),
                     if (state.actionError != null) ...[
                       const SizedBox(height: 10),
                       Text(
@@ -1636,8 +1660,8 @@ Future<void> _confirmConvert(
   final sure = await confirmAction(
     context,
     title: s.get('convert_shards'),
-    message: s.fillAll(
-        'convert_confirm', {'n': count, 'name': s.hero(heroKey)}),
+    message:
+        s.fillAll('convert_confirm', {'n': count, 'name': s.hero(heroKey)}),
     confirmLabel: s.get('convert'),
   );
   if (!sure) return;

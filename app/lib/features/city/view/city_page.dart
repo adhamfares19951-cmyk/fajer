@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +11,9 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_badges.dart';
+import '../data/city_destination.dart';
+import '../data/reward.dart';
 import 'alliance_screen.dart';
 import 'army_sheet.dart';
 import 'city_hud.dart';
@@ -17,6 +22,8 @@ import 'emir_forge_screen.dart';
 import 'events_screen.dart';
 import 'heroes_screen.dart';
 import 'research_sheet.dart';
+import 'reward_dialog.dart';
+import 'settings_screen.dart';
 import 'shop_vip_screen.dart';
 import 'slot_sheet.dart';
 import 'world_map_screen.dart';
@@ -32,6 +39,83 @@ class CityPage extends StatefulWidget {
 class _CityPageState extends State<CityPage> {
   /// Gifts / tasks / events column: open or folded behind its arrow.
   bool _sideMenuOpen = true;
+
+  late final StreamSubscription<Reward> _rewards;
+  late final StreamSubscription<CityDestination> _destinations;
+
+  @override
+  void initState() {
+    super.initState();
+    final cubit = context.read<CityCubit>();
+    _rewards = cubit.rewards.listen((reward) {
+      if (mounted) showRewardDialog(context, reward);
+    });
+    _destinations = cubit.destinations.listen(_goTo);
+  }
+
+  @override
+  void dispose() {
+    _rewards.cancel();
+    _destinations.cancel();
+    super.dispose();
+  }
+
+  /// Closes whatever is open over the city, then opens the place asked for.
+  void _goTo(CityDestination to) {
+    if (!mounted) return;
+    final state = context.read<CityCubit>().state;
+    final city = state.city;
+    if (city == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+
+    void openSpot(CitySpot spot) {
+      final slot = CityLayout.slots
+          .where((s) =>
+              spot.plot != null ? s.plot == spot.plot : s.type == spot.type)
+          .firstOrNull;
+      if (slot != null) showSlotSheet(context, slot);
+    }
+
+    void openArmy(ArmyTab tab, String needs) =>
+        (city.buildingOfType(needs)?.level ?? 0) > 0
+            ? showArmySheet(context, initialTab: tab)
+            : openSpot(spotFor(city, needs));
+
+    switch (to.place) {
+      case CityPlace.building:
+        openSpot(spotFor(city, to.key));
+      case CityPlace.builder:
+        final slot =
+            city.actions.isEmpty ? null : _slotOf(city, city.actions.first);
+        if (slot != null) showSlotSheet(context, slot);
+      case CityPlace.upgradeAny:
+        openSpot(upgradeSpot(city, state.canAfford));
+      case CityPlace.army:
+        showArmySheet(context);
+      case CityPlace.train:
+        openArmy(ArmyTab.train, 'barracks');
+      case CityPlace.heal:
+        openArmy(ArmyTab.heal, 'hospital');
+      case CityPlace.research:
+        showResearchSheet(context);
+      case CityPlace.heroes:
+        showHeroesScreen(context);
+      case CityPlace.forge:
+        _openEmir(city, EmirForgeTab.forge);
+      case CityPlace.inventory:
+        _openEmir(city, EmirForgeTab.inventory);
+      case CityPlace.map:
+        showWorldMapScreen(context);
+      case CityPlace.alliance:
+        showAllianceScreen(context);
+    }
+  }
+
+  void _openEmir(City city, EmirForgeTab tab) => showEmirForgeScreen(
+        context,
+        initialTab: tab,
+        onCityInfo: () => _showCityInfo(context, city),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -72,11 +156,12 @@ class _CityPageState extends State<CityPage> {
                     sideMenuOpen: _sideMenuOpen,
                     onToggleSideMenu: () =>
                         setState(() => _sideMenuOpen = !_sideMenuOpen),
-                    onAvatar: () => showEmirForgeScreen(
-                      context,
-                      initialTab: EmirForgeTab.emir,
-                      onCityInfo: () => _showCityInfo(context, city),
+                    badges: CityBadges.of(
+                      city,
+                      state.now ?? DateTime.now().toUtc(),
+                      state.canAfford,
                     ),
+                    onAvatar: () => _openEmir(city, EmirForgeTab.emir),
                     onBuilderTap: (action) {
                       final slot = _slotOf(city, action);
                       if (slot != null) showSlotSheet(context, slot);
@@ -84,16 +169,10 @@ class _CityPageState extends State<CityPage> {
                     onArmyTap: (tab) => showArmySheet(context, initialTab: tab),
                     onResearchTap: () => showResearchSheet(context),
                     onHeroesTap: () => showHeroesScreen(context),
-                    onBagTap: () => showEmirForgeScreen(
-                      context,
-                      initialTab: EmirForgeTab.inventory,
-                      onCityInfo: () => _showCityInfo(context, city),
-                    ),
-                    onForgeTap: () => showEmirForgeScreen(
-                      context,
-                      initialTab: EmirForgeTab.forge,
-                      onCityInfo: () => _showCityInfo(context, city),
-                    ),
+                    onBagTap: () => _openEmir(city, EmirForgeTab.inventory),
+                    onForgeTap: () => _openEmir(city, EmirForgeTab.forge),
+                    onSettingsTap: () => showSettingsScreen(context),
+                    onGo: context.read<CityCubit>().goTo,
                     onMapTap: () => showWorldMapScreen(context),
                     onAllianceTap: () => showAllianceScreen(context),
                     onEventsTap: (tab) =>
@@ -158,6 +237,14 @@ class _CityPageState extends State<CityPage> {
           ],
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              showSettingsScreen(context);
+            },
+            icon: const Icon(Icons.settings),
+            label: Text(s.settingsTitle),
+          ),
           TextButton.icon(
             onPressed: () {
               Navigator.of(dialogContext).pop();

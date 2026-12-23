@@ -49,7 +49,9 @@ void main() {
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
+        // The real app is right-to-left, which puts the gifts column on the left.
+        child: Directionality(
+            textDirection: TextDirection.rtl, child: child!),
       ),
       home: Scaffold(
         body: CityScene(

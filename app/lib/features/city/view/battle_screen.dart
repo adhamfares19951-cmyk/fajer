@@ -6,9 +6,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
+import '../data/battle_report_view.dart';
 import '../data/city.dart';
+import 'slot_sheet.dart';
 
 const _formations = ['balanced', 'shield_wall', 'spearhead', 'skirmish'];
 const _presets = ['bandits_1', 'bandits_5', 'bandits_10'];
@@ -279,43 +282,35 @@ class _BattleScreenState extends State<BattleScreen> {
                                   itemCount: _reports.length,
                                   itemBuilder: (context, i) {
                                     final r = _reports[i];
-                                    final winner = r['winner'] as String?;
-                                    final won = winner == 'attacker';
-                                    final draw = winner == 'draw';
-                                    final outcomeKey = won
-                                        ? 'victory'
-                                        : draw
-                                            ? 'draw'
-                                            : 'defeat';
-                                    final target =
-                                        (r['target_label'] as String?) ??
-                                            'bandits_1';
+                                    final report = BattleReportView(r);
+                                    final target = report.opponent ??
+                                        s.battleTarget(report.targetLabel);
                                     return GameListCard(
                                       leading: GameAssetImage(
                                         assetPath: GameAssetImage.battleReport(
-                                            outcomeKey),
+                                            report.outcome),
                                         width: 84,
                                         height: 52,
                                         fit: BoxFit.cover,
                                         borderRadius: BorderRadius.circular(8),
                                         fallback: Icon(
-                                          won
+                                          report.won
                                               ? Icons.emoji_events
                                               : Icons.shield_outlined,
-                                          color: won
+                                          color: report.won
                                               ? const Color(0xFFF3CF7A)
                                               : const Color(0xFFFF7A70),
                                         ),
                                       ),
                                       title: Text(
-                                        '${won ? s.victory : draw ? s.draw : s.defeat} · ${s.presetName(target)}',
+                                        '${s.get(report.outcome)} · $target',
                                         style: const TextStyle(
                                           color: AppTheme.ivory,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                       subtitle: Text(
-                                        '${s.woundedLabel}: ${(r['attacker'] as Map?)?['wounded_total'] ?? 0} · ${s.deadLabel}: ${(r['attacker'] as Map?)?['dead_total'] ?? 0}',
+                                        '${report.isDefender ? s.reportDefended : s.reportAttacked}\n${s.woundedLabel}: ${report.myWounded} · ${s.deadLabel}: ${report.myDead}',
                                         style: const TextStyle(
                                             color: AppTheme.sand),
                                       ),
@@ -355,10 +350,8 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
   Timer? _timer;
   int _roundIdx = 0;
 
-  List<Map<String, dynamic>> get _rounds =>
-      ((widget.data['round_log'] as List?) ?? const [])
-          .map((e) => e as Map<String, dynamic>)
-          .toList();
+  late final BattleReportView _report = BattleReportView(widget.data);
+  late final List<Map<String, dynamic>> _rounds = _report.rounds;
 
   @override
   void initState() {
@@ -387,29 +380,18 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final won = widget.data['winner'] == 'attacker';
-    final draw = widget.data['winner'] == 'draw';
-    final atk = (widget.data['attacker'] as Map?) ?? const {};
-    final def = (widget.data['defender'] as Map?) ?? const {};
-    final initAtk = ((atk['initial_power'] as num?) ?? 1).toDouble();
-    final initDef = ((def['initial_power'] as num?) ?? 1).toDouble();
+    final myStart = _report.myStartPower;
+    final theirStart = _report.theirStartPower;
     final current = _rounds.isEmpty ? null : _rounds[_roundIdx];
-    final curAtk = current == null
-        ? ((atk['remaining_power'] as num?) ?? 0).toDouble()
-        : ((current['attacker_power'] as num?) ?? 0).toDouble();
-    final curDef = current == null
-        ? ((def['remaining_power'] as num?) ?? 0).toDouble()
-        : ((current['defender_power'] as num?) ?? 0).toDouble();
+    final myPower =
+        current == null ? _report.myEndPower : _report.myPowerIn(current);
+    final theirPower =
+        current == null ? _report.theirEndPower : _report.theirPowerIn(current);
+    final loot = _report.loot;
     final done = _rounds.isEmpty || _roundIdx >= _rounds.length - 1;
 
     return GameDialog(
-      title: done
-          ? (won
-              ? s.victory
-              : draw
-                  ? s.draw
-                  : s.defeat)
-          : s.roundLabel(_roundIdx + 1),
+      title: done ? s.get(_report.outcome) : s.roundLabel(_roundIdx + 1),
       actions: [
         GameButton(
           label: s.ok,
@@ -425,15 +407,11 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
             AspectRatio(
               aspectRatio: 16 / 9,
               child: GameAssetImage(
-                assetPath: GameAssetImage.battleReport(won
-                    ? 'victory'
-                    : draw
-                        ? 'draw'
-                        : 'defeat'),
+                assetPath: GameAssetImage.battleReport(_report.outcome),
                 fit: BoxFit.cover,
                 borderRadius: BorderRadius.circular(12),
                 fallback: Icon(
-                  won ? Icons.emoji_events : Icons.shield_outlined,
+                  _report.won ? Icons.emoji_events : Icons.shield_outlined,
                   size: 64,
                   color: AppTheme.gold,
                 ),
@@ -444,28 +422,61 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
           Text(s.myCity, style: const TextStyle(color: AppTheme.sand)),
           const SizedBox(height: 4),
           GameProgressBar(
-            value: initAtk <= 0 ? 0 : (curAtk / initAtk).clamp(0.0, 1.0),
+            value: myStart <= 0 ? 0 : (myPower / myStart).clamp(0.0, 1.0),
             fillColor: const Color(0xFF56AD5E),
           ),
           const SizedBox(height: 12),
-          Text(s.enemySide, style: const TextStyle(color: AppTheme.sand)),
+          Text(_report.opponent ?? s.enemySide,
+              style: const TextStyle(color: AppTheme.sand)),
           const SizedBox(height: 4),
           GameProgressBar(
-            value: initDef <= 0 ? 0 : (curDef / initDef).clamp(0.0, 1.0),
+            value:
+                theirStart <= 0 ? 0 : (theirPower / theirStart).clamp(0.0, 1.0),
             fillColor: const Color(0xFFD9534F),
           ),
           if (done) ...[
             const SizedBox(height: 14),
             Text(
-              '${s.woundedLabel}: ${atk['wounded_total'] ?? 0}  ·  ${s.deadLabel}: ${atk['dead_total'] ?? 0}',
+              '${s.woundedLabel}: ${_report.myWounded}  ·  ${s.deadLabel}: ${_report.myDead}',
               style: const TextStyle(
                 color: AppTheme.ivory,
                 fontWeight: FontWeight.w800,
               ),
             ),
-            if (((widget.data['xp_gained'] as num?) ?? 0) > 0)
+            if (loot.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    _report.isDefender ? s.lootLost : s.lootGained,
+                    style: const TextStyle(color: AppTheme.sand),
+                  ),
+                  for (final e in loot.entries)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ResourceIcon(e.key),
+                        const SizedBox(width: 4),
+                        Text(
+                          '\u200e${_report.isDefender ? '−' : '+'}${formatAmount(e.value)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: _report.isDefender
+                                ? const Color(0xFFFF9A90)
+                                : const Color(0xFF8FCB92),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+            if (_report.xpGained > 0)
               Text(
-                '\u200e+${widget.data['xp_gained']} XP',
+                '\u200e+${_report.xpGained} XP',
                 style: const TextStyle(
                   color: Color(0xFF8FCB92),
                   fontWeight: FontWeight.w900,

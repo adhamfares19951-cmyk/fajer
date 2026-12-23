@@ -213,6 +213,7 @@ class BattleService
     public function reportsFor(City $city, int $limit = 20): Collection
     {
         return BattleReport::query()
+            ->with(['attackerCity', 'defenderCity'])
             ->where(function ($q) use ($city) {
                 $q->where('attacker_city_id', $city->id)
                     ->orWhere('defender_city_id', $city->id);
