@@ -1,0 +1,103 @@
+import 'dart:io';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
+import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
+import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockCityCubit extends MockCubit<CityState> implements CityCubit {}
+
+const _pets = [
+  'saker_falcon',
+  'arabian_horse',
+  'saluki',
+  'andalusian_lynx',
+  'desert_eagle',
+];
+const _animals = ['hare', 'partridge', 'gazelle', 'boar', 'white_oryx'];
+
+void main() {
+  late _MockCityCubit cubit;
+
+  setUp(() {
+    cubit = _MockCityCubit();
+    whenListen(cubit, const Stream<CityState>.empty(),
+        initialState: const CityState());
+    when(cubit.fetchPets).thenAnswer((_) async => {
+          'unlocked': true,
+          'hunt': {'arrows_remaining': 20, 'daily_arrows': 20},
+          'pets': [
+            for (final key in _pets)
+              {'key': key, 'unlocked': true, 'stat': 'march_speed'},
+          ],
+        });
+  });
+
+  Future<void> open(WidgetTester tester, PetsHuntTab tab) async {
+    tester.view.physicalSize = const Size(400, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: BlocProvider<CityCubit>.value(
+          value: cubit, child: PetsHuntScreen(initialTab: tab)),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Finder art(String path) => find.byWidgetPredicate(
+      (w) => w is GameAssetImage && w.assetPath == path);
+
+  test('every pet and hunt picture is in the app', () {
+    final paths = [
+      for (final key in _pets) GameAssetImage.pet(key),
+      for (final key in [..._animals, 'hunt_valley_bg'])
+        GameAssetImage.hunt(key),
+    ];
+    for (final path in paths) {
+      expect(File(path).existsSync(), isTrue, reason: path);
+    }
+  });
+
+  testWidgets('each pet card shows its picture', (tester) async {
+    await open(tester, PetsHuntTab.pets);
+    for (final key in _pets) {
+      expect(art(GameAssetImage.pet(key)), findsOneWidget, reason: key);
+    }
+    expect(find.byIcon(Icons.pets), findsOneWidget,
+        reason: 'only the tab keeps the icon');
+  });
+
+  testWidgets('the hunt draws the valley and the animal, and a tap hits it',
+      (tester) async {
+    when(cubit.startHunt).thenAnswer((_) async => {
+          'run_id': 1,
+          'targets': [
+            for (var i = 0; i < 2; i++)
+              {
+                'index': i,
+                'animal': 'white_oryx',
+                'appear_ms': i * 600000,
+                'duration_ms': 600000,
+                'lane': 2,
+                'rare': true,
+              },
+          ],
+        });
+    await open(tester, PetsHuntTab.hunt);
+    await tester.tap(find.textContaining('20/20)'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(art(GameAssetImage.hunt('hunt_valley_bg')), findsOneWidget);
+    final oryx = art(GameAssetImage.hunt('white_oryx'));
+    expect(oryx, findsOneWidget);
+    await tester.tap(oryx);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(oryx, findsNothing);
+    expect(find.text('1 / 2'), findsOneWidget);
+  });
+}

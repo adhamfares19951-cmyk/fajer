@@ -91,6 +91,15 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         ((last['duration_ms'] as num).toInt()) +
         600;
 
+    // Decode the art before the first animal runs in.
+    for (final key in {
+      'hunt_valley_bg',
+      for (final t in rawTargets) '${t['animal']}',
+    }) {
+      unawaited(precacheImage(AssetImage(GameAssetImage.hunt(key)), context,
+          onError: (_, __) {}));
+    }
+
     _frameTimer?.cancel();
     _shots.clear();
     _hitTargetIndexes.clear();
@@ -382,7 +391,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 240,
+            height: _HuntAnimal.height * 3,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final w = constraints.maxWidth;
@@ -403,51 +412,15 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
 
                   activeWidgets.add(
                     Positioned(
-                      left: progress * (w - 86),
-                      top: lane * laneHeight + 12,
+                      left: progress * (w - _HuntAnimal.width),
+                      top: lane * laneHeight,
                       child: GestureDetector(
                         onTap: () => _onTapTarget(t),
-                        child: Container(
-                          width: 82,
-                          height: 54,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: rare
-                                ? const Color(0xFF9C6B18)
-                                : const Color(0xFF244234),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: rare
-                                  ? const Color(0xFFFFE082)
-                                  : AppTheme.gold,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              GameAssetImage(
-                                assetPath: GameAssetImage.hunt(animal),
-                                width: 32,
-                                height: 28,
-                                fallback: Icon(
-                                  rare ? Icons.auto_awesome : Icons.pets,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                              ),
-                              Text(
-                                s.animalName(animal),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
+                        behavior: HitTestBehavior.opaque,
+                        child: _HuntAnimal(
+                          animal: animal,
+                          name: s.animalName(animal),
+                          rare: rare,
                         ),
                       ),
                     ),
@@ -543,16 +516,15 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             children: [
               GameAssetImage(
                 assetPath: GameAssetImage.pet(key),
-                width: 40,
-                height: 40,
-                borderRadius: BorderRadius.circular(10),
+                width: 84,
+                height: 84,
                 fallback: Icon(
                   Icons.pets,
                   color: active ? AppTheme.gold : AppTheme.sand,
-                  size: 22,
+                  size: 40,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   s.petName(key),
@@ -773,4 +745,58 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
 
   Widget _card({required Widget child, bool highlight = false}) =>
       GamePanel.card(highlight: highlight, child: child);
+}
+
+/// One running animal: its picture on the valley, with the name under it.
+class _HuntAnimal extends StatelessWidget {
+  const _HuntAnimal({
+    required this.animal,
+    required this.name,
+    required this.rare,
+  });
+
+  static const double width = 96;
+  static const double height = 88;
+
+  /// Animals run from left to right; these pictures face left.
+  static const _facesLeft = {'white_oryx'};
+
+  final String animal;
+  final String name;
+  final bool rare;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        height: height,
+        child: Column(
+          children: [
+            Expanded(
+              child: Transform.flip(
+                flipX: _facesLeft.contains(animal),
+                child: GameAssetImage(
+                  assetPath: GameAssetImage.hunt(animal),
+                  width: width,
+                  fallback: Icon(
+                    rare ? Icons.auto_awesome : Icons.pets,
+                    color: Colors.white,
+                    size: 36,
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: rare ? const Color(0xFFFFE082) : Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                shadows: const [Shadow(blurRadius: 4), Shadow(blurRadius: 2)],
+              ),
+            ),
+          ],
+        ),
+      );
 }
