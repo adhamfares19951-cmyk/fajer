@@ -167,15 +167,7 @@ class EmirSkillService
                 $emir->skills_reset_at = $now->copy()->addDays((int) $cfg['free_reset_days']);
                 $emir->save();
             } else {
-                if (! $useGold) {
-                    throw new GameRuleViolation('reset_not_free_yet', 'Free weekly skill reset is not ready yet.');
-                }
-                $price = (int) $cfg['early_reset_gold'];
-                $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-                if ($wallet->gold < $price) {
-                    throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
-                }
-                $wallet->decrement('gold', $price);
+                throw new GameRuleViolation('reset_not_free_yet', 'Free weekly skill reset is not ready yet.');
             }
 
             EmirSkill::query()->where('city_id', $city->id)->delete();

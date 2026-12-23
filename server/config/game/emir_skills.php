@@ -8,7 +8,6 @@
 return [
 
     'free_reset_days' => 7,
-    'early_reset_gold' => 200,
 
     // Points required in previous stages to unlock each stage.
     'stage_requirements' => [

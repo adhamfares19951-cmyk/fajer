@@ -307,7 +307,6 @@ class CityResource extends JsonResource
                     'available_points' => $emirSkillService->availablePoints($this->resource),
                     'spent_points' => $emirSkillService->spentPoints($this->resource),
                     'reset_at' => $emir->skills_reset_at?->toIso8601String(),
-                    'early_reset_gold' => (int) $skillsCfg['early_reset_gold'],
                     'stage_requirements' => (object) $skillsCfg['stage_requirements'],
                     'nodes' => collect($skillsCfg['passive_nodes'])->map(fn (array $def, string $key) => [
                         'key' => $key,
