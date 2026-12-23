@@ -443,7 +443,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 ),
               ),
               if (skills.spentPoints > 0)
-                TextButton(
+                TextButton.icon(
                   onPressed: state.busy ||
                           (!freeResetReady && city.gold < skills.earlyResetGold)
                       ? null
@@ -454,7 +454,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         ? const Color(0xFF8FCB92)
                         : const Color(0xFFF3CF7A),
                   ),
-                  child: Text(
+                  icon: freeResetReady ? null : const CurrencyIcon.gold(),
+                  label: Text(
                     freeResetReady
                         ? s.resetFree
                         : s.resetGold(skills.earlyResetGold),
@@ -1825,7 +1826,7 @@ class _LoadoutsCard extends StatelessWidget {
               ),
               const Spacer(),
               if (emir.loadoutSlots < emir.loadoutMaxSlots)
-                TextButton(
+                TextButton.icon(
                   onPressed: busy || city.gold < emir.loadoutUnlockGold
                       ? null
                       : () => cubit.unlockLoadout(),
@@ -1834,7 +1835,8 @@ class _LoadoutsCard extends StatelessWidget {
                     minimumSize: const Size(0, 28),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
-                  child: Text(s.unlockLoadout(emir.loadoutUnlockGold)),
+                  icon: const CurrencyIcon.gold(),
+                  label: Text(s.unlockLoadout(emir.loadoutUnlockGold)),
                 ),
             ],
           ),

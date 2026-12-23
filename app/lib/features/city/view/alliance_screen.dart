@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
 
 Future<void> showAllianceScreen(BuildContext context) {
@@ -327,7 +328,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     GameButton(
                       label:
                           '${s.allianceCreate} · $costDinar ${s.resource('dinar')}',
-                      icon: Icons.flag,
+                      leading: const CurrencyIcon.dinar(),
                       onTap: () async {
                         final detail =
                             await context.read<CityCubit>().createAlliance(

@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -1545,6 +1546,9 @@ class _HeroDetailSheet extends StatelessWidget {
                                   ? s.heroLevelCap(heroes.levelCap)
                                   : '${s.heroLevelUp} · ${formatAmount(hero.levelUpDinar ?? 0)}',
                               icon: Icons.arrow_upward,
+                              leading: hero.level >= heroes.levelCap
+                                  ? null
+                                  : const CurrencyIcon.dinar(),
                               enabled: canLevelUp,
                               onTap: () => cubit.levelUpHero(hero.key),
                             ),
