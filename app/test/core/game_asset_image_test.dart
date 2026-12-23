@@ -8,18 +8,16 @@ void main() {
       'GameAssetImage falls back cleanly to icon for every missing .webp category',
       (tester) async {
     final cases = <(String, IconData)>[
-      (GameAssetImage.troop('infantry'), Icons.shield),
-      (GameAssetImage.troop('archer'), Icons.gps_fixed),
-      (GameAssetImage.formation('spearhead'), Icons.bolt),
-      (GameAssetImage.battleReport('victory'), Icons.emoji_events),
-      (GameAssetImage.mapRegion('cordoba'), Icons.map),
-      (GameAssetImage.mapTile('bandit_camp'), Icons.local_fire_department),
-      (GameAssetImage.mapEnemy('murabitun'), Icons.whatshot),
+      (GameAssetImage.troop('missing_a'), Icons.shield),
+      (GameAssetImage.troop('missing_b'), Icons.gps_fixed),
+      (GameAssetImage.formation('missing'), Icons.bolt),
+      (GameAssetImage.battleReport('missing'), Icons.emoji_events),
+      (GameAssetImage.mapRegion('missing'), Icons.map),
+      (GameAssetImage.mapTile('missing'), Icons.local_fire_department),
       (GameAssetImage.pet('missing_pet'), Icons.pets),
       (GameAssetImage.hunt('missing_animal'), Icons.auto_awesome),
       (GameAssetImage.material('steel'), Icons.hardware),
-      (GameAssetImage.gem('ruby_infantry'), Icons.diamond),
-      (GameAssetImage.summonSeal, Icons.verified),
+      (GameAssetImage.gem('missing'), Icons.diamond),
     ];
 
     // Verify canonical .webp paths match the asset contract.

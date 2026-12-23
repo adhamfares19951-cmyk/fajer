@@ -42,8 +42,18 @@ class GameAssetImage extends StatelessWidget {
 
   static String mapTile(String tileKey) => 'assets/map/tile_$tileKey.webp';
 
-  static String mapEnemy(String setOrEnemyKey) =>
-      'assets/map/enemy_$setOrEnemyKey.webp';
+  /// The server names a map enemy by `enemy_key`; its picture is named after
+  /// the gear set it drops. Plain bandits (and unknown keys) use the camp.
+  static String mapEnemy(String enemyKey) => switch (enemyKey) {
+        'mountain_raiders' => 'assets/map/enemy_murabitun.webp',
+        'border_riders' => 'assets/map/enemy_muwahhidun.webp',
+        'forest_bandits' => 'assets/map/enemy_thughur_archers.webp',
+        'coastal_pirates' => 'assets/map/enemy_fleet.webp',
+        'rebel_fortresses' => 'assets/map/enemy_caliphs_guard.webp',
+        'ruins_exploration' => 'assets/map/enemy_zahra_builders.webp',
+        'caravan_events' => 'assets/map/enemy_cordoba_scholars.webp',
+        _ => mapTile('bandit_camp'),
+      };
 
   static String pet(String petKey) => 'assets/pets/$petKey.webp';
 
@@ -70,6 +80,8 @@ class GameAssetImage extends StatelessWidget {
   static String uiBg(String screenKey) => 'assets/ui/bg/$screenKey.webp';
 
   static String uiKit(String pieceKey) => 'assets/ui/kit/$pieceKey.webp';
+
+  static const String emir = 'assets/city/emir_avatar.webp';
 
   static const String summonSeal = 'assets/icons/summon_seal.webp';
 

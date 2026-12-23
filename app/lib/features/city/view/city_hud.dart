@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/emir_portrait.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'army_sheet.dart';
@@ -346,17 +347,7 @@ class _TopBar extends StatelessWidget {
                           offset: Offset(0, 3)),
                     ],
                   ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/city/emir_avatar.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
-                        color: Color(0xFF1A283A),
-                        child:
-                            Icon(Icons.person, color: AppTheme.ivory, size: 34),
-                      ),
-                    ),
-                  ),
+                  child: const ClipOval(child: EmirPortrait.face()),
                 ),
                 PositionedDirectional(
                   bottom: -3,

@@ -160,13 +160,25 @@ class _BattleScreenState extends State<BattleScreen> {
                                     onTap: () => setState(() => _formation = f),
                                     leading: GameAssetImage(
                                       assetPath: GameAssetImage.formation(f),
-                                      width: 20,
-                                      height: 20,
+                                      width: 26,
+                                      height: 26,
+                                      borderRadius: BorderRadius.circular(6),
                                       fallback: const Icon(Icons.shield,
                                           size: 15, color: AppTheme.gold),
                                     ),
                                   ),
                               ],
+                            ),
+                            const SizedBox(height: 10),
+                            // The chosen formation, seen from above
+                            Center(
+                              child: GameAssetImage(
+                                assetPath: GameAssetImage.formation(_formation),
+                                width: 150,
+                                height: 150,
+                                borderRadius: BorderRadius.circular(14),
+                                fallback: const SizedBox.shrink(),
+                              ),
                             ),
                             const SizedBox(height: 12),
                             // Hero picker
@@ -282,8 +294,10 @@ class _BattleScreenState extends State<BattleScreen> {
                                       leading: GameAssetImage(
                                         assetPath: GameAssetImage.battleReport(
                                             outcomeKey),
-                                        width: 32,
-                                        height: 32,
+                                        width: 84,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                        borderRadius: BorderRadius.circular(8),
                                         fallback: Icon(
                                           won
                                               ? Icons.emoji_events
@@ -407,6 +421,26 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (done) ...[
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: GameAssetImage(
+                assetPath: GameAssetImage.battleReport(won
+                    ? 'victory'
+                    : draw
+                        ? 'draw'
+                        : 'defeat'),
+                fit: BoxFit.cover,
+                borderRadius: BorderRadius.circular(12),
+                fallback: Icon(
+                  won ? Icons.emoji_events : Icons.shield_outlined,
+                  size: 64,
+                  color: AppTheme.gold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           Text(s.myCity, style: const TextStyle(color: AppTheme.sand)),
           const SizedBox(height: 4),
           GameProgressBar(

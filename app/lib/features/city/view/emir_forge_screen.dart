@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/emir_portrait.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -309,15 +310,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(17),
-                        child: Image.asset(
-                          'assets/city/emir_avatar.png',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const ColoredBox(
-                            color: Color(0xFF1A283A),
-                            child: Icon(Icons.person,
-                                size: 54, color: AppTheme.ivory),
-                          ),
-                        ),
+                        child: const EmirPortrait(),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -891,8 +884,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                 children: [
                                   GameAssetImage(
                                     assetPath: GameAssetImage.material(e.key),
-                                    width: 18,
-                                    height: 18,
+                                    width: 26,
+                                    height: 26,
                                     fallback: Icon(_materialIcon(e.key),
                                         size: 15,
                                         color: _qualityColor(_selectedQuality)),
@@ -1098,8 +1091,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     children: [
                       GameAssetImage(
                         assetPath: GameAssetImage.material(mat.materialKey),
-                        width: 26,
-                        height: 26,
+                        width: 44,
+                        height: 44,
                         fallback: Icon(_materialIcon(mat.materialKey),
                             color: _qualityColor(mat.quality), size: 22),
                       ),
@@ -1182,8 +1175,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     children: [
                       GameAssetImage(
                         assetPath: GameAssetImage.gem(gem.gemKey),
-                        width: 26,
-                        height: 26,
+                        width: 44,
+                        height: 44,
                         fallback: Icon(
                           Icons.diamond,
                           color: _qualityColor(
@@ -1629,11 +1622,16 @@ class _InventoryItemCard extends StatelessWidget {
                                 : gColor.withValues(alpha: 0.25),
                             border: Border.all(color: gColor, width: 1.2),
                           ),
-                          child: Icon(
-                            gem == null ? Icons.add : Icons.diamond,
-                            size: 15,
-                            color: gColor,
-                          ),
+                          child: gem == null
+                              ? Icon(Icons.add, size: 15, color: gColor)
+                              : Padding(
+                                  padding: const EdgeInsets.all(3),
+                                  child: GameAssetImage(
+                                    assetPath: GameAssetImage.gem(gem.gemKey),
+                                    fallback: Icon(Icons.diamond,
+                                        size: 15, color: gColor),
+                                  ),
+                                ),
                         ),
                       );
                     },
@@ -2069,7 +2067,12 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
             const SizedBox(height: 10),
             if (current != null)
               ListTile(
-                leading: const Icon(Icons.diamond, color: Color(0xFFF3CF7A)),
+                leading: GameAssetImage(
+                  assetPath: GameAssetImage.gem(current.gemKey),
+                  width: 36,
+                  height: 36,
+                  fallback: const Icon(Icons.diamond, color: Color(0xFFF3CF7A)),
+                ),
                 title: Text(
                   '${s.gemName(current.gemKey)} · ${s.gemGrade(current.grade)}',
                   style: const TextStyle(color: AppTheme.ivory),
@@ -2094,10 +2097,15 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
             else
               for (final g in gems)
                 ListTile(
-                  leading: Icon(
-                    Icons.diamond,
-                    color: _qualityColor(
-                      _qualityOrder[(g.grade - 1).clamp(0, 4)],
+                  leading: GameAssetImage(
+                    assetPath: GameAssetImage.gem(g.gemKey),
+                    width: 36,
+                    height: 36,
+                    fallback: Icon(
+                      Icons.diamond,
+                      color: _qualityColor(
+                        _qualityOrder[(g.grade - 1).clamp(0, 4)],
+                      ),
                     ),
                   ),
                   title: Text(

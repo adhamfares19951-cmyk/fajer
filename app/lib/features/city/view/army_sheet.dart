@@ -271,21 +271,12 @@ class _ArmySheetState extends State<ArmySheet> {
               child: GamePanel.card(
                 child: Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF1A2C40),
-                        border: Border.all(color: const Color(0x88D9A441)),
-                      ),
-                      child: GameAssetImage(
-                        assetPath: GameAssetImage.troop(stack.type),
-                        width: 28,
-                        height: 28,
-                        fallback: Icon(troopIcon(stack.type),
-                            color: AppTheme.gold, size: 20),
-                      ),
+                    GameAssetImage(
+                      assetPath: GameAssetImage.troop(stack.type),
+                      width: 60,
+                      height: 60,
+                      fallback: Icon(troopIcon(stack.type),
+                          color: AppTheme.gold, size: 28),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -390,8 +381,8 @@ class _ArmySheetState extends State<ArmySheet> {
                         children: [
                           GameAssetImage(
                             assetPath: GameAssetImage.troop(t.type),
-                            width: 30,
-                            height: 30,
+                            width: 60,
+                            height: 60,
                             fallback: Icon(
                               troopIcon(t.type),
                               color: _selectedType == t.type

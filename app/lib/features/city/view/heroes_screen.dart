@@ -521,8 +521,8 @@ class _HeroesHeader extends StatelessWidget {
               children: [
                 const GameAssetImage(
                   assetPath: GameAssetImage.summonSeal,
-                  width: 18,
-                  height: 18,
+                  width: 26,
+                  height: 26,
                   fallback: Icon(Icons.verified,
                       size: 16, color: Color(0xFF63BD69)),
                 ),
@@ -962,10 +962,15 @@ class _RecruitView extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.verified,
-                size: 18,
-                color: Color(0xFF63BD69),
+              const GameAssetImage(
+                assetPath: GameAssetImage.summonSeal,
+                width: 32,
+                height: 32,
+                fallback: Icon(
+                  Icons.verified,
+                  size: 18,
+                  color: Color(0xFF63BD69),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(

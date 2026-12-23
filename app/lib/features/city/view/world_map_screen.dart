@@ -167,7 +167,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
                                       child: Opacity(
-                                        opacity: 0.28,
+                                        opacity: 0.85,
                                         child: GameAssetImage(
                                           assetPath:
                                               GameAssetImage.mapRegion(region),
@@ -481,8 +481,8 @@ class _TileCell extends StatelessWidget {
       return Container(
         decoration: BoxDecoration(
           color: ((x + y) % 2 == 0)
-              ? const Color(0x99223624)
-              : const Color(0x991E3120),
+              ? const Color(0x1F000000)
+              : const Color(0x0F000000),
           borderRadius: BorderRadius.circular(6),
         ),
       );
@@ -530,38 +530,43 @@ class _TileCell extends StatelessWidget {
       border = const Color(0xFFD96B43);
       icon = Icons.local_fire_department;
       iconColor = const Color(0xFFFF9F68);
-      final enemySet = data['set_key'] as String?;
-      tileAsset = enemySet != null && enemySet.isNotEmpty
-          ? GameAssetImage.mapEnemy(enemySet)
-          : GameAssetImage.mapTile('bandit_camp');
+      tileAsset = GameAssetImage.mapEnemy(
+        (data['enemy_key'] as String?) ?? 'bandits',
+      );
     }
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: bg,
+          color: bg.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: border, width: 1.4),
         ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (tileAsset != null)
-                  GameAssetImage(
-                    assetPath: tileAsset,
-                    width: 28,
-                    height: 28,
-                    fallback: Icon(icon, size: 22, color: iconColor),
-                  )
-                else
-                  Icon(icon, size: 22, color: iconColor),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
+            // The picture fills the cell; its label sits on the lower edge.
+            Positioned.fill(
+              bottom: 6,
+              child: tileAsset != null
+                  ? GameAssetImage(
+                      assetPath: tileAsset,
+                      fallback: Icon(icon, size: 22, color: iconColor),
+                    )
+                  : Icon(icon, size: 22, color: iconColor),
+            ),
+            Positioned(
+              bottom: 1,
+              left: 1,
+              right: 1,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xB3101923),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Text(
                     label,
                     maxLines: 1,
@@ -573,7 +578,7 @@ class _TileCell extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
             if (city?['shielded'] == true)
               const Positioned(
