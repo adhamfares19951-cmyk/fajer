@@ -395,7 +395,11 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final w = constraints.maxWidth;
-                final laneHeight = constraints.maxHeight / 3;
+                // The grass is the lower half of the valley: keep all three
+                // lanes on it, so nothing runs across the sky.
+                final lastTop = constraints.maxHeight - _HuntAnimal.height;
+                final laneTop = lastTop * 0.4;
+                final laneStep = (lastTop - laneTop) / 2;
                 final activeWidgets = <Widget>[];
 
                 for (final t in _targets) {
@@ -413,7 +417,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                   activeWidgets.add(
                     Positioned(
                       left: progress * (w - _HuntAnimal.width),
-                      top: lane * laneHeight,
+                      top: laneTop + lane * laneStep,
                       child: GestureDetector(
                         onTap: () => _onTapTarget(t),
                         behavior: HitTestBehavior.opaque,

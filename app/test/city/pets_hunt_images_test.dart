@@ -82,7 +82,7 @@ void main() {
                 'animal': 'white_oryx',
                 'appear_ms': i * 600000,
                 'duration_ms': 600000,
-                'lane': 2,
+                'lane': 0,
                 'rare': true,
               },
           ],
@@ -95,6 +95,10 @@ void main() {
     expect(art(GameAssetImage.hunt('hunt_valley_bg')), findsOneWidget);
     final oryx = art(GameAssetImage.hunt('white_oryx'));
     expect(oryx, findsOneWidget);
+    final field =
+        tester.getRect(art(GameAssetImage.hunt('hunt_valley_bg')));
+    expect(tester.getRect(oryx).bottom, greaterThan(field.center.dy),
+        reason: 'even the top lane has its feet on the grass');
     await tester.tap(oryx);
     await tester.pump(const Duration(milliseconds: 50));
     expect(oryx, findsNothing);
