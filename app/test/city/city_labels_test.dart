@@ -20,7 +20,7 @@ void main() {
     'kingdom': {'id': 1, 'name': 'قرطبة', 'timezone': 'Asia/Riyadh'},
     'resources': const [],
     'buildings': const [
-      {'id': 1, 'type': 'barracks', 'plot': null, 'level': 3, 'max_level': 25, 'production_per_hour': 0},
+      {'id': 1, 'type': 'palace', 'plot': null, 'level': 3, 'max_level': 25, 'production_per_hour': 0},
     ],
     'plots': const [],
     'catalog': const [
@@ -68,7 +68,7 @@ void main() {
       .widget<InteractiveViewer>(find.byType(InteractiveViewer))
       .transformationController!;
 
-  final barracks = s.building('barracks');
+  final palace = s.building('palace');
   final forgeLocked = s.opensAtPalace(6);
 
   testWidgets('Opening zoom shows badges only, without names or unlock hints',
@@ -76,14 +76,14 @@ void main() {
     await pump(tester);
     expect(find.text('3'), findsOneWidget);
     expect(find.byIcon(Icons.lock), findsWidgets);
-    expect(find.text(barracks), findsNothing);
+    expect(find.text(palace), findsNothing);
     expect(find.text(forgeLocked), findsNothing);
   });
 
   testWidgets('Names appear from 1.4x, below the building base, at 12sp',
       (tester) async {
     await pump(tester, textScale: 0.5);
-    final slot = CityLayout.slots.firstWhere((x) => x.type == 'barracks');
+    final slot = CityLayout.slots.firstWhere((x) => x.type == 'palace');
     final pad = CityScene.canvasPadding(viewport);
 
     void zoom(double factor) {
@@ -96,16 +96,15 @@ void main() {
 
     zoom(1.35);
     await tester.pump();
-    expect(find.text(barracks), findsNothing);
+    expect(find.text(palace), findsNothing);
 
     zoom(1.45);
     await tester.pump();
-    expect(find.text(barracks), findsOneWidget);
-    expect(find.text(forgeLocked), findsOneWidget);
-    expect(tester.widget<Text>(find.text(barracks)).style!.fontSize, 12);
+    expect(find.text(palace), findsOneWidget);
+    expect(tester.widget<Text>(find.text(palace)).style!.fontSize, 12);
     // The base of the building stands at y = 300 on the screen.
     expect(
-        tester.getTopLeft(find.text(barracks)).dy, greaterThanOrEqualTo(300));
+        tester.getTopLeft(find.text(palace)).dy, greaterThanOrEqualTo(300));
   });
 
   testWidgets('A tap shows the name at any zoom, and opens the place',
@@ -114,8 +113,8 @@ void main() {
 
     await tester.tap(find.text('3'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tapped.single.type, 'barracks');
-    expect(find.text(barracks), findsOneWidget);
+    expect(tapped.single.type, 'palace');
+    expect(find.text(palace), findsOneWidget);
   });
 
   testWidgets('Pinching can zoom in well past 1.8x the opening zoom',

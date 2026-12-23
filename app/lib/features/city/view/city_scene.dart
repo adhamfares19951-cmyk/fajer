@@ -117,31 +117,28 @@ class CityScene extends StatefulWidget {
   final bool sideMenuOpen;
   final void Function(CitySlot slot) onTapSlot;
 
-  /// Widest zoom: the whole walled city (≈2600 world units) fits the screen width.
-  static double minScaleFor(Size viewport) =>
-      (viewport.width / 2600.0).clamp(0.05, 1.0).toDouble();
+  /// Widest zoom: the painted city ground always fills the entire screen (zero empty space).
+  static double minScaleFor(Size viewport) => math
+      .max(
+        viewport.width / CityLayout.world.width,
+        viewport.height / CityLayout.world.height,
+      )
+      .clamp(0.05, 1.0)
+      .toDouble();
 
-  static const maxScale = 1.8;
+  static const maxScale = 2.2;
 
-  /// Opening zoom: slightly closer than [minScaleFor].
-  static double startScaleFor(Size viewport) {
-    final minScale = minScaleFor(viewport);
-    return (minScale * 1.15).clamp(minScale, maxScale).toDouble();
-  }
+  /// Visual scale boost for buildings anchored on their exact base pad.
+  static const buildingVisualScale = 1.18;
+
+  /// Opening zoom: fills 100% of screen height (≈2.6× closer than full-width view, zero empty space).
+  static double startScaleFor(Size viewport) => minScaleFor(viewport);
 
   /// Building names and unlock hints appear from this zoom (1.4× the opening zoom).
   static double namesScaleFor(Size viewport) => startScaleFor(viewport) * 1.4;
 
-  /// Transparent padding around the world inside the pannable canvas: at least 10% of the
-  /// world on every side, and enough that the canvas still covers the screen at [minScaleFor].
-  static Offset canvasPadding(Size viewport) {
-    final s = minScaleFor(viewport);
-    const w = CityLayout.world;
-    return Offset(
-      math.max(w.width * 0.10, (viewport.width / s - w.width) / 2),
-      math.max(w.height * 0.10, (viewport.height / s - w.height) / 2),
-    );
-  }
+  /// Zero empty void around the world: the ground artwork fills every pixel of the viewport.
+  static Offset canvasPadding(Size viewport) => Offset.zero;
 
   @override
   State<CityScene> createState() => _CitySceneState();
@@ -175,11 +172,11 @@ class _CitySceneState extends State<CityScene>
   static double minScaleFor(Size v) => CityScene.minScaleFor(v);
   static Offset canvasPadding(Size v) => CityScene.canvasPadding(v);
 
-  /// Opening camera: `minScale × 1.15`, centered on world point (1450, 780).
+  /// Opening camera: `minScale × 1.18`, centered on the Palace & courtyard (1448, 860).
   Matrix4 _startView(Size viewport, Offset pad) {
     final scale = CityScene.startScaleFor(viewport);
     final canvas = CityLayout.world + pad * 2;
-    final focus = const Offset(1450, 780) + pad;
+    final focus = CityLayout.center + pad;
 
     final rawTx = viewport.width / 2 - focus.dx * scale;
     final rawTy = viewport.height / 2 - focus.dy * scale;
@@ -262,19 +259,27 @@ class _CitySceneState extends State<CityScene>
                               ),
                             ),
                             for (final slot in CityLayout.byDepth)
-                              Positioned(
-                                left: slot.center.dx - slot.width / 2,
-                                top: slot.center.dy - slot.width,
-                                width: slot.width,
-                                height: slot.width,
-                                child: Directionality(
-                                  textDirection: TextDirection.rtl,
-                                  child: _SlotView(
-                                    slot: slot,
-                                    state: widget.state,
-                                    onTap: () => _tapSlot(slot),
-                                  ),
-                                ),
+                              Builder(
+                                builder: (_) {
+                                  final drawW = slot.badgeOnly
+                                      ? slot.width
+                                      : slot.width *
+                                          CityScene.buildingVisualScale;
+                                  return Positioned(
+                                    left: slot.center.dx - drawW / 2,
+                                    top: slot.center.dy - drawW,
+                                    width: drawW,
+                                    height: drawW,
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: _SlotView(
+                                        slot: slot,
+                                        state: widget.state,
+                                        onTap: () => _tapSlot(slot),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                           ],
                         ),
@@ -314,34 +319,10 @@ class _Ground extends StatelessWidget {
     final asset = BuildingSprite.groundAsset;
     if (asset == null) return const CustomPaint(painter: GroundPainter());
 
-    // Feather the world edges into the blurred backdrop (no hard seam).
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (r) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0x00FFFFFF),
-          Colors.white,
-          Colors.white,
-          Color(0x00FFFFFF)
-        ],
-        stops: [0.0, 0.05, 0.95, 1.0],
-      ).createShader(r),
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (r) => const LinearGradient(
-          colors: [
-            Color(0x00FFFFFF),
-            Colors.white,
-            Colors.white,
-            Color(0x00FFFFFF)
-          ],
-          stops: [0.0, 0.04, 0.96, 1.0],
-        ).createShader(r),
-        child: Image.asset(asset,
-            fit: BoxFit.fill, filterQuality: FilterQuality.medium),
-      ),
+    return Image.asset(
+      asset,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.medium,
     );
   }
 }

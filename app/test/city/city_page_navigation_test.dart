@@ -63,6 +63,9 @@ void main() {
       await pump(tester, locale: Locale(code));
       expect(find.text('8'), findsOneWidget);
       expect(find.byIcon(Icons.settings), findsOneWidget);
+      // Pan slightly toward the barracks on the west terrace.
+      await tester.drag(find.byType(InteractiveViewer), const Offset(220, 0));
+      await tester.pump();
       expect(find.text(code == 'ar' ? 'جاهز' : 'Ready'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

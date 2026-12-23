@@ -57,18 +57,14 @@ void main() {
     expect(tester.getSize(banner).height, lessThanOrEqualTo(56));
   });
 
-  test('City zoom-out fits the walled city width and pads the world', () {
+  test('City fills the whole screen with zero empty void and enlarged buildings',
+      () {
     const portrait = Size(360, 760);
     final s = CityScene.minScaleFor(portrait);
-    expect(s * 2600, closeTo(360, 0.01));
-
-    final pad = CityScene.canvasPadding(portrait);
-    expect(pad.dx, greaterThanOrEqualTo(CityLayout.world.width * 0.10));
-    expect(pad.dy, greaterThanOrEqualTo(CityLayout.world.height * 0.10));
-    // At the widest zoom the padded canvas still covers the whole screen.
-    expect((CityLayout.world.height + pad.dy * 2) * s,
-        greaterThanOrEqualTo(portrait.height - 0.01));
-    expect((CityLayout.world.width + pad.dx * 2) * s,
-        greaterThanOrEqualTo(portrait.width - 0.01));
+    expect(CityScene.canvasPadding(portrait), Offset.zero);
+    expect(CityLayout.world.height * s, greaterThanOrEqualTo(portrait.height - 0.01));
+    expect(CityLayout.world.width * s, greaterThanOrEqualTo(portrait.width - 0.01));
+    expect(CityScene.startScaleFor(portrait), greaterThanOrEqualTo(s));
+    expect(CityScene.buildingVisualScale, greaterThan(1.0));
   });
 }
