@@ -43,27 +43,33 @@ class TutorialTest extends TestCase
     {
         [$user, $city] = $this->createPlayer();
 
-        // Initially active with 6 steps, step 1 not yet ready.
+        // Initially active with 10 steps, step 1 not yet ready.
         $this->getJson('/api/v1/tutorial')
             ->assertOk()
             ->assertJsonPath('active', true)
-            ->assertJsonPath('total_steps', 6)
+            ->assertJsonPath('total_steps', 10)
             ->assertJsonPath('current_step.key', 'welcome_palace')
-            ->assertJsonPath('current_step.ready', false);
+            ->assertJsonPath('current_step.ready', false)
+            ->assertJsonPath('guaranteed_hero.hero_key', 'yusuf_ibn_tashfin')
+            ->assertJsonPath('guaranteed_hero.rarity', 'rare')
+            ->assertJsonPath('guaranteed_hero.affects_pity', false)
+            ->assertJsonPath('starter_speedups.count', 5)
+            ->assertJsonPath('starter_speedups.max_seconds', 900)
+            ->assertJsonPath('starter_speedups.expires_after_days', 7);
 
         // Claiming before completing objective is rejected.
         $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'welcome_palace'])
             ->assertStatus(422)
             ->assertJsonPath('code', 'tutorial_step_not_ready');
 
-        // Satisfy all 6 objectives.
-        $city->buildings()->where('type', 'palace')->update(['level' => 2]);
-        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 15, 'wounded' => 0]);
+        // Satisfy all 10 objectives.
+        $city->buildings()->where('type', 'palace')->update(['level' => 4]);
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 50, 'wounded' => 0]);
         Building::create(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0, 'level' => 1]);
         Building::create(['city_id' => $city->id, 'type' => 'house_of_wisdom', 'plot' => 0, 'level' => 1]);
         PlayerHero::create([
             'city_id' => $city->id,
-            'hero_key' => 'abd_al_rahman_i',
+            'hero_key' => 'yusuf_ibn_tashfin',
             'recruited' => true,
             'level' => 1,
             'stars' => 1,
@@ -83,6 +89,18 @@ class TutorialTest extends TestCase
             'departs_at' => now(),
             'arrives_at' => now()->addMinutes(2),
         ]);
+        $alliance = \App\Models\Alliance::create([
+            'kingdom_id' => $city->kingdom_id,
+            'leader_user_id' => $user->id,
+            'name' => 'تحالف البداية',
+            'tag' => 'STR',
+        ]);
+        \App\Models\AllianceMember::create([
+            'alliance_id' => $alliance->id,
+            'user_id' => $user->id,
+            'rank' => 5,
+            'joined_at' => now(),
+        ]);
 
         $goldBefore = (int) $user->wallet->fresh()->gold;
 
@@ -96,19 +114,28 @@ class TutorialTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'already_claimed');
 
-        // Claim remaining 5 steps -> final step grants completion_bonus (+100 gold) & marks completed.
-        foreach (['train_first_troops', 'build_warehouse', 'start_first_research', 'recruit_first_hero'] as $key) {
+        // Claim remaining steps -> final step grants completion_bonus (+100 gold) & marks completed.
+        foreach ([
+            'train_first_troops',
+            'build_warehouse',
+            'upgrade_palace_3',
+            'start_first_research',
+            'recruit_first_hero',
+            'first_world_march',
+            'day1_check',
+            'day2_alliance',
+        ] as $key) {
             $this->postJson('/api/v1/tutorial/claim', ['step_key' => $key])->assertOk();
         }
 
-        $final = $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'first_world_march'])
+        $final = $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'day3_growth'])
             ->assertOk()
             ->assertJsonPath('tutorial_claim.completed', true)
             ->assertJsonPath('tutorial_claim.completion_bonus.gold', 100)
             ->assertJsonPath('tutorial.active', false);
 
-        // Total gold gained: 25 + 30 + 50 + 100 = 205.
-        $this->assertSame($goldBefore + 205, (int) $user->wallet->fresh()->gold);
+        // Total gold gained: 25 + 30 + 50 + 40 + 60 + 100 = 305.
+        $this->assertSame($goldBefore + 305, (int) $user->wallet->fresh()->gold);
     }
 
     public function test_tutorial_can_be_skipped_at_any_time(): void

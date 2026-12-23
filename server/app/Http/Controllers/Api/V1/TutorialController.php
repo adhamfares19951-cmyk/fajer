@@ -41,4 +41,13 @@ class TutorialController extends Controller
 
         return response()->json(CityController::present($city)->resolve($request));
     }
+
+    /** POST /api/v1/tutorial/resume — Resume a previously skipped tutorial from Settings. */
+    public function resume(Request $request, TutorialService $tutorial): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $tutorial->resume($city);
+
+        return response()->json(CityController::present($city)->resolve($request));
+    }
 }

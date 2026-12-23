@@ -38,10 +38,15 @@ class TutorialService
             'welcome_palace' => $city->buildings()->where('level', '>=', 2)->exists(),
             'train_first_troops' => (int) $city->troops()->sum('count') >= 10,
             'build_warehouse' => $city->buildings()->where('type', 'warehouse')->where('level', '>=', 1)->exists(),
+            'upgrade_palace_3' => $city->buildings()->where('type', 'palace')->where('level', '>=', 3)->exists(),
             'start_first_research' => $city->buildings()->where('type', 'house_of_wisdom')->where('level', '>=', 1)->exists()
                 || $city->research()->where('level', '>=', 1)->exists(),
             'recruit_first_hero' => $city->heroes()->where('recruited', true)->exists(),
             'first_world_march' => $city->marches()->exists(),
+            'day1_check' => $city->buildings()->where('type', 'palace')->where('level', '>=', 2)->exists(),
+            'day2_alliance' => \App\Models\AllianceMember::query()->where('user_id', $city->user_id)->exists(),
+            'day3_growth' => $city->buildings()->where('type', 'palace')->where('level', '>=', 4)->exists()
+                || (int) $city->troops()->sum('count') >= 50,
             default => false,
         };
     }
@@ -117,6 +122,25 @@ class TutorialService
         });
     }
 
+    /** Re-enable a skipped tutorial from Settings. */
+    public function resume(City $city): TutorialState
+    {
+        return DB::transaction(function () use ($city) {
+            $state = TutorialState::query()->where('city_id', $city->id)->lockForUpdate()->first();
+            if ($state === null) {
+                $state = $this->ensureState($city);
+                $state = TutorialState::query()->where('city_id', $city->id)->lockForUpdate()->firstOrFail();
+            }
+
+            if ($state->skipped_at !== null && $state->completed_at === null) {
+                $state->skipped_at = null;
+                $state->save();
+            }
+
+            return $state;
+        });
+    }
+
     /** Full tutorial payload for both `GET /api/v1/tutorial` and `CityResource`. */
     public function present(City $city): array
     {
@@ -157,6 +181,10 @@ class TutorialService
             'total_steps' => count($steps),
             'current_step' => $currentStep,
             'steps' => $steps,
+            'days' => $cfg['days'] ?? [],
+            'guaranteed_hero' => $cfg['guaranteed_hero'] ?? null,
+            'first_battle_camp' => $cfg['first_battle_camp'] ?? null,
+            'starter_speedups' => $cfg['starter_speedups'] ?? null,
             'completion_bonus' => $cfg['completion_bonus'] ?? [],
         ];
     }
