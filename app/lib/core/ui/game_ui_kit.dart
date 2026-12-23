@@ -452,6 +452,7 @@ class GameButton extends StatelessWidget {
     required this.onTap,
     this.variant = GameButtonVariant.gold,
     this.icon,
+    this.leading,
     this.enabled = true,
     this.busy = false,
     this.height = 46,
@@ -461,6 +462,9 @@ class GameButton extends StatelessWidget {
   final VoidCallback? onTap;
   final GameButtonVariant variant;
   final IconData? icon;
+
+  /// Used in place of [icon], for a picture such as a coin.
+  final Widget? leading;
   final bool enabled;
 
   /// Shows a spinner in place of the icon.
@@ -530,6 +534,9 @@ class GameButton extends StatelessWidget {
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: fg),
                         ),
+                        const SizedBox(width: 6),
+                      ] else if (leading != null) ...[
+                        leading!,
                         const SizedBox(width: 6),
                       ] else if (icon != null) ...[
                         Icon(icon, size: 17, color: fg),
@@ -847,7 +854,8 @@ class GameResourceBar extends StatelessWidget {
     this.height = 28,
   });
 
-  final IconData icon;
+  /// About [height] * .5 in size.
+  final Widget icon;
   final String text;
   final bool full;
   final double height;
@@ -892,7 +900,7 @@ class GameResourceBar extends StatelessWidget {
                         : const Color(0xFFD9A441),
                   ),
                 ),
-                child: Icon(icon, size: height * 0.46, color: AppTheme.gold),
+                child: Center(child: icon),
               ),
             ),
           ),
@@ -932,103 +940,194 @@ class GameTabs<T> extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const height = 48.0;
+  static const _gap = 3.0;
+
+  /// The clear opening of each art, in fractions of the tab. They differ.
+  static const _activeOpening = EdgeInsets.fromLTRB(.2, .2, .2, .13);
+  static const _inactiveOpening = EdgeInsets.fromLTRB(.225, .22, .225, .08);
+
   final List<(T, String, IconData)> items;
   final T current;
   final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    // Four or more tabs are narrow: the icon sits above the label.
-    final compact = items.length >= 4;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tabWidth = constraints.maxWidth / items.length - _gap * 2;
+        // One choice for the whole row, so the tabs look alike and nothing
+        // jumps when another tab is chosen.
+        final fit = _TabFit.choose(
+          context,
+          [for (final (_, label, _) in items) label],
+          Size(
+            tabWidth * (1 - _inactiveOpening.horizontal),
+            height * (1 - _activeOpening.vertical),
+          ),
+        );
 
-    return Row(
-      children: [
-        for (final (value, label, icon) in items)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: GestureDetector(
-                onTap: () => onChanged(value),
-                child: SizedBox(
-                  height: 48,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Positioned.fill(
-                        child: Image.asset(
-                          GameAssetImage.uiKit(
-                            value == current ? 'tab_active' : 'tab_inactive',
-                          ),
-                          fit: BoxFit.fill,
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (_, __, ___) => DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: value == current
-                                  ? const LinearGradient(colors: [
-                                      Color(0xFFE9BA58),
-                                      Color(0xFFB57C20),
-                                    ])
-                                  : null,
-                              color: value == current
-                                  ? null
-                                  : const Color(0xFF0E1824),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: value == current
-                                    ? const Color(0xFFFFE59E)
-                                    : const Color(0x55D9A441),
-                              ),
-                            ),
-                          ),
-                        ),
+        return Row(
+          children: [
+            for (final (value, label, icon) in items)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _gap),
+                  child: _tab(value, label, icon, fit, tabWidth),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _tab(
+      T value, String label, IconData icon, _TabFit fit, double tabWidth) {
+    final active = value == current;
+    final color = active ? const Color(0xFFFFF4D2) : AppTheme.sand;
+    final opening = active ? _activeOpening : _inactiveOpening;
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: _TabFit.style.copyWith(fontSize: fit.fontSize, color: color),
+    );
+
+    return Semantics(
+      button: true,
+      selected: active,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(value),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  GameAssetImage.uiKit(active ? 'tab_active' : 'tab_inactive'),
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: active
+                          ? const LinearGradient(
+                              colors: [Color(0xFFE9BA58), Color(0xFFB57C20)])
+                          : null,
+                      color: active ? null : const Color(0xFF0E1824),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: active
+                            ? const Color(0xFFFFE59E)
+                            : const Color(0x55D9A441),
                       ),
-                      Padding(
-                        padding: compact
-                            ? const EdgeInsets.only(top: 11, bottom: 3)
-                            : const EdgeInsets.only(top: 6, bottom: 2),
-                        // The label stays inside the arch, and shrinks before it would be cut.
-                        child: FractionallySizedBox(
-                          widthFactor: .7,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Flex(
-                              direction:
-                                  compact ? Axis.vertical : Axis.horizontal,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  icon,
-                                  size: compact ? 14 : 16,
-                                  color: value == current
-                                      ? const Color(0xFFFFF4D2)
-                                      : AppTheme.sand,
-                                ),
-                                if (!compact) const SizedBox(width: 4),
-                                Text(
-                                  label,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: compact ? 11 : 12.5,
-                                    height: compact ? 1.3 : null,
-                                    fontWeight: FontWeight.w900,
-                                    color: value == current
-                                        ? const Color(0xFFFFF4D2)
-                                        : AppTheme.sand,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                left: tabWidth * opening.left,
+                right: tabWidth * opening.right,
+                top: height * opening.top,
+                bottom: height * opening.bottom,
+                child: Center(
+                  child: switch (fit.layout) {
+                    _TabLayout.iconBeside => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, size: 16, color: color),
+                            const SizedBox(width: 4),
+                            text,
+                          ],
+                        ),
+                      ),
+                    _TabLayout.iconAbove => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, size: 14, color: color),
+                            text,
+                          ],
+                        ),
+                      ),
+                    _TabLayout.labelOnly => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: tabWidth * (1 - _inactiveOpening.horizontal),
+                          child: text,
+                        ),
+                      ),
+                  },
+                ),
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
+  }
+}
+
+enum _TabLayout { iconBeside, iconAbove, labelOnly }
+
+/// How a row of tabs shows its labels: with the icon when there is room for
+/// both, otherwise the label alone, on up to two lines, as large as it fits.
+class _TabFit {
+  const _TabFit(this.layout, this.fontSize);
+
+  final _TabLayout layout;
+  final double fontSize;
+
+  static const style = TextStyle(fontWeight: FontWeight.w900, height: 1.2);
+
+  static _TabFit choose(
+      BuildContext context, List<String> labels, Size opening) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+
+    // True when every label fits [box] on at most [lines] lines, no word cut.
+    bool fits(double fontSize, Size box, int lines) => labels.every((label) {
+          painter
+            ..text =
+                TextSpan(text: label, style: base.copyWith(fontSize: fontSize))
+            ..layout(maxWidth: math.max(box.width, 0));
+          return painter.minIntrinsicWidth <= box.width &&
+              painter.height <= box.height &&
+              painter.computeLineMetrics().length <= lines;
+        });
+
+    try {
+      for (final (layout, largest, smallest, box, lines) in [
+        (
+          _TabLayout.iconBeside,
+          12.5,
+          11.0,
+          Size(opening.width - 20, opening.height),
+          1,
+        ),
+        (
+          _TabLayout.iconAbove,
+          12.0,
+          10.5,
+          Size(opening.width, opening.height - 14),
+          1,
+        ),
+        (_TabLayout.labelOnly, 12.5, 8.0, opening, 2),
+      ]) {
+        for (var size = largest; size >= smallest; size -= .5) {
+          if (fits(size, box, lines)) return _TabFit(layout, size);
+        }
+      }
+      return const _TabFit(_TabLayout.labelOnly, 8);
+    } finally {
+      painter.dispose();
+    }
   }
 }
 

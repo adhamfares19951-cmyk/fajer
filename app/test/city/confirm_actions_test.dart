@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/ui/confirm_dialog.dart';
+import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/features/auth/bloc/auth_cubit.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/view/alliance_screen.dart';
@@ -111,8 +112,11 @@ void main() {
     final cubit = await pumpAlliance(tester, _alliance(myRank: 5, others: 1));
     final l = AppStrings.of(tester.element(find.byType(AllianceScreen)));
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
+    expect(find.byType(GameDialog), findsOneWidget);
+    expect(find.text(l.promoteR4), findsOneWidget);
+    expect(find.text(l.demoteR1), findsNothing, reason: 'already R1');
     await tester.tap(find.text(l.kick));
     await tester.pumpAndSettle();
     verifyNever(() => cubit.kickAllianceMember(any()));

@@ -8,7 +8,7 @@
 *(تُنفّذ على فرع مستقل بعد فحص ودمج `milestone-11..15` في `main`)*
 
 - **الدرجات الـ 5 (`T1–T5`):**
-  1. `battering_ram` (كبش الدك)
+  1. `battering_ram` (منجنيق)
   2. `arrada` (العرادة)
   3. `light_mangonel` (المنجنيق الخفيف)
   4. `heavy_mangonel` (المنجنيق الثقيل)

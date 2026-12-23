@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -446,8 +447,7 @@ class _TopBar extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 8),
                     color: const Color(0x55281A04),
                   ),
-                  const Icon(Icons.monetization_on,
-                      color: Color(0xFFFFF7D1), size: 18),
+                  const CurrencyIcon.gold(size: 20),
                   const SizedBox(width: 3),
                   Text(
                     NumberFormat.decimalPattern('en').format(city.gold),
@@ -487,7 +487,7 @@ class _ResourceRow extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsetsDirectional.symmetric(horizontal: 2),
                 child: GameResourceBar(
-                  icon: resourceIcon(stock.type),
+                  icon: ResourceIcon(stock.type, size: 13),
                   text: formatAmount(state.amountOf(stock)),
                   full: state.amountOf(stock) >= stock.capacity,
                 ),

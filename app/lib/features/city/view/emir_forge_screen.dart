@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
@@ -912,8 +913,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   // Stone + Dinar + Duration
                   Row(
                     children: [
-                      Icon(resourceIcon('stone'),
-                          size: 16, color: AppTheme.gold),
+                      const ResourceIcon('stone'),
                       const SizedBox(width: 4),
                       Text(
                         formatAmount(qInfo.stone),
@@ -925,8 +925,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      Icon(resourceIcon('dinar'),
-                          size: 16, color: AppTheme.gold),
+                      const ResourceIcon('dinar'),
                       const SizedBox(width: 4),
                       Text(
                         formatAmount(qInfo.dinar),
@@ -1317,8 +1316,7 @@ class _EmirHeader extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.monetization_on,
-                    size: 15, color: Color(0xFFF3CF7A)),
+                const CurrencyIcon.gold(size: 17),
                 const SizedBox(width: 4),
                 Text(
                   formatAmount(gold),
@@ -1744,7 +1742,8 @@ class _ForgeTimerBanner extends StatelessWidget {
           const SizedBox(height: 8),
           GameButton(
             label: price == 0 ? s.finishFree : s.finishGold(price),
-            icon: price == 0 ? Icons.bolt : Icons.monetization_on,
+            icon: Icons.bolt,
+            leading: price == 0 ? null : const CurrencyIcon.gold(),
             variant:
                 price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
             enabled: !state.busy && (price == 0 || city.gold >= price),

@@ -84,7 +84,10 @@ void main() {
               SizedBox(
                 width: 76,
                 child:
-                    GameResourceBar(icon: Icons.grass, text: '999.9K', full: true),
+                    GameResourceBar(
+                        icon: Icon(Icons.grass, size: 13),
+                        text: '999.9K',
+                        full: true),
               ),
             ],
           ),
@@ -133,6 +136,49 @@ void main() {
         isFalse,
       );
     }
+  });
+
+  testWidgets('Tabs keep their icon when it fits, and drop it for long labels',
+      (tester) async {
+    Future<void> pump(List<String> labels) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 380,
+                child: GameTabs<int>(
+                  current: 0,
+                  items: [
+                    for (final (i, label) in labels.indexed)
+                      (i, label, Icons.shield),
+                  ],
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ));
+
+    await pump(['جيش', 'صيد', 'خزن']);
+    expect(find.byIcon(Icons.shield), findsNWidgets(3));
+
+    const long = ['نظرة عامة', 'تدريب الجنود', 'الحصار', 'علاج الجرحى (54)'];
+    await pump(long);
+    expect(find.byIcon(Icons.shield), findsNothing);
+    expect(tester.takeException(), isNull);
+    final sizes = <double?>{};
+    for (final label in long) {
+      final text = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(text.didExceedMaxLines, isFalse);
+      sizes.add(tester.widget<Text>(find.text(label)).style?.fontSize);
+      // Inside its own quarter of the row, clear of the arch on both sides.
+      final tab = tester.getRect(find
+          .ancestor(of: find.text(label), matching: find.byType(Stack))
+          .first);
+      final rect = tester.getRect(find.text(label));
+      expect(rect.left, greaterThan(tab.left + tab.width * .15));
+      expect(rect.right, lessThan(tab.right - tab.width * .15));
+    }
+    expect(sizes, hasLength(1), reason: 'one size for the whole row');
   });
 
   testWidgets('GameButton keeps a long label whole and blocks taps when disabled',

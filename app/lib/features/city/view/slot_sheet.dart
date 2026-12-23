@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import 'army_sheet.dart';
@@ -14,14 +15,6 @@ import 'emir_forge_screen.dart';
 import 'heroes_screen.dart';
 import 'pets_hunt_screen.dart';
 import 'research_sheet.dart';
-
-IconData resourceIcon(String type) => switch (type) {
-      'wheat' => Icons.grass,
-      'wood' => Icons.forest,
-      'stone' => Icons.landscape,
-      'dinar' => Icons.paid,
-      _ => Icons.circle,
-    };
 
 /// 4,950 under 100k, then 120K / 1.2M.
 String formatAmount(num value) => value.abs() < 100000
@@ -303,7 +296,7 @@ class _BuildingDetails extends StatelessWidget {
         else
           GameButton(
             label: s.finishGold(price),
-            icon: Icons.monetization_on,
+            leading: const CurrencyIcon.gold(),
             height: 48,
             onTap: state.busy || city.gold < price
                 ? null
@@ -653,8 +646,7 @@ class _CostRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(resourceIcon(item.key),
-                        size: 16, color: AppTheme.gold),
+                    ResourceIcon(item.key),
                     const SizedBox(width: 6),
                     Text(
                       formatAmount(item.value),

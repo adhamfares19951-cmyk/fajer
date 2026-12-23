@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -124,7 +125,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                 child: SizedBox(
                   width: 96,
                   child: GameResourceBar(
-                    icon: Icons.bolt,
+                    icon: const Icon(Icons.bolt,
+                        size: 13, color: AppTheme.gold),
                     text: '${city.emir.energy}/${city.emir.maxEnergy}',
                   ),
                 ),
@@ -256,7 +258,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: GameButton(
                   label: '${s.shieldTier(tier.$1)} · ${tier.$2} ${s.gold}',
-                  icon: Icons.shield,
+                  leading: const CurrencyIcon.gold(),
                   height: 42,
                   onTap: () {
                     Navigator.of(dialogCtx).pop();
@@ -516,7 +518,7 @@ class _TileCell extends StatelessWidget {
         'wheat' => Icons.grass,
         'wood' => Icons.park,
         'stone' => Icons.landscape,
-        _ => Icons.monetization_on,
+        _ => Icons.diamond,
       };
       iconColor = switch (res) {
         'wheat' => const Color(0xFFF3CF7A),

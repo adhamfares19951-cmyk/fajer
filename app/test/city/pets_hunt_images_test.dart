@@ -67,8 +67,25 @@ void main() {
     for (final key in _pets) {
       expect(art(GameAssetImage.pet(key)), findsOneWidget, reason: key);
     }
-    expect(find.byIcon(Icons.pets), findsOneWidget,
-        reason: 'only the tab keeps the icon');
+    expect(find.byIcon(Icons.lock), findsNothing);
+  });
+
+  testWidgets('a locked pet is faded and carries a lock', (tester) async {
+    when(cubit.fetchPets).thenAnswer((_) async => {
+          'unlocked': true,
+          'pets': [
+            {'key': 'saker_falcon', 'unlocked': true, 'stat': 'march_speed'},
+            {'key': 'saluki', 'unlocked': false, 'stat': 'march_speed'},
+          ],
+        });
+    await open(tester, PetsHuntTab.pets);
+
+    Finder fadeOver(String key) => find.ancestor(
+        of: art(GameAssetImage.pet(key)),
+        matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity < .5));
+    expect(find.byIcon(Icons.lock), findsOneWidget);
+    expect(fadeOver('saluki'), findsOneWidget);
+    expect(fadeOver('saker_falcon'), findsNothing);
   });
 
   testWidgets('the hunt draws the valley and the animal, and a tap hits it',

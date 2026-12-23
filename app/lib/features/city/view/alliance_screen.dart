@@ -452,6 +452,62 @@ class _AllianceScreenState extends State<AllianceScreen> {
     _load();
   }
 
+  Future<void> _openMemberMenu(
+      Map<String, dynamic> member, Map<String, dynamic> d, int myRank) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    final id = (member['id'] as num).toInt();
+    final rank = (member['rank'] as num?)?.toInt() ?? 1;
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => GameDialog(
+        title: '${member['city_name']}',
+        actions: [
+          for (final (key, label, icon, variant) in [
+            if (myRank == 5 && rank < 4)
+              ('r4', s.promoteR4, Icons.arrow_upward, GameButtonVariant.green),
+            if (myRank == 5 && rank > 1)
+              ('r1', s.demoteR1, Icons.arrow_downward, GameButtonVariant.gold),
+            if (myRank == 5)
+              (
+                'transfer',
+                s.transferLeader,
+                Icons.workspace_premium,
+                GameButtonVariant.gold,
+              ),
+            ('kick', s.kick, Icons.person_remove, GameButtonVariant.red),
+          ])
+            GameButton(
+              label: label,
+              icon: icon,
+              variant: variant,
+              onTap: () => Navigator.of(ctx).pop(key),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(s.cancel, style: const TextStyle(color: AppTheme.sand)),
+          ),
+        ],
+        child: Text(
+          'R$rank · ${s.power}: ${member['power'] ?? 0} · ${s.honorPoints}: ${member['honor_points'] ?? 0}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppTheme.sand, fontSize: 13),
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (!await _confirmMemberAction(action, member, d)) return;
+
+    final updated = switch (action) {
+      'r4' => await cubit.setAllianceMemberRank(id, 4),
+      'r1' => await cubit.setAllianceMemberRank(id, 1),
+      'transfer' => await cubit.transferAllianceLeadership(id),
+      _ => await cubit.kickAllianceMember(id),
+    };
+    if (mounted && updated != null) setState(() => _detail = updated);
+  }
+
   /// Kicking and handing over leadership can't be undone by the one who does them.
   Future<bool> _confirmMemberAction(
       String action, Map<String, dynamic> member, Map<String, dynamic> d) {
@@ -569,40 +625,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     myRank < 4 ||
                     myRank <= ((m['rank'] as num?)?.toInt() ?? 1))
                 ? null
-                : PopupMenuButton<String>(
-                    color: AppTheme.panel,
-                    onSelected: (action) async {
-                      final cubit = context.read<CityCubit>();
-                      final mid = (m['id'] as num).toInt();
-                      if (!await _confirmMemberAction(action, m, d)) return;
-                      Map<String, dynamic>? updated;
-                      if (action == 'r4') {
-                        updated = await cubit.setAllianceMemberRank(mid, 4);
-                      } else if (action == 'r1') {
-                        updated = await cubit.setAllianceMemberRank(mid, 1);
-                      } else if (action == 'transfer') {
-                        updated = await cubit.transferAllianceLeadership(mid);
-                      } else if (action == 'kick') {
-                        updated = await cubit.kickAllianceMember(mid);
-                      }
-                      if (mounted && updated != null) {
-                        setState(() => _detail = updated);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (myRank == 5 && (m['rank'] as num).toInt() < 4)
-                        PopupMenuItem(value: 'r4', child: Text(s.promoteR4)),
-                      if (myRank == 5 && (m['rank'] as num).toInt() > 1)
-                        PopupMenuItem(value: 'r1', child: Text(s.demoteR1)),
-                      if (myRank == 5)
-                        PopupMenuItem(
-                            value: 'transfer', child: Text(s.transferLeader)),
-                      PopupMenuItem(
-                        value: 'kick',
-                        child: Text(s.kick,
-                            style: const TextStyle(color: Color(0xFFE06D6D))),
-                      ),
-                    ],
+                : IconButton(
+                    tooltip: s.get('member_actions'),
+                    icon: const Icon(Icons.more_vert, color: AppTheme.gold),
+                    onPressed: () => _openMemberMenu(m, d, myRank),
                   ),
           ),
         const SizedBox(height: 14),

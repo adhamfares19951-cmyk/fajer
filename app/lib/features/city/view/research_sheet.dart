@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -36,7 +37,7 @@ IconData _techIcon(String key) => switch (key) {
       'forestry' => Icons.forest,
       'storage' => Icons.warehouse,
       'masonry' => Icons.landscape,
-      'commerce' => Icons.paid,
+      'commerce' => Icons.storefront,
       'architecture' => Icons.architecture,
       'scholarship' => Icons.menu_book,
       'logistics' => Icons.local_shipping,
@@ -235,8 +236,7 @@ class _TopHeader extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.monetization_on,
-                    size: 16, color: Color(0xFFF3CF7A)),
+                const CurrencyIcon.gold(size: 17),
                 const SizedBox(width: 4),
                 Text(
                   formatAmount(gold),
@@ -905,7 +905,7 @@ class _ActiveResearchBanner extends StatelessWidget {
           const SizedBox(width: 10),
           GameButton(
             label: price == 0 ? s.finishFree : '$price',
-            icon: price == 0 ? null : Icons.monetization_on,
+            leading: price == 0 ? null : const CurrencyIcon.gold(size: 16),
             variant:
                 price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
             height: 36,
@@ -1189,8 +1189,7 @@ class _CostChips extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(resourceIcon(item.key),
-                        size: 16, color: AppTheme.gold),
+                    ResourceIcon(item.key),
                     const SizedBox(width: 6),
                     Text(
                       formatAmount(item.value),

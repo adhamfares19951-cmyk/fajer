@@ -7,8 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // Keys as they are in server/config/game/*.php. `obsidian_siege` has no
-  // picture yet, so it is left out on purpose.
+  // Keys as they are in server/config/game/*.php.
   final paths = [
     for (final k in ['infantry', 'cavalry', 'archer', 'siege'])
       GameAssetImage.troop(k),

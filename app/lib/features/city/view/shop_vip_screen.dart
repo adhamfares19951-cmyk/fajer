@@ -6,6 +6,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 
@@ -177,6 +178,9 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
     );
   }
 
+  bool _givesGold(Map<String, dynamic> product) =>
+      ((product['gold'] as num?) ?? 0) > 0;
+
   Widget _buildShopTab(BuildContext context, Map<String, dynamic> data) {
     final s = AppStrings.of(context);
     final isFake = (data['billing_mode'] as String?) == 'fake';
@@ -206,6 +210,10 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
           _card(
             child: Row(
               children: [
+                if (_givesGold(p)) ...[
+                  const CurrencyIcon.gold(size: 34),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

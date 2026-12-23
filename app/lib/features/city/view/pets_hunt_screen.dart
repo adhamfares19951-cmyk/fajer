@@ -518,22 +518,13 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         children: [
           Row(
             children: [
-              GameAssetImage(
-                assetPath: GameAssetImage.pet(key),
-                width: 84,
-                height: 84,
-                fallback: Icon(
-                  Icons.pets,
-                  color: active ? AppTheme.gold : AppTheme.sand,
-                  size: 40,
-                ),
-              ),
+              _PetPicture(petKey: key, locked: !unlocked),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   s.petName(key),
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
+                  style: TextStyle(
+                    color: unlocked ? AppTheme.ivory : AppTheme.sand,
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
@@ -803,4 +794,51 @@ class _HuntAnimal extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// A pet's picture; faded, with a lock on it, until the player unlocks the pet.
+class _PetPicture extends StatelessWidget {
+  const _PetPicture({required this.petKey, required this.locked});
+
+  final String petKey;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = GameAssetImage(
+      assetPath: GameAssetImage.pet(petKey),
+      width: 84,
+      height: 84,
+      fallback: const Icon(Icons.pets, color: AppTheme.sand, size: 40),
+    );
+    if (!locked) return picture;
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: .4,
+          child: ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              .2126, .7152, .0722, 0, 0, //
+              .2126, .7152, .0722, 0, 0, //
+              .2126, .7152, .0722, 0, 0, //
+              0, 0, 0, 1, 0, //
+            ]),
+            child: picture,
+          ),
+        ),
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xE6101923),
+            border: Border.all(color: AppTheme.gold, width: 1.4),
+          ),
+          child: const Icon(Icons.lock, size: 18, color: AppTheme.gold),
+        ),
+      ],
+    );
+  }
 }

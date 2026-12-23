@@ -81,6 +81,9 @@ class GameAssetImage extends StatelessWidget {
 
   static String uiKit(String pieceKey) => 'assets/ui/kit/$pieceKey.webp';
 
+  static const String goldCoin = 'assets/icons/gold_coin.webp';
+  static const String dinar = 'assets/icons/dinar.webp';
+
   static const String emir = 'assets/city/emir_avatar.webp';
 
   static const String summonSeal = 'assets/icons/summon_seal.webp';

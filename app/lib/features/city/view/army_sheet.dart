@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -123,13 +124,14 @@ class _ArmySheetState extends State<ArmySheet> {
             constraints: BoxConstraints(
               maxHeight: MediaQuery.sizeOf(context).height * .84,
             ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _TabSwitcher(
+            // The tabs and the three totals stay put; only the rest scrolls.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 18),
+                  child: _TabSwitcher(
                     current: _tab,
                     woundedCount: city.totalWounded,
                     onChanged: (t) {
@@ -137,28 +139,51 @@ class _ArmySheetState extends State<ArmySheet> {
                       setState(() => _tab = t);
                     },
                   ),
-                  const SizedBox(height: 14),
-                  if (city.hungry) ...[
-                    _HungryBanner(text: s.hungryWarning),
-                    const SizedBox(height: 12),
-                  ],
-                  switch (_tab) {
-                    ArmyTab.overview => _buildOverview(context, state, city),
-                    ArmyTab.train => _buildTrain(context, state, city),
-                    ArmyTab.siege => _buildSiege(context, state, city),
-                    ArmyTab.heal => _buildHeal(context, state, city),
-                  },
-                  if (state.actionError != null) ...[
-                    const SizedBox(height: 12),
-                    _ArmyErrorBox(
-                      text: s.error(
-                        state.actionError!.code,
-                        network: state.actionError!.isNetwork,
-                      ),
-                    ),
-                  ],
+                ),
+                const SizedBox(height: 14),
+                if (_tab == ArmyTab.overview) ...[
+                  Padding(
+                    padding:
+                        const EdgeInsetsDirectional.symmetric(horizontal: 18),
+                    child: _buildTotals(s, city),
+                  ),
+                  const SizedBox(height: 12),
                 ],
-              ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    // A new tab starts from its top.
+                    key: ValueKey(_tab),
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (city.hungry) ...[
+                          _HungryBanner(text: s.hungryWarning),
+                          const SizedBox(height: 12),
+                        ],
+                        switch (_tab) {
+                          ArmyTab.overview =>
+                            _buildOverview(context, state, city),
+                          ArmyTab.train => _buildTrain(context, state, city),
+                          ArmyTab.siege => _buildSiege(context, state, city),
+                          ArmyTab.heal => _buildHeal(context, state, city),
+                        },
+                        if (state.actionError != null) ...[
+                          const SizedBox(height: 12),
+                          _ArmyErrorBox(
+                            text: s.error(
+                              state.actionError!.code,
+                              network: state.actionError!.isNetwork,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -167,6 +192,37 @@ class _ArmySheetState extends State<ArmySheet> {
   }
 
   // ---------------------------------------------------------------- Overview
+
+  Widget _buildTotals(AppStrings s, City city) {
+    return Row(
+      children: [
+        Expanded(
+          child: _StatCard(
+            icon: Icons.groups,
+            label: s.totalTroops,
+            value: formatAmount(city.totalTroops),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _StatCard(
+            icon: Icons.local_hospital,
+            label: s.woundedTroops,
+            value: formatAmount(city.totalWounded),
+            highlight: city.totalWounded > 0,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _StatCard(
+            icon: Icons.grass,
+            label: s.upkeep,
+            value: '-${city.army.upkeepPerHour.toStringAsFixed(1)}${s.perHour}',
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildOverview(BuildContext context, CityState state, City city) {
     final s = AppStrings.of(context);
@@ -177,34 +233,6 @@ class _ArmySheetState extends State<ArmySheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                icon: Icons.groups,
-                label: s.totalTroops,
-                value: formatAmount(city.totalTroops),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _StatCard(
-                icon: Icons.local_hospital,
-                label: s.woundedTroops,
-                value: formatAmount(city.totalWounded),
-                highlight: city.totalWounded > 0,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _StatCard(
-                icon: Icons.grass,
-                label: s.upkeep,
-                value: '-${army.upkeepPerHour.toStringAsFixed(1)}${s.perHour}',
-              ),
-            ),
-          ],
-        ),
         for (final action in army.trainActions) ...[
           const SizedBox(height: 12),
           _TroopTimerCard(
@@ -1081,7 +1109,7 @@ class _TroopTimerCard extends StatelessWidget {
           else
             GameButton(
               label: s.finishGold(price),
-              icon: Icons.monetization_on,
+              leading: const CurrencyIcon.gold(),
               onTap: state.busy || city.gold < price
                   ? null
                   : () => cubit.speedupTroop(action, withGold: true),
@@ -1122,8 +1150,7 @@ class _ResourceCostWrap extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(resourceIcon(item.key),
-                        size: 16, color: AppTheme.gold),
+                    ResourceIcon(item.key),
                     const SizedBox(width: 6),
                     Text(
                       formatAmount(item.value),
