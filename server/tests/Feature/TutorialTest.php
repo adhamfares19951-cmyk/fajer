@@ -97,8 +97,8 @@ class TutorialTest extends TestCase
         ]);
         \App\Models\AllianceMember::create([
             'alliance_id' => $alliance->id,
-            'user_id' => $user->id,
-            'rank' => 5,
+            'city_id' => $city->id,
+            'role' => 'leader',
             'joined_at' => now(),
         ]);
 

@@ -44,7 +44,7 @@ class TutorialService
             'recruit_first_hero' => $city->heroes()->where('recruited', true)->exists(),
             'first_world_march' => $city->marches()->exists(),
             'day1_check' => $city->buildings()->where('type', 'palace')->where('level', '>=', 2)->exists(),
-            'day2_alliance' => \App\Models\AllianceMember::query()->where('user_id', $city->user_id)->exists(),
+            'day2_alliance' => \App\Models\AllianceMember::query()->where('city_id', $city->id)->exists(),
             'day3_growth' => $city->buildings()->where('type', 'palace')->where('level', '>=', 4)->exists()
                 || (int) $city->troops()->sum('count') >= 50,
             default => false,
