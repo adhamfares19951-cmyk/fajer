@@ -205,14 +205,14 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             _statRow(s.pointsLabel((result['points'] as num?)?.toInt() ?? 0),
                 '${s.hitLabel}: ${result['hits'] ?? 0} · ${s.bullseyeLabel}: ${result['bullseyes'] ?? 0}'),
             const SizedBox(height: 8),
-            _statRow(s.petFoodLabel, '+$food'),
+            _statRow(s.petFoodLabel, AppStrings.ltr('+$food')),
             const SizedBox(height: 4),
-            _statRow(s.huntTokensLabel, '+$tokens'),
+            _statRow(s.huntTokensLabel, AppStrings.ltr('+$tokens')),
             if (rewards['pet_shard'] != null) ...[
               const SizedBox(height: 4),
               _statRow(
                 s.petName((rewards['pet_shard']['key'] as String?) ?? ''),
-                '+${rewards['pet_shard']['qty'] ?? 1}',
+                AppStrings.ltr('+${rewards['pet_shard']['qty'] ?? 1}'),
               ),
             ],
           ],
@@ -551,7 +551,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
           const SizedBox(height: 6),
           Text(
             unlocked
-                ? '${s.level} $level / $maxLevel · ${s.stat(statKey)} +$mainBonusPct%'
+                ? '${s.level} $level / $maxLevel · ${s.stat(statKey)} ${AppStrings.ltr('+$mainBonusPct%')}'
                 : '${s.stat(statKey)} · $shards / $recruitShards',
             style: const TextStyle(color: AppTheme.sand, fontSize: 12),
           ),

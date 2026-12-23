@@ -444,8 +444,8 @@ class AppStrings {
       'craft': 'تصنيع',
       'crafting': 'جارٍ التصنيع',
       'dismantle': 'تفكيك (50%)',
-      'merge_4': 'دمج 4→1',
-      'split_3': 'تفكيك 1→3',
+      'merge_4': 'دمج \u20664→1\u2069',
+      'split_3': 'تفكيك \u20661→3\u2069',
       'starter_chest': 'صندوق البداية المجاني',
       'daily_chest': 'صندوق المواد اليومي',
       'claim': 'استلام',
@@ -477,7 +477,7 @@ class AppStrings {
       'save_loadout': 'حفظ',
       'apply_loadout': 'تبديل',
       'unlock_loadout': 'فتح ({n} ذهب)',
-      'merge_3': 'دمج 3→1',
+      'merge_3': 'دمج \u20663→1\u2069',
       'gem_grade': 'درجة {n}',
       'remove_gem': 'إزالة (مجاني)',
       'no_gems_yet': 'لا توجد أحجار بعد. استلم صندوق البداية!',
@@ -845,6 +845,9 @@ class AppStrings {
       'you_received': 'وصلك',
       'chest_contents': 'محتوى الصندوق',
       'show_contents': 'شوف المحتوى',
+      'arrow': '←',
+      'materials_count': 'مواد \u2066×{n}\u2069',
+      'gems_count': 'أحجار \u2066×{n}\u2069',
       'random_materials': 'مواد عشوائية',
       'random_gems': 'أحجار عشوائية',
       'vip_points': 'نقاط VIP',
@@ -1727,6 +1730,9 @@ class AppStrings {
       'you_received': 'You received',
       'chest_contents': 'Inside the chest',
       'show_contents': 'See contents',
+      'arrow': '→',
+      'materials_count': 'Materials ×{n}',
+      'gems_count': 'Gems ×{n}',
       'random_materials': 'Random materials',
       'random_gems': 'Random gems',
       'vip_points': 'VIP points',
@@ -2126,6 +2132,8 @@ class AppStrings {
   String get youReceived => get('you_received');
   String get chestContents => get('chest_contents');
   String get showContents => get('show_contents');
+  String materialsCount(int n) => fill('materials_count', n);
+  String gemsCount(int n) => fill('gems_count', n);
   String get randomMaterials => get('random_materials');
   String get randomGems => get('random_gems');
   String get vipPointsName => get('vip_points');
@@ -2150,6 +2158,13 @@ class AppStrings {
   String get linkCopied => get('link_copied');
   String get blockPlayer => get('block_player');
   String get unblockPlayer => get('unblock_player');
+
+  /// Keeps a signed number or a "from → to" pair readable inside a
+  /// right-to-left sentence.
+  static String ltr(String text) => '\u2066$text\u2069';
+
+  /// Points from the first word to the second in the reading direction.
+  String get arrow => get('arrow');
 
   /// Keeps a clock readable inside a right-to-left sentence.
   String readyAfter(Duration wait) =>

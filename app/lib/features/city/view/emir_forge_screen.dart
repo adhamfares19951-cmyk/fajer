@@ -599,7 +599,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                             ),
                           ),
                           Text(
-                            '${s.stat(node.stat)} +${(node.level * node.perLevel * 100).toStringAsFixed(1)}%',
+                            '${s.stat(node.stat)} ${AppStrings.ltr('+${(node.level * node.perLevel * 100).toStringAsFixed(1)}%')}',
                             style: const TextStyle(
                               color: Color(0xFF8FCB92),
                               fontSize: 12,
@@ -747,7 +747,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   const SizedBox(height: 4),
                   for (final b in setInfo.setBonuses.entries)
                     Text(
-                      '${s.piecesCount(b.key)}: ${b.value.entries.map((e) => '${s.stat(e.key)} +${(e.value * 100).round()}%').join(' · ')}',
+                      '${s.piecesCount(b.key)}: ${b.value.entries.map((e) => '${s.stat(e.key)} ${AppStrings.ltr('+${(e.value * 100).round()}%')}').join(' · ')}',
                       style: const TextStyle(
                         color: Color(0xFF8FCB92),
                         fontSize: 11.5,
@@ -1221,7 +1221,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                               ),
                             ),
                             Text(
-                              '${s.stat(gem.stat)} +${(gem.bonus * 100).toStringAsFixed(1)}%',
+                              '${s.stat(gem.stat)} ${AppStrings.ltr('+${(gem.bonus * 100).toStringAsFixed(1)}%')}',
                               style: const TextStyle(
                                 color: Color(0xFF8FCB92),
                                 fontSize: 12,
@@ -1647,7 +1647,7 @@ class _ComparisonLines extends StatelessWidget {
             else
               for (final e in change.entries)
                 Text(
-                  '${s.stat(e.key)} \u200e${e.value > 0 ? '+' : '−'}${(e.value.abs() * 100).toStringAsFixed(1)}%',
+                  '${s.stat(e.key)} ${AppStrings.ltr('${e.value > 0 ? '+' : '−'}${(e.value.abs() * 100).toStringAsFixed(1)}%')}',
                   style: TextStyle(
                     color: e.value > 0
                         ? const Color(0xFF7BE08A)
@@ -1741,7 +1741,7 @@ class _InventoryItemCard extends StatelessWidget {
             children: [
               for (final e in item.stats.entries)
                 Text(
-                  '${s.stat(e.key)} +${(e.value * 100).toStringAsFixed(1)}%',
+                  '${s.stat(e.key)} ${AppStrings.ltr('+${(e.value * 100).toStringAsFixed(1)}%')}',
                   style: const TextStyle(
                     color: Color(0xFF8FCB92),
                     fontSize: 12,
@@ -2273,7 +2273,7 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
                     style: const TextStyle(color: AppTheme.ivory),
                   ),
                   subtitle: Text(
-                    '${s.stat(g.stat)} +${(g.bonus * 100).toStringAsFixed(1)}%',
+                    '${s.stat(g.stat)} ${AppStrings.ltr('+${(g.bonus * 100).toStringAsFixed(1)}%')}',
                     style: const TextStyle(color: Color(0xFF8FCB92)),
                   ),
                   onTap: () {

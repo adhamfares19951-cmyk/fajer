@@ -220,7 +220,7 @@ class _ArmySheetState extends State<ArmySheet> {
           child: _StatCard(
             icon: Icons.grass,
             label: s.upkeep,
-            value: '-${city.army.upkeepPerHour.toStringAsFixed(1)}${s.perHour}',
+            value: '${AppStrings.ltr('-${city.army.upkeepPerHour.toStringAsFixed(1)}')}${s.perHour}',
           ),
         ),
       ],
@@ -554,13 +554,13 @@ class _ArmySheetState extends State<ArmySheet> {
             _RowFact(
               icon: Icons.shield,
               label: s.powerGain,
-              value: '+${formatAmount(selectedTierInfo.power * count)}',
+              value: AppStrings.ltr('+${formatAmount(selectedTierInfo.power * count)}'),
             ),
             _RowFact(
               icon: Icons.grass,
               label: s.upkeep,
               value:
-                  '-${(selectedTierInfo.upkeep * count).toStringAsFixed(1)}${s.perHour}',
+                  '${AppStrings.ltr('-${(selectedTierInfo.upkeep * count).toStringAsFixed(1)}')}${s.perHour}',
             ),
           ],
           if (!afford) MissingResources(cost: cost, state: state),
@@ -1163,7 +1163,7 @@ class _HealAllCard extends StatelessWidget {
     final afford = state.canAfford(cost);
     final canHeal = army.healActions.isEmpty && afford && !state.busy;
 
-    return GamePanel(
+    return GamePanel.card(
       highlight: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

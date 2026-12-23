@@ -759,7 +759,7 @@ class _TechMedallionNode extends StatelessWidget {
           _TechNamePlate(name: s.tech(tech.key), locked: locked),
           if (currentPct > 0)
             Text(
-              '+$currentPct%',
+              AppStrings.ltr('+$currentPct%'),
               style: const TextStyle(
                 fontSize: 11,
                 height: 1.3,
@@ -863,7 +863,7 @@ class _ActiveResearchBanner extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${s.tech(action.techKey)} → ${s.level} ${action.toLevel}',
+                        '${s.tech(action.techKey)} ${s.arrow} ${s.level} ${action.toLevel}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -964,8 +964,8 @@ class _TechDetailModal extends StatelessWidget {
           final nextVal =
               next == null ? null : (e.value * next.level * 100).round();
           return nextVal == null
-              ? '${s.stat(e.key)}: +$curr%'
-              : '${s.stat(e.key)}: +$curr% → +$nextVal%';
+              ? '${s.stat(e.key)}: ${AppStrings.ltr('+$curr%')}'
+              : '${s.stat(e.key)}: ${AppStrings.ltr('+$curr% → +$nextVal%')}';
         }).toList();
 
         return Container(
@@ -1101,7 +1101,7 @@ class _TechDetailModal extends StatelessWidget {
                     _MetaRow(
                       icon: Icons.shield,
                       label: s.powerGain,
-                      value: '+${formatAmount(next.powerGain)}',
+                      value: AppStrings.ltr('+${formatAmount(next.powerGain)}'),
                     ),
                     if (research.houseLevel < next.requiresHouse)
                       RequirementLine(

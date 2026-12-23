@@ -1399,7 +1399,7 @@ class _HeroDetailSheet extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      '${s.stat(skill.stat)} +${(skill.value * 100).toStringAsFixed(1)}%',
+                                      '${s.stat(skill.stat)} ${AppStrings.ltr('+${(skill.value * 100).toStringAsFixed(1)}%')}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
@@ -1498,7 +1498,7 @@ class _HeroDetailSheet extends StatelessWidget {
                                           maxBatch ==
                                                   heroes.recruit.universalShards
                                               ? s.all
-                                              : '+$maxBatch',
+                                              : AppStrings.ltr('+$maxBatch'),
                                         ),
                                       ),
                                   ],

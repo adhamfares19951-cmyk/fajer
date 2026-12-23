@@ -244,12 +244,12 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
               ),
               Text(
-                '${s.vipExtraLoadouts}: +${perks['extra_loadout_slots'] ?? 0}',
+                '${s.vipExtraLoadouts}: ${AppStrings.ltr('+${perks['extra_loadout_slots'] ?? 0}')}',
                 style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
               ),
               const SizedBox(height: 12),
               GameButton(
-                label: '${s.vipDailyClaim} (+${vip['daily_points'] ?? 25})',
+                label: '${s.vipDailyClaim} (${AppStrings.ltr('+${vip['daily_points'] ?? 25}')})',
                 variant: GameButtonVariant.green,
                 onTap: dailyClaimed
                     ? null

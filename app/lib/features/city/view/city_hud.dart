@@ -820,7 +820,7 @@ class _ResearchPill extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                '${s.tech(action.techKey)} → ${s.level} ${action.toLevel}',
+                '${s.tech(action.techKey)} ${s.arrow} ${s.level} ${action.toLevel}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -970,7 +970,7 @@ class _BuilderPill extends StatelessWidget {
               child: Text(
                 action == null
                     ? s.buildersIdle
-                    : '${s.building(action.buildingType)} → ${s.level} ${action.toLevel}',
+                    : '${s.building(action.buildingType)} ${s.arrow} ${s.level} ${action.toLevel}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(

@@ -213,7 +213,7 @@ class _EventsScreenState extends State<EventsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '+${q['points']}',
+                  AppStrings.ltr('+${q['points']}'),
                   textDirection: TextDirection.ltr,
                   style: const TextStyle(
                     color: AppTheme.gold,
@@ -478,7 +478,7 @@ class _EventsScreenState extends State<EventsScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
-              '${ev['starts_at']} → ${ev['ends_at']} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
+              '${AppStrings.ltr('${ev['starts_at']} → ${ev['ends_at']}')} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
               style: const TextStyle(color: AppTheme.sand, fontSize: 12),
             ),
             trailing: ev['active'] == true
@@ -515,10 +515,10 @@ class _EventsScreenState extends State<EventsScreen> {
       }
     }
     if ((reward['materials'] as num?) != null) {
-      parts.add('${reward['materials']} ${s.materialsTab}');
+      parts.add(s.materialsCount((reward['materials'] as num).toInt()));
     }
     if ((reward['gems'] as num?) != null) {
-      parts.add('${reward['gems']} ${s.gemsTab}');
+      parts.add(s.gemsCount((reward['gems'] as num).toInt()));
     }
     if ((reward['universal_shards'] as num?) != null) {
       parts.add('${reward['universal_shards']} ${s.universalShards}');

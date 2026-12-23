@@ -573,7 +573,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
                   if (blocked && mounted) _load();
                 },
               ),
-              title: Text('${r['city_name']} (${s.power}: ${r['power']})'),
+              title: Text('${r['city_name']}'),
+              subtitle: Text('${s.power}: ${r['power']}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

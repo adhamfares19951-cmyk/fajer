@@ -166,7 +166,7 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
           icon: Icons.trending_up,
           label: s.production,
-          value: '+${formatAmount(building.productionPerHour)}${s.perHour}',
+          value: '${AppStrings.ltr('+${formatAmount(building.productionPerHour)}')}${s.perHour}',
         ),
       ],
       if (building.type == 'barracks' && building.level > 0) ...[
@@ -254,7 +254,7 @@ class _BuildingDetails extends StatelessWidget {
         Text(
           building.level == 0
               ? s.underConstruction
-              : '${s.upgrading} → ${s.level} ${action.toLevel}',
+              : '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
@@ -335,7 +335,7 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
             icon: Icons.shield,
             label: s.powerGain,
-            value: '+${formatAmount(next.powerGain)}'),
+            value: AppStrings.ltr('+${formatAmount(next.powerGain)}')),
         if (!palaceOk)
           RequirementLine(
             text: s.needsPalace(next.requiresPalace!),
