@@ -51,12 +51,19 @@ class CitySlot {
   bool get isPlot => plot != null;
 }
 
-/// City Ground v2 layout (`2896×2172` world space, 2× of `1448×1086` design coordinates).
+/// City Ground v2 layout with outskirts (`2896×4344` world space, 2× of `1448×2172`).
+/// The inner city ground (`1448×1086`) sits centered at design offset `(0, 543)`.
 class CityLayout {
   const CityLayout._();
 
-  static const world = Size(2896, 2172);
-  static const center = Offset(1448, 860);
+  static const outskirtsAsset = 'assets/city/city_outskirts.webp';
+  static const outskirtsOffsetY = 543.0;
+  static const groundDesignHeight = 1086.0;
+  static const groundTopWorld = outskirtsOffsetY * 2; // 1086.0
+  static const groundHeightWorld = groundDesignHeight * 2; // 2172.0
+
+  static const world = Size(2896, 4344);
+  static const center = Offset(1448, 860 + groundTopWorld);
 
   /// Half-diagonals for fallback code-drawn ground.
   static const wallHalfWidth = 1150.0;
@@ -66,9 +73,10 @@ class CityLayout {
   static Offset iso(double i, double j) =>
       center + Offset((i - j) * 160, (i + j) * 80);
 
-  /// Maps `(x, y, w)` from the 1448×1086 ground design space to bottom-center world anchor.
+  /// Maps `(x, y, w)` from the 1448×1086 ground design space to bottom-center world anchor,
+  /// shifted down by [outskirtsOffsetY] (543) to sit inside the 1448×2172 outskirts canvas.
   static Offset _ground(double x, double y, double w) =>
-      Offset(x * 2, (y + w * .25) * 2);
+      Offset(x * 2, (y + outskirtsOffsetY + w * .25) * 2);
 
   static final List<CitySlot> slots = [
     CitySlot.inside('palace', _ground(725, 143, 270), 270 * 2),
@@ -310,7 +318,8 @@ class _CitySceneState extends State<CityScene>
   }
 }
 
-/// The painted ground image when it exists (`assets/city/ground.webp` or `.png`), otherwise drawn in code.
+/// The outskirts backdrop (`1448×2172` → `2896×4344`) with the painted city ground
+/// centered at `(0, 543)` design offset (`(0, 1086)` world) and soft edge fading.
 class _Ground extends StatelessWidget {
   const _Ground();
 
@@ -319,10 +328,44 @@ class _Ground extends StatelessWidget {
     final asset = BuildingSprite.groundAsset;
     if (asset == null) return const CustomPaint(painter: GroundPainter());
 
-    return Image.asset(
-      asset,
-      fit: BoxFit.fill,
-      filterQuality: FilterQuality.medium,
+    // 35px fade in 1448×1086 design space (~3.2% of ground height) so no seam shows.
+    const fadeStop = 35.0 / CityLayout.groundDesignHeight;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          CityLayout.outskirtsAsset,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF4F5A35)),
+        ),
+        Positioned(
+          left: 0,
+          top: CityLayout.groundTopWorld,
+          width: CityLayout.world.width,
+          height: CityLayout.groundHeightWorld,
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x00000000),
+                Color(0xFFFFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0x00000000),
+              ],
+              stops: [0.0, fadeStop, 1.0 - fadeStop, 1.0],
+            ).createShader(bounds),
+            child: Image.asset(
+              asset,
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
