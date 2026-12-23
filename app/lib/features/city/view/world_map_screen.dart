@@ -436,21 +436,25 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
             title: GestureDetector(
               onTap: () => _showJumpDialog(context),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  GameTitleRibbon(title: s.regionName(region), height: 42),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.my_location,
-                          size: 12, color: AppTheme.gold),
-                      const SizedBox(width: 4),
-                      Text(
-                        'X $displayX · Y $displayY',
-                        textDirection: TextDirection.ltr,
-                        style:
-                            const TextStyle(fontSize: 11, color: AppTheme.sand),
-                      ),
-                    ],
+                  GameTitleRibbon(title: s.regionName(region), height: 40),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.my_location,
+                            size: 11, color: AppTheme.gold),
+                        const SizedBox(width: 4),
+                        Text(
+                          'X $displayX · Y $displayY',
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                              fontSize: 11, color: AppTheme.sand),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -459,7 +463,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
               // Energy pill
               Center(
                 child: SizedBox(
-                  width: 88,
+                  width: 82,
                   child: GameResourceBar(
                     icon:
                         const Icon(Icons.bolt, size: 13, color: AppTheme.gold),
@@ -469,23 +473,38 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
               ),
               IconButton(
                 tooltip: s.shield,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints:
+                    const BoxConstraints(minWidth: 34, minHeight: 36),
                 icon: Icon(
                   shielded ? Icons.shield : Icons.shield_outlined,
+                  size: 21,
                   color: shielded ? const Color(0xFF5CE1E6) : AppTheme.sand,
                 ),
                 onPressed: () => _showShieldDialog(context, city, now),
               ),
               IconButton(
                 tooltip: s.mailTitle,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints:
+                    const BoxConstraints(minWidth: 34, minHeight: 36),
                 icon: CountBadge(
                   count: unreadMail,
-                  child: const Icon(Icons.mail_outline, color: AppTheme.gold),
+                  child: const Icon(Icons.mail_outline,
+                      size: 21, color: AppTheme.gold),
                 ),
                 onPressed: () => showMailScreen(context),
               ),
               IconButton(
                 tooltip: s.battleReports,
-                icon: const Icon(Icons.military_tech, color: AppTheme.gold),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
+                constraints:
+                    const BoxConstraints(minWidth: 34, minHeight: 36),
+                icon: const Icon(Icons.military_tech,
+                    size: 21, color: AppTheme.gold),
                 onPressed: () => showBattleScreen(context),
               ),
             ],

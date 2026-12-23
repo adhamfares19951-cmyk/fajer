@@ -604,8 +604,8 @@ class _BattleMailBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AspectRatio(
-          aspectRatio: 16 / 9,
+        SizedBox(
+          height: 112,
           child: GameAssetImage(
             assetPath: GameAssetImage.battleReport(view.outcome),
             fit: BoxFit.cover,
@@ -617,13 +617,13 @@ class _BattleMailBody extends StatelessWidget {
               ),
               child: Icon(
                 view.won ? Icons.emoji_events : Icons.shield_outlined,
-                size: 56,
+                size: 48,
                 color: AppTheme.gold,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (reasons.isNotEmpty) ...[
           Text(
             s.mailBattleReasons,
@@ -798,7 +798,7 @@ class _ArmySummaryBox extends StatelessWidget {
           if (heroKey != null && heroKey!.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
-              '${s.hero}: ${s.hero(heroKey!)}',
+              '${s.get('hero')}: ${s.hero(heroKey!)}',
               style: const TextStyle(color: Color(0xFFF3CF7A), fontSize: 11.5),
             ),
           ],

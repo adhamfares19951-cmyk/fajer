@@ -165,6 +165,8 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => cubit.markMailRead(1)).called(1);
     expect(find.text(ar.mailBattleReasons), findsOneWidget);
+    expect(find.textContaining('Closure'), findsNothing);
+    expect(find.textContaining('البطل: طارق بن زياد'), findsOneWidget);
     expect(find.textContaining('تفوق نوع الجيش'), findsAtLeastNWidgets(1));
     expect(find.textContaining('تفوق التشكيلة'), findsOneWidget);
     expect(find.textContaining('تفوق الأبطال'), findsOneWidget);
