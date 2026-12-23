@@ -21,6 +21,7 @@ import 'city_scene.dart';
 import 'emir_forge_screen.dart';
 import 'events_screen.dart';
 import 'heroes_screen.dart';
+import 'mail_screen.dart';
 import 'research_sheet.dart';
 import 'reward_dialog.dart';
 import 'settings_screen.dart';
@@ -171,6 +172,7 @@ class _CityPageState extends State<CityPage> {
                     onHeroesTap: () => showHeroesScreen(context),
                     onBagTap: () => _openEmir(city, EmirForgeTab.inventory),
                     onForgeTap: () => _openEmir(city, EmirForgeTab.forge),
+                    onMailTap: () => showMailScreen(context),
                     onSettingsTap: () => showSettingsScreen(context),
                     onGo: context.read<CityCubit>().goTo,
                     onMapTap: () => showWorldMapScreen(context),

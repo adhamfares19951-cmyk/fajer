@@ -16,6 +16,16 @@ import 'slot_sheet.dart';
 const _formations = ['balanced', 'shield_wall', 'spearhead', 'skirmish'];
 const _presets = ['bandits_1', 'bandits_5', 'bandits_10'];
 
+/// Opens the interactive 6-round animated battle playback dialog for any report payload.
+Future<void> showBattlePlaybackDialog(
+  BuildContext context,
+  Map<String, dynamic> data,
+) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => _BattlePlaybackDialog(data: data),
+    );
+
 /// Opens the Battle Simulator & Interactive 6-Round Reports screen.
 Future<void> showBattleScreen(BuildContext context) {
   final cubit = context.read<CityCubit>()..clearActionError();
@@ -328,12 +338,8 @@ class _BattleScreenState extends State<BattleScreen> {
     );
   }
 
-  void _showPlaybackDialog(BuildContext context, Map<String, dynamic> data) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => _BattlePlaybackDialog(data: data),
-    );
-  }
+  void _showPlaybackDialog(BuildContext context, Map<String, dynamic> data) =>
+      showBattlePlaybackDialog(context, data);
 }
 
 /// Interactive 6-round animated battle playback (bars shrinking per round, then final summary).

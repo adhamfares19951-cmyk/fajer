@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Game\Services\AllianceService;
 use App\Game\Services\BuildingService;
 use App\Game\Services\ForgeService;
+use App\Game\Services\MailService;
 use App\Game\Services\MarchService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\TroopService;
@@ -24,6 +25,7 @@ class FinishActions extends Command
         ForgeService $forge,
         MarchService $marches,
         AllianceService $alliances,
+        MailService $mail,
     ): int {
         $done = $buildings->finishAllDue()
             + $troops->finishAllDue()
@@ -31,6 +33,7 @@ class FinishActions extends Command
             + $forge->finishAllDue()
             + $marches->finishAllDue();
         $alliances->checkAllInactiveLeaders();
+        $mail->pruneExpired();
         $this->info("Finished {$done} timer(s).");
 
         return self::SUCCESS;

@@ -11,6 +11,7 @@ use App\Game\Services\EmirSkillService;
 use App\Game\Services\EventService;
 use App\Game\Services\ForgeService;
 use App\Game\Services\HeroService;
+use App\Game\Services\MailService;
 use App\Game\Services\MarchService;
 use App\Game\Services\PetHuntService;
 use App\Game\Services\ResearchService;
@@ -402,6 +403,7 @@ class CityResource extends JsonResource
             'badges' => array_merge(
                 app(EventService::class)->claimableCounts($this->resource, $now),
                 app(AllianceService::class)->waitingCounts($this->resource),
+                ['mail_unread' => app(MailService::class)->unreadCount($this->resource, $now)],
             ),
             'rules' => [
                 'builder_queues' => GameConfig::builderQueues(),

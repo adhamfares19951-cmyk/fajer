@@ -4,6 +4,7 @@ namespace App\Game\Services;
 
 use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSimulator;
+use App\Game\Domain\BattleSummary;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\BattleReport;
 use App\Models\City;
@@ -380,6 +381,21 @@ class MarchService
             $tile->delete();
         }
 
+        $heroKey = $march->hero_id
+            ? PlayerHero::query()->where('id', $march->hero_id)->value('hero_key')
+            : null;
+        $reasons = BattleSummary::reasons(
+            $res['attacker'],
+            $res['defender'],
+            [
+                'winner' => $res['winner'],
+                'attacker_hero_key' => $heroKey,
+                'attacker_hungry' => (bool) $city->hungry,
+            ],
+            GameConfig::battleConfig(),
+            GameConfig::mailConfig()['reason_thresholds'] ?? [],
+        );
+
         $report = BattleReport::create([
             'attacker_city_id' => $city->id,
             'defender_city_id' => null,
@@ -388,8 +404,26 @@ class MarchService
             'seed' => $res['seed'],
             'winner' => $res['winner'],
             'input' => ['formation' => $march->formation, 'hero_id' => $march->hero_id, 'troops' => $march->troops],
-            'result' => ['attacker' => $res['attacker'], 'defender' => $res['defender'], 'xp_gained' => $loot['xp']],
+            'result' => [
+                'attacker' => $res['attacker'],
+                'defender' => $res['defender'],
+                'loot' => $loot['resources'],
+                'materials_loot' => $loot['materials'],
+                'gems_loot' => $loot['gems'],
+                'xp_gained' => $loot['xp'],
+                'attacker_hero_key' => $heroKey,
+                'reasons' => $reasons,
+            ],
             'round_log' => $res['round_log'],
+        ]);
+
+        app(MailService::class)->sendBattleMail($city, $report, 'attacker', [
+            'opponent' => $enemyKey,
+            'attacker_name' => $city->name,
+            'defender_name' => $enemyKey,
+            'attacker_coords' => ['x' => $city->x, 'y' => $city->y],
+            'defender_coords' => ['x' => $march->to_x, 'y' => $march->to_y],
+            'attacker_hero_key' => $heroKey,
         ]);
 
         // Update march troops to carry remaining + wounded home.
@@ -513,6 +547,23 @@ class MarchService
         $this->emir->syncCityPower($defenderCity);
         $this->resources->recalculate($defenderCity);
 
+        $heroKey = $march->hero_id
+            ? PlayerHero::query()->where('id', $march->hero_id)->value('hero_key')
+            : null;
+        $reasons = BattleSummary::reasons(
+            $res['attacker'],
+            $res['defender'],
+            [
+                'winner' => $res['winner'],
+                'attacker_hero_key' => $heroKey,
+                'wall_bonus' => $wallLevel * 0.02,
+                'attacker_hungry' => (bool) $attackerCity->hungry,
+                'defender_hungry' => (bool) $defenderCity->hungry,
+            ],
+            GameConfig::battleConfig(),
+            GameConfig::mailConfig()['reason_thresholds'] ?? [],
+        );
+
         $report = BattleReport::create([
             'attacker_city_id' => $attackerCity->id,
             'defender_city_id' => $defenderCity->id,
@@ -521,9 +572,30 @@ class MarchService
             'seed' => $res['seed'],
             'winner' => $res['winner'],
             'input' => ['formation' => $march->formation, 'hero_id' => $march->hero_id, 'troops' => $march->troops],
-            'result' => ['attacker' => $res['attacker'], 'defender' => $res['defender'], 'loot' => $lootRes],
+            'result' => [
+                'attacker' => $res['attacker'],
+                'defender' => $res['defender'],
+                'loot' => $lootRes,
+                'attacker_hero_key' => $heroKey,
+                'reasons' => $reasons,
+            ],
             'round_log' => $res['round_log'],
         ]);
+
+        $mailMeta = [
+            'attacker_name' => $attackerCity->name,
+            'defender_name' => $defenderCity->name,
+            'attacker_coords' => ['x' => $attackerCity->x, 'y' => $attackerCity->y],
+            'defender_coords' => ['x' => $defenderCity->x, 'y' => $defenderCity->y],
+            'attacker_hero_key' => $heroKey,
+        ];
+        $mailService = app(MailService::class);
+        $mailService->sendBattleMail($attackerCity, $report, 'attacker', array_merge($mailMeta, [
+            'opponent' => $defenderCity->name,
+        ]));
+        $mailService->sendBattleMail($defenderCity, $report, 'defender', array_merge($mailMeta, [
+            'opponent' => $attackerCity->name,
+        ]));
 
         $march->troops = array_map(fn ($s) => [
             'type' => $s['type'],

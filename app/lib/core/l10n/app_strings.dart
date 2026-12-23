@@ -900,6 +900,66 @@ class AppStrings {
       'err_unknown_player': 'ما لقينا هاللاعب.',
       'err_cannot_block_self': 'ما بتقدر تحظر حالك.',
       'err_block_list_full': 'قائمة الحظر مليانة، شيل حدا منها أول.',
+      // Mail & world map coordinates (Batch 10)
+      'mail_title': 'البريد',
+      'mail_tab_battle': 'المعارك',
+      'mail_tab_scout': 'الاستطلاع',
+      'mail_tab_system': 'النظام',
+      'mail_empty': 'ما في رسائل بهالقسم حالياً.',
+      'mail_claim_all': 'استلام الكل',
+      'mail_mark_all_read': 'قراءة الكل',
+      'mail_claim': 'استلام المرفقات',
+      'mail_claimed': 'تم الاستلام',
+      'mail_delete': 'حذف',
+      'mail_delete_unclaimed_title': 'حذف رسالة بمرفقات',
+      'mail_delete_unclaimed_body':
+          'هالرسالة فيها مرفقات ما انستلمت لسا. إذا حذفتها بتروح عليك.',
+      'mail_welcome_title': 'أهلاً بك في فجر الأندلس',
+      'mail_welcome_body':
+          'يا أمير، هذه هدية البداية لمساعدتك في إعمار مدينتك وتجهيز جيشك. تفقّد البريد دوماً لتقارير المعارك والاستطلاع ورسائل النظام.',
+      'mail_battle_victory': 'نصر ضد {n}',
+      'mail_battle_defeat': 'هزيمة أمام {n}',
+      'mail_battle_draw': 'تعادل مع {n}',
+      'mail_scout_title': 'استطلاع {n}',
+      'mail_unread_tag': 'جديد',
+      'mail_attachments_tag': 'مرفقات',
+      'mail_battle_reasons': 'سبب النتيجة',
+      'mail_reason_type_counter_win': 'تفوق نوع الجيش',
+      'mail_reason_type_counter_lose': 'تفوق نوع جيش الخصم',
+      'mail_reason_formation_win': 'تفوق التشكيلة',
+      'mail_reason_formation_lose': 'تفوق تشكيلة الخصم',
+      'mail_reason_heroes_win': 'تفوق الأبطال',
+      'mail_reason_heroes_lose': 'تفوق أبطال الخصم',
+      'mail_reason_wall_win': 'حماية السور',
+      'mail_reason_wall_lose': 'صمود سور الخصم',
+      'mail_reason_siege_wall_win': 'المنجنيق أضعف السور',
+      'mail_reason_siege_wall_lose': 'منجنيق الخصم أضعف السور',
+      'mail_reason_army_size_win': 'تفوق حجم الجيش',
+      'mail_reason_army_size_lose': 'تفوق حجم جيش الخصم',
+      'mail_reason_hungry_win': 'نقص القمح أضعف الخصم',
+      'mail_reason_hungry_lose': 'نقص القمح أضعف جيشك',
+      'mail_reason_even_match': 'معركة متكافئة',
+      'mail_armies_and_losses': 'الجيشين والخسائر',
+      'mail_attacker_side': 'المهاجم',
+      'mail_defender_side': 'المدافع',
+      'mail_initial': 'الأصل',
+      'mail_remaining': 'المتبقي',
+      'mail_replay_rounds': 'عرض الجولات',
+      'mail_scout_resources': 'الموارد',
+      'mail_scout_troops': 'تفاصيل القوات',
+      'mail_scout_watchtower_hint':
+          'طوّر برج المراقبة للمستوى 3 لكشف تفاصيل أنواع القوات.',
+      'mail_view_on_map': 'عرض على الخريطة',
+      'mail_expires_in_days': 'تنتهي خلال {n} يوم',
+      'mail_expires_today': 'تنتهي اليوم',
+      'err_mail_not_found': 'الرسالة غير موجودة.',
+      'err_mail_expired': 'انتهت صلاحية هذه الرسالة.',
+      'err_no_attachments': 'ما في مرفقات بهذه الرسالة.',
+      'map_jump_coords': 'إحداثيات',
+      'map_jump_title': 'الانتقال لإحداثيات',
+      'map_jump_go': 'انتقال',
+      'map_jump_invalid': 'أدخل إحداثيات صحيحة بين 0 و {n}.',
+      'map_my_city': 'مدينتي',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1786,6 +1846,66 @@ class AppStrings {
       'err_unknown_player': 'Player not found.',
       'err_cannot_block_self': 'You cannot block yourself.',
       'err_block_list_full': 'Your block list is full. Remove someone first.',
+      // Mail & world map coordinates (Batch 10)
+      'mail_title': 'Mail',
+      'mail_tab_battle': 'Battles',
+      'mail_tab_scout': 'Scouting',
+      'mail_tab_system': 'System',
+      'mail_empty': 'No messages in this tab yet.',
+      'mail_claim_all': 'Claim all',
+      'mail_mark_all_read': 'Read all',
+      'mail_claim': 'Claim attachments',
+      'mail_claimed': 'Claimed',
+      'mail_delete': 'Delete',
+      'mail_delete_unclaimed_title': 'Delete unclaimed mail',
+      'mail_delete_unclaimed_body':
+          'This letter still has unclaimed attachments. Deleting it forfeits them.',
+      'mail_welcome_title': 'Welcome to Fajr al-Andalus',
+      'mail_welcome_body':
+          'Emir, here is a starter gift to help build your city and train your army. Check your mailbox for battle reports, scout intel, and system notices.',
+      'mail_battle_victory': 'Victory vs {n}',
+      'mail_battle_defeat': 'Defeat vs {n}',
+      'mail_battle_draw': 'Draw vs {n}',
+      'mail_scout_title': 'Scout: {n}',
+      'mail_unread_tag': 'New',
+      'mail_attachments_tag': 'Gift',
+      'mail_battle_reasons': 'Why this happened',
+      'mail_reason_type_counter_win': 'Troop counter edge',
+      'mail_reason_type_counter_lose': 'Enemy troop counter',
+      'mail_reason_formation_win': 'Formation advantage',
+      'mail_reason_formation_lose': 'Enemy formation advantage',
+      'mail_reason_heroes_win': 'Hero advantage',
+      'mail_reason_heroes_lose': 'Enemy hero advantage',
+      'mail_reason_wall_win': 'City wall defense',
+      'mail_reason_wall_lose': 'Enemy city wall',
+      'mail_reason_siege_wall_win': 'Siege weakened the wall',
+      'mail_reason_siege_wall_lose': 'Enemy siege weakened the wall',
+      'mail_reason_army_size_win': 'Larger army power',
+      'mail_reason_army_size_lose': 'Larger enemy army',
+      'mail_reason_hungry_win': 'Enemy suffered hunger',
+      'mail_reason_hungry_lose': 'Hunger weakened your army',
+      'mail_reason_even_match': 'Closely matched fight',
+      'mail_armies_and_losses': 'Armies & losses',
+      'mail_attacker_side': 'Attacker',
+      'mail_defender_side': 'Defender',
+      'mail_initial': 'Start',
+      'mail_remaining': 'Left',
+      'mail_replay_rounds': 'Replay rounds',
+      'mail_scout_resources': 'Resources',
+      'mail_scout_troops': 'Troop breakdown',
+      'mail_scout_watchtower_hint':
+          'Upgrade Watchtower to level 3 to reveal detailed troop types.',
+      'mail_view_on_map': 'View on map',
+      'mail_expires_in_days': 'Expires in {n}d',
+      'mail_expires_today': 'Expires today',
+      'err_mail_not_found': 'Message not found.',
+      'err_mail_expired': 'This message has expired.',
+      'err_no_attachments': 'This message has no attachments.',
+      'map_jump_coords': 'Coords',
+      'map_jump_title': 'Jump to coordinates',
+      'map_jump_go': 'Go',
+      'map_jump_invalid': 'Enter valid coordinates between 0 and {n}.',
+      'map_my_city': 'My city',
     },
   };
 
@@ -2158,6 +2278,60 @@ class AppStrings {
   String get linkCopied => get('link_copied');
   String get blockPlayer => get('block_player');
   String get unblockPlayer => get('unblock_player');
+  String get mailTitle => get('mail_title');
+  String get mailTabBattle => get('mail_tab_battle');
+  String get mailTabScout => get('mail_tab_scout');
+  String get mailTabSystem => get('mail_tab_system');
+  String get mailEmpty => get('mail_empty');
+  String get mailClaimAll => get('mail_claim_all');
+  String get mailMarkAllRead => get('mail_mark_all_read');
+  String get mailClaim => get('mail_claim');
+  String get mailClaimed => get('mail_claimed');
+  String get mailDelete => get('mail_delete');
+  String get mailDeleteUnclaimedTitle => get('mail_delete_unclaimed_title');
+  String get mailDeleteUnclaimedBody => get('mail_delete_unclaimed_body');
+  String get mailUnreadTag => get('mail_unread_tag');
+  String get mailAttachmentsTag => get('mail_attachments_tag');
+  String get mailBattleReasons => get('mail_battle_reasons');
+  String get mailArmiesAndLosses => get('mail_armies_and_losses');
+  String get mailAttackerSide => get('mail_attacker_side');
+  String get mailDefenderSide => get('mail_defender_side');
+  String get mailInitial => get('mail_initial');
+  String get mailRemaining => get('mail_remaining');
+  String get mailReplayRounds => get('mail_replay_rounds');
+  String get mailScoutResources => get('mail_scout_resources');
+  String get mailScoutTroops => get('mail_scout_troops');
+  String get mailScoutWatchtowerHint => get('mail_scout_watchtower_hint');
+  String get mailViewOnMap => get('mail_view_on_map');
+  String get mailExpiresToday => get('mail_expires_today');
+  String mailExpiresInDays(int days) => fill('mail_expires_in_days', days);
+  String get mapJumpCoords => get('map_jump_coords');
+  String get mapJumpTitle => get('map_jump_title');
+  String get mapJumpGo => get('map_jump_go');
+  String mapJumpInvalid(int max) => fill('map_jump_invalid', max);
+  String get mapMyCity => get('map_my_city');
+
+  String battleReasonText(Map<String, dynamic> reason, String mySide) {
+    final code = (reason['code'] as String?) ?? 'even_match';
+    if (code == 'even_match') return get('mail_reason_even_match');
+    final favored = (reason['favored'] as String?) ?? 'attacker';
+    final inMyFavor = favored == mySide;
+    final key = 'mail_reason_${code}_${inMyFavor ? 'win' : 'lose'}';
+    final base = get(key);
+    final heroKey = reason['hero_key'];
+    if (code == 'heroes' && heroKey is String && heroKey.isNotEmpty) {
+      return '$base (${hero(heroKey)})';
+    }
+    final form = reason['formation'];
+    if (code == 'formation' && form is String && form.isNotEmpty) {
+      return '$base (${formationName(form)})';
+    }
+    final dom = reason['dominant_type'];
+    if (code == 'type_counter' && dom is String && dom.isNotEmpty) {
+      return '$base (${troop(dom)})';
+    }
+    return base;
+  }
 
   /// Keeps a signed number or a "from → to" pair readable inside a
   /// right-to-left sentence.

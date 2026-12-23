@@ -9,6 +9,7 @@ import '../data/city.dart';
 import '../data/affordability.dart';
 import '../data/city_destination.dart';
 import '../data/city_repository.dart';
+import '../data/mail.dart';
 import '../data/player_settings.dart';
 import '../data/reward.dart';
 
@@ -680,6 +681,76 @@ class CityCubit extends Cubit<CityState> {
 
   Future<Map<String, dynamic>> fetchBonusBreakdown() =>
       _repository.fetchBonusBreakdown();
+
+  Future<MailboxData> fetchMail({String? category}) =>
+      _repository.fetchMail(category: category);
+
+  Future<MailUnreadCounts?> markMailRead(int mailId) async {
+    try {
+      final res = await _repository.markMailRead(mailId);
+      _show(res.city);
+      return res.unread;
+    } on ApiException catch (e) {
+      emit(state.copyWith(actionError: e));
+      return null;
+    }
+  }
+
+  Future<MailUnreadCounts?> markAllMailRead({String? category}) async {
+    try {
+      final res = await _repository.markAllMailRead(category: category);
+      _show(res.city);
+      return res.unread;
+    } on ApiException catch (e) {
+      emit(state.copyWith(actionError: e));
+      return null;
+    }
+  }
+
+  Future<({Reward reward, MailUnreadCounts unread})?> claimMail(
+      int mailId) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.claimMail(mailId);
+      _show(res.city);
+      _announce(res.reward);
+      return (reward: res.reward, unread: res.unread);
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<({Reward reward, int claimedCount, MailUnreadCounts unread})?>
+      claimAllMail({String? category}) async {
+    if (state.busy) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.claimAllMail(category: category);
+      _show(res.city);
+      _announce(res.reward);
+      return (
+        reward: res.reward,
+        claimedCount: res.claimedCount,
+        unread: res.unread,
+      );
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return null;
+    }
+  }
+
+  Future<MailUnreadCounts?> deleteMail(int mailId) async {
+    try {
+      final res = await _repository.deleteMail(mailId);
+      _show(res.city);
+      return res.unread;
+    } on ApiException catch (e) {
+      emit(state.copyWith(actionError: e));
+      return null;
+    }
+  }
 
   Future<void> trainTroops({
     required String type,

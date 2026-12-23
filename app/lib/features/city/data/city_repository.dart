@@ -1,6 +1,7 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/clock/server_clock.dart';
 import 'city.dart';
+import 'mail.dart';
 import 'player_settings.dart';
 import 'reward.dart';
 
@@ -597,6 +598,55 @@ class CityRepository {
 
   Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
       await _api.get('/city/bonuses');
+
+  Future<MailboxData> fetchMail({String? category}) async {
+    final q = (category != null && category.isNotEmpty)
+        ? '?category=${Uri.encodeQueryComponent(category)}'
+        : '';
+    return MailboxData.fromJson(await _api.get('/mail$q'));
+  }
+
+  Future<({City city, MailUnreadCounts unread})> markMailRead(
+      int mailId) async {
+    final json = await _api.post('/mail/$mailId/read');
+    return (city: _read(json), unread: MailUnreadCounts.fromJson(json['unread']));
+  }
+
+  Future<({City city, MailUnreadCounts unread})> markAllMailRead(
+      {String? category}) async {
+    final json = await _api.post('/mail/read-all', {
+      if (category != null) 'category': category,
+    });
+    return (city: _read(json), unread: MailUnreadCounts.fromJson(json['unread']));
+  }
+
+  Future<({City city, Reward reward, MailUnreadCounts unread})> claimMail(
+      int mailId) async {
+    final json = await _api.post('/mail/$mailId/claim');
+    return (
+      city: _read(json),
+      reward: Reward.fromJson(json['reward']),
+      unread: MailUnreadCounts.fromJson(json['unread']),
+    );
+  }
+
+  Future<({City city, Reward reward, int claimedCount, MailUnreadCounts unread})>
+      claimAllMail({String? category}) async {
+    final json = await _api.post('/mail/claim-all', {
+      if (category != null) 'category': category,
+    });
+    return (
+      city: _read(json),
+      reward: Reward.fromJson(json['reward']),
+      claimedCount: (json['claimed_count'] as num?)?.toInt() ?? 0,
+      unread: MailUnreadCounts.fromJson(json['unread']),
+    );
+  }
+
+  Future<({City city, MailUnreadCounts unread})> deleteMail(int mailId) async {
+    final json = await _api.delete('/mail/$mailId');
+    return (city: _read(json), unread: MailUnreadCounts.fromJson(json['unread']));
+  }
 
   static Reward _achievementReward(Object? claim) => claim is! Map
       ? Reward.empty

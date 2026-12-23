@@ -109,6 +109,7 @@ class BattleController extends Controller
             'attacker' => $r->result['attacker'] ?? [],
             'defender' => $r->result['defender'] ?? [],
             'xp_gained' => (int) ($r->result['xp_gained'] ?? 0),
+            'reasons' => $r->result['reasons'] ?? [],
             'round_log' => $r->round_log,
             'created_at' => $r->created_at?->toIso8601String(),
         ];

@@ -1,3 +1,4 @@
+import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
 import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:flutter/material.dart';
@@ -67,5 +68,16 @@ void main() {
     expect(find.text(ar.chestContents), findsOneWidget);
     expect(find.text(ar.congrats), findsNothing);
     expect(find.text(ar.randomGems), findsOneWidget);
+  });
+
+  testWidgets('reward amounts stay well clear of the carved dialog frame',
+      (tester) async {
+    await open(tester, showRewardDialog);
+    final panelRect = tester.getRect(find.byType(GamePanel));
+    final amountRect = tester.getRect(find.text('×1,500'));
+
+    // Carved border is ~24dp on each side; amounts must have clear breathing room inside it.
+    expect(amountRect.left - panelRect.left, greaterThanOrEqualTo(36));
+    expect(panelRect.right - amountRect.right, greaterThanOrEqualTo(36));
   });
 }

@@ -15,6 +15,7 @@ class CityBadges extends Equatable {
     this.gifts = 0,
     this.tasks = 0,
     this.events = 0,
+    this.mail = 0,
     this.titlesOnly = false,
     this.readyBuildings = const {},
   });
@@ -51,6 +52,7 @@ class CityBadges extends Equatable {
       gifts: server('sign_in'),
       tasks: server('daily_chests') + server('achievements'),
       events: server('race') + server('seasonal'),
+      mail: server('mail_unread'),
       titlesOnly: server('daily_chests') == 0 && server('achievements') > 0,
       readyBuildings: {
         if (_canResearch(city, canAfford)) 'house_of_wisdom',
@@ -70,6 +72,7 @@ class CityBadges extends Equatable {
   final int gifts;
   final int tasks;
   final int events;
+  final int mail;
 
   /// The tasks badge is only about achievements, which live in their own tab.
   final bool titlesOnly;
@@ -150,6 +153,7 @@ class CityBadges extends Equatable {
         gifts,
         tasks,
         events,
+        mail,
         titlesOnly,
         readyBuildings,
       ];

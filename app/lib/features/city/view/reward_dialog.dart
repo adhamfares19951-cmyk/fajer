@@ -95,8 +95,17 @@ class _RewardRow extends StatelessWidget {
       RewardKind.title => s.newTitle(line.key),
     };
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 12,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0x4D0A131E),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x33D9A441)),
+      ),
       child: Row(
         children: [
           SizedBox(width: 34, height: 34, child: Center(child: _icon(color))),
@@ -107,16 +116,18 @@ class _RewardRow extends StatelessWidget {
               style: TextStyle(color: color, fontWeight: FontWeight.w700),
             ),
           ),
-          if (line.kind != RewardKind.title)
+          if (line.kind != RewardKind.title) ...[
+            const SizedBox(width: 10),
             Text(
               '×${formatAmount(line.amount)}',
               textDirection: TextDirection.ltr,
               style: const TextStyle(
                 color: Color(0xFFF3CF7A),
                 fontWeight: FontWeight.w900,
-                fontSize: 16,
+                fontSize: 15,
               ),
             ),
+          ],
         ],
       ),
     );

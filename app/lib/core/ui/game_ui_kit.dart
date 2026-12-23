@@ -422,7 +422,7 @@ class GameDialog extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: GamePanel(
-          padding: const EdgeInsetsDirectional.all(26),
+          padding: const EdgeInsetsDirectional.fromSTEB(34, 30, 34, 30),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

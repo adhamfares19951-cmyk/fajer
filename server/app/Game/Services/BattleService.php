@@ -4,6 +4,7 @@ namespace App\Game\Services;
 
 use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSimulator;
+use App\Game\Domain\BattleSummary;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\BattleReport;
 use App\Models\City;
@@ -187,7 +188,22 @@ class BattleService
             $this->emir->syncCityPower($city);
             $this->resources->recalculate($city);
 
-            return BattleReport::create([
+            $heroKey = isset($context['hero_id'])
+                ? PlayerHero::query()->where('id', $context['hero_id'])->value('hero_key')
+                : null;
+            $reasons = BattleSummary::reasons(
+                $result['attacker'],
+                $result['defender'],
+                [
+                    'winner' => $result['winner'],
+                    'attacker_hero_key' => $heroKey,
+                    'attacker_hungry' => (bool) $city->hungry,
+                ],
+                $cfg,
+                GameConfig::mailConfig()['reason_thresholds'] ?? [],
+            );
+
+            $report = BattleReport::create([
                 'attacker_city_id' => $city->id,
                 'defender_city_id' => null,
                 'mode' => 'pve',
@@ -203,9 +219,21 @@ class BattleService
                     'attacker' => $result['attacker'],
                     'defender' => $result['defender'],
                     'xp_gained' => $xpGained,
+                    'attacker_hero_key' => $heroKey,
+                    'reasons' => $reasons,
                 ],
                 'round_log' => $result['round_log'],
             ]);
+
+            app(MailService::class)->sendBattleMail($city, $report, 'attacker', [
+                'opponent' => $presetKey,
+                'attacker_name' => $city->name,
+                'defender_name' => $presetKey,
+                'attacker_coords' => ['x' => $city->x, 'y' => $city->y],
+                'attacker_hero_key' => $heroKey,
+            ]);
+
+            return $report;
         });
     }
 

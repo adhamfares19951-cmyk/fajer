@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
@@ -9,64 +13,387 @@ import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
-import 'block_player.dart';
-import 'requirement_line.dart';
 import 'battle_screen.dart';
+import 'block_player.dart';
+import 'count_badge.dart';
+import 'mail_screen.dart';
+import 'requirement_line.dart';
 
-Future<void> showWorldMapScreen(BuildContext context) {
+Future<void> showWorldMapScreen(
+  BuildContext context, {
+  int? initialX,
+  int? initialY,
+}) {
   final cubit = context.read<CityCubit>();
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: const WorldMapScreen(),
+        child: WorldMapScreen(initialX: initialX, initialY: initialY),
       ),
     ),
   );
 }
 
+/// Pure viewport geometry helpers for the 500×500 sparse world map.
+class WorldMapViewport {
+  const WorldMapViewport._();
+
+  static const double cellSize = 64.0;
+  static const double minScale = 0.55;
+  static const double maxScale = 2.0;
+
+  /// Tile rectangle `[minX..maxX] × [minY..maxY]` visible in [viewport] around `(cameraX, cameraY)`.
+  static ({int minX, int maxX, int minY, int maxY}) visibleBounds({
+    required Size viewport,
+    required double cameraX,
+    required double cameraY,
+    required double scale,
+    required int mapSize,
+    int padTiles = 1,
+  }) {
+    final step = cellSize * scale;
+    final halfW = (viewport.width / 2) / step;
+    final halfH = (viewport.height / 2) / step;
+    final maxCoord = math.max(0, mapSize - 1);
+    return (
+      minX: (cameraX - halfW).floor().clamp(0, maxCoord) - padTiles < 0
+          ? 0
+          : ((cameraX - halfW).floor() - padTiles).clamp(0, maxCoord),
+      maxX: ((cameraX + halfW).ceil() + padTiles).clamp(0, maxCoord),
+      minY: ((cameraY - halfH).floor() - padTiles).clamp(0, maxCoord),
+      maxY: ((cameraY + halfH).ceil() + padTiles).clamp(0, maxCoord),
+    );
+  }
+
+  /// Canonical chunk centers covering `[minX..maxX] × [minY..maxY]` without overlap waste.
+  static List<(int, int)> chunkCentersFor({
+    required int minX,
+    required int maxX,
+    required int minY,
+    required int maxY,
+    required int radius,
+    required int mapSize,
+  }) {
+    final stride = radius * 2 + 1;
+    final minCenter = radius;
+    final maxCenter = math.max(radius, mapSize - 1 - radius);
+
+    int clampCenter(int c) => c.clamp(minCenter, maxCenter);
+
+    final startGx = minX ~/ stride;
+    final endGx = maxX ~/ stride;
+    final startGy = minY ~/ stride;
+    final endGy = maxY ~/ stride;
+
+    final out = <(int, int)>[];
+    final seen = <(int, int)>{};
+    for (var gy = startGy; gy <= endGy; gy++) {
+      for (var gx = startGx; gx <= endGx; gx++) {
+        final cx = clampCenter(gx * stride + radius);
+        final cy = clampCenter(gy * stride + radius);
+        if (seen.add((cx, cy))) {
+          out.add((cx, cy));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Andalusian region fallback matching `MapService::regionAt`.
+  static String regionAt(int x, int y, int size) {
+    final centre = size ~/ 2;
+    final dx = x - centre;
+    final dy = y - centre;
+    if (dx * dx + dy * dy <= 65 * 65) return 'cordoba';
+    if (y < size ~/ 3) return 'mountains';
+    if (y > (size * 2) ~/ 3) return 'coasts';
+    return 'plains';
+  }
+}
+
+class _LoadedChunkRect {
+  const _LoadedChunkRect({
+    required this.cx,
+    required this.cy,
+    required this.radius,
+    required this.region,
+  });
+
+  final int cx;
+  final int cy;
+  final int radius;
+  final String region;
+
+  bool contains(int x, int y) =>
+      x >= cx - radius &&
+      x <= cx + radius &&
+      y >= cy - radius &&
+      y <= cy + radius;
+}
+
 class WorldMapScreen extends StatefulWidget {
-  const WorldMapScreen({super.key});
+  const WorldMapScreen({super.key, this.initialX, this.initialY});
+
+  final int? initialX;
+  final int? initialY;
 
   @override
   State<WorldMapScreen> createState() => _WorldMapScreenState();
 }
 
 class _WorldMapScreenState extends State<WorldMapScreen> {
-  Map<String, dynamic>? _chunk;
-  bool _loading = true;
-  int _centerX = 250;
-  int _centerY = 250;
+  static const _maxCachedChunks = 48;
+
+  final Map<String, Map<String, dynamic>> _tilesByCoord = {};
+  final Map<String, _LoadedChunkRect> _loadedChunks = {};
+  final Set<String> _inFlightChunks = {};
+
+  bool _initialLoading = true;
+  bool _fetching = false;
+  int _mapSize = 500;
+  int _radius = 6;
+  String _region = 'plains';
+
+  double _cameraX = 250.0;
+  double _cameraY = 250.0;
+  double _scale = 1.0;
+
+  // Pinch-zoom & drag tracking
+  double _scaleStart = 1.0;
+  Offset _lastFocal = Offset.zero;
+  Size _viewport = Size.zero;
+  Timer? _loadDebounce;
 
   @override
   void initState() {
     super.initState();
     final city = context.read<CityCubit>().state.city;
-    if (city != null) {
-      _centerX = city.x;
-      _centerY = city.y;
-    }
-    _loadChunk(_centerX, _centerY);
+    final startX = widget.initialX ?? city?.x ?? 250;
+    final startY = widget.initialY ?? city?.y ?? 250;
+    _cameraX = startX.toDouble();
+    _cameraY = startY.toDouble();
+    _fetchChunkAt(startX, startY, force: true, isInitial: true);
   }
 
-  Future<void> _loadChunk(int x, int y) async {
-    setState(() => _loading = true);
-    try {
-      final chunk = await context.read<CityCubit>().fetchMapChunk(x: x, y: y);
-      if (!mounted) return;
+  @override
+  void dispose() {
+    _loadDebounce?.cancel();
+    super.dispose();
+  }
+
+  String _chunkKey(int cx, int cy) => '$cx,$cy';
+
+  bool _isPointCovered(int x, int y) =>
+      _loadedChunks.values.any((r) => r.contains(x, y));
+
+  String _regionForCamera() {
+    final x = _cameraX.round().clamp(0, _mapSize - 1);
+    final y = _cameraY.round().clamp(0, _mapSize - 1);
+    for (final rect in _loadedChunks.values) {
+      if (rect.contains(x, y)) return rect.region;
+    }
+    return _loadedChunks.isEmpty
+        ? _region
+        : WorldMapViewport.regionAt(x, y, _mapSize);
+  }
+
+  Future<void> _fetchChunkAt(
+    int x,
+    int y, {
+    bool force = false,
+    bool isInitial = false,
+  }) async {
+    final clampedX = x.clamp(0, _mapSize - 1);
+    final clampedY = y.clamp(0, _mapSize - 1);
+    final key = _chunkKey(clampedX, clampedY);
+
+    if (!force && (_loadedChunks.containsKey(key) || _inFlightChunks.contains(key))) {
+      return;
+    }
+    _inFlightChunks.add(key);
+    if (mounted) {
       setState(() {
-        _chunk = chunk;
-        _centerX = (chunk['center_x'] as num?)?.toInt() ?? x;
-        _centerY = (chunk['center_y'] as num?)?.toInt() ?? y;
-        _loading = false;
+        if (isInitial) _initialLoading = true;
+        _fetching = true;
+      });
+    }
+
+    try {
+      final chunk =
+          await context.read<CityCubit>().fetchMapChunk(x: clampedX, y: clampedY);
+      if (!mounted) return;
+      final cx = (chunk['center_x'] as num?)?.toInt() ?? clampedX;
+      final cy = (chunk['center_y'] as num?)?.toInt() ?? clampedY;
+      final rad = (chunk['radius'] as num?)?.toInt() ?? _radius;
+      final size = (chunk['map_size'] as num?)?.toInt() ?? _mapSize;
+      final region = (chunk['region'] as String?) ??
+          WorldMapViewport.regionAt(cx, cy, size);
+      final tiles = ((chunk['tiles'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      setState(() {
+        _mapSize = size;
+        _radius = rad;
+        _region = region;
+        // Clear old tiles inside this refreshed chunk before merging fresh state.
+        _tilesByCoord.removeWhere((_, t) {
+          final tx = (t['x'] as num?)?.toInt() ?? -999;
+          final ty = (t['y'] as num?)?.toInt() ?? -999;
+          return tx >= cx - rad &&
+              tx <= cx + rad &&
+              ty >= cy - rad &&
+              ty <= cy + rad;
+        });
+        for (final t in tiles) {
+          _tilesByCoord['${t['x']},${t['y']}'] = t;
+        }
+        final rect = _LoadedChunkRect(cx: cx, cy: cy, radius: rad, region: region);
+        _loadedChunks[_chunkKey(cx, cy)] = rect;
+        _loadedChunks[key] = rect;
+        _evictDistantCache();
+        _initialLoading = false;
       });
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
+      if (mounted && isInitial) {
+        setState(() => _initialLoading = false);
+      }
+    } finally {
+      _inFlightChunks.remove(key);
+      if (mounted) {
+        setState(() => _fetching = _inFlightChunks.isNotEmpty);
+      }
     }
   }
 
-  void _pan(int dx, int dy) => _loadChunk(_centerX + dx, _centerY + dy);
+  void _evictDistantCache() {
+    if (_loadedChunks.length <= _maxCachedChunks) return;
+    final entries = _loadedChunks.entries.toList()
+      ..sort((a, b) {
+        final da = (a.value.cx - _cameraX) * (a.value.cx - _cameraX) +
+            (a.value.cy - _cameraY) * (a.value.cy - _cameraY);
+        final db = (b.value.cx - _cameraX) * (b.value.cx - _cameraX) +
+            (b.value.cy - _cameraY) * (b.value.cy - _cameraY);
+        return db.compareTo(da);
+      });
+    final removeCount = _loadedChunks.length - (_maxCachedChunks ~/ 2);
+    for (var i = 0; i < removeCount && i < entries.length; i++) {
+      _loadedChunks.remove(entries[i].key);
+    }
+    _tilesByCoord.removeWhere((_, t) {
+      final tx = (t['x'] as num?)?.toInt() ?? -999;
+      final ty = (t['y'] as num?)?.toInt() ?? -999;
+      return !_isPointCovered(tx, ty);
+    });
+  }
+
+  void _scheduleViewportLoad({bool immediate = false}) {
+    _loadDebounce?.cancel();
+    if (immediate) {
+      _loadVisibleChunks();
+    } else {
+      _loadDebounce =
+          Timer(const Duration(milliseconds: 140), _loadVisibleChunks);
+    }
+  }
+
+  void _loadVisibleChunks() {
+    if (!mounted || _viewport.isEmpty) return;
+    final bounds = WorldMapViewport.visibleBounds(
+      viewport: _viewport,
+      cameraX: _cameraX,
+      cameraY: _cameraY,
+      scale: _scale,
+      mapSize: _mapSize,
+      padTiles: 0,
+    );
+    final centers = WorldMapViewport.chunkCentersFor(
+      minX: bounds.minX,
+      maxX: bounds.maxX,
+      minY: bounds.minY,
+      maxY: bounds.maxY,
+      radius: _radius,
+      mapSize: _mapSize,
+    );
+
+    // Order closest to camera first and cap concurrent batch size to keep scrolling light.
+    centers.sort((a, b) {
+      final da = (a.$1 - _cameraX) * (a.$1 - _cameraX) +
+          (a.$2 - _cameraY) * (a.$2 - _cameraY);
+      final db = (b.$1 - _cameraX) * (b.$1 - _cameraX) +
+          (b.$2 - _cameraY) * (b.$2 - _cameraY);
+      return da.compareTo(db);
+    });
+
+    var launched = 0;
+    for (final (cx, cy) in centers) {
+      if (launched >= 4) break;
+      final key = _chunkKey(cx, cy);
+      if (_loadedChunks.containsKey(key) ||
+          _inFlightChunks.contains(key) ||
+          _isPointCovered(cx, cy)) {
+        continue;
+      }
+      launched++;
+      _fetchChunkAt(cx, cy);
+    }
+  }
+
+  void _jumpTo(int x, int y, {bool resetZoom = false}) {
+    final tx = x.clamp(0, _mapSize - 1);
+    final ty = y.clamp(0, _mapSize - 1);
+    _loadDebounce?.cancel();
+    setState(() {
+      _cameraX = tx.toDouble();
+      _cameraY = ty.toDouble();
+      if (resetZoom) _scale = 1.0;
+    });
+    _fetchChunkAt(tx, ty, force: true);
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _scaleStart = _scale;
+    _lastFocal = details.localFocalPoint;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    if (_viewport.isEmpty) return;
+    final oldScale = _scale;
+    final newScale = (_scaleStart * details.scale)
+        .clamp(WorldMapViewport.minScale, WorldMapViewport.maxScale)
+        .toDouble();
+
+    final focal = details.localFocalPoint;
+    final delta = focal - _lastFocal;
+    _lastFocal = focal;
+
+    final oldStep = WorldMapViewport.cellSize * oldScale;
+    final newStep = WorldMapViewport.cellSize * newScale;
+
+    // World point currently under the focal point before zoom change.
+    final focalWorldX = _cameraX + (focal.dx - _viewport.width / 2) / oldStep;
+    final focalWorldY = _cameraY + (focal.dy - _viewport.height / 2) / oldStep;
+
+    // Keep that world point under the finger while zooming, and apply finger drag delta.
+    var nextX = focalWorldX - (focal.dx - _viewport.width / 2) / newStep - delta.dx / newStep;
+    var nextY = focalWorldY - (focal.dy - _viewport.height / 2) / newStep - delta.dy / newStep;
+
+    nextX = nextX.clamp(0.0, (_mapSize - 1).toDouble());
+    nextY = nextY.clamp(0.0, (_mapSize - 1).toDouble());
+
+    setState(() {
+      _scale = newScale;
+      _cameraX = nextX;
+      _cameraY = nextY;
+    });
+    _scheduleViewportLoad();
+  }
+
+  void _onScaleEnd(ScaleEndDetails _) {
+    _scheduleViewportLoad(immediate: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,18 +418,11 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
         final city = state.city;
         if (city == null) return const SizedBox.shrink();
         final now = state.now ?? DateTime.now().toUtc();
-        final region = (_chunk?['region'] as String?) ?? 'plains';
-        final radius = (_chunk?['radius'] as num?)?.toInt() ?? 6;
-        final tiles = ((_chunk?['tiles'] as List?) ?? const [])
-            .map((e) => e as Map<String, dynamic>)
-            .toList();
-
-        final tileByCoord = <String, Map<String, dynamic>>{};
-        for (final t in tiles) {
-          tileByCoord['${t['x']},${t['y']}'] = t;
-        }
-
+        final region = _regionForCamera();
+        final displayX = _cameraX.round().clamp(0, _mapSize - 1);
+        final displayY = _cameraY.round().clamp(0, _mapSize - 1);
         final shielded = city.hasShieldAt(now);
+        final unreadMail = city.badges['mail_unread'] ?? 0;
 
         return GameScreenScaffold(
           bgKey: 'world_map',
@@ -113,20 +433,33 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
             foregroundColor: AppTheme.ivory,
             toolbarHeight: 66,
             titleSpacing: 0,
-            title: Column(
-              children: [
-                GameTitleRibbon(title: s.regionName(region), height: 44),
-                Text(
-                  'X $_centerX · Y $_centerY',
-                  style: const TextStyle(fontSize: 11, color: AppTheme.sand),
-                ),
-              ],
+            title: GestureDetector(
+              onTap: () => _showJumpDialog(context),
+              child: Column(
+                children: [
+                  GameTitleRibbon(title: s.regionName(region), height: 42),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.my_location,
+                          size: 12, color: AppTheme.gold),
+                      const SizedBox(width: 4),
+                      Text(
+                        'X $displayX · Y $displayY',
+                        textDirection: TextDirection.ltr,
+                        style:
+                            const TextStyle(fontSize: 11, color: AppTheme.sand),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             actions: [
               // Energy pill
               Center(
                 child: SizedBox(
-                  width: 96,
+                  width: 88,
                   child: GameResourceBar(
                     icon:
                         const Icon(Icons.bolt, size: 13, color: AppTheme.gold),
@@ -143,6 +476,14 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                 onPressed: () => _showShieldDialog(context, city, now),
               ),
               IconButton(
+                tooltip: s.mailTitle,
+                icon: CountBadge(
+                  count: unreadMail,
+                  child: const Icon(Icons.mail_outline, color: AppTheme.gold),
+                ),
+                onPressed: () => showMailScreen(context),
+              ),
+              IconButton(
                 tooltip: s.battleReports,
                 icon: const Icon(Icons.military_tech, color: AppTheme.gold),
                 onPressed: () => showBattleScreen(context),
@@ -154,68 +495,153 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
               if (city.marches.isNotEmpty)
                 _ActiveMarchesBar(marches: city.marches, now: now),
               Expanded(
-                child: _loading
+                child: _initialLoading
                     ? const Center(
                         child: CircularProgressIndicator(color: AppTheme.gold),
                       )
                     : Stack(
                         children: [
-                          _CenteredMap(
-                            key: ValueKey((_centerX, _centerY)),
-                            contentSize:
-                                (radius * 2 + 1) * _MapGrid.cellSize + 32,
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Opacity(
-                                        opacity: 0.85,
-                                        child: GameAssetImage(
-                                          assetPath:
-                                              GameAssetImage.mapRegion(region),
-                                          fit: BoxFit.cover,
-                                          fallback: const SizedBox.shrink(),
-                                        ),
+                          Positioned.fill(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final viewport = constraints.biggest;
+                                if (_viewport != viewport) {
+                                  _viewport = viewport;
+                                }
+                                final bounds = WorldMapViewport.visibleBounds(
+                                  viewport: viewport,
+                                  cameraX: _cameraX,
+                                  cameraY: _cameraY,
+                                  scale: _scale,
+                                  mapSize: _mapSize,
+                                );
+                                final step =
+                                    WorldMapViewport.cellSize * _scale;
+                                final halfW = viewport.width / 2;
+                                final halfH = viewport.height / 2;
+
+                                final visibleTiles = <Map<String, dynamic>>[];
+                                for (var y = bounds.minY; y <= bounds.maxY; y++) {
+                                  for (var x = bounds.minX;
+                                      x <= bounds.maxX;
+                                      x++) {
+                                    final t = _tilesByCoord['$x,$y'];
+                                    if (t != null) visibleTiles.add(t);
+                                  }
+                                }
+
+                                return Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: GestureDetector(
+                                    key: const Key('world_map_canvas'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onScaleStart: _onScaleStart,
+                                    onScaleUpdate: _onScaleUpdate,
+                                    onScaleEnd: _onScaleEnd,
+                                    child: ClipRect(
+                                      child: Stack(
+                                        children: [
+                                          // Region backdrop
+                                          Positioned.fill(
+                                            child: Opacity(
+                                              opacity: 0.85,
+                                              child: GameAssetImage(
+                                                assetPath:
+                                                    GameAssetImage.mapRegion(
+                                                        region),
+                                                fit: BoxFit.cover,
+                                                fallback:
+                                                    const SizedBox.shrink(),
+                                              ),
+                                            ),
+                                          ),
+                                          // Lightweight grid for visible tiles only
+                                          Positioned.fill(
+                                            child: CustomPaint(
+                                              painter: _VisibleGridPainter(
+                                                cameraX: _cameraX,
+                                                cameraY: _cameraY,
+                                                step: step,
+                                                minX: bounds.minX,
+                                                maxX: bounds.maxX,
+                                                minY: bounds.minY,
+                                                maxY: bounds.maxY,
+                                              ),
+                                            ),
+                                          ),
+                                          // Only visible occupied tiles are mounted
+                                          for (final tile in visibleTiles)
+                                            Positioned(
+                                              key: ValueKey(
+                                                  'tile_${tile['x']}_${tile['y']}'),
+                                              left: halfW +
+                                                  ((tile['x'] as num)
+                                                              .toDouble() -
+                                                          _cameraX -
+                                                          0.5) *
+                                                      step,
+                                              top: halfH +
+                                                  ((tile['y'] as num)
+                                                              .toDouble() -
+                                                          _cameraY -
+                                                          0.5) *
+                                                      step,
+                                              width: step,
+                                              height: step,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.all(2),
+                                                child: _TileCell(
+                                                  x: (tile['x'] as num).toInt(),
+                                                  y: (tile['y'] as num).toInt(),
+                                                  tile: tile,
+                                                  onTap: () => _openTileSheet(
+                                                      context, city, tile),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                  _MapGrid(
-                                    centerX: _centerX,
-                                    centerY: _centerY,
-                                    radius: radius,
-                                    tileByCoord: tileByCoord,
-                                    onTapTile: (tile) =>
-                                        _openTileSheet(context, city, tile),
-                                  ),
-                                ],
-                              ),
+                                );
+                              },
                             ),
                           ),
-                          // Pan controls & return to city
+                          if (_fetching)
+                            const PositionedDirectional(
+                              top: 10,
+                              end: 10,
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppTheme.gold,
+                                ),
+                              ),
+                            ),
+                          // My City button (re-center)
                           PositionedDirectional(
                             bottom: 14,
                             start: 14,
                             child: GameButton(
-                              label: '${s.backToCity} (${city.x},${city.y})',
+                              label: '${s.mapMyCity} (${city.x},${city.y})',
                               icon: Icons.home,
                               height: 42,
-                              onTap: () => _loadChunk(city.x, city.y),
+                              onTap: () =>
+                                  _jumpTo(city.x, city.y, resetZoom: true),
                             ),
                           ),
+                          // Coordinate jump button
                           PositionedDirectional(
                             bottom: 14,
                             end: 14,
-                            child: Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: _PanPad(
-                                onNorth: () => _pan(0, -6),
-                                onSouth: () => _pan(0, 6),
-                                onWest: () => _pan(-6, 0),
-                                onEast: () => _pan(6, 0),
-                              ),
+                            child: GameButton(
+                              label: s.mapJumpCoords,
+                              icon: Icons.my_location,
+                              height: 42,
+                              onTap: () => _showJumpDialog(context),
                             ),
                           ),
                         ],
@@ -225,6 +651,18 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _showJumpDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => _CoordJumpDialog(
+        initialX: _cameraX.round().clamp(0, _mapSize - 1),
+        initialY: _cameraY.round().clamp(0, _mapSize - 1),
+        maxCoord: _mapSize - 1,
+        onJump: (x, y) => _jumpTo(x, y),
+      ),
     );
   }
 
@@ -266,7 +704,13 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                   onTap: () {
                     Navigator.of(dialogCtx).pop();
                     cubit.activateShield(tier.$1).then((_) {
-                      if (mounted) _loadChunk(_centerX, _centerY);
+                      if (mounted) {
+                        _fetchChunkAt(
+                          _cameraX.round(),
+                          _cameraY.round(),
+                          force: true,
+                        );
+                      }
                     });
                   },
                 ),
@@ -299,7 +743,11 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
         child: _TileActionSheet(
           city: city,
           tile: tile,
-          onDispatched: () => _loadChunk(_centerX, _centerY),
+          onDispatched: () => _fetchChunkAt(
+            _cameraX.round(),
+            _cameraY.round(),
+            force: true,
+          ),
         ),
       ),
     );
@@ -368,103 +816,56 @@ class _ActiveMarchesBar extends StatelessWidget {
   }
 }
 
-/// Pan and zoom over the grid. It opens on the middle tile, and x always grows to the
-/// right, in Arabic too, so the arrows of [_PanPad] match what moves.
-class _CenteredMap extends StatefulWidget {
-  const _CenteredMap({
-    super.key,
-    required this.contentSize,
-    required this.child,
+/// Paints only the subtle ground cells visible inside the current viewport.
+class _VisibleGridPainter extends CustomPainter {
+  const _VisibleGridPainter({
+    required this.cameraX,
+    required this.cameraY,
+    required this.step,
+    required this.minX,
+    required this.maxX,
+    required this.minY,
+    required this.maxY,
   });
 
-  final double contentSize;
-  final Widget child;
+  final double cameraX;
+  final double cameraY;
+  final double step;
+  final int minX;
+  final int maxX;
+  final int minY;
+  final int maxY;
 
   @override
-  State<_CenteredMap> createState() => _CenteredMapState();
-}
+  void paint(Canvas canvas, Size size) {
+    final evenPaint = Paint()..color = const Color(0x1F000000);
+    final oddPaint = Paint()..color = const Color(0x0F000000);
+    final halfW = size.width / 2;
+    final halfH = size.height / 2;
+    final r = Radius.circular((step * 0.1).clamp(3.0, 6.0));
 
-class _CenteredMapState extends State<_CenteredMap> {
-  TransformationController? _controller;
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: LayoutBuilder(
-        builder: (context, box) => InteractiveViewer(
-          transformationController: _controller ??= TransformationController(
-            Matrix4.translationValues(
-              (box.maxWidth - widget.contentSize) / 2,
-              (box.maxHeight - widget.contentSize) / 2,
-              0,
-            ),
-          ),
-          minScale: 0.6,
-          maxScale: 2.2,
-          constrained: false,
-          boundaryMargin: const EdgeInsets.all(80),
-          child: widget.child,
-        ),
-      ),
-    );
-  }
-}
-
-class _MapGrid extends StatelessWidget {
-  const _MapGrid({
-    required this.centerX,
-    required this.centerY,
-    required this.radius,
-    required this.tileByCoord,
-    required this.onTapTile,
-  });
-
-  static const cellSize = 62.0;
-
-  final int centerX;
-  final int centerY;
-  final int radius;
-  final Map<String, Map<String, dynamic>> tileByCoord;
-  final void Function(Map<String, dynamic> tile) onTapTile;
-
-  @override
-  Widget build(BuildContext context) {
-    final dim = radius * 2 + 1;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(dim, (row) {
-        final y = centerY - radius + row;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(dim, (col) {
-            final x = centerX - radius + col;
-            final tile = tileByCoord['$x,$y'];
-            return SizedBox(
-              width: cellSize,
-              height: cellSize,
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: _TileCell(
-                  x: x,
-                  y: y,
-                  tile: tile,
-                  onTap: tile == null ? null : () => onTapTile(tile),
-                ),
-              ),
-            );
-          }),
+    for (var y = minY; y <= maxY; y++) {
+      final top = halfH + (y - cameraY - 0.5) * step + 2;
+      for (var x = minX; x <= maxX; x++) {
+        final left = halfW + (x - cameraX - 0.5) * step + 2;
+        final rect = Rect.fromLTWH(left, top, step - 4, step - 4);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, r),
+          ((x + y) % 2 == 0) ? evenPaint : oddPaint,
         );
-      }),
-    );
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(_VisibleGridPainter old) =>
+      old.cameraX != cameraX ||
+      old.cameraY != cameraY ||
+      old.step != step ||
+      old.minX != minX ||
+      old.maxX != maxX ||
+      old.minY != minY ||
+      old.maxY != maxY;
 }
 
 class _TileCell extends StatelessWidget {
@@ -594,53 +995,6 @@ class _TileCell extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _PanPad extends StatelessWidget {
-  const _PanPad({
-    required this.onNorth,
-    required this.onSouth,
-    required this.onWest,
-    required this.onEast,
-  });
-
-  final VoidCallback onNorth;
-  final VoidCallback onSouth;
-  final VoidCallback onWest;
-  final VoidCallback onEast;
-
-  Widget _btn(IconData icon, VoidCallback onTap) => SizedBox(
-        width: 34,
-        height: 34,
-        child: IconButton(
-          padding: EdgeInsets.zero,
-          style: IconButton.styleFrom(
-            backgroundColor: const Color(0xD9101923),
-            foregroundColor: AppTheme.gold,
-          ),
-          icon: Icon(icon, size: 20),
-          onPressed: onTap,
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _btn(Icons.keyboard_arrow_up, onNorth),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _btn(Icons.keyboard_arrow_left, onWest),
-            const SizedBox(width: 28),
-            _btn(Icons.keyboard_arrow_right, onEast),
-          ],
-        ),
-        _btn(Icons.keyboard_arrow_down, onSouth),
-      ],
     );
   }
 }
@@ -954,6 +1308,109 @@ class _TileActionSheetState extends State<_TileActionSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CoordJumpDialog extends StatefulWidget {
+  const _CoordJumpDialog({
+    required this.initialX,
+    required this.initialY,
+    required this.maxCoord,
+    required this.onJump,
+  });
+
+  final int initialX;
+  final int initialY;
+  final int maxCoord;
+  final void Function(int x, int y) onJump;
+
+  @override
+  State<_CoordJumpDialog> createState() => _CoordJumpDialogState();
+}
+
+class _CoordJumpDialogState extends State<_CoordJumpDialog> {
+  late final TextEditingController _xCtrl =
+      TextEditingController(text: '${widget.initialX}');
+  late final TextEditingController _yCtrl =
+      TextEditingController(text: '${widget.initialY}');
+  String? _error;
+
+  @override
+  void dispose() {
+    _xCtrl.dispose();
+    _yCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return GameDialog(
+      title: s.mapJumpTitle,
+      actions: [
+        GameButton(
+          label: s.mapJumpGo,
+          icon: Icons.my_location,
+          variant: GameButtonVariant.green,
+          onTap: () {
+            final x = int.tryParse(_xCtrl.text.trim());
+            final y = int.tryParse(_yCtrl.text.trim());
+            if (x == null ||
+                y == null ||
+                x < 0 ||
+                x > widget.maxCoord ||
+                y < 0 ||
+                y > widget.maxCoord) {
+              setState(() => _error = s.mapJumpInvalid(widget.maxCoord));
+              return;
+            }
+            Navigator.of(context).pop();
+            widget.onJump(x, y);
+          },
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('map_coord_x'),
+                  controller: _xCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'X'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  key: const Key('map_coord_y'),
+                  controller: _yCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'Y'),
+                ),
+              ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(
+                color: Color(0xFFFF9A90),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

@@ -72,6 +72,7 @@ class MapService
             ->get();
 
         return [
+            'map_size' => $size,
             'center_x' => $cx,
             'center_y' => $cy,
             'radius' => $radius,
@@ -169,7 +170,7 @@ class MapService
         $watchtowerLvl = (int) ($city->buildings()->where('type', 'watchtower')->value('level') ?? 0);
         $liveResources = $this->resources->current($target);
 
-        return [
+        $report = [
             'city_name' => $target->name,
             'x' => $target->x,
             'y' => $target->y,
@@ -181,6 +182,10 @@ class MapService
                 ? $target->troops->map(fn ($t) => ['type' => $t->type, 'tier' => $t->tier, 'count' => $t->count])->values()->all()
                 : null,
         ];
+
+        app(MailService::class)->sendScoutMail($city, $report);
+
+        return $report;
     }
 
     private function ensureChunkPopulated(Kingdom $kingdom, int $minX, int $maxX, int $minY, int $maxY): void

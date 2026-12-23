@@ -404,4 +404,10 @@ final class GameConfig
     {
         return config('game.settings');
     }
+
+    /** @return array<string, mixed> */
+    public static function mailConfig(): array
+    {
+        return config('game.mail');
+    }
 }

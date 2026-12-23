@@ -104,6 +104,7 @@ class CityFoundingService
         });
 
         $this->resources->recalculate($city);
+        app(MailService::class)->sendWelcomeMail($city);
 
         return $city->fresh(['buildings', 'resources', 'kingdom']);
     }
