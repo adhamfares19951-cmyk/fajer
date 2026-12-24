@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 import '../audio/game_audio.dart';
 import '../theme/app_theme.dart';
@@ -122,7 +121,8 @@ PageRoute<T> gamePageRoute<T>({required WidgetBuilder builder}) {
   );
 }
 
-/// Wraps a dialog widget in a soft scale-in / fade-out entrance using `flutter_animate`.
+/// Wraps a dialog widget in a soft scale-in / fade-in entrance with zero
+/// dangling timers in widget tests.
 class GameDialogEntrance extends StatelessWidget {
   const GameDialogEntrance({super.key, required this.child});
 
@@ -131,15 +131,16 @@ class GameDialogEntrance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (GameAudio.instance.reducedMotion) return child;
-    return child
-        .animate()
-        .fadeIn(duration: 180.ms, curve: Curves.easeOut)
-        .scale(
-          begin: const Offset(0.90, 0.90),
-          end: const Offset(1.0, 1.0),
-          duration: 210.ms,
-          curve: Curves.easeOutBack,
-        );
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, inner) => Opacity(
+        opacity: t,
+        child: Transform.scale(scale: 0.92 + 0.08 * t, child: inner),
+      ),
+      child: child,
+    );
   }
 }
 

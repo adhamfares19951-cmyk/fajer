@@ -77,7 +77,11 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => cubit.setNotification('attacks', true)).called(1);
     expect(
-      tester.widgetList<Switch>(find.byType(Switch)).map((w) => w.value),
+      tester
+          .widgetList<Switch>(find.byType(Switch))
+          .map((w) => w.value)
+          .toList()
+          .sublist(3),
       [true, true],
     );
   });

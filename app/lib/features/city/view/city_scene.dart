@@ -197,7 +197,6 @@ class _CitySceneState extends State<CityScene>
     WidgetsBinding.instance.addObserver(this);
     GameAudio.instance.addListener(_syncAmbientTicker);
     _lastLevels = _buildingLevels(widget.state);
-    _syncAmbientTicker();
   }
 
   @override
