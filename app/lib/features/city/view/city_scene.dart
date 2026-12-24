@@ -244,9 +244,7 @@ class _CitySceneState extends State<CityScene>
 
   void _syncAmbientTicker() {
     if (!mounted) return;
-    final routeActive = ModalRoute.of(context)?.isCurrent ?? true;
     final shouldRun = _appVisible &&
-        routeActive &&
         TickerMode.valuesOf(context).enabled &&
         !GameAudio.instance.reducedMotion;
     if (shouldRun && !_ambient.isAnimating) {
