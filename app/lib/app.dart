@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/api/api_client.dart';
+import 'core/audio/game_audio.dart';
 import 'core/auth/token_storage.dart';
 import 'core/clock/server_clock.dart';
 import 'core/l10n/app_strings.dart';
@@ -19,11 +20,14 @@ class FajrApp extends StatefulWidget {
     super.key,
     TokenStorage? tokenStorage,
     LocaleStorage? localeStorage,
+    GameAudio? audio,
   })  : _tokenStorage = tokenStorage,
-        _localeStorage = localeStorage;
+        _localeStorage = localeStorage,
+        _audio = audio;
 
   final TokenStorage? _tokenStorage;
   final LocaleStorage? _localeStorage;
+  final GameAudio? _audio;
 
   @override
   State<FajrApp> createState() => _FajrAppState();
@@ -37,10 +41,20 @@ class _FajrAppState extends State<FajrApp> {
   late final AuthCubit _authCubit;
   late final LocaleCubit _localeCubit;
   late final GoRouter _router;
+  late final GameAudio _audio;
+  bool _ownsAudio = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget._audio != null) {
+      _audio = widget._audio!;
+    } else {
+      _audio = GameAudio();
+      _ownsAudio = true;
+    }
+    GameAudio.setInstance(_audio);
+    _audio.init();
     final tokens = widget._tokenStorage ?? SecureTokenStorage();
     _clock = ServerClock();
     _api = ApiClient(tokenStorage: tokens);
@@ -58,6 +72,9 @@ class _FajrAppState extends State<FajrApp> {
     _router.dispose();
     _authCubit.close();
     _localeCubit.close();
+    if (_ownsAudio) {
+      _audio.dispose();
+    }
     super.dispose();
   }
 

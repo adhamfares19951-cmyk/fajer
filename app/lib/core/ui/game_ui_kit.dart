@@ -3,8 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../audio/game_audio.dart';
 import '../theme/app_theme.dart';
 import '../widgets/game_asset_image.dart';
+import 'game_polish.dart';
 
 /// Shared Andalusian UI Kit built over `app/assets/ui/bg/*.webp` and
 /// `app/assets/ui/kit/*.webp` (see `KIT-NOTES.txt`). Every widget degrades
@@ -419,23 +421,25 @@ class GameDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: GamePanel(
-          padding: const EdgeInsetsDirectional.fromSTEB(34, 30, 34, 30),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(child: GameTitleRibbon(title: title)),
-                const SizedBox(height: 16),
-                child,
-                for (final action in actions) ...[
-                  const SizedBox(height: 14),
-                  action,
+      child: GameDialogEntrance(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: GamePanel(
+            padding: const EdgeInsetsDirectional.fromSTEB(34, 30, 34, 30),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: GameTitleRibbon(title: title)),
+                  const SizedBox(height: 16),
+                  child,
+                  for (final action in actions) ...[
+                    const SizedBox(height: 14),
+                    action,
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -445,7 +449,7 @@ class GameDialog extends StatelessWidget {
 }
 
 /// 3-slice horizontally stretched Andalusian button (`button_gold` / `button_green` / `button_red`).
-class GameButton extends StatelessWidget {
+class GameButton extends StatefulWidget {
   const GameButton({
     super.key,
     required this.label,
@@ -471,7 +475,14 @@ class GameButton extends StatelessWidget {
   final bool busy;
   final double height;
 
-  (KitSlice, List<Color>, Color) get _spec => switch (variant) {
+  @override
+  State<GameButton> createState() => _GameButtonState();
+}
+
+class _GameButtonState extends State<GameButton> {
+  bool _pressed = false;
+
+  (KitSlice, List<Color>, Color) get _spec => switch (widget.variant) {
         GameButtonVariant.gold => (
             KitSlice.buttonGold,
             const [Color(0xFFE9BA58), Color(0xFFA86F16)],
@@ -492,74 +503,90 @@ class GameButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (slice, fallbackGrad, fg) = _spec;
-    final active = enabled && onTap != null;
+    final active = widget.enabled && widget.onTap != null;
+    final reduced = GameAudio.instance.reducedMotion;
 
     return Semantics(
       button: true,
       enabled: active,
       child: GestureDetector(
-        onTap: active ? onTap : null,
-        child: Opacity(
-          opacity: active ? 1.0 : 0.45,
-          child: SizedBox(
-            height: height,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: KitSliceImage(
-                    slice: slice,
-                    fallback: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: fallbackGrad),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xCCF3CF7A),
-                          width: 1.2,
+        onTapDown:
+            active && !reduced ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: _pressed ? (_) => setState(() => _pressed = false) : null,
+        onTapCancel: _pressed ? () => setState(() => _pressed = false) : null,
+        onTap: active
+            ? () {
+                GameAudio.instance.playSfx(GameSfx.buttonClick);
+                widget.onTap!();
+              }
+            : null,
+        child: AnimatedScale(
+          scale: _pressed && !reduced ? 0.94 : 1.0,
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 85),
+          curve: Curves.easeOutCubic,
+          child: Opacity(
+            opacity: active ? 1.0 : 0.45,
+            child: SizedBox(
+              height: widget.height,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: KitSliceImage(
+                      slice: slice,
+                      fallback: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: fallbackGrad),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xCCF3CF7A),
+                            width: 1.2,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Padding(
-                  // Keeps the label clear of the ornaments, which grow with the height.
-                  padding: EdgeInsets.symmetric(horizontal: height * .62),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (busy) ...[
-                        SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: fg),
-                        ),
-                        const SizedBox(width: 6),
-                      ] else if (leading != null) ...[
-                        leading!,
-                        const SizedBox(width: 6),
-                      ] else if (icon != null) ...[
-                        Icon(icon, size: 17, color: fg),
-                        const SizedBox(width: 6),
-                      ],
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: fg,
-                              fontWeight: FontWeight.w900,
-                              fontSize: height < 40 ? 12.5 : 13.5,
+                  Padding(
+                    // Keeps the label clear of the ornaments, which grow with the height.
+                    padding:
+                        EdgeInsets.symmetric(horizontal: widget.height * .62),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (widget.busy) ...[
+                          SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: fg),
+                          ),
+                          const SizedBox(width: 6),
+                        ] else if (widget.leading != null) ...[
+                          widget.leading!,
+                          const SizedBox(width: 6),
+                        ] else if (widget.icon != null) ...[
+                          Icon(widget.icon, size: 17, color: fg),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w900,
+                                fontSize: widget.height < 40 ? 12.5 : 13.5,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -850,6 +877,8 @@ class GameResourceBar extends StatelessWidget {
     super.key,
     required this.icon,
     required this.text,
+    this.numericValue,
+    this.formatter,
     this.full = false,
     this.height = 28,
   });
@@ -857,6 +886,8 @@ class GameResourceBar extends StatelessWidget {
   /// About [height] * .5 in size.
   final Widget icon;
   final String text;
+  final int? numericValue;
+  final String Function(int value)? formatter;
   final bool full;
   final double height;
 
@@ -912,16 +943,33 @@ class GameResourceBar extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: full ? const Color(0xFFFF9A90) : AppTheme.ivory,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
-                  ),
-                ),
+                child: numericValue != null && formatter != null
+                    ? AnimatedCounter(
+                        value: numericValue!,
+                        formatter: formatter!,
+                        style: TextStyle(
+                          color:
+                              full ? const Color(0xFFFF9A90) : AppTheme.ivory,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          shadows: const [
+                            Shadow(color: Colors.black, blurRadius: 3)
+                          ],
+                        ),
+                      )
+                    : Text(
+                        text,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color:
+                              full ? const Color(0xFFFF9A90) : AppTheme.ivory,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          shadows: const [
+                            Shadow(color: Colors.black, blurRadius: 3)
+                          ],
+                        ),
+                      ),
               ),
             ),
           ),

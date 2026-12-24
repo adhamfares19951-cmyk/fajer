@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -23,31 +25,61 @@ Future<void> _show(
   required bool received,
 }) {
   final s = AppStrings.of(context);
+  if (received) {
+    final hasCoins = reward.lines.any((l) => l.kind == RewardKind.gold);
+    GameAudio.instance.playSfx(
+      hasCoins ? GameSfx.claimCoins : GameSfx.claimResource,
+    );
+    showRewardFlyBurst(
+      context,
+      icons: [
+        for (final line in reward.lines.take(5))
+          switch (line.kind) {
+            RewardKind.gold => Icons.monetization_on,
+            RewardKind.resource => Icons.inventory_2,
+            RewardKind.gem || RewardKind.anyGem => Icons.diamond,
+            _ => Icons.auto_awesome,
+          },
+      ],
+    );
+  } else {
+    GameAudio.instance.playSfx(GameSfx.dialogOpen);
+  }
   return showDialog<void>(
     context: context,
-    builder: (dialogContext) => GameDialog(
-      title: received ? s.congrats : s.chestContents,
-      actions: [
-        GameButton(
-          label: s.ok,
-          variant: received ? GameButtonVariant.green : GameButtonVariant.gold,
-          onTap: () => Navigator.of(dialogContext).pop(),
+    builder: (dialogContext) => Stack(
+      alignment: Alignment.center,
+      children: [
+        if (received) const Positioned.fill(child: GoldSparksBurst()),
+        GameDialog(
+          title: received ? s.congrats : s.chestContents,
+          actions: [
+            GameButton(
+              label: s.ok,
+              variant:
+                  received ? GameButtonVariant.green : GameButtonVariant.gold,
+              onTap: () {
+                GameAudio.instance.playSfx(GameSfx.dialogClose);
+                Navigator.of(dialogContext).pop();
+              },
+            ),
+          ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (received) ...[
+                Text(
+                  s.youReceived,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.sand),
+                ),
+                const SizedBox(height: 10),
+              ],
+              RewardLines(reward: reward),
+            ],
+          ),
         ),
       ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (received) ...[
-            Text(
-              s.youReceived,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.sand),
-            ),
-            const SizedBox(height: 10),
-          ],
-          RewardLines(reward: reward),
-        ],
-      ),
     ),
   );
 }

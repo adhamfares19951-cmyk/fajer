@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
@@ -492,6 +493,8 @@ class _TopBar extends StatelessWidget {
                   icon: Icons.shield,
                   iconColor: const Color(0xFF8EC5FF),
                   text: formatAmount(city.power),
+                  numericValue: city.power,
+                  formatter: formatAmount,
                 ),
               ],
             ),
@@ -537,8 +540,9 @@ class _TopBar extends StatelessWidget {
                   ),
                   const CurrencyIcon.gold(size: 20),
                   const SizedBox(width: 3),
-                  Text(
-                    NumberFormat.decimalPattern('en').format(city.gold),
+                  AnimatedCounter(
+                    value: city.gold,
+                    formatter: (v) => NumberFormat.decimalPattern('en').format(v),
                     style: const TextStyle(
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
@@ -577,6 +581,8 @@ class _ResourceRow extends StatelessWidget {
                 child: GameResourceBar(
                   icon: ResourceIcon(stock.type, size: 13),
                   text: formatAmount(state.amountOf(stock)),
+                  numericValue: state.amountOf(stock),
+                  formatter: formatAmount,
                   full: state.amountOf(stock) >= stock.capacity,
                 ),
               ),
@@ -588,12 +594,19 @@ class _ResourceRow extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill(
-      {required this.icon, required this.iconColor, required this.text});
+  const _Pill({
+    required this.icon,
+    required this.iconColor,
+    required this.text,
+    this.numericValue,
+    this.formatter,
+  });
 
   final IconData icon;
   final Color iconColor;
   final String text;
+  final int? numericValue;
+  final String Function(int value)? formatter;
 
   @override
   Widget build(BuildContext context) {
@@ -621,8 +634,18 @@ class _Pill extends StatelessWidget {
           Icon(icon, size: 15, color: iconColor),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(
-              text,
+            child: numericValue != null && formatter != null
+                ? AnimatedCounter(
+                    value: numericValue!,
+                    formatter: formatter!,
+                    style: const TextStyle(
+                      color: AppTheme.ivory,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12.5,
+                    ),
+                  )
+                : Text(
+                    text,
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.fade,

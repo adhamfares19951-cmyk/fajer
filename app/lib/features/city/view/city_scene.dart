@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
@@ -172,25 +173,108 @@ class CityScene extends StatefulWidget {
 }
 
 class _CitySceneState extends State<CityScene>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _controller = TransformationController();
   late final AnimationController _ambient = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 32),
-  )..repeat();
+  );
+  late final AnimationController _upgradeGlow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
   Size? _viewport;
+  bool _appVisible = true;
+  Offset? _upgradeGlowCenter;
+  Map<String, int> _lastLevels = const {};
 
   /// Last tapped place: its name stays visible at any zoom until another tap.
   CitySlot? _selected;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    GameAudio.instance.addListener(_syncAmbientTicker);
+    _lastLevels = _buildingLevels(widget.state);
+    _syncAmbientTicker();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAmbientTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant CityScene oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextLevels = _buildingLevels(widget.state);
+    for (final entry in nextLevels.entries) {
+      final prev = _lastLevels[entry.key];
+      if (prev != null && entry.value > prev) {
+        _triggerUpgradeGlow(entry.key);
+        break;
+      }
+    }
+    _lastLevels = nextLevels;
+  }
+
+  Map<String, int> _buildingLevels(CityState s) {
+    final city = s.city;
+    if (city == null) return const {};
+    return {
+      for (final b in city.buildings) '${b.type}:${b.plot}': b.level,
+    };
+  }
+
+  void _triggerUpgradeGlow(String key) {
+    GameAudio.instance.playSfx(GameSfx.upgrade);
+    if (GameAudio.instance.reducedMotion) return;
+    final parts = key.split(':');
+    final type = parts.first;
+    final plot = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    final slot = CityLayout.slots.cast<CitySlot?>().firstWhere(
+          (s) => s != null && (plot > 0 ? s.plot == plot : s.type == type),
+          orElse: () => null,
+        );
+    if (slot == null) return;
+    setState(() => _upgradeGlowCenter = slot.center - Offset(0, slot.width * 0.45));
+    _upgradeGlow.forward(from: 0.0);
+  }
+
+  void _syncAmbientTicker() {
+    if (!mounted) return;
+    final routeActive = ModalRoute.of(context)?.isCurrent ?? true;
+    final shouldRun = _appVisible &&
+        routeActive &&
+        TickerMode.of(context) &&
+        !GameAudio.instance.reducedMotion;
+    if (shouldRun && !_ambient.isAnimating) {
+      _ambient.repeat();
+    } else if (!shouldRun && _ambient.isAnimating) {
+      _ambient.stop();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appVisible = state == AppLifecycleState.resumed;
+    _syncAmbientTicker();
+  }
+
   void _tapSlot(CitySlot slot) {
     HapticFeedback.selectionClick();
+    GameAudio.instance.playSfx(GameSfx.buttonClick);
     setState(() => _selected = slot);
     if (!slot.isReserved) widget.onTapSlot(slot);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    GameAudio.instance.removeListener(_syncAmbientTicker);
+    _upgradeGlow.dispose();
     _ambient.dispose();
     _controller.dispose();
     super.dispose();
@@ -280,9 +364,16 @@ class _CitySceneState extends State<CityScene>
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: AnimatedBuilder(
-                                  animation: _ambient,
+                                  animation: Listenable.merge(
+                                      [_ambient, _upgradeGlow, GameAudio.instance]),
                                   builder: (_, __) => CustomPaint(
-                                    painter: _AmbientPainter(t: _ambient.value),
+                                    painter: _AmbientPainter(
+                                      t: _ambient.value,
+                                      reducedMotion:
+                                          GameAudio.instance.reducedMotion,
+                                      upgradeGlowCenter: _upgradeGlowCenter,
+                                      upgradeGlowProgress: _upgradeGlow.value,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1294,30 +1385,61 @@ class GroundPainter extends CustomPainter {
   bool shouldRepaint(GroundPainter oldDelegate) => false;
 }
 
-/// Lightweight ambient life over the valley: sparkling water glints, soft drifting
-/// cloud shadows, and tiny gliding birds.
+/// Lightweight ambient life over the valley: fluttering flags on Palace & Wall,
+/// soft smoke from Forge & Barracks, fountain & river glints, drifting cloud shadows,
+/// and brief golden upgrade glow.
 class _AmbientPainter extends CustomPainter {
-  const _AmbientPainter({required this.t});
+  const _AmbientPainter({
+    required this.t,
+    this.reducedMotion = false,
+    this.upgradeGlowCenter,
+    this.upgradeGlowProgress = 0.0,
+  });
 
   final double t;
+  final bool reducedMotion;
+  final Offset? upgradeGlowCenter;
+  final double upgradeGlowProgress;
+
+  static const double _oy = CityLayout.groundTopWorld;
 
   static const _waterPoints = [
-    Offset(1290, 115),
-    Offset(1270, 195),
-    Offset(1210, 265),
-    Offset(175, 1120),
-    Offset(265, 1200),
-    Offset(295, 1330),
-    Offset(385, 1465),
-    Offset(520, 1590),
-    Offset(1715, 1165),
-    Offset(1815, 1290),
-    Offset(1785, 1430),
-    Offset(1660, 1515),
+    // Courtyard fountain glints
+    Offset(1432, 845 + _oy),
+    Offset(1448, 860 + _oy),
+    Offset(1466, 852 + _oy),
+    Offset(1442, 875 + _oy),
+    // River & waterfall glints
+    Offset(1290, 115 + _oy),
+    Offset(1270, 195 + _oy),
+    Offset(1210, 265 + _oy),
+    Offset(175, 1120 + _oy),
+    Offset(265, 1200 + _oy),
+    Offset(295, 1330 + _oy),
+    Offset(385, 1465 + _oy),
+    Offset(520, 1590 + _oy),
+    Offset(1715, 1165 + _oy),
+    Offset(1815, 1290 + _oy),
+  ];
+
+  // Palace & City Wall/Gate banner poles (world coordinates)
+  static const _flagPoles = [
+    Offset(1355, 145 + _oy), // Palace left turret
+    Offset(1545, 145 + _oy), // Palace right turret
+    Offset(1325, 650 + _oy), // Wall gate left
+    Offset(1565, 650 + _oy), // Wall gate right
+  ];
+
+  // Forge & Barracks chimney origins (world coordinates)
+  static const _smokeOrigins = [
+    Offset(1260, 540 + _oy), // Forge
+    Offset(788, 520 + _oy), // Barracks
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (reducedMotion) return;
+
     final w = size.width;
 
     // 1. Soft drifting cloud shadows.
@@ -1325,14 +1447,14 @@ class _AmbientPainter extends CustomPainter {
     for (var i = 0; i < 3; i++) {
       final phase = (t + i * 0.33) % 1.0;
       final cx = -280 + phase * (w + 560);
-      final cy = 280.0 + i * 420.0 + math.sin(phase * math.pi * 2) * 35;
+      final cy = _oy + 280.0 + i * 420.0 + math.sin(phase * math.pi * 2) * 35;
       canvas.drawOval(
         Rect.fromCenter(center: Offset(cx, cy), width: 420, height: 150),
         cloudPaint,
       );
     }
 
-    // 2. Subtle sparkling glints on the turquoise river and waterfall.
+    // 2. Subtle sparkling glints on the courtyard fountain and river.
     for (var i = 0; i < _waterPoints.length; i++) {
       final pulse = 0.5 + 0.5 * math.sin((t * 14 + i * 0.85) * math.pi * 2);
       final alpha = (pulse * pulse * 170).round();
@@ -1345,32 +1467,73 @@ class _AmbientPainter extends CustomPainter {
       );
     }
 
-    // 3. A tiny distant flock of gliding birds crossing above the valley.
-    final birdPaint = Paint()
-      ..color = const Color(0xAA2A261E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
+    // 3. Fluttering banners on Palace & Wall.
+    final polePaint = Paint()
+      ..color = const Color(0xCC5C3D1E)
+      ..strokeWidth = 3.0
       ..strokeCap = StrokeCap.round;
-    final flockPhase = (t * 1.0) % 1.0;
-    final baseX = -80 + flockPhase * (w + 200);
-    final baseY = 410 + math.sin(flockPhase * math.pi * 2) * 40;
-    final wing = math.sin(t * 28 * math.pi) * 5.0;
-    for (final offset in const [
-      Offset(0, 0),
-      Offset(-26, -14),
-      Offset(-28, 16),
-      Offset(-52, -24),
-    ]) {
-      final bx = baseX + offset.dx;
-      final by = baseY + offset.dy;
+    final flagPaint = Paint()..color = const Color(0xD9B83227);
+    final trimPaint = Paint()
+      ..color = const Color(0xE6F3CF7A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    for (var i = 0; i < _flagPoles.length; i++) {
+      final base = _flagPoles[i];
+      final top = base - const Offset(0, 42);
+      canvas.drawLine(base, top, polePaint);
+      final wave = math.sin((t * 18 + i * 0.6) * math.pi * 2) * 6.5;
       final path = Path()
-        ..moveTo(bx - 10, by + wing)
-        ..quadraticBezierTo(bx - 4, by - 5, bx, by)
-        ..quadraticBezierTo(bx + 4, by - 5, bx + 10, by + wing);
-      canvas.drawPath(path, birdPaint);
+        ..moveTo(top.dx, top.dy + 2)
+        ..quadraticBezierTo(top.dx + 16, top.dy - 4 + wave, top.dx + 32,
+            top.dy + 4 - wave * 0.6)
+        ..lineTo(top.dx + 26, top.dy + 14 - wave * 0.4)
+        ..quadraticBezierTo(
+            top.dx + 14, top.dy + 12 + wave * 0.7, top.dx, top.dy + 18)
+        ..close();
+      canvas.drawPath(path, flagPaint);
+      canvas.drawPath(path, trimPaint);
+    }
+
+    // 4. Soft chimney smoke rising from Forge & Barracks.
+    for (var i = 0; i < _smokeOrigins.length; i++) {
+      final origin = _smokeOrigins[i];
+      for (var p = 0; p < 3; p++) {
+        final life = (t * 4.5 + p / 3.0 + i * 0.4) % 1.0;
+        final driftX = math.sin(life * math.pi * 2 + i) * 14.0 + life * 24.0;
+        final riseY = life * 88.0;
+        final radius = 9.0 + life * 18.0;
+        final alpha = ((1.0 - life) * 78).round().clamp(0, 255);
+        canvas.drawCircle(
+          origin + Offset(driftX, -riseY),
+          radius,
+          Paint()..color = Color.fromARGB(alpha, 232, 228, 220),
+        );
+      }
+    }
+
+    // 5. Brief golden radial glow over a newly upgraded building.
+    if (upgradeGlowCenter != null &&
+        upgradeGlowProgress > 0.0 &&
+        upgradeGlowProgress < 1.0) {
+      final eased = Curves.easeOutCubic.transform(upgradeGlowProgress);
+      final r = 70.0 + eased * 130.0;
+      final alpha = ((1.0 - upgradeGlowProgress) * 190).round().clamp(0, 255);
+      final glowPaint = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Color.fromARGB(alpha, 255, 228, 130),
+            Color.fromARGB((alpha * 0.45).round(), 217, 164, 65),
+            const Color(0x00D9A441),
+          ],
+        ).createShader(Rect.fromCircle(center: upgradeGlowCenter!, radius: r));
+      canvas.drawCircle(upgradeGlowCenter!, r, glowPaint);
     }
   }
 
   @override
-  bool shouldRepaint(_AmbientPainter old) => old.t != t;
+  bool shouldRepaint(_AmbientPainter old) =>
+      old.t != t ||
+      old.reducedMotion != reducedMotion ||
+      old.upgradeGlowProgress != upgradeGlowProgress ||
+      old.upgradeGlowCenter != upgradeGlowCenter;
 }

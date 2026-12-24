@@ -871,6 +871,11 @@ class AppStrings {
       'materials_missing': 'ناقصك مواد: بتلاقيها عند أعداء الخريطة',
       'settings_title': 'الإعدادات',
       'settings_language': 'اللغة',
+      'settings_audio_motion': 'الصوت والحركة',
+      'settings_music': 'الموسيقى',
+      'settings_sfx': 'المؤثرات الصوتية',
+      'settings_reduced_motion': 'تقليل الحركة',
+      'settings_reduced_motion_note': 'يوقف حركات المدينة والانتقالات لتوفير البطارية.',
       'settings_notifications': 'الإشعارات',
       'settings_notifications_note':
           'اختيارك محفوظ، والإشعارات رح توصلك لما نشغّلها بالنسخة الجاية.',
@@ -1873,6 +1878,11 @@ class AppStrings {
       'materials_missing': 'Materials missing: enemies on the map drop them',
       'settings_title': 'Settings',
       'settings_language': 'Language',
+      'settings_audio_motion': 'Audio & Motion',
+      'settings_music': 'Music',
+      'settings_sfx': 'Sound Effects',
+      'settings_reduced_motion': 'Reduce Motion',
+      'settings_reduced_motion_note': 'Turns off city life animations and transitions to save battery.',
       'settings_notifications': 'Notifications',
       'settings_notifications_note':
           'Your choice is saved. Notifications start when we switch them on in a coming version.',
@@ -2401,6 +2411,11 @@ class AppStrings {
   String get materialsMissing => get('materials_missing');
   String get settingsTitle => get('settings_title');
   String get settingsLanguage => get('settings_language');
+  String get settingsAudioMotion => get('settings_audio_motion');
+  String get settingsMusic => get('settings_music');
+  String get settingsSfx => get('settings_sfx');
+  String get settingsReducedMotion => get('settings_reduced_motion');
+  String get settingsReducedMotionNote => get('settings_reduced_motion_note');
   String get settingsNotifications => get('settings_notifications');
   String get settingsNotificationsNote => get('settings_notifications_note');
   String get settingsBlocked => get('settings_blocked');

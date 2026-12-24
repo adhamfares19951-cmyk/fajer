@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/audio/game_audio.dart';
 import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_cubit.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
@@ -18,7 +20,7 @@ const _helpTopics = ['city', 'army', 'heroes', 'gear', 'map'];
 Future<void> showSettingsScreen(BuildContext context) {
   final cubit = context.read<CityCubit>()..clearActionError();
   return Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    gamePageRoute<void>(
       builder: (_) =>
           BlocProvider.value(value: cubit, child: const SettingsScreen()),
     ),
@@ -102,6 +104,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 28),
           children: [
             _section(s.settingsLanguage, Icons.language, [_languages(context)]),
+            _section(
+                s.settingsAudioMotion, Icons.volume_up_outlined, _audioMotion(s)),
             _section(s.settingsNotifications, Icons.notifications_outlined,
                 _notifications(s)),
             _section(s.settingsBlocked, Icons.block, _blocked(s)),
@@ -171,6 +175,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ],
     );
+  }
+
+  List<Widget> _audioMotion(AppStrings s) {
+    final audio = GameAudio.instance;
+    return [
+      ListenableBuilder(
+        listenable: audio,
+        builder: (_, __) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeThumbColor: const Color(0xFF63BD69),
+                title: Text(
+                  s.settingsMusic,
+                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
+                ),
+                value: audio.musicEnabled,
+                onChanged: (on) => audio.setMusicEnabled(on),
+              ),
+            ),
+            if (audio.musicEnabled)
+              Slider(
+                value: audio.musicVolume,
+                activeColor: AppTheme.gold,
+                inactiveColor: const Color(0x44D9A441),
+                onChanged: (v) => audio.setMusicVolume(v),
+              ),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeThumbColor: const Color(0xFF63BD69),
+                title: Text(
+                  s.settingsSfx,
+                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
+                ),
+                value: audio.sfxEnabled,
+                onChanged: (on) => audio.setSfxEnabled(on),
+              ),
+            ),
+            if (audio.sfxEnabled)
+              Slider(
+                value: audio.sfxVolume,
+                activeColor: AppTheme.gold,
+                inactiveColor: const Color(0x44D9A441),
+                onChanged: (v) => audio.setSfxVolume(v),
+              ),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeThumbColor: const Color(0xFF63BD69),
+                title: Text(
+                  s.settingsReducedMotion,
+                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
+                ),
+                subtitle: Text(
+                  s.settingsReducedMotionNote,
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+                ),
+                value: audio.reducedMotion,
+                onChanged: (on) => audio.setReducedMotion(on),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   List<Widget> _notifications(AppStrings s) {
