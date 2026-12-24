@@ -9,9 +9,11 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/battle_report_view.dart';
+import '../data/guide_step.dart';
 import '../data/mail.dart';
 import 'battle_screen.dart';
 import 'count_badge.dart';
+import 'guide_spotlight.dart';
 import 'reward_dialog.dart';
 import 'slot_sheet.dart';
 import 'world_map_screen.dart';
@@ -62,6 +64,9 @@ class _MailScreenState extends State<MailScreen> {
       setState(() {
         _mailbox = data;
         _loading = false;
+        // The guide's letter may sit under another tab than the one opened.
+        final toRead = _guidedMail;
+        if (toRead != null) _tab = toRead.category;
       });
     } catch (_) {
       if (!mounted) return;
@@ -69,9 +74,20 @@ class _MailScreenState extends State<MailScreen> {
     }
   }
 
-  List<MailItem> get _filtered => (_mailbox?.mails ?? const [])
-      .where((m) => m.category == _tab)
-      .toList();
+  /// The letter the new-player guide asks to open.
+  MailItem? get _guidedMail {
+    if (!GuideStep.waitsAt(context.read<CityCubit>().state.city, 'mail')) {
+      return null;
+    }
+    final unread = (_mailbox?.mails ?? const <MailItem>[])
+        .where((m) => !m.isRead)
+        .toList();
+    return unread.where((m) => m.category == _tab).firstOrNull ??
+        unread.firstOrNull;
+  }
+
+  List<MailItem> get _filtered =>
+      (_mailbox?.mails ?? const []).where((m) => m.category == _tab).toList();
 
   Future<void> _openMail(MailItem mail) async {
     var current = mail;
@@ -198,6 +214,7 @@ class _MailScreenState extends State<MailScreen> {
     final unclaimed = _mailbox?.unclaimedCount ?? 0;
     final items = _filtered;
     final tabUnread = unread.forCategory(_tab);
+    final guidedMail = _guidedMail;
 
     return GameScreenScaffold(
       bgKey: 'events',
@@ -338,10 +355,15 @@ class _MailScreenState extends State<MailScreen> {
                         : ListView.builder(
                             padding: const EdgeInsets.fromLTRB(10, 4, 10, 18),
                             itemCount: items.length,
-                            itemBuilder: (_, i) => _MailCard(
-                              mail: items[i],
-                              onTap: () => _openMail(items[i]),
-                              onDelete: () => _deleteOne(items[i]),
+                            itemBuilder: (_, i) => GuideSpotlight(
+                              active: items[i].id == guidedMail?.id,
+                              circular: false,
+                              arrowOnTop: false,
+                              child: _MailCard(
+                                mail: items[i],
+                                onTap: () => _openMail(items[i]),
+                                onDelete: () => _deleteOne(items[i]),
+                              ),
                             ),
                           ),
               ),
@@ -594,7 +616,8 @@ class _BattleMailBody extends StatelessWidget {
     final atkName =
         (mail.data['attacker_name'] as String?) ?? s.mailAttackerSide;
     final defRaw = (mail.data['defender_name'] as String?) ?? view.targetLabel;
-    final defName = mail.data['mode'] == 'pve' ? s.battleTarget(defRaw) : defRaw;
+    final defName =
+        mail.data['mode'] == 'pve' ? s.battleTarget(defRaw) : defRaw;
     final loot = view.loot;
     final matLoot = ((mail.data['materials_loot'] as List?) ?? const []);
     final gemLoot = ((mail.data['gems_loot'] as List?) ?? const []);
@@ -816,8 +839,7 @@ class _ArmySummaryBox extends StatelessWidget {
                 for (final st in stacks)
                   Text(
                     '${s.troop((st['type'] as String?) ?? 'infantry')} T${st['tier'] ?? 1}: ${st['remaining'] ?? 0}/${st['initial'] ?? 0}',
-                    style:
-                        const TextStyle(color: AppTheme.sand, fontSize: 11),
+                    style: const TextStyle(color: AppTheme.sand, fontSize: 11),
                   ),
               ],
             ),
@@ -1020,9 +1042,8 @@ class _Pill extends StatelessWidget {
 
 String _mailTitle(AppStrings s, MailItem mail) {
   if (mail.category == MailCategory.battle && mail.titleKey != null) {
-    final target = mail.data['mode'] == 'pve'
-        ? s.battleTarget(mail.title)
-        : mail.title;
+    final target =
+        mail.data['mode'] == 'pve' ? s.battleTarget(mail.title) : mail.title;
     return s.fill(mail.titleKey!, target);
   }
   if (mail.category == MailCategory.scout && mail.titleKey != null) {

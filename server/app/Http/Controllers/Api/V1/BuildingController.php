@@ -42,10 +42,10 @@ class BuildingController extends Controller
         return CityController::present($city);
     }
 
-    /** POST /api/v1/city/actions/{action}/speedup — body: mode = free | gold */
+    /** POST /api/v1/city/actions/{action}/speedup — body: mode = free | gold | beginner_free */
     public function speedup(Request $request, TimedAction $action): CityResource
     {
-        $data = $request->validate(['mode' => ['required', Rule::in(['free', 'gold'])]]);
+        $data = $request->validate(['mode' => ['required', Rule::in(['free', 'gold', 'beginner_free'])]]);
         $city = CityController::cityOf($request);
 
         $this->buildings->speedup($city, $action, $data['mode']);

@@ -400,11 +400,14 @@ class CityResource extends JsonResource
                 'honor_points' => (int) $this->allianceMember->honor_points,
             ],
             'pets' => $petHuntService->summaryForCity($this->resource, $now),
-            'tutorial' => $tutorialService->present($this->resource),
+            'tutorial' => $tutorialService->present($this->resource, $now),
             'badges' => array_merge(
                 app(EventService::class)->claimableCounts($this->resource, $now),
                 app(AllianceService::class)->waitingCounts($this->resource),
-                ['mail_unread' => app(MailService::class)->unreadCount($this->resource, $now)],
+                [
+                    'mail_unread' => app(MailService::class)->unreadCount($this->resource, $now),
+                    'starter_quests' => $tutorialService->starterClaimableCount($this->resource, $now),
+                ],
             ),
             'rules' => [
                 'builder_queues' => GameConfig::builderQueues(),

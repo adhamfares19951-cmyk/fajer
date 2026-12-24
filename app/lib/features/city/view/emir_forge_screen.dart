@@ -1854,6 +1854,7 @@ class _ForgeTimerBanner extends StatelessWidget {
     final now = state.now ?? DateTime.now().toUtc();
     final left = action.leftAt(now);
     final price = city.rules.speedupPrice(left);
+    final starterLeft = city.starterSpeedupsFor(left);
 
     return Container(
       padding: const EdgeInsetsDirectional.all(12),
@@ -1900,6 +1901,17 @@ class _ForgeTimerBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          if (starterLeft > 0) ...[
+            GameButton(
+              label: s.beginnerSpeedup(starterLeft),
+              icon: Icons.bolt,
+              variant: GameButtonVariant.green,
+              enabled: !state.busy,
+              onTap: () => cubit.speedupForge(action,
+                  withGold: false, beginnerFree: true),
+            ),
+            const SizedBox(height: 8),
+          ],
           GameButton(
             label: price == 0 ? s.finishFree : s.finishGold(price),
             icon: Icons.bolt,

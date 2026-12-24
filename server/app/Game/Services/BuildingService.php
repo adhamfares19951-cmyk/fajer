@@ -169,6 +169,8 @@ class BuildingService
                 if ($left > GameConfig::freeFinishSeconds()) {
                     throw new GameRuleViolation('not_free_yet', 'Free finish opens in the last minutes.');
                 }
+            } elseif ($mode === 'beginner_free') {
+                app(TutorialService::class)->consumeBeginnerSpeedup($city, (int) ceil($left), $now);
             } else {
                 $price = $this->speedupPrice((int) ceil($left));
                 $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();

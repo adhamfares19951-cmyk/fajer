@@ -50,6 +50,10 @@ void main() {
     expect(tester.getSize(banner).height, greaterThan(56));
     expect(find.byType(GameButton), findsOneWidget); // "اذهب"
     await tester.tap(find.byType(TextButton)); // "تخطي"
+    await tester.pumpAndSettle();
+    expect(skipped, isFalse); // asks first
+    await tester.tap(find.text('تخطي').last);
+    await tester.pumpAndSettle();
     expect(skipped, isTrue);
 
     await tester.tap(find.byIcon(Icons.expand_less));

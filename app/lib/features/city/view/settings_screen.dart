@@ -106,6 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _notifications(s)),
             _section(s.settingsBlocked, Icons.block, _blocked(s)),
             _section(s.settingsHelp, Icons.help_outline, [
+              _resumeTutorialTile(context, s),
               for (final topic in _helpTopics) _helpTile(s, topic),
             ]),
             _section(
@@ -232,6 +233,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
     ];
+  }
+
+  Widget _resumeTutorialTile(BuildContext context, AppStrings s) {
+    final cityState = context.watch<CityCubit>().state;
+    final tut = cityState.city?.tutorial;
+    final skipped = (tut?['skipped'] as bool?) ?? false;
+    final completed = (tut?['completed'] as bool?) ?? false;
+    if (!skipped || completed) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GameButton(
+        label: s.tutResume,
+        icon: Icons.explore,
+        variant: GameButtonVariant.green,
+        onTap: cityState.busy
+            ? null
+            : () async {
+                await context.read<CityCubit>().resumeTutorial();
+                if (context.mounted) {
+                  _say(s.tutResumed);
+                }
+              },
+      ),
+    );
   }
 
   Widget _helpTile(AppStrings s, String topic) => Theme(

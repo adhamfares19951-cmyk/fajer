@@ -99,14 +99,74 @@ class CityFoundingService
                 ['level' => 1, 'xp' => 0, 'energy' => 100, 'stamina' => 100, 'starter_chest_claimed' => false],
             );
             $kingdom->increment('player_count');
+            $this->spawnNearbyBanditCamp($kingdom, $x, $y);
 
             return $city;
         });
 
         $this->resources->recalculate($city);
+        app(TutorialService::class)->ensureState($city);
         app(MailService::class)->sendWelcomeMail($city);
 
         return $city->fresh(['buildings', 'resources', 'kingdom']);
+    }
+
+    /**
+     * Spawn a Lv1 bandit camp within 1..3 tiles of a newly founded city so the player
+     * has an approachable first PvE battle without any special combat rules.
+     */
+    private function spawnNearbyBanditCamp(Kingdom $kingdom, int $cx, int $cy): void
+    {
+        $cfg = GameConfig::tutorialConfig()['nearby_bandit'] ?? [];
+        $level = max(1, (int) ($cfg['level'] ?? 1));
+        $minDist = max(1, (int) ($cfg['min_dist'] ?? 1));
+        $maxDist = max($minDist, (int) ($cfg['max_dist'] ?? 3));
+        $size = (int) $kingdom->map_size;
+
+        $candidates = [];
+        for ($dx = -$maxDist; $dx <= $maxDist; $dx++) {
+            for ($dy = -$maxDist; $dy <= $maxDist; $dy++) {
+                $dist = max(abs($dx), abs($dy));
+                if ($dist < $minDist || $dist > $maxDist) {
+                    continue;
+                }
+                $tx = $cx + $dx;
+                $ty = $cy + $dy;
+                if ($tx < 0 || $tx >= $size || $ty < 0 || $ty >= $size) {
+                    continue;
+                }
+                $candidates[] = [$tx, $ty];
+            }
+        }
+
+        shuffle($candidates);
+
+        foreach ($candidates as [$tx, $ty]) {
+            $exists = MapTile::query()
+                ->where('kingdom_id', $kingdom->id)
+                ->where('x', $tx)
+                ->where('y', $ty)
+                ->exists();
+            if ($exists) {
+                continue;
+            }
+
+            try {
+                MapTile::create([
+                    'kingdom_id' => $kingdom->id,
+                    'x' => $tx,
+                    'y' => $ty,
+                    'type' => 'enemy',
+                    'level' => $level,
+                    'remaining' => null,
+                    'data' => ['enemy_key' => 'bandits'],
+                ]);
+
+                return;
+            } catch (QueryException) {
+                // Tile claimed concurrently; try next candidate.
+            }
+        }
     }
 
     private function pickKingdom(): Kingdom

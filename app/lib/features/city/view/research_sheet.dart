@@ -11,6 +11,8 @@ import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
+import '../data/guide_step.dart';
+import 'guide_spotlight.dart';
 import 'requirement_line.dart';
 import 'slot_sheet.dart';
 
@@ -102,6 +104,10 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
           final techs = research.techsInBranch(_branch);
           final activeAction =
               research.actions.isEmpty ? null : research.actions.first;
+          final guidedTech =
+              activeAction == null && GuideStep.waitsAt(city, 'research')
+                  ? _firstStartable(techs, research.houseLevel, state)
+                  : null;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,6 +148,7 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
                         techs: techs,
                         houseLevel: research.houseLevel,
                         activeTechKey: activeAction?.techKey,
+                        guidedTechKey: guidedTech,
                         accent: accent,
                         onSelectTech: (tech) =>
                             _openTechModal(context, tech.key),
@@ -154,6 +161,19 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
     );
   }
 }
+
+/// The first research the guide can send the player to.
+String? _firstStartable(
+        List<ResearchTech> techs, int houseLevel, CityState state) =>
+    techs
+        .where((t) => switch (t.next) {
+              final next? => next.requiresHouse <= houseLevel &&
+                  next.missingPrereqs.isEmpty &&
+                  state.canAfford(next.cost),
+              null => false,
+            })
+        .firstOrNull
+        ?.key;
 
 // ---------------------------------------------------------------- Header & Branch Bar
 
@@ -340,6 +360,7 @@ class _VisualTechTree extends StatelessWidget {
     required this.techs,
     required this.houseLevel,
     required this.activeTechKey,
+    required this.guidedTechKey,
     required this.accent,
     required this.onSelectTech,
   });
@@ -347,6 +368,7 @@ class _VisualTechTree extends StatelessWidget {
   final List<ResearchTech> techs;
   final int houseLevel;
   final String? activeTechKey;
+  final String? guidedTechKey;
   final Color accent;
   final ValueChanged<ResearchTech> onSelectTech;
 
@@ -432,12 +454,16 @@ class _VisualTechTree extends StatelessWidget {
                       top: centers[tech.key]!.dy - 44,
                       width: _nodeWidth,
                       height: _nodeHeight,
-                      child: _TechMedallionNode(
-                        tech: tech,
-                        houseLevel: houseLevel,
-                        isResearching: tech.key == activeTechKey,
-                        accent: accent,
-                        onTap: () => onSelectTech(tech),
+                      child: GuideSpotlight(
+                        active: tech.key == guidedTechKey,
+                        circular: false,
+                        child: _TechMedallionNode(
+                          tech: tech,
+                          houseLevel: houseLevel,
+                          isResearching: tech.key == activeTechKey,
+                          accent: accent,
+                          onTap: () => onSelectTech(tech),
+                        ),
                       ),
                     ),
               ],
@@ -837,78 +863,98 @@ class _ActiveResearchBanner extends StatelessWidget {
     final now = state.now ?? DateTime.now().toUtc();
     final left = action.leftAt(now);
     final price = city.rules.speedupPrice(left);
+    final starterLeft = city.starterSpeedupsFor(left);
 
     return GamePanel.card(
       frame: 15,
       padding: const EdgeInsetsDirectional.all(17),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF1C466B),
-              border: Border.all(color: const Color(0xFF9BE1FF)),
-            ),
-            child: Icon(_techIcon(action.techKey),
-                size: 20, color: const Color(0xFFBCEBFF)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF1C466B),
+                  border: Border.all(color: const Color(0xFF9BE1FF)),
+                ),
+                child: Icon(_techIcon(action.techKey),
+                    size: 20, color: const Color(0xFFBCEBFF)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        '${s.tech(action.techKey)} ${s.arrow} ${s.level} ${action.toLevel}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: AppTheme.ivory,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${s.tech(action.techKey)} ${s.arrow} ${s.level} ${action.toLevel}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: AppTheme.ivory,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        Text(
+                          AppStrings.clock(left),
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: Color(0xFF9BE1FF),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      AppStrings.clock(left),
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                        color: Color(0xFF9BE1FF),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: action.progressAt(now),
+                        minHeight: 7,
+                        backgroundColor: const Color(0xFF09131F),
+                        color: const Color(0xFF5DA9E9),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: LinearProgressIndicator(
-                    value: action.progressAt(now),
-                    minHeight: 7,
-                    backgroundColor: const Color(0xFF09131F),
-                    color: const Color(0xFF5DA9E9),
-                  ),
-                ),
-              ],
+              ),
+              const SizedBox(width: 10),
+              GameButton(
+                label: price == 0 ? s.finishFree : '$price',
+                leading: price == 0 ? null : const CurrencyIcon.gold(size: 16),
+                variant: price == 0
+                    ? GameButtonVariant.green
+                    : GameButtonVariant.gold,
+                height: 36,
+                onTap: state.busy || city.gold < price
+                    ? null
+                    : () => cubit.speedupResearch(action, withGold: price > 0),
+              ),
+            ],
+          ),
+          if (starterLeft > 0) ...[
+            const SizedBox(height: 10),
+            GameButton(
+              label: s.beginnerSpeedup(starterLeft),
+              icon: Icons.bolt,
+              variant: GameButtonVariant.green,
+              height: 42,
+              onTap: state.busy
+                  ? null
+                  : () => cubit.speedupResearch(action,
+                      withGold: false, beginnerFree: true),
             ),
-          ),
-          const SizedBox(width: 10),
-          GameButton(
-            label: price == 0 ? s.finishFree : '$price',
-            leading: price == 0 ? null : const CurrencyIcon.gold(size: 16),
-            variant:
-                price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
-            height: 36,
-            onTap: state.busy || (price > 0 && city.gold < price)
-                ? null
-                : () => cubit.speedupResearch(action, withGold: price > 0),
-          ),
+          ],
         ],
       ),
     );
@@ -1130,20 +1176,25 @@ class _TechDetailModal extends StatelessWidget {
                             state.canAfford(next.cost) &&
                             !state.busy;
 
-                        return GameButton(
-                          label: s.startResearch,
-                          icon: Icons.science,
-                          height: 48,
-                          busy: state.busy,
-                          onTap: enabled
-                              ? () async {
-                                  await cubit.startResearch(tech!.key);
-                                  if (context.mounted &&
-                                      cubit.state.actionError == null) {
-                                    Navigator.of(context).pop();
+                        return GuideSpotlight(
+                          active:
+                              enabled && GuideStep.waitsAt(city, 'research'),
+                          circular: false,
+                          child: GameButton(
+                            label: s.startResearch,
+                            icon: Icons.science,
+                            height: 48,
+                            busy: state.busy,
+                            onTap: enabled
+                                ? () async {
+                                    await cubit.startResearch(tech!.key);
+                                    if (context.mounted &&
+                                        cubit.state.actionError == null) {
+                                      Navigator.of(context).pop();
+                                    }
                                   }
-                                }
-                              : null,
+                                : null,
+                          ),
                         );
                       },
                     ),

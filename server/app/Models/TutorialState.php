@@ -10,6 +10,9 @@ class TutorialState extends Model
     protected $fillable = [
         'city_id',
         'claimed_steps',
+        'free_speedups_remaining',
+        'free_speedups_expires_at',
+        'starter_claimed',
         'completed_at',
         'skipped_at',
     ];
@@ -18,6 +21,9 @@ class TutorialState extends Model
     {
         return [
             'claimed_steps' => 'array',
+            'free_speedups_remaining' => 'integer',
+            'free_speedups_expires_at' => 'datetime',
+            'starter_claimed' => 'array',
             'completed_at' => 'datetime',
             'skipped_at' => 'datetime',
         ];

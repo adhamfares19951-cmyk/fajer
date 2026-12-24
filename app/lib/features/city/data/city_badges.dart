@@ -50,10 +50,14 @@ class CityBadges extends Equatable {
       bag: one(chestReady) + one(!emir.starterChestClaimed),
       emir: emir.skills.availablePoints + GearAdvisor(city).betterCount,
       gifts: server('sign_in'),
-      tasks: server('daily_chests') + server('achievements'),
+      tasks: server('daily_chests') +
+          server('achievements') +
+          server('starter_quests'),
       events: server('race') + server('seasonal'),
       mail: server('mail_unread'),
-      titlesOnly: server('daily_chests') == 0 && server('achievements') > 0,
+      titlesOnly: server('daily_chests') == 0 &&
+          server('starter_quests') == 0 &&
+          server('achievements') > 0,
       readyBuildings: {
         if (_canResearch(city, canAfford)) 'house_of_wisdom',
         if (canTrain) 'barracks',

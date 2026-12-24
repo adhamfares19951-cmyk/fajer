@@ -13,6 +13,8 @@ import '../data/city_destination.dart';
 import 'army_sheet.dart';
 import 'count_badge.dart';
 import 'events_screen.dart';
+import '../data/guide_step.dart';
+import 'guide_spotlight.dart';
 import 'slot_sheet.dart';
 import 'tutorial_banner.dart';
 
@@ -76,6 +78,10 @@ class CityHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final city = state.city!;
     final s = AppStrings.of(context);
+    final now = state.now ?? DateTime.now().toUtc();
+    bool canFinishFree(Duration left) => city.starterSpeedupsFor(left) > 0;
+    final guide = GuideStep.of(city);
+    final spotlightHint = guide == null || guide.ready ? null : guide.hint;
 
     return SafeArea(
       child: Stack(
@@ -106,16 +112,29 @@ class CityHud extends StatelessWidget {
                       if (hint == 'army') {
                         onArmyTap(ArmyTab.train);
                       } else if (hint == 'research') {
-                        onResearchTap();
+                        if ((city.buildingOfType('house_of_wisdom')?.level ??
+                                0) >
+                            0) {
+                          onResearchTap();
+                        } else {
+                          onGo(const CityDestination.building(
+                              'house_of_wisdom'));
+                        }
                       } else if (hint == 'heroes') {
                         onHeroesTap();
                       } else if (hint == 'map') {
                         onMapTap();
+                      } else if (hint == 'mail') {
+                        onMailTap?.call();
+                      } else if (hint == 'tasks') {
+                        onEventsTap(EventsTab.daily);
+                      } else if (hint == 'palace' ||
+                          hint == 'warehouse' ||
+                          hint == 'hero_hall' ||
+                          hint == 'hospital') {
+                        onGo(CityDestination.building(hint));
                       } else {
-                        final step = city.tutorial!['current_step'];
-                        onGo(step is Map && step['key'] == 'build_warehouse'
-                            ? const CityDestination.building('warehouse')
-                            : CityDestination.upgradeAny);
+                        onGo(CityDestination.upgradeAny);
                       }
                     },
                   ),
@@ -162,11 +181,16 @@ class CityHud extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (onMailTap != null) ...[
-                          _SmallTopButton(
-                            icon: Icons.mail,
-                            label: s.mailTitle,
-                            badge: badges.mail,
-                            onTap: onMailTap!,
+                          GuideSpotlight(
+                            active: spotlightHint == 'mail',
+                            arrowOnTop: false,
+                            circular: false,
+                            child: _SmallTopButton(
+                              icon: Icons.mail,
+                              label: s.mailTitle,
+                              badge: badges.mail,
+                              onTap: onMailTap!,
+                            ),
                           ),
                           const SizedBox(width: 4),
                         ],
@@ -180,6 +204,7 @@ class CityHud extends StatelessWidget {
                           onToggle: onToggleSideMenu,
                           onEventsTap: onEventsTap,
                           badges: badges,
+                          spotlightHint: spotlightHint,
                         ),
                       ],
                     ),
@@ -199,7 +224,9 @@ class CityHud extends StatelessWidget {
                 if (city.forge.actions.isNotEmpty) ...[
                   _ForgePill(
                     action: city.forge.actions.first,
-                    now: state.now ?? DateTime.now().toUtc(),
+                    now: now,
+                    freeSpeedup:
+                        canFinishFree(city.forge.actions.first.leftAt(now)),
                     onTap: onForgeTap,
                   ),
                   const SizedBox(height: 6),
@@ -207,7 +234,9 @@ class CityHud extends StatelessWidget {
                 if (city.research.actions.isNotEmpty) ...[
                   _ResearchPill(
                     action: city.research.actions.first,
-                    now: state.now ?? DateTime.now().toUtc(),
+                    now: now,
+                    freeSpeedup:
+                        canFinishFree(city.research.actions.first.leftAt(now)),
                     onTap: onResearchTap,
                   ),
                   const SizedBox(height: 6),
@@ -215,7 +244,9 @@ class CityHud extends StatelessWidget {
                 if (city.army.trainActions.isNotEmpty) ...[
                   _TroopPill(
                     action: city.army.trainActions.first,
-                    now: state.now ?? DateTime.now().toUtc(),
+                    now: now,
+                    freeSpeedup:
+                        canFinishFree(city.army.trainActions.first.leftAt(now)),
                     icon: Icons.military_tech,
                     onTap: () => onArmyTap(ArmyTab.train),
                   ),
@@ -224,7 +255,9 @@ class CityHud extends StatelessWidget {
                 if (city.army.healActions.isNotEmpty) ...[
                   _TroopPill(
                     action: city.army.healActions.first,
-                    now: state.now ?? DateTime.now().toUtc(),
+                    now: now,
+                    freeSpeedup:
+                        canFinishFree(city.army.healActions.first.leftAt(now)),
                     icon: Icons.local_hospital,
                     onTap: () => onArmyTap(ArmyTab.heal),
                   ),
@@ -234,13 +267,16 @@ class CityHud extends StatelessWidget {
                 const SizedBox(height: 8),
                 _BottomMenu(
                     badges: badges,
+                    spotlightHint: spotlightHint,
                     onTap: (key) {
                       if (key == 'map') {
                         onMapTap();
                       } else if (key == 'alliance') {
                         onAllianceTap();
                       } else if (key == 'army') {
-                        onArmyTap(ArmyTab.overview);
+                        onArmyTap(spotlightHint == 'army'
+                            ? ArmyTab.train
+                            : ArmyTab.overview);
                       } else if (key == 'heroes') {
                         onHeroesTap();
                       } else if (key == 'bag') {
@@ -266,12 +302,14 @@ class SideMenu extends StatelessWidget {
     required this.onToggle,
     required this.onEventsTap,
     this.badges = const CityBadges(),
+    this.spotlightHint,
   });
 
   final bool open;
   final VoidCallback onToggle;
   final void Function(EventsTab tab) onEventsTap;
   final CityBadges badges;
+  final String? spotlightHint;
 
   int _count(String key) => switch (key) {
         'gifts' => badges.gifts,
@@ -292,12 +330,17 @@ class SideMenu extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _SmallTopButton(
-          icon: open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-          label: s.get(open ? 'side_menu_hide' : 'side_menu_show'),
-          onTap: onToggle,
-          // Folded, the arrow speaks for the buttons behind it.
-          badge: open ? 0 : badges.side,
+        GuideSpotlight(
+          active: !open && spotlightHint == 'tasks',
+          arrowOnTop: false,
+          circular: false,
+          child: _SmallTopButton(
+            icon: open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+            label: s.get(open ? 'side_menu_hide' : 'side_menu_show'),
+            onTap: onToggle,
+            // Folded, the arrow speaks for the buttons behind it.
+            badge: open ? 0 : badges.side,
+          ),
         ),
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
@@ -308,16 +351,20 @@ class SideMenu extends StatelessWidget {
                   children: [
                     for (final (key, icon, color, tab) in _items) ...[
                       const SizedBox(height: 4),
-                      _RoundButton(
-                        icon: icon,
-                        label: s.menu(key),
-                        color: color,
-                        size: 48,
-                        badge: _count(key),
-                        onTap: () => onEventsTap(
-                          key == 'tasks' && badges.titlesOnly
-                              ? EventsTab.titles
-                              : tab,
+                      GuideSpotlight(
+                        active: spotlightHint == key,
+                        arrowOnTop: false,
+                        child: _RoundButton(
+                          icon: icon,
+                          label: s.menu(key),
+                          color: color,
+                          size: 48,
+                          badge: _count(key),
+                          onTap: () => onEventsTap(
+                            key == 'tasks' && badges.titlesOnly
+                                ? EventsTab.titles
+                                : tab,
+                          ),
                         ),
                       ),
                     ],
@@ -734,15 +781,49 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
+/// Green tag beside a timer that a free starter speed-up can finish.
+class _FreeSpeedupMark extends StatelessWidget {
+  const _FreeSpeedupMark();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsetsDirectional.only(start: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: const Color(0xFF2F7D3B),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFBFF0C4)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.bolt, size: 12, color: Colors.white),
+            Text(
+              AppStrings.of(context).get('speedup_free_mark'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 class _ForgePill extends StatelessWidget {
   const _ForgePill({
     required this.action,
     required this.now,
+    required this.freeSpeedup,
     required this.onTap,
   });
 
   final ForgeAction action;
   final DateTime now;
+
+  /// A free starter speed-up can finish this timer now.
+  final bool freeSpeedup;
   final VoidCallback onTap;
 
   @override
@@ -779,6 +860,7 @@ class _ForgePill extends StatelessWidget {
                 ),
               ),
             ),
+            if (freeSpeedup) const _FreeSpeedupMark(),
             const SizedBox(width: 8),
             Text(
               AppStrings.clock(action.leftAt(now)),
@@ -800,11 +882,15 @@ class _ResearchPill extends StatelessWidget {
   const _ResearchPill({
     required this.action,
     required this.now,
+    required this.freeSpeedup,
     required this.onTap,
   });
 
   final ResearchAction action;
   final DateTime now;
+
+  /// A free starter speed-up can finish this timer now.
+  final bool freeSpeedup;
   final VoidCallback onTap;
 
   @override
@@ -841,6 +927,7 @@ class _ResearchPill extends StatelessWidget {
                 ),
               ),
             ),
+            if (freeSpeedup) const _FreeSpeedupMark(),
             const SizedBox(width: 8),
             Text(
               AppStrings.clock(action.leftAt(now)),
@@ -862,12 +949,16 @@ class _TroopPill extends StatelessWidget {
   const _TroopPill({
     required this.action,
     required this.now,
+    required this.freeSpeedup,
     required this.icon,
     required this.onTap,
   });
 
   final TroopAction action;
   final DateTime now;
+
+  /// A free starter speed-up can finish this timer now.
+  final bool freeSpeedup;
   final IconData icon;
   final VoidCallback onTap;
 
@@ -905,6 +996,7 @@ class _TroopPill extends StatelessWidget {
                 ),
               ),
             ),
+            if (freeSpeedup) const _FreeSpeedupMark(),
             const SizedBox(width: 8),
             Text(
               AppStrings.clock(action.leftAt(now)),
@@ -991,6 +1083,8 @@ class _BuilderPill extends StatelessWidget {
               ),
             ),
             if (action != null) ...[
+              if (city.starterSpeedupsFor(action.leftAt(now)) > 0)
+                const _FreeSpeedupMark(),
               const SizedBox(width: 8),
               Text(
                 AppStrings.clock(action.leftAt(now)),
@@ -1007,10 +1101,15 @@ class _BuilderPill extends StatelessWidget {
 }
 
 class _BottomMenu extends StatelessWidget {
-  const _BottomMenu({required this.onTap, required this.badges});
+  const _BottomMenu({
+    required this.onTap,
+    required this.badges,
+    this.spotlightHint,
+  });
 
   final void Function(String key) onTap;
   final CityBadges badges;
+  final String? spotlightHint;
 
   int _count(String key) => switch (key) {
         'heroes' => badges.heroes,
@@ -1047,13 +1146,17 @@ class _BottomMenu extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           for (final (key, icon, color) in items)
-            _RoundButton(
-                icon: icon,
-                label: s.menu(key),
-                color: color,
-                badge: _count(key),
-                onTap: () => onTap(key),
-                size: 52),
+            GuideSpotlight(
+              active: spotlightHint == key,
+              arrowOnTop: true,
+              child: _RoundButton(
+                  icon: icon,
+                  label: s.menu(key),
+                  color: color,
+                  badge: _count(key),
+                  onTap: () => onTap(key),
+                  size: 52),
+            ),
         ],
       ),
     );

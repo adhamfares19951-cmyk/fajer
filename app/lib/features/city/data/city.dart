@@ -1868,6 +1868,15 @@ class City extends Equatable {
   /// When the server computed `resources`.
   final DateTime serverTime;
 
+  /// Free starter speed-ups that can finish a timer with [left] to go: 0 when the timer
+  /// is free to finish anyway, too long, or none are left.
+  int starterSpeedupsFor(Duration left) {
+    final max = (tutorial?['free_speedups_max_seconds'] as num?)?.toInt() ?? 0;
+    return rules.speedupPrice(left) > 0 && left <= Duration(seconds: max)
+        ? (tutorial?['free_speedups_remaining'] as num?)?.toInt() ?? 0
+        : 0;
+  }
+
   bool hasShieldAt(DateTime now) =>
       shieldUntil != null && shieldUntil!.isAfter(now);
 

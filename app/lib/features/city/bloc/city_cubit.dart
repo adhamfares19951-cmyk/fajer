@@ -123,15 +123,29 @@ class CityCubit extends Cubit<CityState> {
   Future<void> build(String type, {int? plot}) =>
       _act(() => _repository.build(type, plot: plot));
 
-  Future<void> speedup(BuildAction action, {required bool withGold}) =>
-      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+  Future<void> speedup(
+    BuildAction action, {
+    required bool withGold,
+    bool beginnerFree = false,
+  }) =>
+      _act(() => _repository.speedup(action.id,
+          beginnerFree ? 'beginner_free' : (withGold ? 'gold' : 'free')));
 
-  Future<void> speedupTroop(TroopAction action, {required bool withGold}) =>
-      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+  Future<void> speedupTroop(
+    TroopAction action, {
+    required bool withGold,
+    bool beginnerFree = false,
+  }) =>
+      _act(() => _repository.speedup(action.id,
+          beginnerFree ? 'beginner_free' : (withGold ? 'gold' : 'free')));
 
-  Future<void> speedupResearch(ResearchAction action,
-          {required bool withGold}) =>
-      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+  Future<void> speedupResearch(
+    ResearchAction action, {
+    required bool withGold,
+    bool beginnerFree = false,
+  }) =>
+      _act(() => _repository.speedup(action.id,
+          beginnerFree ? 'beginner_free' : (withGold ? 'gold' : 'free')));
 
   Future<void> startResearch(String techKey) =>
       _act(() => _repository.startResearch(techKey));
@@ -170,8 +184,13 @@ class CityCubit extends Cubit<CityState> {
             count: count,
           ));
 
-  Future<void> speedupForge(ForgeAction action, {required bool withGold}) =>
-      _act(() => _repository.speedup(action.id, withGold ? 'gold' : 'free'));
+  Future<void> speedupForge(
+    ForgeAction action, {
+    required bool withGold,
+    bool beginnerFree = false,
+  }) =>
+      _act(() => _repository.speedup(action.id,
+          beginnerFree ? 'beginner_free' : (withGold ? 'gold' : 'free')));
 
   Future<void> claimDailyChest() =>
       _claim(() => _repository.claimEmirChest('daily'));
@@ -518,7 +537,8 @@ class CityCubit extends Cubit<CityState> {
   }
 
   Future<Map<String, dynamic>?> _eventClaim(
-    Future<({City city, Map<String, dynamic> events, Reward reward})> Function() op,
+    Future<({City city, Map<String, dynamic> events, Reward reward})> Function()
+        op,
   ) async {
     if (state.busy) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
@@ -625,7 +645,8 @@ class CityCubit extends Cubit<CityState> {
   }
 
   Future<Map<String, dynamic>?> _shopClaim(
-    Future<({City city, Map<String, dynamic> shop, Reward reward})> Function() op,
+    Future<({City city, Map<String, dynamic> shop, Reward reward})> Function()
+        op,
   ) async {
     if (state.busy) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
@@ -678,6 +699,11 @@ class CityCubit extends Cubit<CityState> {
       _claim(() => _repository.claimTutorialStep(stepKey));
 
   Future<void> skipTutorial() => _act(() => _repository.skipTutorial());
+
+  Future<void> resumeTutorial() => _act(() => _repository.resumeTutorial());
+
+  Future<void> claimStarterQuest(String questKey) =>
+      _claim(() => _repository.claimStarterQuest(questKey));
 
   Future<Map<String, dynamic>> fetchBonusBreakdown() =>
       _repository.fetchBonusBreakdown();

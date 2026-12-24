@@ -8,8 +8,10 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city_badges.dart';
+import '../data/guide_step.dart';
 import 'building_sprite.dart';
 import 'city_label_layout.dart';
+import 'guide_spotlight.dart';
 
 /// A place in the city: a fixed spot inside the walls for one building type,
 /// a reserved future plot ("قريباً"), or a numbered resource plot outside the walls.
@@ -338,7 +340,8 @@ class _Ground extends StatelessWidget {
           CityLayout.outskirtsAsset,
           fit: BoxFit.fill,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF4F5A35)),
+          errorBuilder: (_, __, ___) =>
+              const ColoredBox(color: Color(0xFF4F5A35)),
         ),
         Positioned(
           left: 0,
@@ -549,6 +552,57 @@ class _OverlayLayer extends StatelessWidget {
   final CityState state;
   final CitySlot? selected;
   final void Function(CitySlot slot) onTapSlot;
+
+  /// Golden ring under the building the guide waits for, and an arrow over it. When the
+  /// building is off screen the arrow stays at the edge and turns towards it.
+  List<Widget> _guideMarks(Matrix4 matrix, CitySlot slot, bool menuOnLeft) {
+    const half = 24.0;
+    final scale = matrix.entry(0, 0);
+    final base = MatrixUtils.transformPoint(matrix, origin + slot.center);
+    final ring = Size(slot.width * scale * 0.95, slot.width * scale * 0.5);
+    final above = base - Offset(0, slot.width * scale * 0.62 + half + 16);
+
+    var at = Offset(
+      above.dx.clamp(half + 6, viewport.width - half - 6).toDouble(),
+      above.dy.clamp(safeTop + half, safeBottom - half).toDouble(),
+    );
+    if (at.dy <= safeTop + sideMenuHeight + half) {
+      at = Offset(
+        menuOnLeft
+            ? math.max(at.dx, 96 + half)
+            : math.min(at.dx, viewport.width - 96 - half),
+        at.dy,
+      );
+    }
+    final away = base - at;
+
+    return [
+      Positioned.fromRect(
+        rect: Rect.fromCenter(
+          center: base - Offset(0, ring.height * 0.42),
+          width: ring.width,
+          height: ring.height,
+        ),
+        child: const GuideGroundGlow(),
+      ),
+      Positioned(
+        key: const Key('guide_building_arrow'),
+        left: at.dx - half,
+        top: at.dy - half,
+        width: half * 2,
+        height: half * 2,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTapSlot(slot),
+          child: Center(
+            child: BouncingGuideArrow(
+              angle: at == above ? 0 : math.atan2(-away.dx, away.dy),
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -769,6 +823,14 @@ class _OverlayLayer extends StatelessWidget {
               );
             }
           }
+        }
+
+        final guided = GuideStep.of(city)?.building;
+        final guidedSlot = guided == null
+            ? null
+            : CityLayout.slots.where((s) => s.type == guided).firstOrNull;
+        if (guidedSlot != null) {
+          children.addAll(_guideMarks(matrix, guidedSlot, menuOnLeft));
         }
 
         final places = layoutLabels(requests, obstacles: timers);

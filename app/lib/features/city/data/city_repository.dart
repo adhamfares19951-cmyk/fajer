@@ -599,6 +599,20 @@ class CityRepository {
   Future<City> skipTutorial() async =>
       _read(await _api.post('/tutorial/skip'));
 
+  Future<City> resumeTutorial() async =>
+      _read(await _api.post('/tutorial/resume'));
+
+  Future<({City city, Reward reward})> claimStarterQuest(
+      String questKey) async {
+    final json =
+        await _api.post('/tutorial/starter/claim', {'quest_key': questKey});
+    final claim = (json['starter_claim'] as Map?) ?? const {};
+    return (
+      city: _read(json),
+      reward: Reward.fromJson(claim['reward']),
+    );
+  }
+
   Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
       await _api.get('/city/bonuses');
 

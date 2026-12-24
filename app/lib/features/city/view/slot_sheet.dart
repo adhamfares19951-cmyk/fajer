@@ -9,10 +9,12 @@ import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
+import '../data/guide_step.dart';
 import 'army_sheet.dart';
 import 'building_sprite.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
+import 'guide_spotlight.dart';
 import 'heroes_screen.dart';
 import 'pets_hunt_screen.dart';
 import 'requirement_line.dart';
@@ -151,6 +153,7 @@ class _BuildingDetails extends StatelessWidget {
     final action = city.actionFor(building.id);
     final next = building.next;
     final cubit = context.read<CityCubit>();
+    final guided = GuideStep.of(city)?.building == building.type;
 
     final children = <Widget>[
       _Header(
@@ -166,7 +169,8 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
           icon: Icons.trending_up,
           label: s.production,
-          value: '${AppStrings.ltr('+${formatAmount(building.productionPerHour)}')}${s.perHour}',
+          value:
+              '${AppStrings.ltr('+${formatAmount(building.productionPerHour)}')}${s.perHour}',
         ),
       ],
       if (building.type == 'barracks' && building.level > 0) ...[
@@ -196,14 +200,18 @@ class _BuildingDetails extends StatelessWidget {
       ],
       if (building.type == 'house_of_wisdom' && building.level > 0) ...[
         const SizedBox(height: 12),
-        GameButton(
-          label: s.researchTree,
-          icon: Icons.menu_book,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showResearchSheet(hostContext);
-          },
+        GuideSpotlight(
+          active: guided,
+          circular: false,
+          child: GameButton(
+            label: s.researchTree,
+            icon: Icons.menu_book,
+            height: 48,
+            onTap: () {
+              Navigator.of(context).pop();
+              showResearchSheet(hostContext);
+            },
+          ),
         ),
       ],
       if (building.type == 'hero_hall' && building.level > 0) ...[
@@ -249,6 +257,7 @@ class _BuildingDetails extends StatelessWidget {
       final now = state.now ?? DateTime.now().toUtc();
       final left = action.leftAt(now);
       final price = city.rules.speedupPrice(left);
+      final starterLeft = city.starterSpeedupsFor(left);
 
       children.addAll([
         Text(
@@ -289,16 +298,37 @@ class _BuildingDetails extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (price == 0)
-          GameButton(
-            label: s.finishFree,
-            icon: Icons.bolt,
-            variant: GameButtonVariant.green,
-            height: 48,
-            onTap: state.busy
-                ? null
-                : () => cubit.speedup(action, withGold: false),
+          GuideSpotlight(
+            active: guided,
+            circular: false,
+            child: GameButton(
+              label: s.finishFree,
+              icon: Icons.bolt,
+              variant: GameButtonVariant.green,
+              height: 48,
+              onTap: state.busy
+                  ? null
+                  : () => cubit.speedup(action, withGold: false),
+            ),
           )
-        else
+        else ...[
+          if (starterLeft > 0) ...[
+            GuideSpotlight(
+              active: guided,
+              circular: false,
+              child: GameButton(
+                label: s.beginnerSpeedup(starterLeft),
+                icon: Icons.bolt,
+                variant: GameButtonVariant.green,
+                height: 48,
+                onTap: state.busy
+                    ? null
+                    : () => cubit.speedup(action,
+                        withGold: false, beginnerFree: true),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           GameButton(
             label: s.finishGold(price),
             leading: const CurrencyIcon.gold(),
@@ -307,6 +337,7 @@ class _BuildingDetails extends StatelessWidget {
                 ? null
                 : () => cubit.speedup(action, withGold: true),
           ),
+        ],
       ]);
     } else if (next == null) {
       children.add(Text(s.maxLevel,
@@ -350,12 +381,17 @@ class _BuildingDetails extends StatelessWidget {
         if (palaceOk && !afford)
           MissingResources(cost: next.cost, state: state),
         const SizedBox(height: 14),
-        GameButton(
-          label: s.upgrade,
-          icon: Icons.upgrade,
-          height: 48,
-          busy: state.busy,
-          onTap: enabled ? () => cubit.upgrade(building) : null,
+        GuideSpotlight(
+          // At the House of Wisdom the step is a research, not an upgrade.
+          active: guided && enabled && building.type != 'house_of_wisdom',
+          circular: false,
+          child: GameButton(
+            label: s.upgrade,
+            icon: Icons.upgrade,
+            height: 48,
+            busy: state.busy,
+            onTap: enabled ? () => cubit.upgrade(building) : null,
+          ),
         ),
       ]);
     }
@@ -521,14 +557,19 @@ class _BuildOption extends StatelessWidget {
             ),
           if (!afford) MissingResources(cost: entry.buildCost, state: state),
           const SizedBox(height: 10),
-          GameButton(
-            label: s.build,
-            icon: Icons.construction,
-            height: 48,
-            busy: state.busy,
-            onTap: enabled
-                ? () => context.read<CityCubit>().build(entry.type, plot: plot)
-                : null,
+          GuideSpotlight(
+            active: enabled && GuideStep.of(city)?.building == entry.type,
+            circular: false,
+            child: GameButton(
+              label: s.build,
+              icon: Icons.construction,
+              height: 48,
+              busy: state.busy,
+              onTap: enabled
+                  ? () =>
+                      context.read<CityCubit>().build(entry.type, plot: plot)
+                  : null,
+            ),
           ),
         ],
       ],

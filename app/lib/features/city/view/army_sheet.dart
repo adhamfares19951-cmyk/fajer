@@ -11,7 +11,9 @@ import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
+import '../data/guide_step.dart';
 import 'battle_screen.dart';
+import 'guide_spotlight.dart';
 import 'requirement_line.dart';
 import 'slot_sheet.dart';
 
@@ -565,17 +567,21 @@ class _ArmySheetState extends State<ArmySheet> {
           ],
           if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 14),
-          GameButton(
-            label: s.trainTroops,
-            icon: Icons.military_tech,
-            busy: state.busy,
-            onTap: canTrain
-                ? () => context.read<CityCubit>().trainTroops(
-                      type: _selectedType,
-                      tier: _selectedTier,
-                      count: count,
-                    )
-                : null,
+          GuideSpotlight(
+            active: canTrain && GuideStep.waitsAt(city, 'army'),
+            circular: false,
+            child: GameButton(
+              label: s.trainTroops,
+              icon: Icons.military_tech,
+              busy: state.busy,
+              onTap: canTrain
+                  ? () => context.read<CityCubit>().trainTroops(
+                        type: _selectedType,
+                        tier: _selectedTier,
+                        count: count,
+                      )
+                  : null,
+            ),
           ),
         ],
       ],
@@ -1075,6 +1081,8 @@ class _TroopTimerCard extends StatelessWidget {
     final now = state.now ?? DateTime.now().toUtc();
     final left = action.leftAt(now);
     final price = city.rules.speedupPrice(left);
+    final starterLeft = city.starterSpeedupsFor(left);
+    final guided = action.troopType != 'mixed' && GuideStep.waitsAt(city, 'army');
 
     return GamePanel.card(
       child: Column(
@@ -1112,15 +1120,35 @@ class _TroopTimerCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (price == 0)
-            GameButton(
-              label: s.finishFree,
-              icon: Icons.bolt,
-              variant: GameButtonVariant.green,
-              onTap: state.busy
-                  ? null
-                  : () => cubit.speedupTroop(action, withGold: false),
+            GuideSpotlight(
+              active: guided,
+              circular: false,
+              child: GameButton(
+                label: s.finishFree,
+                icon: Icons.bolt,
+                variant: GameButtonVariant.green,
+                onTap: state.busy
+                    ? null
+                    : () => cubit.speedupTroop(action, withGold: false),
+              ),
             )
-          else
+          else ...[
+            if (starterLeft > 0) ...[
+              GuideSpotlight(
+                active: guided,
+                circular: false,
+                child: GameButton(
+                  label: s.beginnerSpeedup(starterLeft),
+                  icon: Icons.bolt,
+                  variant: GameButtonVariant.green,
+                  onTap: state.busy
+                      ? null
+                      : () => cubit.speedupTroop(action,
+                          withGold: false, beginnerFree: true),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             GameButton(
               label: s.finishGold(price),
               leading: const CurrencyIcon.gold(),
@@ -1128,6 +1156,7 @@ class _TroopTimerCard extends StatelessWidget {
                   ? null
                   : () => cubit.speedupTroop(action, withGold: true),
             ),
+          ],
         ],
       ),
     );

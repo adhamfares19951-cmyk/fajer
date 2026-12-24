@@ -14,6 +14,7 @@ class HeroRecruitState extends Model
         'legendary_univ_week',
         'legendary_univ_used',
         'summon_seals',
+        'first_pull_done',
         'free_basic_at',
         'free_advanced_at',
     ];
@@ -25,6 +26,7 @@ class HeroRecruitState extends Model
             'universal_shards' => 'integer',
             'legendary_univ_used' => 'integer',
             'summon_seals' => 'integer',
+            'first_pull_done' => 'boolean',
             'free_basic_at' => 'datetime',
             'free_advanced_at' => 'datetime',
         ];

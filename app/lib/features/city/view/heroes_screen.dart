@@ -10,6 +10,8 @@ import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
+import '../data/guide_step.dart';
+import 'guide_spotlight.dart';
 import 'requirement_line.dart';
 import 'slot_sheet.dart';
 
@@ -216,16 +218,21 @@ class HeroFullPortrait extends StatelessWidget {
 /// Opens the full-screen Andalusian Hero Hall (Roster + Recruit).
 Future<void> showHeroesScreen(
   BuildContext context, {
-  HeroesTab initialTab = HeroesTab.roster,
+  HeroesTab? initialTab,
 }) {
   final cubit = context.read<CityCubit>()..clearActionError();
+  // The guide's first summon happens on the other tab.
+  final tab = initialTab ??
+      (GuideStep.waitsAt(cubit.state.city, 'heroes')
+          ? HeroesTab.recruit
+          : HeroesTab.roster);
 
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: HeroesScreen(initialTab: initialTab),
+        child: HeroesScreen(initialTab: tab),
       ),
     ),
   );
@@ -1044,6 +1051,7 @@ class _BannerCard extends StatelessWidget {
         : readyAt.difference(now);
     final freeReady = left == Duration.zero;
     final canSeal = recruit.summonSeals >= banner.sealCost;
+    final guided = !isAdvanced && !busy && GuideStep.waitsAt(city, 'heroes');
 
     return GamePanel(
       padding: const EdgeInsetsDirectional.all(24),
@@ -1151,21 +1159,29 @@ class _BannerCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: GameButton(
-                  label: freeReady ? s.freePull : AppStrings.clock(left),
-                  icon: Icons.card_giftcard,
-                  variant: GameButtonVariant.green,
-                  enabled: freeReady && !busy,
-                  onTap: () => onPull(true),
+                child: GuideSpotlight(
+                  active: guided && freeReady,
+                  circular: false,
+                  child: GameButton(
+                    label: freeReady ? s.freePull : AppStrings.clock(left),
+                    icon: Icons.card_giftcard,
+                    variant: GameButtonVariant.green,
+                    enabled: freeReady && !busy,
+                    onTap: () => onPull(true),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: GameButton(
-                  label: s.pullSeals(banner.sealCost),
-                  icon: Icons.verified,
-                  enabled: canSeal && !busy,
-                  onTap: () => onPull(false),
+                child: GuideSpotlight(
+                  active: guided && !freeReady && canSeal,
+                  circular: false,
+                  child: GameButton(
+                    label: s.pullSeals(banner.sealCost),
+                    icon: Icons.verified,
+                    enabled: canSeal && !busy,
+                    onTap: () => onPull(false),
+                  ),
                 ),
               ),
             ],

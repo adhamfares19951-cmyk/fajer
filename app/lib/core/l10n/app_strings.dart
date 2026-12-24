@@ -819,10 +819,7 @@ class AppStrings {
       'tut_claim': 'استلام المكافأة',
       'tut_go': 'انتقال',
       'tut_welcome_palace': 'طوّر القصر أو أي مبنى إلى المستوى 2',
-      'tut_train_first_troops': 'درّب 10 جنود في الثكنة',
-      'tut_build_warehouse': 'ابنِ المخزن لحماية مواردك',
       'tut_start_first_research': 'ابنِ بيت الحكمة أو ابدأ أول بحث',
-      'tut_recruit_first_hero': 'جنّد أول بطل أندلسي من قاعة الأبطال',
       'tut_first_world_march': 'أرسل أول حملة على الخريطة العالمية',
       'err_tutorial_step_not_ready': 'أكمل هدف هذه الخطوة أولاً.',
       'err_tutorial_skipped': 'تم تخطي الشرح مسبقاً.',
@@ -970,6 +967,50 @@ class AppStrings {
       'map_jump_go': 'انتقال',
       'map_jump_invalid': 'أدخل إحداثيات صحيحة بين 0 و {n}.',
       'map_my_city': 'مدينتي',
+      // Batch 11 — New-player onboarding & 3-day starter quests
+      'tut_upgrade_palace_2': 'طوّر القصر للمستوى 2 لفتح مبانٍ جديدة.',
+      'tut_build_warehouse': 'ابنِ المخزن لحفظ مواردك من النهب.',
+      'tut_train_first_troops': 'درّب 10 جنود من الثكنة لتشكيل جيشك.',
+      'tut_build_hero_hall': 'ابنِ ديوان الأبطال لاستدعاء القادة.',
+      'tut_recruit_first_hero':
+          'استدعِ أول بطل قتالي مجاناً (بطل نادر مضمون).',
+      'tut_upgrade_palace_3': 'طوّر القصر للمستوى 3 لفتح بيت الحكمة.',
+      'tut_first_research': 'ابنِ بيت الحكمة وابدأ أول بحث علمي.',
+      'tut_first_bandit_battle':
+          'اهجم على معسكر قطاع الطرق القريب على الخريطة.',
+      'tut_open_mail': 'افتح البريد واقرأ تقرير معركتك أو رسالة الترحيب.',
+      'tut_claim_daily_quest': 'افتح المهام اليومية واستلم أول صندوق مكافآت.',
+      'tut_skip_confirm_title': 'تخطي دليل البداية؟',
+      'tut_skip_confirm_body':
+          'يمكنك إعادة تشغيل دليل البداية في أي وقت من الإعدادات دون خسارة ما استلمته.',
+      'tut_resume': 'إعادة دليل البداية',
+      'tut_resumed': 'تمت إعادة تشغيل دليل البداية',
+      'speedup_free_mark': 'مجاني',
+      'beginner_speedup': 'تسريع مجاني ({n} متبقية)',
+      'err_no_beginner_speedups': 'خلصت تسريعات البداية المجانية.',
+      'err_beginner_speedups_expired':
+          'انتهت صلاحية تسريعات البداية (7 أيام).',
+      'err_timer_too_long':
+          'تسريع البداية المجاني للمؤقتات حتى 15 دقيقة فقط.',
+      'err_starter_day_locked': 'تفتح هذه المهمة في يومها المحدد.',
+      'err_starter_expired': 'انتهت مهلة مهام البداية.',
+      'err_starter_quest_not_ready': 'أكمل شرط المهمة أولاً.',
+      'tab_starter': 'البداية',
+      'starter_title': 'مهام البداية (أول 3 أيام)',
+      'starter_day_n': 'اليوم {n}',
+      'starter_locked_day': 'يفتح في اليوم {n}',
+      'sq_d1_palace_3': 'ارفع القصر إلى المستوى 3',
+      'sq_d1_train_30': 'درّب 30 جندياً',
+      'sq_d1_gather_once': 'أرسل حملة جمع موارد على الخريطة',
+      'sq_d1_heroes_2': 'جنّد بطلين في ديوان الأبطال',
+      'sq_d2_palace_4': 'ارفع القصر إلى المستوى 4',
+      'sq_d2_build_hospital': 'ابنِ دار الشفاء',
+      'sq_d2_join_or_create_alliance': 'انضم أو أنشئ تحالفاً',
+      'sq_d2_research_2': 'أكمل مستويين من الأبحاث',
+      'sq_d3_palace_5': 'ارفع القصر إلى المستوى 5',
+      'sq_d3_hero_level_5': 'ارفع مستوى أي بطل إلى 5',
+      'sq_d3_win_pve_3': 'اربح 3 معارك ضد أعداء الخريطة',
+      'sq_d3_power_1500': 'صل بقوتك إلى 1,500',
     },
     'en': {
       'app_title': 'Fajr al-Andalus',
@@ -1776,10 +1817,7 @@ class AppStrings {
       'tut_claim': 'Claim Reward',
       'tut_go': 'Go',
       'tut_welcome_palace': 'Upgrade Palace or any building to Level 2',
-      'tut_train_first_troops': 'Train 10 troops in the Barracks',
-      'tut_build_warehouse': 'Build the Warehouse to protect resources',
       'tut_start_first_research': 'Build House of Wisdom or start research',
-      'tut_recruit_first_hero': 'Recruit your first Andalusian Hero',
       'tut_first_world_march': 'Send your first march on the World Map',
       'err_tutorial_step_not_ready': 'Complete this tutorial objective first.',
       'err_tutorial_skipped': 'Tutorial was already skipped.',
@@ -1929,6 +1967,56 @@ class AppStrings {
       'map_jump_go': 'Go',
       'map_jump_invalid': 'Enter valid coordinates between 0 and {n}.',
       'map_my_city': 'My city',
+      // Batch 11 — New-player onboarding & 3-day starter quests
+      'tut_upgrade_palace_2':
+          'Upgrade the Palace to Lv 2 to unlock new buildings.',
+      'tut_build_warehouse': 'Build the Warehouse to protect your resources.',
+      'tut_train_first_troops':
+          'Train 10 troops at the Barracks to form your army.',
+      'tut_build_hero_hall': 'Build the Hero Hall to summon commanders.',
+      'tut_recruit_first_hero':
+          'Summon your first free combat hero (guaranteed Rare).',
+      'tut_upgrade_palace_3':
+          'Upgrade the Palace to Lv 3 to unlock the House of Wisdom.',
+      'tut_first_research':
+          'Build the House of Wisdom and start your first research.',
+      'tut_first_bandit_battle':
+          'Attack the nearby Bandit Camp on the World Map.',
+      'tut_open_mail':
+          'Open Mail and read your battle report or welcome letter.',
+      'tut_claim_daily_quest':
+          'Open Daily Quests and claim your first reward chest.',
+      'tut_skip_confirm_title': 'Skip starter guide?',
+      'tut_skip_confirm_body':
+          'You can resume the starter guide anytime from Settings without losing claimed steps.',
+      'tut_resume': 'Restart starter guide',
+      'tut_resumed': 'Starter guide resumed',
+      'speedup_free_mark': 'Free',
+      'beginner_speedup': 'Free speed-up ({n} left)',
+      'err_no_beginner_speedups': 'No beginner free speed-ups remaining.',
+      'err_beginner_speedups_expired':
+          'Beginner free speed-ups expired (7 days).',
+      'err_timer_too_long':
+          'Beginner free speed-ups apply to timers up to 15 minutes.',
+      'err_starter_day_locked': 'This quest unlocks on its scheduled day.',
+      'err_starter_expired': 'Starter quest window has expired.',
+      'err_starter_quest_not_ready': 'Complete the quest objective first.',
+      'tab_starter': 'Starter',
+      'starter_title': 'Starter Quests (First 3 Days)',
+      'starter_day_n': 'Day {n}',
+      'starter_locked_day': 'Unlocks on Day {n}',
+      'sq_d1_palace_3': 'Upgrade Palace to Lv 3',
+      'sq_d1_train_30': 'Train 30 troops',
+      'sq_d1_gather_once': 'Send a gather march on the map',
+      'sq_d1_heroes_2': 'Recruit 2 heroes',
+      'sq_d2_palace_4': 'Upgrade Palace to Lv 4',
+      'sq_d2_build_hospital': 'Build the Hospital',
+      'sq_d2_join_or_create_alliance': 'Join or create an alliance',
+      'sq_d2_research_2': 'Complete 2 research levels',
+      'sq_d3_palace_5': 'Upgrade Palace to Lv 5',
+      'sq_d3_hero_level_5': 'Reach Hero level 5',
+      'sq_d3_win_pve_3': 'Win 3 PvE battles on the map',
+      'sq_d3_power_1500': 'Reach 1,500 city power',
     },
   };
 
@@ -2184,6 +2272,16 @@ class AppStrings {
   String get tutSkip => get('tut_skip');
   String get tutClaim => get('tut_claim');
   String get tutGo => get('tut_go');
+  String get tutSkipConfirmTitle => get('tut_skip_confirm_title');
+  String get tutSkipConfirmBody => get('tut_skip_confirm_body');
+  String get tutResume => get('tut_resume');
+  String get tutResumed => get('tut_resumed');
+  String beginnerSpeedup(int left) => fill('beginner_speedup', left);
+  String get tabStarter => get('tab_starter');
+  String get starterTitle => get('starter_title');
+  String starterDay(int day) => fill('starter_day_n', day);
+  String starterLockedDay(int day) => fill('starter_locked_day', day);
+  String starterQuestTitle(String key) => get('sq_$key');
   String tutorialStepTitle(String key) => get('tut_$key');
   String get bonusBreakdownTitle => get('bonus_breakdown_title');
   String get bonusEmpty => get('bonus_empty');

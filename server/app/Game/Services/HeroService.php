@@ -249,16 +249,23 @@ class HeroService
                 && $pityThreshold > 0
                 && ($state->advanced_pity + 1) >= $pityThreshold;
 
-            $rarity = $guaranteedLegendary
-                ? 'legendary'
-                : $this->rollRarity($bannerDef['odds'], $roll);
+            // Batch 11: the first pull of a city gives the same configured hero to every player.
+            $guaranteed = GameConfig::tutorialConfig()['guaranteed_hero'] ?? null;
+            $firstHero = ! $guaranteedLegendary && ! $state->first_pull_done ? ($guaranteed['hero_key'] ?? null) : null;
+            $state->first_pull_done = true;
 
-            if ($banner === 'advanced') {
+            $rarity = match (true) {
+                $firstHero !== null => (string) GameConfig::heroDef($firstHero)['rarity'],
+                $guaranteedLegendary => 'legendary',
+                default => $this->rollRarity($bannerDef['odds'], $roll),
+            };
+
+            if ($banner === 'advanced' && ($firstHero === null || ($guaranteed['affects_pity'] ?? true))) {
                 $state->advanced_pity = $rarity === 'legendary' ? 0 : $state->advanced_pity + 1;
             }
             $state->save();
 
-            $pickedKey = $this->pickHeroOfRarity($rarity, $banner, $city, $guaranteedLegendary);
+            $pickedKey = $firstHero ?? $this->pickHeroOfRarity($rarity, $banner, $city, $guaranteedLegendary);
             $hero = PlayerHero::query()->firstOrCreate(
                 ['city_id' => $city->id, 'hero_key' => $pickedKey],
                 ['recruited' => false, 'level' => 1, 'xp' => 0, 'stars' => 1, 'shards' => 0, 'status' => 'idle'],

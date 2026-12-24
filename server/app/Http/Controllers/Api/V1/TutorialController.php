@@ -50,4 +50,20 @@ class TutorialController extends Controller
 
         return response()->json(CityController::present($city)->resolve($request));
     }
+
+    /** POST /api/v1/tutorial/starter/claim — Claim a completed 3-day starter quest. */
+    public function claimStarter(Request $request, TutorialService $tutorial): JsonResponse
+    {
+        $data = $request->validate([
+            'quest_key' => ['required', 'string', 'max:50'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $claim = $tutorial->claimStarterQuest($city, $data['quest_key']);
+
+        return response()->json(array_merge(
+            CityController::present($city)->resolve($request),
+            ['starter_claim' => $claim],
+        ));
+    }
 }

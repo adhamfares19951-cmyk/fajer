@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Game\Config\GameConfig;
+use App\Game\Domain\Formulas;
 use Illuminate\Console\Command;
 
 /**
@@ -101,6 +102,12 @@ class CheckProgression extends Command
             $errors[] = $pe;
         }
 
+        // Verify Batch 11 3-day starter quests are genuinely achievable for an F2P player in 72h.
+        $starterCheck = self::checkThreeDayStarterQuests();
+        foreach ($starterCheck['errors'] as $se) {
+            $errors[] = $se;
+        }
+
         if (! empty($errors)) {
             foreach ($errors as $e) {
                 $this->error($e);
@@ -137,6 +144,13 @@ class CheckProgression extends Command
         $this->table(
             ['Rarity', 'Pre-M17 (10 Heroes)', 'Post-M17 (26 Heroes)', 'Delta %', 'Shards/Mo', 'Gate (<=+25%)'],
             $starRows,
+        );
+
+        $this->newLine();
+        $this->info('Batch 11 — 3-Day F2P Starter Quests Feasibility Check (72h window):');
+        $this->table(
+            ['Metric', 'Required (Day 3)', '3-Day F2P Estimate', 'Status'],
+            $starterCheck['rows'],
         );
 
         return self::SUCCESS;
@@ -357,6 +371,103 @@ class CheckProgression extends Command
         }
 
         return ['errors' => $errors];
+    }
+
+    /**
+     * Verify Batch 11 3-day starter quest targets (Palace 5, Power 1,500, 30 troops, 2 heroes)
+     * are genuinely achievable for a free player within 72 hours using live config numbers.
+     *
+     * @return array{errors: list<string>, rows: list<list<string>>}
+     */
+    public static function checkThreeDayStarterQuests(): array
+    {
+        $errors = [];
+        $growth = GameConfig::costGrowth();
+        $timeGrowth = GameConfig::timeGrowth();
+        $palaceDef = GameConfig::building('palace');
+        $starterItems = GameConfig::tutorialConfig()['starter_quests']['items'] ?? [];
+        $targetPalace = (int) ($starterItems['d3_palace_5']['target'] ?? 5);
+        $targetPower = (int) ($starterItems['d3_power_1500']['target'] ?? 1500);
+
+        $palaceSeconds = 0;
+        $palaceCost = ['wheat' => 0, 'wood' => 0, 'stone' => 0];
+        for ($lvl = 2; $lvl <= $targetPalace; $lvl++) {
+            $palaceSeconds += Formulas::time($palaceDef['base_time'], $lvl, $timeGrowth);
+            foreach (['wheat', 'wood', 'stone'] as $res) {
+                $base = (int) ($palaceDef['base_cost'][$res] ?? 0);
+                if ($base > 0) {
+                    $palaceCost[$res] += Formulas::cost($base, $lvl, $growth);
+                }
+            }
+        }
+
+        // 3-day F2P income: starting resources + tutorial rewards + Day 1-2 starter rewards + 48h Lv2 base production.
+        $income = ['wheat' => 0, 'wood' => 0, 'stone' => 0];
+        $starting = GameConfig::startingResources();
+        foreach (['wheat', 'wood', 'stone'] as $res) {
+            $income[$res] += (int) ($starting[$res] ?? 0);
+        }
+        foreach (GameConfig::tutorialConfig()['steps'] ?? [] as $step) {
+            foreach (['wheat', 'wood', 'stone'] as $res) {
+                $income[$res] += (int) ($step['reward'][$res] ?? 0);
+            }
+        }
+        foreach ($starterItems as $q) {
+            if ((int) ($q['day'] ?? 3) <= 2) {
+                foreach (['wheat', 'wood', 'stone'] as $res) {
+                    $income[$res] += (int) ($q['reward'][$res] ?? 0);
+                }
+            }
+        }
+        foreach (['farm' => 'wheat', 'sawmill' => 'wood', 'quarry' => 'stone'] as $bType => $res) {
+            $prod = Formulas::productionPerHour(2, (float) (GameConfig::building($bType)['base_production'] ?? 120), GameConfig::productionGrowth());
+            $income[$res] += (int) round($prod * 48);
+        }
+
+        // Day-3 F2P power estimate: Palace Lv5 + starting buildings + Warehouse/HeroHall/Wisdom/Hospital Lv1 + 30 T1 troops + 2 heroes (Rare Lv5 + Common Lv1).
+        $heroService = app(\App\Game\Services\HeroService::class);
+        $rareHeroKey = (string) collect(GameConfig::heroRoster())
+            ->filter(fn (array $d) => ($d['rarity'] ?? '') === 'rare' && ($d['scope'] ?? 'march') === 'march')
+            ->keys()
+            ->first();
+        $commonHeroKey = (string) collect(GameConfig::heroRoster())
+            ->filter(fn (array $d) => ($d['rarity'] ?? '') === 'common')
+            ->keys()
+            ->first();
+        $heroPower = ($rareHeroKey !== '' ? $heroService->statsFor($rareHeroKey, 5, 1)['power'] : 0)
+            + ($commonHeroKey !== '' ? $heroService->statsFor($commonHeroKey, 1, 1)['power'] : 0);
+
+        $estPower = Formulas::power($palaceDef['base_power'], $targetPalace)
+            + Formulas::power(GameConfig::building('barracks')['base_power'], 2)
+            + Formulas::power(GameConfig::building('warehouse')['base_power'], 1)
+            + Formulas::power(GameConfig::building('hero_hall')['base_power'], 1)
+            + Formulas::power(GameConfig::building('house_of_wisdom')['base_power'], 1)
+            + Formulas::power(GameConfig::building('hospital')['base_power'], 1)
+            + (30 * (int) (GameConfig::troopTiers()[1]['power'] ?? 10))
+            + $heroPower;
+
+        $palaceMinutes = round($palaceSeconds / 60, 1);
+        if ($palaceSeconds > 12 * 3600) {
+            $errors[] = "Palace 1->{$targetPalace} build time ({$palaceMinutes}m) exceeds 12h F2P budget.";
+        }
+        foreach (['wheat', 'wood', 'stone'] as $res) {
+            if ($income[$res] < $palaceCost[$res]) {
+                $errors[] = "3-day F2P {$res} income ({$income[$res]}) is below Palace 1->{$targetPalace} cost ({$palaceCost[$res]}).";
+            }
+        }
+        if ($estPower < $targetPower) {
+            $errors[] = "3-day F2P power estimate ({$estPower}) is below Day-3 target ({$targetPower}).";
+        }
+
+        $rows = [
+            ['Palace 1->'.$targetPalace.' build time', '<= 720 min', $palaceMinutes.' min', $palaceSeconds <= 12 * 3600 ? 'PASS' : 'FAIL'],
+            ['Palace 1->'.$targetPalace.' wheat', (string) $palaceCost['wheat'], (string) $income['wheat'], $income['wheat'] >= $palaceCost['wheat'] ? 'PASS' : 'FAIL'],
+            ['Palace 1->'.$targetPalace.' wood', (string) $palaceCost['wood'], (string) $income['wood'], $income['wood'] >= $palaceCost['wood'] ? 'PASS' : 'FAIL'],
+            ['Palace 1->'.$targetPalace.' stone', (string) $palaceCost['stone'], (string) $income['stone'], $income['stone'] >= $palaceCost['stone'] ? 'PASS' : 'FAIL'],
+            ['Day-3 Power target', (string) $targetPower, (string) $estPower, $estPower >= $targetPower ? 'PASS' : 'FAIL'],
+        ];
+
+        return ['errors' => $errors, 'rows' => $rows];
     }
 
     /** @param array<mixed> $data */

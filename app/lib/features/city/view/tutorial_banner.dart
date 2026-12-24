@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/currency_icon.dart';
+import 'guide_spotlight.dart';
 
-/// Floating, skippable new-player tutorial banner shown over the city HUD (Milestone 13).
+/// Floating, skippable new-player tutorial banner shown over the city HUD (Batch 11).
 ///
 /// Collapsed by default to one line (≤ 56dp) so it never hides the city; tapping it
-/// expands the full step text with the Go / Claim / Skip actions.
+/// expands the single-sentence hint, small reward preview, Go/Claim, and confirmed Skip.
 class TutorialBanner extends StatefulWidget {
   const TutorialBanner({
     super.key,
@@ -33,6 +36,46 @@ class TutorialBanner extends StatefulWidget {
 class _TutorialBannerState extends State<TutorialBanner> {
   bool _expanded = false;
 
+  Future<void> _confirmSkip(BuildContext context, AppStrings s) async {
+    final ok = await confirmAction(
+      context,
+      title: s.tutSkipConfirmTitle,
+      message: s.tutSkipConfirmBody,
+      confirmLabel: s.tutSkip,
+    );
+    if (ok && mounted) {
+      widget.onSkip();
+    }
+  }
+
+  List<Widget> _rewardChips(AppStrings s, Map<String, dynamic> reward) {
+    final chips = <Widget>[];
+    for (final res in const ['wheat', 'wood', 'stone', 'dinar']) {
+      final qty = (reward[res] as num?)?.toInt() ?? 0;
+      if (qty > 0) {
+        chips.add(_RewardMiniChip(
+          icon: ResourceIcon(res, size: 13),
+          text: '+$qty',
+        ));
+      }
+    }
+    final gold = (reward['gold'] as num?)?.toInt() ?? 0;
+    if (gold > 0) {
+      chips.add(_RewardMiniChip(
+        icon: const CurrencyIcon.gold(size: 13),
+        text: '+$gold',
+      ));
+    }
+    final seals = (reward['summon_seals'] as num?)?.toInt() ?? 0;
+    if (seals > 0) {
+      chips.add(_RewardMiniChip(
+        icon: const Icon(Icons.auto_awesome, size: 13, color: AppTheme.gold),
+        text: '+$seals',
+      ));
+    }
+    return chips;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tutorial = widget.tutorial;
@@ -43,17 +86,23 @@ class _TutorialBannerState extends State<TutorialBanner> {
     final s = AppStrings.of(context);
     final key = (current['key'] as String?) ?? '';
     final ready = (current['ready'] as bool?) ?? false;
-    final targetHint = (current['target_hint'] as String?) ?? 'city';
+    final targetHint = (current['target_hint'] as String?) ?? 'palace';
+    final reward = (current['reward'] as Map<String, dynamic>?) ?? const {};
     final claimedCount = (tutorial['claimed_count'] as num?)?.toInt() ?? 0;
-    final totalSteps = (tutorial['total_steps'] as num?)?.toInt() ?? 6;
+    final totalSteps = (tutorial['total_steps'] as num?)?.toInt() ?? 10;
     final skippable = (tutorial['skippable'] as bool?) ?? true;
     final accent = ready ? const Color(0xFF63BD69) : AppTheme.gold;
 
-    final claimButton = GameButton(
-      label: s.tutClaim,
-      variant: GameButtonVariant.green,
-      height: 30,
-      onTap: widget.busy ? null : () => widget.onClaim(key),
+    final claimButton = GuideSpotlight(
+      active: ready,
+      circular: false,
+      arrowOnTop: false,
+      child: GameButton(
+        label: s.tutClaim,
+        variant: GameButtonVariant.green,
+        height: 30,
+        onTap: widget.busy ? null : () => widget.onClaim(key),
+      ),
     );
 
     // One compact line: icon · progress chip · title · (claim | chevron).
@@ -102,6 +151,8 @@ class _TutorialBannerState extends State<TutorialBanner> {
       ),
     );
 
+    final rewardChips = _rewardChips(s, reward);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _expanded = !_expanded),
@@ -148,6 +199,14 @@ class _TutorialBannerState extends State<TutorialBanner> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (rewardChips.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: rewardChips,
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -162,7 +221,9 @@ class _TutorialBannerState extends State<TutorialBanner> {
                     const Spacer(),
                     if (skippable)
                       TextButton(
-                        onPressed: widget.busy ? null : widget.onSkip,
+                        onPressed: widget.busy
+                            ? null
+                            : () => _confirmSkip(context, s),
                         style: TextButton.styleFrom(
                           foregroundColor: AppTheme.sand,
                           padding: const EdgeInsetsDirectional.symmetric(
@@ -179,6 +240,41 @@ class _TutorialBannerState extends State<TutorialBanner> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RewardMiniChip extends StatelessWidget {
+  const _RewardMiniChip({required this.icon, required this.text});
+
+  final Widget icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0x990A131D),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x55D9A441)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          icon,
+          const SizedBox(width: 3),
+          Text(
+            text,
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(
+              color: Color(0xFFF3CF7A),
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

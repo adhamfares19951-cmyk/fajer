@@ -6,11 +6,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city_destination.dart';
+import '../data/guide_step.dart';
 import '../data/reward.dart';
+import 'guide_spotlight.dart';
 import 'requirement_line.dart';
 import 'reward_dialog.dart';
 
-enum EventsTab { daily, signIn, titles, calendar }
+enum EventsTab { daily, starter, signIn, titles, calendar }
 
 Future<void> showEventsScreen(
   BuildContext context, {
@@ -81,7 +83,7 @@ class _EventsScreenState extends State<EventsScreen> {
         }
       },
       child: DefaultTabController(
-        length: 4,
+        length: 5,
         initialIndex: widget.initialTab.index,
         child: GameScreenScaffold(
           bgKey: 'events',
@@ -102,6 +104,7 @@ class _EventsScreenState extends State<EventsScreen> {
             bottom: GameTabBar(
               items: [
                 (s.tabDaily, Icons.checklist),
+                (s.tabStarter, Icons.flag),
                 (s.tabSignIn, Icons.card_giftcard),
                 (s.tabTitles, Icons.workspace_premium),
                 (s.tabCalendar, Icons.calendar_month),
@@ -115,12 +118,206 @@ class _EventsScreenState extends State<EventsScreen> {
               : TabBarView(
                   children: [
                     _buildDailyTab(context, _data!),
+                    _buildStarterTab(context),
                     _buildSignInTab(context, _data!),
                     _buildAchievementsTitlesTab(context, _data!),
                     _buildCalendarTab(context, _data!),
                   ],
                 ),
         ),
+      ),
+    );
+  }
+
+  CityDestination _starterDestination(String hint) => switch (hint) {
+        'palace' => const CityDestination.building('palace'),
+        'hospital' => const CityDestination.building('hospital'),
+        'army' => CityDestination.train,
+        'map' => CityDestination.map,
+        'heroes' => CityDestination.heroes,
+        'alliance' => CityDestination.alliance,
+        'research' => CityDestination.research,
+        _ => CityDestination.upgradeAny,
+      };
+
+  Widget _buildStarterTab(BuildContext context) {
+    final s = AppStrings.of(context);
+    final cityState = context.watch<CityCubit>().state;
+    final tut = cityState.city?.tutorial ?? const <String, dynamic>{};
+    final currentDay = (tut['starter_day'] as num?)?.toInt() ?? 1;
+    final rawQuests = (tut['starter_quests'] as List?) ?? const [];
+    final quests =
+        rawQuests.map((e) => e as Map<String, dynamic>).toList(growable: false);
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        GamePanel.card(
+          child: Row(
+            children: [
+              const Icon(Icons.flag, color: AppTheme.gold, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.starterTitle,
+                  style: const TextStyle(
+                    color: AppTheme.gold,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0x33D9A441),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0x88D9A441)),
+                ),
+                child: Text(
+                  s.starterDay(currentDay),
+                  style: const TextStyle(
+                    color: Color(0xFFF3CF7A),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final day in const [1, 2, 3]) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6, top: 4),
+            child: Row(
+              children: [
+                Text(
+                  s.starterDay(day),
+                  style: const TextStyle(
+                    color: AppTheme.gold,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                  ),
+                ),
+                if (day > currentDay) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    s.starterLockedDay(day),
+                    style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          for (final q
+              in quests.where((e) => (e['day'] as num?)?.toInt() == day))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _buildStarterQuestCard(context, s, q, cityState.busy),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStarterQuestCard(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> q,
+    bool busy,
+  ) {
+    final key = (q['key'] as String?) ?? '';
+    final day = (q['day'] as num?)?.toInt() ?? 1;
+    final unlocked = (q['unlocked'] as bool?) ?? false;
+    final progress = (q['progress'] as num?)?.toInt() ?? 0;
+    final target = (q['target'] as num?)?.toInt() ?? 1;
+    final claimed = (q['claimed'] as bool?) ?? false;
+    final ready = (q['ready'] as bool?) ?? false;
+    final hint = (q['target_hint'] as String?) ?? 'upgrade_any';
+    final reward = (q['reward'] as Map<String, dynamic>?) ?? const {};
+
+    final rewardParts = <String>[];
+    for (final res in const ['wheat', 'wood', 'stone', 'dinar']) {
+      final v = (reward[res] as num?)?.toInt() ?? 0;
+      if (v > 0) {
+        rewardParts.add('${AppStrings.ltr('+$v')} ${s.resource(res)}');
+      }
+    }
+    final gold = (reward['gold'] as num?)?.toInt() ?? 0;
+    if (gold > 0) rewardParts.add('${AppStrings.ltr('+$gold')} ${s.gold}');
+    final seals = (reward['summon_seals'] as num?)?.toInt() ?? 0;
+    if (seals > 0) {
+      rewardParts.add('${AppStrings.ltr('+$seals')} ${s.summonSealsName}');
+    }
+    final shards = (reward['universal_shards'] as num?)?.toInt() ?? 0;
+    if (shards > 0) {
+      rewardParts.add('${AppStrings.ltr('+$shards')} ${s.universalShards}');
+    }
+
+    return GamePanel.card(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.starterQuestTitle(key),
+                  style: TextStyle(
+                    color: unlocked ? AppTheme.ivory : AppTheme.sand,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: LinearProgressIndicator(
+                    value:
+                        (progress / (target <= 0 ? 1 : target)).clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: const Color(0xFF0A121B),
+                    color: claimed || ready
+                        ? const Color(0xFF63BD69)
+                        : AppTheme.gold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${AppStrings.ltr('$progress / $target')} · ${rewardParts.join(' · ')}',
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (claimed)
+            const Icon(Icons.check_circle, color: Color(0xFF63BD69), size: 24)
+          else if (ready)
+            GameButton(
+              label: s.claim,
+              variant: GameButtonVariant.green,
+              height: 34,
+              onTap: busy
+                  ? null
+                  : () => context.read<CityCubit>().claimStarterQuest(key),
+            )
+          else if (!unlocked)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline, color: AppTheme.sand, size: 18),
+                Text(
+                  s.starterDay(day),
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 10),
+                ),
+              ],
+            )
+          else
+            GoButton(to: _starterDestination(hint)),
+        ],
       ),
     );
   }
@@ -135,6 +332,16 @@ class _EventsScreenState extends State<EventsScreen> {
     final quests = ((daily['quests'] as List?) ?? const [])
         .map((e) => e as Map<String, dynamic>)
         .toList();
+    // The guide points at the chest once it opens, and until then at a quest to do.
+    final guided =
+        GuideStep.waitsAt(context.watch<CityCubit>().state.city, 'tasks');
+    final openChest =
+        chests.where((c) => c['ready'] == true).firstOrNull?['threshold'];
+    final nextQuest = quests
+        .where((q) =>
+            q['done'] != true &&
+            CityDestination.forQuest('${q['key']}') != null)
+        .firstOrNull?['key'];
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -171,22 +378,29 @@ class _EventsScreenState extends State<EventsScreen> {
                 runSpacing: 8,
                 children: [
                   for (final c in chests)
-                    _RewardButton(
-                      label: c['claimed'] == true
-                          ? '${c['threshold']} ✓'
-                          : '${c['threshold']}',
-                      reward: Reward.fromJson(c['reward']),
-                      onClaim: c['ready'] == true
-                          ? () async {
-                              final updated = await context
-                                  .read<CityCubit>()
-                                  .claimDailyQuestChest(
-                                      (c['threshold'] as num).toInt());
-                              if (mounted && updated != null) {
-                                setState(() => _data = updated);
+                    GuideSpotlight(
+                      active: guided &&
+                          openChest != null &&
+                          c['threshold'] == openChest,
+                      circular: false,
+                      arrowOnTop: false,
+                      child: _RewardButton(
+                        label: c['claimed'] == true
+                            ? '${c['threshold']} ✓'
+                            : '${c['threshold']}',
+                        reward: Reward.fromJson(c['reward']),
+                        onClaim: c['ready'] == true
+                            ? () async {
+                                final updated = await context
+                                    .read<CityCubit>()
+                                    .claimDailyQuestChest(
+                                        (c['threshold'] as num).toInt());
+                                if (mounted && updated != null) {
+                                  setState(() => _data = updated);
+                                }
                               }
-                            }
-                          : null,
+                            : null,
+                      ),
                     ),
                 ],
               ),
@@ -224,7 +438,12 @@ class _EventsScreenState extends State<EventsScreen> {
                   if (CityDestination.forQuest('${q['key']}')
                       case final to?) ...[
                     const SizedBox(width: 10),
-                    GoButton(to: to),
+                    GuideSpotlight(
+                      active:
+                          guided && openChest == null && q['key'] == nextQuest,
+                      circular: false,
+                      child: GoButton(to: to),
+                    ),
                   ],
               ],
             ),

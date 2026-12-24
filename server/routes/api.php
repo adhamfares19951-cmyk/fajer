@@ -127,5 +127,6 @@ Route::prefix('v1')->group(function () {
         Route::post('tutorial/claim', [TutorialController::class, 'claim']);
         Route::post('tutorial/skip', [TutorialController::class, 'skip']);
         Route::post('tutorial/resume', [TutorialController::class, 'resume']);
+        Route::post('tutorial/starter/claim', [TutorialController::class, 'claimStarter']);
     });
 });
