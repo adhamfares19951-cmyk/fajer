@@ -141,11 +141,28 @@ class CityScene extends StatefulWidget {
   /// Visual scale boost for buildings anchored on their exact base pad.
   static const buildingVisualScale = 1.18;
 
-  /// Opening zoom: fills 100% of screen height (≈2.6× closer than full-width view, zero empty space).
-  static double startScaleFor(Size viewport) => minScaleFor(viewport);
+  /// Opening zoom: as wide as possible while the whole palace shows under the top bars,
+  /// which end at [safeTop]. On tall phones that is the widest zoom itself.
+  static double startScaleFor(Size viewport, {double safeTop = 0}) {
+    final widest = minScaleFor(viewport);
+    return ((safeTop + _palaceMargin) / _palaceTop)
+        .clamp(widest, widest * 1.8)
+        .toDouble();
+  }
 
-  /// Building names and unlock hints appear from this zoom (1.4× the opening zoom).
-  static double namesScaleFor(Size viewport) => startScaleFor(viewport) * 1.4;
+  static final double _palaceTop = () {
+    final palace = CityLayout.slots.firstWhere((s) => s.type == 'palace');
+    return palace.center.dy - palace.width * 0.75;
+  }();
+
+  /// Room over the palace for the new-player arrow.
+  static const _palaceMargin = 40.0;
+
+  /// Building names and unlock hints appear from this zoom, never at the opening one.
+  static double namesScaleFor(Size viewport, {double safeTop = 0}) => math.max(
+        minScaleFor(viewport) * 1.4,
+        startScaleFor(viewport, safeTop: safeTop) * 1.15,
+      );
 
   /// Zero empty void around the world: the ground artwork fills every pixel of the viewport.
   static Offset canvasPadding(Size viewport) => Offset.zero;
@@ -182,14 +199,16 @@ class _CitySceneState extends State<CityScene>
   static double minScaleFor(Size v) => CityScene.minScaleFor(v);
   static Offset canvasPadding(Size v) => CityScene.canvasPadding(v);
 
-  /// Opening camera: `minScale × 1.18`, centered on the Palace & courtyard (1448, 860).
-  Matrix4 _startView(Size viewport, Offset pad) {
-    final scale = CityScene.startScaleFor(viewport);
+  /// Opening camera: the palace right under the top bars, centered sideways.
+  Matrix4 _startView(Size viewport, Offset pad, double safeTop) {
+    final scale = CityScene.startScaleFor(viewport, safeTop: safeTop);
     final canvas = CityLayout.world + pad * 2;
     final focus = CityLayout.center + pad;
 
     final rawTx = viewport.width / 2 - focus.dx * scale;
-    final rawTy = viewport.height / 2 - focus.dy * scale;
+    final rawTy = safeTop +
+        CityScene._palaceMargin -
+        (CityScene._palaceTop + pad.dy) * scale;
     final minTx = viewport.width - canvas.width * scale;
     final minTy = viewport.height - canvas.height * scale;
     final tx = rawTx.clamp(math.min(0.0, minTx), 0.0).toDouble();
@@ -220,7 +239,7 @@ class _CitySceneState extends State<CityScene>
 
         if (_viewport != viewport) {
           _viewport = viewport;
-          final target = _startView(viewport, pad);
+          final target = _startView(viewport, pad, safeTop);
           _controller.value = target;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
@@ -574,7 +593,8 @@ class _OverlayLayer extends StatelessWidget {
         at.dy,
       );
     }
-    final away = base - at;
+    // Pushed aside by the bars, it turns towards the middle of the building.
+    final away = base - Offset(0, slot.width * scale * 0.35) - at;
 
     return [
       Positioned.fromRect(
@@ -634,7 +654,7 @@ class _OverlayLayer extends StatelessWidget {
       builder: (context, matrix, _) {
         final children = <Widget>[];
         final zoomedIn =
-            matrix.entry(0, 0) >= CityScene.namesScaleFor(viewport);
+            matrix.entry(0, 0) >= CityScene.namesScaleFor(viewport, safeTop: safeTop);
         final requests = <LabelRequest>[];
         final timers = <Rect>[];
         // Built once every label knows how much room it got.

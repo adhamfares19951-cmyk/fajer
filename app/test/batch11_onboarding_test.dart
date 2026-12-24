@@ -109,6 +109,31 @@ void main() {
     expect(find.byIcon(Icons.arrow_downward_rounded), findsOneWidget);
   });
 
+  testWidgets('a list scrolls to the button the guide wants', (tester) async {
+    Future<void> show({required bool low}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(children: [
+              GuideSpotlight(active: !low, child: const Text('high')),
+              const SizedBox(height: 900),
+              GuideSpotlight(active: low, child: const Text('low')),
+              const SizedBox(height: 400),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await show(low: true);
+    expect(tester.getRect(find.text('low')).bottom, lessThanOrEqualTo(600));
+    // The next step's button is further up.
+    await show(low: false);
+    expect(tester.getRect(find.text('high')).top, greaterThanOrEqualTo(0));
+  });
+
   testWidgets('SettingsScreen shows resume tutorial button when skipped',
       (tester) async {
     final cubit = MockCityCubit();

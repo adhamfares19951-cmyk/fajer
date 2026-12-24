@@ -372,7 +372,7 @@ class _EventsScreenState extends State<EventsScreen> {
               GameProgressBar(
                 value: (points / 100.0).clamp(0.0, 1.0),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: guided && openChest != null ? 32 : 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -383,7 +383,6 @@ class _EventsScreenState extends State<EventsScreen> {
                           openChest != null &&
                           c['threshold'] == openChest,
                       circular: false,
-                      arrowOnTop: false,
                       child: _RewardButton(
                         label: c['claimed'] == true
                             ? '${c['threshold']} ✓'

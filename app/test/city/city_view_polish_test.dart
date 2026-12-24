@@ -61,6 +61,22 @@ void main() {
     expect(tester.getSize(banner).height, lessThanOrEqualTo(56));
   });
 
+  test('the palace opens under the top bars, on short and tall phones', () {
+    final palace =
+        CityLayout.slots.firstWhere((s) => s.type == 'palace');
+    for (final screen in const [Size(360, 640), Size(360, 760), Size(412, 915)]) {
+      const bars = 196.0;
+      final scale = CityScene.startScaleFor(screen, safeTop: bars);
+      expect((palace.center.dy - palace.width * 0.75) * scale,
+          greaterThan(bars), reason: '$screen');
+      expect(scale, lessThan(CityScene.namesScaleFor(screen, safeTop: bars)));
+    }
+    // Tall phones keep the widest view.
+    const tall = Size(412, 1000);
+    expect(CityScene.startScaleFor(tall, safeTop: 196),
+        CityScene.minScaleFor(tall));
+  });
+
   test('City fills the whole screen with zero empty void and enlarged buildings',
       () {
     const portrait = Size(360, 760);

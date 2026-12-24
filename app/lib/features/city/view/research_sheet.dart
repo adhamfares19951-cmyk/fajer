@@ -456,7 +456,6 @@ class _VisualTechTree extends StatelessWidget {
                       height: _nodeHeight,
                       child: GuideSpotlight(
                         active: tech.key == guidedTechKey,
-                        circular: false,
                         child: _TechMedallionNode(
                           tech: tech,
                           houseLevel: houseLevel,

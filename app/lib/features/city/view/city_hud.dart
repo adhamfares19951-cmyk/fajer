@@ -345,6 +345,8 @@ class SideMenu extends StatelessWidget {
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.topCenter,
+          // The guide's arrow stands outside the buttons.
+          clipBehavior: Clip.none,
           child: open
               ? Column(
                   mainAxisSize: MainAxisSize.min,
@@ -353,7 +355,7 @@ class SideMenu extends StatelessWidget {
                       const SizedBox(height: 4),
                       GuideSpotlight(
                         active: spotlightHint == key,
-                        arrowOnTop: false,
+                        arrowBeside: true,
                         child: _RoundButton(
                           icon: icon,
                           label: s.menu(key),

@@ -176,16 +176,36 @@ class MapService
         }
 
         $needed = $minTiles - $existingCount;
-        $maxAttempts = $needed * 5;
         $region = $this->regionAt(intdiv($minX + $maxX, 2), intdiv($minY + $maxY, 2), (int) $kingdom->map_size);
         $enemyTypes = array_keys($cfg['enemies']);
         $resTypes = array_keys($cfg['resource_nodes']);
 
-        $attempts = 0;
-        while ($needed > 0 && $attempts < $maxAttempts) {
-            $attempts++;
-            $x = random_int($minX, $maxX);
-            $y = random_int($minY, $maxY);
+        $spacing = (int) $cfg['target_spacing'];
+        $taken = MapTile::query()
+            ->where('kingdom_id', $kingdom->id)
+            ->whereBetween('x', [$minX - $spacing, $maxX + $spacing])
+            ->whereBetween('y', [$minY - $spacing, $maxY + $spacing])
+            ->get(['x', 'y'])
+            ->map(fn (MapTile $t) => [(int) $t->x, (int) $t->y])
+            ->all();
+
+        $spots = [];
+        for ($x = $minX; $x <= $maxX; $x++) {
+            for ($y = $minY; $y <= $maxY; $y++) {
+                $spots[] = [$x, $y];
+            }
+        }
+        shuffle($spots);
+
+        foreach ($spots as [$x, $y]) {
+            if ($needed <= 0) {
+                break;
+            }
+            foreach ($taken as [$tx, $ty]) {
+                if (abs($tx - $x) <= $spacing && abs($ty - $y) <= $spacing) {
+                    continue 2;
+                }
+            }
 
             $isEnemy = random_int(1, 100) <= 55;
             $level = $region === 'cordoba' ? random_int(3, 6) : random_int(1, 4);
@@ -216,6 +236,7 @@ class MapService
                     ]);
                 }
                 $needed--;
+                $taken[] = [$x, $y];
             } catch (QueryException) {
                 // Tile already occupied; try another spot.
             }

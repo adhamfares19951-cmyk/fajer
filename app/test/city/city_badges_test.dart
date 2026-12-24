@@ -1,6 +1,7 @@
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
+import 'package:fajr_andalus/features/city/view/guide_spotlight.dart';
 import 'package:fajr_andalus/features/city/view/events_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,31 @@ void main() {
         };
     expect(badges(testCity(emir(null))).bag, 1);
     expect(badges(testCity(emir('2026-12-23T20:00:00Z'))).bag, 0);
+  });
+
+  testWidgets('the guide arrow at a side button is not hidden by the next one',
+      (tester) async {
+    await tester.pumpWidget(arabicApp(Scaffold(
+      body: Center(
+        child: SideMenu(
+          open: true,
+          onToggle: () {},
+          onEventsTap: (_) {},
+          badges: const CityBadges(),
+          spotlightHint: 'tasks',
+        ),
+      ),
+    )));
+    await tester.pump(const Duration(milliseconds: 300));
+    final arrow = tester.getRect(find.byType(GuideArrow));
+    for (final key in ['gifts', 'tasks', 'events']) {
+      expect(arrow.overlaps(tester.getRect(find.text(ar.menu(key)))), isFalse);
+    }
+    // Beside the button, on the city side.
+    expect(
+        arrow.left,
+        greaterThan(
+            tester.getRect(find.byIcon(Icons.assignment_turned_in)).right));
   });
 
   testWidgets('side buttons carry their numbers; folded, the arrow has the sum',

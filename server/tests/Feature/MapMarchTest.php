@@ -68,6 +68,25 @@ class MapMarchTest extends TestCase
         $this->assertTrue(collect($tiles)->contains(fn ($t) => $t['type'] === 'city' && ($t['city']['is_mine'] ?? false)));
     }
 
+    public function test_new_targets_keep_an_empty_square_around_them(): void
+    {
+        [$user, $city] = $this->createPlayer();
+        Sanctum::actingAs($user);
+
+        // Neighbouring views fill up one after the other as the player pans.
+        foreach ([0, 5, 10] as $dx) {
+            $this->getJson('/api/v1/map/chunk?x='.($city->x + $dx).'&y='.$city->y)->assertOk();
+        }
+
+        $spots = MapTile::query()->get(['x', 'y'])->all();
+        $this->assertGreaterThanOrEqual(17, count($spots));
+        foreach ($spots as $i => $a) {
+            foreach (array_slice($spots, $i + 1) as $b) {
+                $this->assertGreaterThan(1, max(abs($a->x - $b->x), abs($a->y - $b->y)));
+            }
+        }
+    }
+
     public function test_energy_regenerates_lazily_and_is_spent_on_pve_march(): void
     {
         [$user, $city] = $this->createPlayer();

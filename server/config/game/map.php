@@ -17,6 +17,8 @@ return [
     // Lazy chunk viewport radius (radius 6 => 13x13 grid around center).
     'chunk_radius' => 6,
     'min_tiles_per_chunk' => 16,
+    // Empty squares kept around every target and city, so their pictures do not cover each other.
+    'target_spacing' => 1,
 
     // Emir Energy (الهمة) lazy regeneration (CLAUDE.md §9.1).
     'energy' => [

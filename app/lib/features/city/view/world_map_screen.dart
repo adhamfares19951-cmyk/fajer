@@ -624,7 +624,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
 
     final actions = <(IconData, String, Color, VoidCallback)>[
       if (tile['type'] == 'resource')
-        (Icons.agriculture, s.get('map_gather'), const Color(0xFF3E8347), march)
+        (Icons.shopping_basket, s.get('map_gather'), const Color(0xFF3E8347), march)
       else if (tile['type'] == 'enemy')
         (Icons.gavel, s.get('map_attack'), const Color(0xFFA93A2D), march)
       else if (info?['is_mine'] == true) ...[
@@ -1039,6 +1039,8 @@ class _TileActionSheetState extends State<_TileActionSheet> {
       'enemy' => 'attack_pve',
       _ => 'attack_city',
     };
+    final guided =
+        purpose == 'attack_pve' && GuideStep.waitsAt(widget.city, 'map');
 
     final availableTroops =
         widget.city.troops.where((t) => t.count > 0).toList();
@@ -1196,10 +1198,9 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                     ),
                   ],
                 ],
-                const SizedBox(height: 14),
+                SizedBox(height: guided ? 34 : 14),
                 GuideSpotlight(
-                  active: purpose == 'attack_pve' &&
-                      GuideStep.waitsAt(widget.city, 'map'),
+                  active: guided,
                   circular: false,
                   child: GameButton(
                     label: '${s.dispatchMarch} · ${s.marchPurpose(purpose)}',

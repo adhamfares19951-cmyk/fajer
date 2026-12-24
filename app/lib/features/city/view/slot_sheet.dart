@@ -296,7 +296,8 @@ class _BuildingDetails extends StatelessWidget {
             shadows: [Shadow(color: Colors.black, blurRadius: 4)],
           ),
         ),
-        const SizedBox(height: 12),
+        // The guide's arrow stands between the clock and the button.
+        SizedBox(height: guided ? 34 : 12),
         if (price == 0)
           GuideSpotlight(
             active: guided,

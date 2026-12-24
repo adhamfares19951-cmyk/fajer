@@ -27,7 +27,7 @@ return [
     // Easy Lv1 bandit camp spawned near every newly founded city (normal PvE rules, keeps shield).
     'nearby_bandit' => [
         'level' => 1,
-        'min_dist' => 1,
+        'min_dist' => 2,
         'max_dist' => 3,
     ],
 

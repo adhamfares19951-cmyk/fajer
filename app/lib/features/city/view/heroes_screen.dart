@@ -432,7 +432,7 @@ class _HeroesScreenState extends State<HeroesScreen> {
               SizedBox(
                 width: double.infinity,
                 child: GameButton(
-                  label: 'OK',
+                  label: AppStrings.of(context).get('ok'),
                   variant: GameButtonVariant.green,
                   onTap: () => Navigator.of(dialogContext).pop(),
                 ),
