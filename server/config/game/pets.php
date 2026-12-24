@@ -82,6 +82,18 @@ return [
         'points_per_token' => 4,       // floor(points / 4) hunt tokens per run (min 1 on any hit)
         'rare_shard_drop_chance' => 0.35, // Chance for a bonus pet shard when hitting white_oryx
         'bullseye_gem_threshold' => 3, // >= 3 bullseyes in a single run grants 1 grade-1 gem
+
+        // Plausibility check of the tap timings (CLAUDE.md §3.6). A suspicious run is logged in
+        // the anti-cheat audit log for a human to review and gets only the smallest reward.
+        'plausibility' => [
+            'min_reaction_ms' => 150,   // faster than this after the animal appears is not a human reaction
+            'max_early_taps' => 1,      // one lucky early tap is fine, more is suspicious
+            'perfect_ratio' => 0.02,    // tap within 2% of the exact centre (about 14–22 ms)
+            'max_perfect_share' => 0.8, // more hits than this share being that exact is suspicious
+            'min_hits_to_judge' => 6,   // too few hits say nothing about accuracy
+            'suspicious_reward' => ['points' => 1, 'pet_food' => 1, 'hunt_tokens' => 1],
+        ],
+
         'animals' => [
             'hare' => [
                 'points' => 10,

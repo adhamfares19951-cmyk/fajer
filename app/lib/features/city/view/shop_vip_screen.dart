@@ -139,6 +139,19 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
 
   Widget _buildShopTab(BuildContext context, Map<String, dynamic> data) {
     final s = AppStrings.of(context);
+    // Real-money purchases are a server switch; off means nothing to sell here.
+    if (data['billing_enabled'] != true) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(24),
+          child: Text(
+            s.shopClosed,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.sand, fontSize: 15),
+          ),
+        ),
+      );
+    }
     final isFake = (data['billing_mode'] as String?) == 'fake';
     final products = (data['products'] as List? ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))

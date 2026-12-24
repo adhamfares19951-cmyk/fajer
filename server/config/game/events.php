@@ -25,7 +25,7 @@ return [
         40 => ['resources' => ['stone' => 1200, 'dinar' => 800]],
         60 => ['materials' => 2, 'universal_shards' => 1],
         80 => ['resources' => ['dinar' => 1200], 'gems' => 1],
-        100 => ['universal_shards' => 1, 'summon_seals' => 1, 'gold' => 50],
+        100 => ['universal_shards' => 1, 'summon_seals' => 1, 'gold' => 50, 'items' => ['shield_8h' => 1]],
     ],
 
     // 7-day rolling sign-in cycle (resets after day 7).
@@ -36,7 +36,7 @@ return [
         4 => ['resources' => ['dinar' => 2000], 'gold' => 30],
         5 => ['gems' => 1],
         6 => ['materials' => 4],
-        7 => ['universal_shards' => 2, 'summon_seals' => 2, 'gold' => 100, 'gems' => 1],
+        7 => ['universal_shards' => 2, 'summon_seals' => 2, 'gold' => 100, 'gems' => 1, 'items' => ['shield_24h' => 1]],
     ],
 
     // Titles (1 equipped at a time; bonuses pass through BonusResolver under 'titles' cap 10%).
@@ -126,7 +126,7 @@ return [
             'hijri_day' => 1,
             'duration_days' => 3, // 1–3 Shawwal
             'moon_offset_days' => 0,
-            'daily_gift' => ['resources' => ['dinar' => 2500], 'universal_shards' => 1, 'summon_seals' => 1, 'gems' => 1],
+            'daily_gift' => ['resources' => ['dinar' => 2500], 'universal_shards' => 1, 'summon_seals' => 1, 'gems' => 1, 'items' => ['shield_8h' => 1]],
         ],
         'eid_al_adha' => [
             'enabled' => true,
@@ -135,7 +135,7 @@ return [
             'hijri_day' => 10,
             'duration_days' => 4, // 10–13 Dhu al-Hijjah
             'moon_offset_days' => 0,
-            'daily_gift' => ['resources' => ['dinar' => 2500], 'materials' => 3, 'universal_shards' => 1, 'summon_seals' => 1],
+            'daily_gift' => ['resources' => ['dinar' => 2500], 'materials' => 3, 'universal_shards' => 1, 'summon_seals' => 1, 'items' => ['shield_8h' => 1]],
         ],
     ],
 

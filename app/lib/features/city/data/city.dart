@@ -1707,6 +1707,52 @@ class AllianceSummary extends Equatable {
   List<Object?> get props => [id, name, tag, emblem, rank, honorPoints];
 }
 
+/// One kind of shield: how long it lasts, its gold price and how many are in the bag.
+class ShieldTier extends Equatable {
+  const ShieldTier({
+    required this.key,
+    required this.hours,
+    required this.gold,
+    this.owned = 0,
+  });
+
+  factory ShieldTier.fromJson(Map<String, dynamic> json) => ShieldTier(
+        key: json['key'] as String,
+        hours: (json['hours'] as num).toInt(),
+        gold: (json['gold'] as num).toInt(),
+        owned: (json['owned'] as num?)?.toInt() ?? 0,
+      );
+
+  final String key;
+  final int hours;
+  final int gold;
+  final int owned;
+
+  @override
+  List<Object?> get props => [key, hours, gold, owned];
+}
+
+class ShieldInfo extends Equatable {
+  const ShieldInfo({this.purchaseReadyAt, this.tiers = const []});
+
+  factory ShieldInfo.fromJson(Map<String, dynamic>? json) => ShieldInfo(
+        purchaseReadyAt: json?['purchase_ready_at'] == null
+            ? null
+            : DateTime.parse(json!['purchase_ready_at'] as String).toUtc(),
+        tiers: [
+          for (final t in (json?['tiers'] as List?) ?? const [])
+            ShieldTier.fromJson(t as Map<String, dynamic>),
+        ],
+      );
+
+  /// When gold can buy the next shield; null = now.
+  final DateTime? purchaseReadyAt;
+  final List<ShieldTier> tiers;
+
+  @override
+  List<Object?> get props => [purchaseReadyAt, tiers];
+}
+
 class City extends Equatable {
   const City({
     required this.id,
@@ -1721,6 +1767,7 @@ class City extends Equatable {
     required this.serverTime,
     this.hungry = false,
     this.shieldUntil,
+    this.shield = const ShieldInfo(),
     this.actions = const [],
     this.plots = const [],
     this.catalog = const [],
@@ -1757,6 +1804,7 @@ class City extends Equatable {
       shieldUntil: json['shield_until'] == null
           ? null
           : DateTime.parse(json['shield_until'] as String).toUtc(),
+      shield: ShieldInfo.fromJson(json['shield'] as Map<String, dynamic>?),
       kingdomName: (json['kingdom'] as Map<String, dynamic>)['name'] as String,
       resources: list('resources', ResourceStock.fromJson),
       buildings: list('buildings', BuildingInfo.fromJson),
@@ -1793,6 +1841,7 @@ class City extends Equatable {
   final int power;
   final bool hungry;
   final DateTime? shieldUntil;
+  final ShieldInfo shield;
   final String kingdomName;
   final List<ResourceStock> resources;
   final List<BuildingInfo> buildings;
@@ -1907,6 +1956,7 @@ class City extends Equatable {
         tutorial,
         badges,
         shieldUntil,
+        shield,
         rules,
         serverTime,
       ];

@@ -8,7 +8,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
-import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -18,6 +17,7 @@ import 'block_player.dart';
 import 'count_badge.dart';
 import 'mail_screen.dart';
 import 'requirement_line.dart';
+import 'shield_dialog.dart';
 
 Future<void> showWorldMapScreen(
   BuildContext context, {
@@ -685,59 +685,11 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
     );
   }
 
-  void _showShieldDialog(BuildContext context, City city, DateTime now) {
-    final s = AppStrings.of(context);
-    final cubit = context.read<CityCubit>();
-    final shielded = city.hasShieldAt(now);
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => GameDialog(
-        title: s.shield,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (shielded)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  '${s.shieldActive}: ${AppStrings.clock(city.shieldUntil!.difference(now))}',
-                  style: const TextStyle(
-                    color: Color(0xFF5CE1E6),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            for (final tier in const [
-              ('8h', 150),
-              ('24h', 350),
-              ('3d', 800),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: GameButton(
-                  label: '${s.shieldTier(tier.$1)} · ${tier.$2} ${s.gold}',
-                  leading: const CurrencyIcon.gold(),
-                  height: 42,
-                  onTap: () {
-                    Navigator.of(dialogCtx).pop();
-                    cubit.activateShield(tier.$1).then((_) {
-                      if (mounted) {
-                        _fetchChunkAt(
-                          _cameraX.round(),
-                          _cameraY.round(),
-                          force: true,
-                        );
-                      }
-                    });
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _showShieldDialog(
+      BuildContext context, City city, DateTime now) async {
+    if (await showShieldDialog(context, city, now) && mounted) {
+      _fetchChunkAt(_cameraX.round(), _cameraY.round(), force: true);
+    }
   }
 
   void _openTileSheet(

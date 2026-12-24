@@ -97,6 +97,7 @@ class Milestone15bComplianceTest extends TestCase
         [$res, $user] = $this->registerPlayer('مشتري عادل', 'fairbuyer@andalus.test');
         $res->assertCreated();
         Sanctum::actingAs($user);
+        config()->set('game.shop.billing_enabled', true);
         config()->set('game.shop.billing_mode', 'fake');
 
         $city = $user->currentCity();
@@ -337,6 +338,7 @@ class Milestone15bComplianceTest extends TestCase
         [$res, $user] = $this->registerPlayer('مشتري سيحذف', 'buyer_del@andalus.test');
         $res->assertCreated();
         Sanctum::actingAs($user);
+        config()->set('game.shop.billing_enabled', true);
         config()->set('game.shop.billing_mode', 'fake');
 
         $buy = $this->postJson('/api/v1/shop/verify', [

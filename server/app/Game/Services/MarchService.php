@@ -26,6 +26,7 @@ class MarchService
         private readonly TroopService $troops,
         private readonly EmirService $emir,
         private readonly GemService $gems,
+        private readonly ShieldService $shields,
     ) {}
 
     public function maxMarches(City $city): int
@@ -116,13 +117,10 @@ class MarchService
                     throw new GameRuleViolation('target_shielded', 'Target city is shielded.');
                 }
                 $targetCityId = $defenderCity->id;
-                // Attacking a player drops your own shield (including newbie shield) — CLAUDE.md §10.6.
-                if ($city->hasShield() || $city->newbie_shield) {
-                    $city->shield_until = null;
-                    $city->newbie_shield = false;
-                    $city->save();
-                }
             }
+
+            // Attacking a player ends your own shield (including the newbie one) — CLAUDE.md §10.6.
+            $this->shields->breakFor($city, $purpose);
 
             // Validate hero if provided.
             $validHeroId = null;

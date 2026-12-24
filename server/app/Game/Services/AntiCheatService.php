@@ -7,7 +7,9 @@ use App\Game\Exceptions\GameRuleViolation;
 use App\Models\AntiCheatAuditLog;
 use App\Models\City;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Milestone 12 — Anti-Cheat Service (CLAUDE.md §19c).
@@ -21,29 +23,56 @@ use Illuminate\Support\Carbon;
 class AntiCheatService
 {
     /**
-     * Enforce account creation limit strictly by `device_id` (NEVER by IP).
+     * Creates an account under the per-device limit (by `device_id`, NEVER by IP).
+     *
+     * The count and the new account share one transaction that locks the device's guard row,
+     * so several sign-ups sent at the same moment are counted one after the other.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $createAccount
+     * @return T
      */
-    public function assertDeviceRegistrationAllowed(?string $deviceId): void
+    public function registerOnDevice(?string $deviceId, Closure $createAccount): mixed
     {
-        if ($deviceId === null || trim($deviceId) === '') {
-            return;
+        $deviceId = trim((string) $deviceId);
+        if ($deviceId === '') {
+            return DB::transaction($createAccount);
         }
 
-        $maxPerDevice = (int) (GameConfig::antiCheatConfig()['max_accounts_per_device'] ?? 3);
-        $existingCount = User::query()->where('device_id', $deviceId)->count();
+        $max = (int) (GameConfig::antiCheatConfig()['max_accounts_per_device'] ?? 3);
 
-        if ($existingCount >= $maxPerDevice) {
-            AntiCheatAuditLog::query()->create([
-                'device_id' => $deviceId,
-                'event_type' => 'device_registration_limit',
-                'severity' => AntiCheatAuditLog::SEVERITY_FLAG,
-                'details' => ['existing_count' => $existingCount, 'max' => $maxPerDevice],
-            ]);
+        try {
+            return DB::transaction(function () use ($deviceId, $max, $createAccount) {
+                $hash = hash('sha256', $deviceId);
+                DB::table('device_guards')->insertOrIgnore([
+                    'device_hash' => $hash,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('device_guards')->where('device_hash', $hash)->lockForUpdate()->first();
 
-            throw new GameRuleViolation(
-                'device_account_limit',
-                'Maximum number of accounts reached for this device.',
-            );
+                if (User::query()->where('device_id', $deviceId)->count() >= $max) {
+                    throw new GameRuleViolation(
+                        'device_account_limit',
+                        'Maximum number of accounts reached for this device.',
+                    );
+                }
+
+                return $createAccount();
+            });
+        } catch (GameRuleViolation $e) {
+            // Logged after the rollback, otherwise the audit row would be rolled back too.
+            if ($e->errorCode === 'device_account_limit') {
+                AntiCheatAuditLog::query()->create([
+                    'device_id' => $deviceId,
+                    'event_type' => 'device_registration_limit',
+                    'severity' => AntiCheatAuditLog::SEVERITY_FLAG,
+                    'details' => ['max' => $max],
+                ]);
+            }
+
+            throw $e;
         }
     }
 

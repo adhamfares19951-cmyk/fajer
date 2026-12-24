@@ -56,6 +56,13 @@ return [
         '3d' => ['hours' => 72, 'gold' => 900],
     ],
 
+    // Gold can buy a shield once per this many hours; items from the bag have no such limit.
+    'shield_purchase_cooldown_hours' => 24,
+
+    // Hostile acts that end your own shield (march purposes, plus scouting).
+    // `rally` is ready for alliance rallies, which do not exist yet.
+    'shield_broken_by' => ['attack_city', 'scout', 'rally'],
+
     'auto_shield_loss_ratio' => 0.40,
     'auto_shield_hours' => 8,
 

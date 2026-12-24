@@ -24,6 +24,7 @@ class EventService
         private readonly ResourceService $resources,
         private readonly EmirService $emir,
         private readonly GemService $gems,
+        private readonly ShieldService $shields,
     ) {}
 
     /** Current YYYY-MM-DD in the city's kingdom timezone. */
@@ -558,6 +559,11 @@ class EventService
             $state->summon_seals += (int) $bundle['summon_seals'];
             $state->save();
             $granted['summon_seals'] = (int) $bundle['summon_seals'];
+        }
+
+        foreach ($bundle['items'] ?? [] as $itemKey => $quantity) {
+            $this->shields->grant($city, (string) $itemKey, (int) $quantity);
+            $granted['items'][$itemKey] = (int) $quantity;
         }
 
         if ((int) ($bundle['gold'] ?? 0) > 0) {

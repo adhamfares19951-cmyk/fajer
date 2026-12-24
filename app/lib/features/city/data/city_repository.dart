@@ -268,8 +268,11 @@ class CityRepository {
     return (city: city, scout: scout);
   }
 
-  Future<City> activateShield(String tier) async =>
-      _read(await _api.post('/city/shield', {'tier': tier}));
+  Future<City> activateShield(String tier, {required bool fromBag}) async =>
+      _read(await _api.post('/city/shield', {
+        'tier': tier,
+        'source': fromBag ? 'item' : 'gold',
+      }));
 
   Future<Map<String, dynamic>> fetchAlliances({String? q}) async {
     final query = (q != null && q.trim().isNotEmpty)

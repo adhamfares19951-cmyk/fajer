@@ -92,6 +92,7 @@ class _RewardRow extends StatelessWidget {
       RewardKind.universalShards => s.universalShards,
       RewardKind.summonSeals => s.summonSealsName,
       RewardKind.vipPoints => s.vipPointsName,
+      RewardKind.item => s.itemName(line.key),
       RewardKind.title => s.newTitle(line.key),
     };
 
@@ -157,6 +158,8 @@ class _RewardRow extends StatelessWidget {
         image(GameAssetImage.summonSeal, Icons.confirmation_number),
       RewardKind.vipPoints =>
         const Icon(Icons.star, size: 24, color: AppTheme.gold),
+      RewardKind.item =>
+        const Icon(Icons.shield, size: 24, color: Color(0xFF5CE1E6)),
       RewardKind.title =>
         const Icon(Icons.workspace_premium, size: 26, color: AppTheme.gold),
     };

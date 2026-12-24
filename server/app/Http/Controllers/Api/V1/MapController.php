@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Game\Services\MapService;
 use App\Game\Services\MarchService;
+use App\Game\Services\ShieldService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CityResource;
 use App\Models\MapTile;
@@ -83,15 +84,18 @@ class MapController extends Controller
         ));
     }
 
-    /** POST /api/v1/city/shield — activate an 8h / 24h / 3d shield with gold. */
-    public function shield(Request $request, MapService $map): CityResource
+    /** POST /api/v1/city/shield — raise a shield: body tier = 8h | 24h | 3d, source = item | gold. */
+    public function shield(Request $request, ShieldService $shields): CityResource
     {
         $data = $request->validate([
             'tier' => ['required', 'string'],
+            'source' => ['sometimes', 'string', 'in:item,gold'],
         ]);
 
         $city = CityController::cityOf($request);
-        $map->activateShield($city, $data['tier']);
+        ($data['source'] ?? 'gold') === 'item'
+            ? $shields->useItem($city, $data['tier'])
+            : $shields->buy($city, $data['tier']);
 
         return CityController::present($city);
     }

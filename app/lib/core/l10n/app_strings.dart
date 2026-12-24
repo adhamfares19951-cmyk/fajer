@@ -571,6 +571,15 @@ class AppStrings {
       'err_not_enough_energy': 'الهمة غير كافية (يتطلب 10 همة).',
       'err_march_slots_full': 'كل خانات الحملات مشغولة حالياً.',
       'err_target_shielded': 'هذه المدينة محمية بدرع.',
+      'shield_use': 'استعمل',
+      'shield_rules':
+          'الهجوم على لاعب أو استطلاعه ينهي درعك. الشراء بالذهب محدود، والدروع تُكسب من المهام اليومية والفعاليات.',
+      'shield_next_purchase': 'الشراء التالي بالذهب بعد {time}',
+      'err_shield_purchase_cooldown': 'اشتريت درعًا قبل قليل. انتظر حتى ينتهي الوقت.',
+      'err_shield_while_attacking': 'لا يمكن رفع الدرع وجيشك في طريقه إلى الهجوم.',
+      'err_no_shield_item': 'لا يوجد عندك درع من هذا النوع.',
+      'err_billing_disabled': 'الشراء غير متاح حاليًا.',
+      'shop_closed': 'الشراء غير متاح حاليًا. كل ما في اللعبة يُكسب باللعب.',
       'err_hero_busy': 'هذا البطل يقود حملة أخرى حالياً.',
       'err_invalid_target': 'الهدف غير صالح أو اختفى من الخريطة.',
       'err_cannot_attack_self': 'لا يمكنك مهاجمة مدينتك.',
@@ -1516,6 +1525,18 @@ class AppStrings {
       'err_not_enough_energy': 'Not enough energy (10 required).',
       'err_march_slots_full': 'All march slots are busy.',
       'err_target_shielded': 'This city is protected by a shield.',
+      'shield_use': 'Use',
+      'shield_rules':
+          'Attacking or scouting a player ends your shield. Gold purchases are limited; shields are earned from daily quests and events.',
+      'shield_next_purchase': 'Next gold purchase in {time}',
+      'err_shield_purchase_cooldown':
+          'You bought a shield recently. Wait for the timer.',
+      'err_shield_while_attacking':
+          'No shield while your army is on its way to attack.',
+      'err_no_shield_item': 'You have no shield of this kind.',
+      'err_billing_disabled': 'Purchases are not available now.',
+      'shop_closed':
+          'Purchases are not available now. Everything is earned by playing.',
       'err_hero_busy': 'This hero is already leading a march.',
       'err_invalid_target': 'Invalid or missing target.',
       'err_cannot_attack_self': 'Cannot attack your own city.',
@@ -2059,6 +2080,14 @@ class AppStrings {
   String marchPurpose(String key) => get('march_$key');
   String marchStatus(String key) => get('status_$key');
   String shieldTier(String key) => get('shield_$key');
+  String get shieldUse => get('shield_use');
+  String get shieldRules => get('shield_rules');
+  String shieldNextPurchase(String time) =>
+      get('shield_next_purchase').replaceAll('{time}', time);
+  String get shopClosed => get('shop_closed');
+
+  /// Items in the bag; shields are the only ones for now.
+  String itemName(String key) => get(key);
   String get allianceTitle => get('alliance_title');
   String get allianceBrowse => get('alliance_browse');
   String get allianceCreate => get('alliance_create');

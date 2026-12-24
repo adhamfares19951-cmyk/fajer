@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class City extends Model
 {
-    protected $fillable = ['user_id', 'kingdom_id', 'name', 'x', 'y', 'palace_level', 'power', 'shield_until', 'newbie_shield', 'alliance_cooldown_until', 'equipped_title', 'hungry'];
+    protected $fillable = ['user_id', 'kingdom_id', 'name', 'x', 'y', 'palace_level', 'power', 'shield_until', 'newbie_shield', 'shield_bought_at', 'alliance_cooldown_until', 'equipped_title', 'hungry'];
 
     protected function casts(): array
     {
@@ -20,6 +20,7 @@ class City extends Model
             'power' => 'integer',
             'shield_until' => 'datetime',
             'newbie_shield' => 'boolean',
+            'shield_bought_at' => 'datetime',
             'alliance_cooldown_until' => 'datetime',
             'hungry' => 'boolean',
         ];
@@ -47,6 +48,12 @@ class City extends Model
     public function resources(): HasMany
     {
         return $this->hasMany(CityResource::class);
+    }
+
+    /** @return HasMany<InventoryItem, $this> */
+    public function inventory(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class);
     }
 
     /** @return HasMany<TimedAction, $this> */

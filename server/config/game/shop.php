@@ -7,6 +7,9 @@
 
 return [
 
+    // Master switch for real-money purchases. Off: the server refuses every receipt and the app shows no products.
+    'billing_enabled' => (bool) env('GAME_BILLING_ENABLED', false),
+
     // 'fake' for local/dev testing; 'google_play' for production Google Play Developer API.
     'billing_mode' => env('GAME_BILLING_MODE', 'fake'),
 

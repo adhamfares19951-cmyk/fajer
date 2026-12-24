@@ -529,6 +529,12 @@ class _EventsScreenState extends State<EventsScreen> {
     if ((reward['gold'] as num?) != null) {
       parts.add('${reward['gold']} ${s.gold}');
     }
+    final items = reward['items'];
+    if (items is Map) {
+      for (final e in items.entries) {
+        parts.add('${e.value} ${s.itemName(e.key.toString())}');
+      }
+    }
     return parts.join(' · ');
   }
 }

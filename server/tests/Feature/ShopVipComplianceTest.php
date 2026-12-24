@@ -54,6 +54,7 @@ class ShopVipComplianceTest extends TestCase
         $res->assertCreated();
         Sanctum::actingAs($user);
 
+        config()->set('game.shop.billing_enabled', true);
         config()->set('game.shop.billing_mode', 'fake');
 
         // Shop catalog exposes fake billing mode & privacy URL.
@@ -110,6 +111,7 @@ class ShopVipComplianceTest extends TestCase
         ])->assertStatus(422)->assertJsonPath('code', 'cosmetic_locked');
 
         // Switching to google_play mode without configured service account fails cleanly.
+        config()->set('game.shop.billing_enabled', true);
         config()->set('game.shop.billing_mode', 'google_play');
         config()->set('game.shop.google_play.enabled', false);
         $this->postJson('/api/v1/shop/verify', [
@@ -217,6 +219,7 @@ class ShopVipComplianceTest extends TestCase
         $res->assertCreated();
         Sanctum::actingAs($user);
 
+        config()->set('game.shop.billing_enabled', true);
         config()->set('game.shop.billing_mode', 'fake');
         $originalEnv = $this->app['env'];
         $this->app['env'] = 'production';

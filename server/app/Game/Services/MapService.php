@@ -8,7 +8,6 @@ use App\Models\City;
 use App\Models\Kingdom;
 use App\Models\MapTile;
 use App\Models\March;
-use App\Models\UserWallet;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +16,10 @@ use Illuminate\Support\Facades\DB;
  */
 class MapService
 {
-    public function __construct(private readonly ResourceService $resources) {}
+    public function __construct(
+        private readonly ResourceService $resources,
+        private readonly ShieldService $shields,
+    ) {}
 
     /** Andalusian region name for coordinates (x, y). */
     public function regionAt(int $x, int $y, int $size = 500): string
@@ -109,36 +111,6 @@ class MapService
         ];
     }
 
-    /** Activate a city shield (8h / 24h / 3d) using gold. */
-    public function activateShield(City $city, string $tier): City
-    {
-        $shields = GameConfig::map()['shields'];
-        if (! isset($shields[$tier])) {
-            throw new GameRuleViolation('unknown_shield', "Unknown shield tier [{$tier}].");
-        }
-
-        $def = $shields[$tier];
-
-        return DB::transaction(function () use ($city, $def) {
-            $city = City::query()->lockForUpdate()->findOrFail($city->id);
-            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-
-            if ($wallet->gold < (int) $def['gold']) {
-                throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
-            }
-
-            $wallet->decrement('gold', (int) $def['gold']);
-            $base = ($city->shield_until !== null && $city->shield_until->isFuture())
-                ? $city->shield_until->copy()
-                : now();
-            $city->shield_until = $base->addHours((int) $def['hours']);
-            $city->newbie_shield = false;
-            $city->save();
-
-            return $city;
-        });
-    }
-
     /**
      * Scout a target city tile. Ends the scouter's own shield (CLAUDE.md §10.6).
      *
@@ -161,11 +133,10 @@ class MapService
         }
 
         // Scouting drops the scouter's own shield (including newbie shield).
-        if ($city->hasShield() || $city->newbie_shield) {
-            $city->shield_until = null;
-            $city->newbie_shield = false;
-            $city->save();
-        }
+        DB::transaction(fn () => $this->shields->breakFor(
+            City::query()->lockForUpdate()->findOrFail($city->id),
+            'scout',
+        ));
 
         $watchtowerLvl = (int) ($city->buildings()->where('type', 'watchtower')->value('level') ?? 0);
         $liveResources = $this->resources->current($target);

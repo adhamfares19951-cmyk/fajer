@@ -12,6 +12,9 @@ enum RewardKind {
   universalShards,
   summonSeals,
   vipPoints,
+
+  /// A usable item in the bag, e.g. a shield (`shield_8h`).
+  item,
   title,
 }
 
@@ -81,6 +84,16 @@ class Reward extends Equatable {
     count(json['summon_seals'], RewardKind.summonSeals);
     count(json['points_gained'] ?? json['vip_points_granted'],
         RewardKind.vipPoints);
+
+    final items = json['items'];
+    if (items is Map) {
+      for (final e in items.entries) {
+        final amount = _int(e.value);
+        if (amount > 0) {
+          lines.add(RewardLine(RewardKind.item, amount, key: '${e.key}'));
+        }
+      }
+    }
 
     final title = json['title_unlocked'];
     if (title is String && title.isNotEmpty) {

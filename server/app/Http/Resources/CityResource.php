@@ -16,6 +16,7 @@ use App\Game\Services\MarchService;
 use App\Game\Services\PetHuntService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\ResourceService;
+use App\Game\Services\ShieldService;
 use App\Game\Services\TroopService;
 use App\Game\Services\TutorialService;
 use App\Models\City;
@@ -77,6 +78,7 @@ class CityResource extends JsonResource
             'power' => $this->power,
             'hungry' => $this->hungry,
             'shield_until' => $this->shield_until?->toIso8601String(),
+            'shield' => app(ShieldService::class)->present($this->resource, $now),
             'equipped_title' => $this->equipped_title,
             'kingdom' => [
                 'id' => $this->kingdom->id,

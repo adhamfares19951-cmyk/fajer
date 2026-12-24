@@ -4,6 +4,7 @@ namespace App\Game\Services;
 
 use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
+use App\Models\AntiCheatAuditLog;
 use App\Models\City;
 use App\Models\CityPetState;
 use App\Models\HeroRecruitState;
@@ -496,10 +497,33 @@ class PetHuntService
                 }
             }
 
+            $suspicion = $this->suspicionOf($shots, $targets);
+            if ($suspicion !== []) {
+                $points = (int) $huntCfg['plausibility']['suspicious_reward']['points'];
+                $rareHits = 0;
+                AntiCheatAuditLog::query()->create([
+                    'user_id' => $city->user_id,
+                    'device_id' => $city->user?->device_id,
+                    'event_type' => 'hunt_implausible_taps',
+                    'severity' => AntiCheatAuditLog::SEVERITY_FLAG,
+                    'details' => $suspicion + [
+                        'run_id' => $run->id,
+                        'hits' => $hits,
+                        'bullseyes' => $bullseyes,
+                        'manual_review_only' => true,
+                    ],
+                ]);
+            }
+
             $pointsPerFood = max(1, (int) ($huntCfg['points_per_food'] ?? 5));
             $pointsPerToken = max(1, (int) ($huntCfg['points_per_token'] ?? 4));
             $petFood = $points > 0 ? max(1, (int) floor($points / $pointsPerFood)) : 0;
             $huntTokens = $points > 0 ? max(1, (int) floor($points / $pointsPerToken)) : 0;
+
+            if ($suspicion !== []) {
+                $petFood = (int) $huntCfg['plausibility']['suspicious_reward']['pet_food'];
+                $huntTokens = (int) $huntCfg['plausibility']['suspicious_reward']['hunt_tokens'];
+            }
 
             $rewards = [
                 'pet_food' => $petFood,
@@ -525,7 +549,7 @@ class PetHuntService
 
             // Bonus grade-1 gem when landing >= threshold bullseyes in one run.
             $gemThreshold = (int) ($huntCfg['bullseye_gem_threshold'] ?? 3);
-            if ($bullseyes >= $gemThreshold) {
+            if ($suspicion === [] && $bullseyes >= $gemThreshold) {
                 $gemTypes = array_keys(GameConfig::gemsConfig()['types']);
                 $gemKey = $gemTypes[$run->seed % count($gemTypes)];
                 $this->gems->grantGem($city, $gemKey, 1, 1);
@@ -562,6 +586,53 @@ class PetHuntService
                 'shots' => $shotResults,
             ];
         });
+    }
+
+    /**
+     * Why the taps of a run do not look human, or an empty array when they do.
+     *
+     * @param  list<array{target_index: int, tap_ms: int}>  $shots
+     * @param  list<array{index: int, appear_ms: int, duration_ms: int}>  $targets
+     * @return array<string, int>
+     */
+    public function suspicionOf(array $shots, array $targets): array
+    {
+        $cfg = GameConfig::petsConfig()['hunt']['plausibility'];
+        $early = $hits = $perfect = 0;
+        $seen = [];
+
+        foreach ($shots as $shot) {
+            $index = (int) ($shot['target_index'] ?? -1);
+            $target = $targets[$index] ?? null;
+            if ($target === null || isset($seen[$index])) {
+                continue;
+            }
+            $seen[$index] = true;
+
+            $sinceAppear = (int) ($shot['tap_ms'] ?? -1) - $target['appear_ms'];
+            if ($sinceAppear < 0 || $sinceAppear > $target['duration_ms']) {
+                continue; // a miss proves nothing
+            }
+
+            $hits++;
+            $half = max(1.0, $target['duration_ms'] / 2);
+            if ($sinceAppear < (int) $cfg['min_reaction_ms']) {
+                $early++;
+            }
+            if (abs($sinceAppear - $half) / $half <= (float) $cfg['perfect_ratio']) {
+                $perfect++;
+            }
+        }
+
+        $reasons = [];
+        if ($early > (int) $cfg['max_early_taps']) {
+            $reasons['taps_faster_than_reaction'] = $early;
+        }
+        if ($hits >= (int) $cfg['min_hits_to_judge'] && $perfect / $hits > (float) $cfg['max_perfect_share']) {
+            $reasons['perfect_taps'] = $perfect;
+        }
+
+        return $reasons;
     }
 
     /** Buy an item from the Hunt Shop using Hunt Tokens (never gold). */

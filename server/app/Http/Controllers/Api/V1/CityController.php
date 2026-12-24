@@ -58,6 +58,7 @@ class CityController extends Controller
             'emirSkills',
             'emirSkillCooldowns',
             'marches',
+            'inventory',
             'allianceMember.alliance',
             'kingdom',
             'user.wallet',

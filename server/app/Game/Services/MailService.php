@@ -283,6 +283,8 @@ class MailService
         $this->assertOwned($city, $mail);
 
         return DB::transaction(function () use ($city, $mail) {
+            // Same lock order as claimAll(): the city first, then its mail, so the two can never deadlock.
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
             $locked = Mail::query()->lockForUpdate()->findOrFail($mail->id);
             $this->assertOwned($city, $locked);
 
@@ -296,7 +298,6 @@ class MailService
                 throw new GameRuleViolation('already_claimed', 'Attachments were already claimed.');
             }
 
-            $city = City::query()->lockForUpdate()->findOrFail($city->id);
             $now = now();
             $granted = $this->grantAttachments($city, $locked->attachments ?? [], "mail:{$locked->id}");
 

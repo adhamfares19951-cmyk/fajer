@@ -802,12 +802,7 @@ class AllianceService
             $reward = [];
             switch ($def['reward_type']) {
                 case 'shield':
-                    $base = ($city->shield_until !== null && $city->shield_until->isFuture())
-                        ? $city->shield_until->copy()
-                        : now();
-                    $city->shield_until = $base->addHours((int) $def['hours']);
-                    $city->newbie_shield = false;
-                    $city->save();
+                    app(ShieldService::class)->raise($city, (int) $def['hours']);
                     $reward = ['shield_hours' => (int) $def['hours']];
                     break;
 

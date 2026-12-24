@@ -1,15 +1,21 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/auth/device_id.dart';
 import '../../../core/auth/token_storage.dart';
 import 'user.dart';
 
 /// Talks to /auth/* and keeps the token.
 class AuthRepository {
-  AuthRepository({required ApiClient api, required TokenStorage tokenStorage})
-      : _api = api,
-        _tokenStorage = tokenStorage;
+  AuthRepository({
+    required ApiClient api,
+    required TokenStorage tokenStorage,
+    DeviceId? deviceId,
+  })  : _api = api,
+        _tokenStorage = tokenStorage,
+        _deviceId = deviceId ?? DeviceId();
 
   final ApiClient _api;
   final TokenStorage _tokenStorage;
+  final DeviceId _deviceId;
 
   static const deviceName = 'fajr-andalus-app';
 
@@ -28,6 +34,7 @@ class AuthRepository {
       if (cityName != null && cityName.trim().isNotEmpty)
         'city_name': cityName.trim(),
       'device_name': deviceName,
+      'device_id': await _deviceId.read(),
     });
     return _saveSession(json);
   }
@@ -37,6 +44,7 @@ class AuthRepository {
       'email': email,
       'password': password,
       'device_name': deviceName,
+      'device_id': await _deviceId.read(),
     });
     return _saveSession(json);
   }

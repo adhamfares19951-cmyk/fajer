@@ -358,8 +358,8 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
-  Future<void> activateShield(String tier) =>
-      _act(() => _repository.activateShield(tier));
+  Future<void> activateShield(String tier, {required bool fromBag}) =>
+      _act(() => _repository.activateShield(tier, fromBag: fromBag));
 
   Future<Map<String, dynamic>> fetchAlliances({String? q}) =>
       _repository.fetchAlliances(q: q);

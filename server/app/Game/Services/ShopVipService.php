@@ -109,6 +109,10 @@ class ShopVipService
         ?Carbon $now = null,
     ): array {
         $now ??= now();
+        if (! (GameConfig::shopConfig()['billing_enabled'] ?? false)) {
+            throw new GameRuleViolation('billing_disabled', 'Purchases are turned off.');
+        }
+
         $products = GameConfig::shopConfig()['products'] ?? [];
         if (! isset($products[$productId])) {
             throw new GameRuleViolation('unknown_product', "Unknown shop product [{$productId}].");
@@ -272,7 +276,8 @@ class ShopVipService
             ->pluck('cnt', 'product_id');
 
         $products = [];
-        foreach ($cfg['products'] ?? [] as $id => $def) {
+        $billingEnabled = (bool) ($cfg['billing_enabled'] ?? false);
+        foreach ($billingEnabled ? ($cfg['products'] ?? []) : [] as $id => $def) {
             $products[] = [
                 'id' => $id,
                 'category' => $def['category'],
@@ -288,6 +293,7 @@ class ShopVipService
         }
 
         return [
+            'billing_enabled' => $billingEnabled,
             'billing_mode' => (string) ($cfg['billing_mode'] ?? 'fake'),
             'privacy_policy_url' => (string) ($cfg['privacy_policy_url'] ?? ''),
             'account_delete_url' => (string) ($cfg['account_delete_url'] ?? ''),

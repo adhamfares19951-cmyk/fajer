@@ -14,7 +14,6 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -34,9 +33,7 @@ class AuthController extends Controller
         $moderation->assertClean($data['city_name'] ?? null, 'city_name');
 
         // Enforced strictly by device_id — NEVER by IP address (CLAUDE.md §19c).
-        $antiCheat->assertDeviceRegistrationAllowed($deviceId);
-
-        $user = DB::transaction(function () use ($data, $founding, $deviceId, $request) {
+        $user = $antiCheat->registerOnDevice($deviceId, function () use ($data, $founding, $deviceId, $request) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
