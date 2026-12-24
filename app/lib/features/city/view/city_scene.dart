@@ -248,7 +248,7 @@ class _CitySceneState extends State<CityScene>
     final routeActive = ModalRoute.of(context)?.isCurrent ?? true;
     final shouldRun = _appVisible &&
         routeActive &&
-        TickerMode.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
         !GameAudio.instance.reducedMotion;
     if (shouldRun && !_ambient.isAnimating) {
       _ambient.repeat();

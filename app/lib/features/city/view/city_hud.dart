@@ -581,7 +581,7 @@ class _ResourceRow extends StatelessWidget {
                 child: GameResourceBar(
                   icon: ResourceIcon(stock.type, size: 13),
                   text: formatAmount(state.amountOf(stock)),
-                  numericValue: state.amountOf(stock),
+                  numericValue: state.amountOf(stock).floor(),
                   formatter: formatAmount,
                   full: state.amountOf(stock) >= stock.capacity,
                 ),
