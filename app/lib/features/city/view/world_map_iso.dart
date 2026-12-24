@@ -41,13 +41,13 @@ class WorldMapIso {
   /// Deterministic seeded decoration for empty tiles, themed by region.
   /// Returns `null` when the tile should remain open ground.
   static String? decoAsset(int x, int y, String region) {
-    // Fast deterministic spatial hash.
-    var h = (x * 73856093) ^ (y * 19349663) ^ region.hashCode;
-    h = ((h >> 16) ^ h) * 0x45d9f3b;
-    h = ((h >> 16) ^ h) & 0x7fffffff;
+    // Fixed seed, so every phone draws the same scenery (`String.hashCode` is not stable).
+    var h = (x * 374761 + y * 668265 + 20711) & 0x7fffffff;
+    h = ((h ^ (h >> 13)) * 12741) & 0x7fffffff;
+    h ^= h >> 16;
 
-    // ~24% of empty tiles receive a decoration so the map stays readable.
-    if ((h % 100) >= 24) return null;
+    // Pictures are wider than a tile: ~13% of empty tiles is enough scenery.
+    if ((h % 100) >= 13) return null;
 
     final pool = switch (region) {
       'mountains' => const [

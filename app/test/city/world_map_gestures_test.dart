@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
+import 'package:fajr_andalus/features/city/view/world_map_iso.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,34 +12,45 @@ import '../support/city_harness.dart';
 class _MockCityCubit extends MockCubit<CityState> implements CityCubit {}
 
 void main() {
-  test('WorldMapViewport computes visible bounds and chunk centers cleanly', () {
-    final bounds = WorldMapViewport.visibleBounds(
-      viewport: const Size(400, 800),
-      cameraX: 250,
-      cameraY: 250,
-      scale: 1.0,
-      mapSize: 500,
-      padTiles: 0,
-    );
-    expect(bounds.minX, inInclusiveRange(245, 248));
-    expect(bounds.maxX, inInclusiveRange(252, 255));
-    expect(bounds.minY, inInclusiveRange(242, 245));
-    expect(bounds.maxY, inInclusiveRange(255, 258));
-
-    final centers = WorldMapViewport.chunkCentersFor(
-      minX: bounds.minX,
-      maxX: bounds.maxX,
-      minY: bounds.minY,
-      maxY: bounds.maxY,
-      radius: 6,
-      mapSize: 500,
-    );
-    expect(centers, isNotEmpty);
-    expect(centers.length, lessThanOrEqualTo(4));
-    for (final (cx, cy) in centers) {
-      expect(cx, inInclusiveRange(6, 493));
-      expect(cy, inInclusiveRange(6, 493));
+  test('chunks cover every tile on screen at any zoom', () {
+    for (final scale in [WorldMapViewport.minScale, 1.0]) {
+      final world = WorldMapViewport.worldRect(
+        viewport: const Size(400, 800),
+        cameraX: 250,
+        cameraY: 250,
+        scale: scale,
+      );
+      final bounds = WorldMapViewport.tilesCovering(world, 500);
+      final centers = WorldMapViewport.chunkCentersFor(
+        world: world,
+        radius: 6,
+        mapSize: 500,
+      );
+      expect(centers.length, lessThanOrEqualTo(14));
+      for (var y = bounds.minY; y <= bounds.maxY; y++) {
+        for (var x = bounds.minX; x <= bounds.maxX; x++) {
+          if (!world.contains(
+              WorldMapIso.gridToIso(x.toDouble(), y.toDouble()))) {
+            continue;
+          }
+          expect(
+            centers.any((c) => (x - c.$1).abs() <= 6 && (y - c.$2).abs() <= 6),
+            isTrue,
+            reason: '$x,$y at $scale',
+          );
+        }
+      }
     }
+  });
+
+  test('a screen point and its map tile convert both ways', () {
+    const view = Size(400, 800);
+    final point = WorldMapViewport.toScreen(
+        x: 12, y: 7, viewport: view, cameraX: 10, cameraY: 9, scale: 0.7);
+    final grid = WorldMapViewport.toGrid(
+        point: point, viewport: view, cameraX: 10, cameraY: 9, scale: 0.7);
+    expect(grid.dx, closeTo(12, 1e-6));
+    expect(grid.dy, closeTo(7, 1e-6));
   });
 
   testWidgets('WorldMap supports free drag, coordinate jump, My City return, and removes arrow pad',

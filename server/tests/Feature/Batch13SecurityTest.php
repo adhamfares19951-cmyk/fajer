@@ -69,6 +69,7 @@ class Batch13SecurityTest extends TestCase
 
     public function test_gold_shield_can_be_bought_once_per_cooldown(): void
     {
+        $this->freezeSecond();
         [$user, $city] = $this->player();
 
         $this->postJson('/api/v1/city/shield', ['tier' => '8h'])->assertOk()
