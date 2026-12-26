@@ -67,7 +67,7 @@ void main() {
     expect(find.text('إشبيلية'), findsOneWidget);
     expect(find.text(ar.rankingsYourRank), findsOneWidget);
     expect(find.text('مدينتي'), findsOneWidget);
-    expect(find.text('#42'), findsOneWidget);
+    expect(find.text(AppStrings.ltr('#42')), findsOneWidget);
 
     // Switch to Alliances tab.
     await tester.tap(find.text(ar.rankingsAlliances));
