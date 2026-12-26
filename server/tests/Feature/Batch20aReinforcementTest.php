@@ -558,17 +558,18 @@ class Batch20aReinforcementTest extends TestCase
     public function test_item12_zero_healthy_reinforcement_auto_returns_with_wounded_or_closes(): void
     {
         [, $host] = $this->createPlayer('host12@andalus.test', 0, embassyLevel: 2, hospitalLevel: 1);
-        [$uAlly, $ally] = $this->createPlayer('ally12@andalus.test', 50, embassyLevel: 1, hospitalLevel: 5);
-        [$uAtk, $attacker] = $this->createPlayer('atk12@andalus.test', 500, embassyLevel: 0, hospitalLevel: 5);
+        [$uAlly, $ally] = $this->createPlayer('ally12@andalus.test', 0, embassyLevel: 1, hospitalLevel: 5);
+        [$uAtk, $attacker] = $this->createPlayer('atk12@andalus.test', 0, embassyLevel: 0, hospitalLevel: 5);
         $this->createAllianceWith($host, [$ally]);
 
-        // Give attacker T5 troops so 5 ally T1 infantry are completely wiped out (0 healthy left).
-        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'infantry', 'tier' => 5], ['count' => 200, 'wounded' => 0]);
+        // 1 T1 archer vs 2000 T5 cavalry in spearhead formation guarantees 0 healthy remaining even with frontage_exponent=0.10.
+        Troop::updateOrCreate(['city_id' => $ally->id, 'type' => 'archer', 'tier' => 1], ['count' => 10, 'wounded' => 0]);
+        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'cavalry', 'tier' => 5], ['count' => 2000, 'wounded' => 0]);
 
         Sanctum::actingAs($uAlly);
         $reinfMarch = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 5]],
+            'troops' => [['type' => 'archer', 'tier' => 1, 'count' => 1]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($reinfMarch->arrives_at->copy()->addSecond());
@@ -579,42 +580,54 @@ class Batch20aReinforcementTest extends TestCase
             'to_x' => $host->x,
             'to_y' => $host->y,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 5, 'count' => 200]],
+            'formation' => 'spearhead',
+            'troops' => [['type' => 'cavalry', 'tier' => 5, 'count' => 2000]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($atkMarch->arrives_at->copy()->addSecond());
-        app(MarchService::class)->finishDue($attacker);
+        $marchService = app(MarchService::class);
+        $marchService->setBattleSeed(10101);
+        $marchService->finishDue($attacker);
 
         $reinfMarch->refresh();
-        // Ally had plenty of hospital beds -> all 5 wounded, 0 healthy -> auto-returns with wounded!
+        // Ally had plenty of hospital beds -> 1 wounded, 0 healthy -> auto-returns with wounded!
+        $this->assertSame(0, array_sum(array_map(fn ($s) => (int) ($s['count'] ?? 0), $reinfMarch->troops ?? [])));
+        $this->assertSame(1, array_sum(array_map(fn ($s) => (int) ($s['wounded'] ?? 0), $reinfMarch->troops ?? [])));
         $this->assertSame(March::STATUS_RETURNING, $reinfMarch->status);
         $this->assertNotNull($reinfMarch->returns_at);
+
+        // Return attacker's march before sending the second attack (palace lv6 allows multiple slots, but troops must be back).
+        Carbon::setTestNow($atkMarch->fresh()->returns_at->copy()->addSecond());
+        $marchService->finishDue($attacker);
+
         // Test closure (STATUS_DONE) when 0 healthy and 0 wounded remain (0 beds + 100% excess dead config).
         config(['game.battle.loss_rules.pvp.defender_excess_dead' => 1.0]);
         $host->shield_until = null;
         $host->save();
         $allyCap = app(TroopService::class)->hospitalCapacity($ally);
-        Troop::where('city_id', $ally->id)->where('type', 'infantry')->where('tier', 1)->update(['count' => 10, 'wounded' => $allyCap]);
+        Troop::where('city_id', $ally->id)->where('type', 'archer')->where('tier', 1)->update(['count' => 10, 'wounded' => $allyCap]);
 
         Sanctum::actingAs($uAlly);
         $reinf2 = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 5]],
+            'troops' => [['type' => 'archer', 'tier' => 1, 'count' => 1]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($reinf2->arrives_at->copy()->addSecond());
-        app(MarchService::class)->finishDue($ally);
+        $marchService->finishDue($ally);
 
         Sanctum::actingAs($uAtk);
         $atk2 = March::findOrFail($this->postJson('/api/v1/map/march', [
             'to_x' => $host->x,
             'to_y' => $host->y,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 5, 'count' => 200]],
+            'formation' => 'spearhead',
+            'troops' => [['type' => 'cavalry', 'tier' => 5, 'count' => 1500]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($atk2->arrives_at->copy()->addSecond());
-        app(MarchService::class)->finishDue($attacker);
+        $marchService->finishDue($attacker);
+        $marchService->setBattleSeed(null);
 
         $this->assertSame(March::STATUS_DONE, $reinf2->fresh()->status);
         Carbon::setTestNow();
