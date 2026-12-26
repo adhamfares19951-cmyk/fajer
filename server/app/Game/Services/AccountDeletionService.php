@@ -7,6 +7,7 @@ use App\Models\Alliance;
 use App\Models\AllianceEvent;
 use App\Models\AllianceMember;
 use App\Models\AntiCheatAuditLog;
+use App\Models\ArmyPreset;
 use App\Models\City;
 use App\Models\ContentReport;
 use App\Models\DeviceToken;
@@ -82,8 +83,9 @@ class AccountDeletionService
             DeviceToken::query()->where('user_id', $user->id)->delete();
             $user->tokens()->delete();
 
-            // Delete cities explicitly (cascades buildings, resources, troops, heroes, emir, pets, marches, tutorial, etc.).
+            // Delete cities explicitly (cascades buildings, resources, troops, heroes, emir, pets, marches, presets, tutorial, etc.).
             foreach ($cities as $city) {
+                ArmyPreset::query()->where('city_id', $city->id)->delete();
                 $city->delete();
             }
 

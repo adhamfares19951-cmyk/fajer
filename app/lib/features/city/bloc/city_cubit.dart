@@ -366,6 +366,73 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  /// Read-only preview of travel seconds, load, and slots before dispatching.
+  /// Never sets [state.busy] or blocks dispatch on error.
+  Future<MarchPreview?> previewMarch({
+    required int toX,
+    required int toY,
+    required String purpose,
+    required List<Map<String, dynamic>> troops,
+    String formation = 'balanced',
+    int? heroId,
+  }) async {
+    try {
+      return await _repository.previewMarch(
+        toX: toX,
+        toY: toY,
+        purpose: purpose,
+        troops: troops,
+        formation: formation,
+        heroId: heroId,
+      );
+    } on ApiException {
+      return null;
+    }
+  }
+
+  /// Recall an in-flight march. Returns null on success, or the server error
+  /// code (e.g. `already_arrived`) on failure. Refreshes the city on
+  /// `already_arrived` so the march strip stays accurate.
+  Future<String?> recallMarch(int marchId) async {
+    if (state.busy) return 'busy';
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      _show(await _repository.recallMarch(marchId));
+      return null;
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      if (e.code == 'already_arrived') {
+        await refresh();
+      }
+      return e.code;
+    }
+  }
+
+  Future<List<ArmyPreset>> fetchArmyPresets() async {
+    try {
+      return await _repository.fetchArmyPresets();
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  Future<List<ArmyPreset>?> saveArmyPreset({
+    required int slot,
+    required List<Map<String, dynamic>> troops,
+    String? name,
+  }) async {
+    try {
+      return await _repository.saveArmyPreset(
+        slot: slot,
+        troops: troops,
+        name: name,
+      );
+    } on ApiException catch (e) {
+      emit(state.copyWith(actionError: e));
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> scoutTile(int tileId) async {
     if (state.busy) return null;
     emit(state.copyWith(busy: true, clearErrors: true));

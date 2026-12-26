@@ -262,6 +262,49 @@ class CityRepository {
         if (heroId != null) 'hero_id': heroId,
       }));
 
+  Future<MarchPreview> previewMarch({
+    required int toX,
+    required int toY,
+    required String purpose,
+    required List<Map<String, dynamic>> troops,
+    String formation = 'balanced',
+    int? heroId,
+  }) async {
+    final json = await _api.post('/map/march/preview', {
+      'to_x': toX,
+      'to_y': toY,
+      'purpose': purpose,
+      'troops': troops,
+      'formation': formation,
+      if (heroId != null) 'hero_id': heroId,
+    });
+    return MarchPreview.fromJson(json);
+  }
+
+  Future<City> recallMarch(int marchId) async =>
+      _read(await _api.post('/map/march/$marchId/recall'));
+
+  Future<List<ArmyPreset>> fetchArmyPresets() async {
+    final json = await _api.get('/map/army-presets');
+    return ((json['presets'] as List?) ?? const [])
+        .map((e) => ArmyPreset.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<ArmyPreset>> saveArmyPreset({
+    required int slot,
+    required List<Map<String, dynamic>> troops,
+    String? name,
+  }) async {
+    final json = await _api.put('/map/army-presets/$slot', {
+      'troops': troops,
+      if (name != null) 'name': name,
+    });
+    return ((json['presets'] as List?) ?? const [])
+        .map((e) => ArmyPreset.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<({City city, Map<String, dynamic> scout})> scoutTile(
       int tileId) async {
     final json = await _api.post('/map/scout', {'tile_id': tileId});

@@ -389,6 +389,7 @@ class CityResource extends JsonResource
                     'arrives_at' => $m->arrives_at->toIso8601String(),
                     'returns_at' => $m->returns_at?->toIso8601String(),
                     'battle_report_id' => $m->battle_report_id,
+                    'can_recall' => $m->status === March::STATUS_MARCHING && $now->lt($m->arrives_at),
                 ]),
             'max_marches' => $marchService->maxMarches($this->resource),
             'alliance' => $this->allianceMember?->alliance === null ? null : [

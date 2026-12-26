@@ -32,6 +32,7 @@ return [
         'base_seconds_per_tile' => 4,
         'min_seconds' => 5,
         'load_per_troop' => 25,
+        'presets_count' => 3,
         'pvp_loot_ratio' => 0.25,
         'pvp_max_loot_per_attack' => 25000,
         'warehouse_protected_base' => 1500,

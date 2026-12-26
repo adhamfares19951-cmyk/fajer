@@ -815,6 +815,19 @@ class _ActiveMarchesBar extends StatelessWidget {
   final List<MarchInfo> marches;
   final DateTime now;
 
+  Future<void> _recall(BuildContext context, MarchInfo march) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    final err = await cubit.recallMarch(march.id);
+    if (!context.mounted) return;
+    final msg = err == null
+        ? s.marchRecalled
+        : (err == 'already_arrived' ? s.marchAlreadyArrived : s.error(err));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -827,42 +840,72 @@ class _ActiveMarchesBar extends StatelessWidget {
         child: Row(
           children: [
             for (final m in marches)
-              Container(
-                margin: const EdgeInsetsDirectional.only(end: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1B2B3A),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: m.status == 'returning'
-                        ? const Color(0xFF6BC47D)
-                        : AppTheme.gold,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      m.status == 'returning'
-                          ? Icons.keyboard_return
-                          : Icons.directions_run,
-                      size: 15,
-                      color: m.status == 'returning'
-                          ? const Color(0xFF6BC47D)
-                          : AppTheme.gold,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${s.marchPurpose(m.purpose)} (${m.toX},${m.toY}) · ${s.marchStatus(m.status)} ${AppStrings.clock(m.leftAt(now))}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.ivory,
-                        fontWeight: FontWeight.w600,
+              Builder(
+                builder: (context) {
+                  final left = m.leftAt(now);
+                  final showRecall = m.canRecall && left > Duration.zero;
+                  return Container(
+                    margin: const EdgeInsetsDirectional.only(end: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1B2B3A),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: m.status == 'returning'
+                            ? const Color(0xFF6BC47D)
+                            : AppTheme.gold,
                       ),
                     ),
-                  ],
-                ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          m.status == 'returning'
+                              ? Icons.keyboard_return
+                              : Icons.directions_run,
+                          size: 15,
+                          color: m.status == 'returning'
+                              ? const Color(0xFF6BC47D)
+                              : AppTheme.gold,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${s.marchPurpose(m.purpose)} (${m.toX},${m.toY}) · ${s.marchStatus(m.status)} ${AppStrings.clock(left)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.ivory,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (showRecall) ...[
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () => _recall(context, m),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xCC9C2F27),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: const Color(0xFFFFB0A8), width: 0.8),
+                              ),
+                              child: Text(
+                                s.marchRecall,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
               ),
           ],
         ),
@@ -1019,6 +1062,23 @@ class _TileActionSheetState extends State<_TileActionSheet> {
   String _formation = 'balanced';
   int? _heroId;
 
+  MarchPreview? _preview;
+  Timer? _previewDebounce;
+  int _previewRequestId = 0;
+
+  List<ArmyPreset> _presets = const [
+    ArmyPreset(slot: 1),
+    ArmyPreset(slot: 2),
+    ArmyPreset(slot: 3),
+  ];
+  String? _presetNotice;
+
+  String get _purpose => switch (widget.tile['type'] as String) {
+        'resource' => 'gather',
+        'enemy' => 'attack_pve',
+        _ => 'attack_city',
+      };
+
   @override
   void initState() {
     super.initState();
@@ -1027,6 +1087,108 @@ class _TileActionSheetState extends State<_TileActionSheet> {
         _selected['${t.type}:${t.tier}'] = t.count;
       }
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadPresets();
+      _schedulePreview(immediate: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _previewDebounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadPresets() async {
+    try {
+      final loaded = await context.read<CityCubit>().fetchArmyPresets();
+      if (!mounted || loaded.isEmpty) return;
+      setState(() => _presets = loaded);
+    } catch (_) {
+      // Non-fatal: presets remain at default empty slots.
+    }
+  }
+
+  void _schedulePreview({bool immediate = false}) {
+    _previewDebounce?.cancel();
+    final troops = _troopPayload();
+    if (troops.isEmpty) {
+      setState(() => _preview = null);
+      return;
+    }
+    Future<void> run() async {
+      final reqId = ++_previewRequestId;
+      final x = (widget.tile['x'] as num).toInt();
+      final y = (widget.tile['y'] as num).toInt();
+      MarchPreview? result;
+      try {
+        result = await context.read<CityCubit>().previewMarch(
+              toX: x,
+              toY: y,
+              purpose: _purpose,
+              troops: troops,
+              formation: _formation,
+              heroId: _heroId,
+            );
+      } catch (_) {
+        result = null;
+      }
+      if (!mounted || reqId != _previewRequestId) return;
+      setState(() => _preview = result);
+    }
+
+    if (immediate) {
+      run();
+    } else {
+      _previewDebounce = Timer(const Duration(milliseconds: 280), run);
+    }
+  }
+
+  void _applyPreset(ArmyPreset preset, AppStrings s) {
+    if (preset.isEmpty) return;
+    final availableByKey = <String, int>{
+      for (final t in widget.city.troops)
+        if (t.count > 0) '${t.type}:${t.tier}': t.count,
+    };
+
+    var shortage = false;
+    final next = <String, int>{
+      for (final key in availableByKey.keys) key: 0,
+    };
+
+    for (final stack in preset.troops) {
+      final key = '${stack.type}:${stack.tier}';
+      final avail = availableByKey[key] ?? 0;
+      if (avail < stack.count) {
+        shortage = true;
+      }
+      if (avail > 0) {
+        next[key] = math.min(stack.count, avail);
+      }
+    }
+
+    setState(() {
+      _selected
+        ..clear()
+        ..addAll(next);
+      _presetNotice = shortage ? s.armyPresetShortage : null;
+    });
+    _schedulePreview();
+  }
+
+  Future<void> _savePreset(int slot, AppStrings s) async {
+    final troops = _troopPayload();
+    if (troops.isEmpty) return;
+    final updated = await context.read<CityCubit>().saveArmyPreset(
+          slot: slot,
+          troops: troops,
+        );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _presets = updated;
+      _presetNotice = '${s.armyPresetSaved} #${AppStrings.ltr('$slot')}';
+    });
   }
 
   List<Map<String, dynamic>> _troopPayload() {
@@ -1094,6 +1256,142 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                   ),
                 )
               else ...[
+                // Saved army presets (تركيبات الجيش) — 3 slots, tap to apply, icon to save.
+                Row(
+                  children: [
+                    const Icon(Icons.bookmark_border,
+                        size: 15, color: AppTheme.gold),
+                    const SizedBox(width: 5),
+                    Text(
+                      s.armyPresetsTitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.gold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final preset in _presets)
+                      Container(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                            8, 4, 4, 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0x88132232),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: preset.isEmpty
+                                ? const Color(0x44D9A441)
+                                : AppTheme.gold,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GestureDetector(
+                              onTap: preset.isEmpty
+                                  ? null
+                                  : () => _applyPreset(preset, s),
+                              child: Text(
+                                preset.name ??
+                                    '${s.armyPresetSlot} ${preset.slot}${preset.isEmpty ? ' (${s.armyPresetEmpty})' : ''}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: preset.isEmpty
+                                      ? AppTheme.sand
+                                      : AppTheme.ivory,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () => _savePreset(preset.slot, s),
+                              child: Tooltip(
+                                message: s.armyPresetSave,
+                                child: const Icon(Icons.save_outlined,
+                                    size: 16, color: AppTheme.gold),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                if (_presetNotice != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _presetNotice!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFF3CF7A),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                if (_preview != null)
+                  GamePanel.card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Wrap(
+                      spacing: 14,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.schedule,
+                                size: 15, color: AppTheme.gold),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${s.marchTravelTime}: ${AppStrings.clock(Duration(seconds: _preview!.travelSeconds))}',
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.ivory,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                        if (purpose == 'gather' || purpose == 'attack_city')
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.inventory_2_outlined,
+                                  size: 15, color: Color(0xFF7BD389)),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${s.marchLoad}: ${AppStrings.ltr('${_preview!.load}')}',
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppTheme.ivory,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.flag_outlined,
+                                size: 15, color: AppTheme.sand),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${s.marchSlots}: ${AppStrings.ltr('${_preview!.slotsUsed}/${_preview!.slotsMax}')}',
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.sand,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 for (final t in availableTroops) ...[
                   Row(
                     children: [
@@ -1111,9 +1409,13 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                     max: t.count.toDouble(),
                     divisions: t.count > 1 ? t.count : 1,
                     activeColor: AppTheme.gold,
-                    onChanged: (v) => setState(
-                      () => _selected['${t.type}:${t.tier}'] = v.round(),
-                    ),
+                    onChanged: (v) {
+                      setState(() {
+                        _selected['${t.type}:${t.tier}'] = v.round();
+                        _presetNotice = null;
+                      });
+                      _schedulePreview();
+                    },
                   ),
                 ],
                 if (purpose != 'gather') ...[
@@ -1190,7 +1492,10 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                         GameChip(
                           label: s.formationName(f),
                           selected: _formation == f,
-                          onTap: () => setState(() => _formation = f),
+                          onTap: () {
+                            setState(() => _formation = f);
+                            _schedulePreview();
+                          },
                         ),
                     ],
                   ),
@@ -1203,13 +1508,19 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                         GameChip(
                           label: s.noHeroSelected,
                           selected: _heroId == null,
-                          onTap: () => setState(() => _heroId = null),
+                          onTap: () {
+                            setState(() => _heroId = null);
+                            _schedulePreview();
+                          },
                         ),
                         for (final h in recruitedHeroes)
                           GameChip(
                             label: '${s.hero(h.key)} (${s.level} ${h.level})',
                             selected: _heroId == h.id,
-                            onTap: () => setState(() => _heroId = h.id),
+                            onTap: () {
+                              setState(() => _heroId = h.id);
+                              _schedulePreview();
+                            },
                           ),
                       ],
                     ),

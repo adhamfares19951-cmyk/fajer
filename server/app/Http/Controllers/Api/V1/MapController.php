@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Game\Services\ArmyPresetService;
 use App\Game\Services\MapService;
 use App\Game\Services\MarchService;
 use App\Game\Services\ShieldService;
@@ -65,6 +66,87 @@ class MapController extends Controller
                 ],
             ],
         ));
+    }
+
+    /** POST /api/v1/map/march/preview — read-only travel time, load, and slot count preview. */
+    public function preview(Request $request, MarchService $marches): JsonResponse
+    {
+        $data = $request->validate([
+            'to_x' => ['required', 'integer', 'min:0'],
+            'to_y' => ['required', 'integer', 'min:0'],
+            'purpose' => ['required', 'string', 'in:gather,attack_pve,attack_city'],
+            'troops' => ['required', 'array', 'min:1'],
+            'troops.*.type' => ['required', 'string'],
+            'troops.*.tier' => ['required', 'integer', 'min:1', 'max:5'],
+            'troops.*.count' => ['required', 'integer', 'min:1'],
+            'formation' => ['nullable', 'string'],
+            'hero_id' => ['nullable', 'integer'],
+        ]);
+
+        $city = CityController::cityOf($request);
+
+        return response()->json($marches->preview(
+            $city,
+            (int) $data['to_x'],
+            (int) $data['to_y'],
+            $data['purpose'],
+            $data['troops'],
+            $data['formation'] ?? 'balanced',
+            isset($data['hero_id']) ? (int) $data['hero_id'] : null,
+        ));
+    }
+
+    /** POST /api/v1/map/march/{id}/recall — recall a marching army belonging to the current city. */
+    public function recall(Request $request, int $id, MarchService $marches): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $march = $marches->recall($city, $id);
+
+        return response()->json(array_merge(
+            CityController::present($city)->resolve($request),
+            [
+                'march' => [
+                    'id' => $march->id,
+                    'purpose' => $march->purpose,
+                    'status' => $march->status,
+                    'to_x' => $march->to_x,
+                    'to_y' => $march->to_y,
+                    'departs_at' => $march->departs_at->toIso8601String(),
+                    'arrives_at' => $march->arrives_at->toIso8601String(),
+                    'returns_at' => $march->returns_at?->toIso8601String(),
+                ],
+            ],
+        ));
+    }
+
+    /** GET /api/v1/map/army-presets — list the city's saved army composition slots (1..3). */
+    public function armyPresets(Request $request, ArmyPresetService $presets): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+
+        return response()->json([
+            'presets' => $presets->list($city),
+        ]);
+    }
+
+    /** PUT /api/v1/map/army-presets/{slot} — save an army composition template in slot 1..3. */
+    public function saveArmyPreset(Request $request, int $slot, ArmyPresetService $presets): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:40'],
+            'troops' => ['required', 'array', 'min:1'],
+            'troops.*.type' => ['required', 'string'],
+            'troops.*.tier' => ['required', 'integer', 'min:1', 'max:5'],
+            'troops.*.count' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $saved = $presets->save($city, $slot, $data['troops'], $data['name'] ?? null);
+
+        return response()->json([
+            'preset' => $saved,
+            'presets' => $presets->list($city),
+        ]);
     }
 
     /** POST /api/v1/map/scout — scout a player city tile (drops scouter's shield). */

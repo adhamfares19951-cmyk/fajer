@@ -84,7 +84,11 @@ Route::prefix('v1')->group(function () {
         Route::post('mail/{mail}/claim', [MailController::class, 'claim'])->whereNumber('mail');
         Route::delete('mail/{mail}', [MailController::class, 'destroy'])->whereNumber('mail');
         Route::get('map/chunk', [MapController::class, 'chunk']);
+        Route::post('map/march/preview', [MapController::class, 'preview']);
         Route::post('map/march', [MapController::class, 'march']);
+        Route::post('map/march/{id}/recall', [MapController::class, 'recall'])->whereNumber('id');
+        Route::get('map/army-presets', [MapController::class, 'armyPresets']);
+        Route::put('map/army-presets/{slot}', [MapController::class, 'saveArmyPreset'])->whereNumber('slot');
         Route::post('map/scout', [MapController::class, 'scout']);
         Route::post('city/shield', [MapController::class, 'shield']);
         Route::get('alliances', [AllianceController::class, 'index']);

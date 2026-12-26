@@ -12,6 +12,7 @@ use App\Models\MapTile;
 use App\Models\March;
 use App\Models\PlayerHero;
 use App\Models\Troop;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -181,7 +182,80 @@ class MarchService
                 'status' => March::STATUS_MARCHING,
             ]);
 
-            app(EventService::class)->recordProgress($city, 'map_march', 1, 60);
+            return $march;
+        });
+    }
+
+    /**
+     * Pure read-only preview of travel time, carry load, and march slots before dispatch.
+     * Causes zero side effects: never deducts troops/energy, breaks shields, records progress, or creates a march.
+     *
+     * @param  list<array{type: string, tier: int, count: int}>  $troops
+     * @return array{travel_seconds: int, load: int, slots: array{used: int, max: int}}
+     */
+    public function preview(
+        City $city,
+        int $toX,
+        int $toY,
+        string $purpose,
+        array $troops,
+        string $formation = 'balanced',
+        ?int $heroId = null,
+    ): array {
+        if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city'], true)) {
+            throw new GameRuleViolation('invalid_purpose', "Unknown march purpose [{$purpose}].");
+        }
+
+        $battleCfg = GameConfig::battleConfig();
+        if (! isset($battleCfg['formations'][$formation])) {
+            throw new GameRuleViolation('unknown_formation', "Unknown formation [{$formation}].");
+        }
+
+        $normalized = $this->normalizeTroops($troops);
+        if ($normalized === []) {
+            throw new GameRuleViolation('empty_army', 'Select at least one troop.');
+        }
+
+        $used = March::query()
+            ->where('city_id', $city->id)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+            ->count();
+
+        return [
+            'travel_seconds' => $this->travelSeconds($city->x, $city->y, $toX, $toY, $normalized),
+            'load' => $this->armyLoad($normalized),
+            'slots' => [
+                'used' => $used,
+                'max' => $this->maxMarches($city),
+            ],
+        ];
+    }
+
+    /**
+     * Recall an in-flight march belonging to $city.
+     *
+     * Locks the march row FIRST, then the city (identical to resolveArrival) so
+     * arrival and recall cannot both execute at the boundary.
+     */
+    public function recall(City $city, int $marchId): March
+    {
+        return DB::transaction(function () use ($city, $marchId) {
+            $march = March::query()->lockForUpdate()->find($marchId);
+            if ($march === null || (int) $march->city_id !== (int) $city->id) {
+                throw (new ModelNotFoundException)->setModel(March::class, [$marchId]);
+            }
+
+            City::query()->lockForUpdate()->findOrFail($city->id);
+
+            $now = now();
+            if ($march->status !== March::STATUS_MARCHING || ! $now->lt($march->arrives_at)) {
+                throw new GameRuleViolation('already_arrived', 'This march has already arrived or is already returning.');
+            }
+
+            $elapsed = max(1, (int) $march->departs_at->diffInSeconds($now, false));
+            $march->returns_at = $now->copy()->addSeconds($elapsed);
+            $march->status = March::STATUS_RETURNING;
+            $march->save();
 
             return $march;
         });
@@ -292,6 +366,8 @@ class MarchService
             $march->status = March::STATUS_RETURNING;
             $march->returns_at = $returnsAt;
             $march->save();
+
+            app(EventService::class)->recordProgress($city, 'map_march', 1, 60);
 
             return true;
         });
@@ -659,7 +735,7 @@ class MarchService
     }
 
     /** @param list<array{type: string, tier: int, count: int}> $troops */
-    private function travelSeconds(int $x1, int $y1, int $x2, int $y2, array $troops = []): int
+    public function travelSeconds(int $x1, int $y1, int $x2, int $y2, array $troops = []): int
     {
         $cfg = GameConfig::map()['march'];
         $dist = hypot($x2 - $x1, $y2 - $y1);
@@ -685,7 +761,7 @@ class MarchService
     }
 
     /** @param list<array{type: string, tier?: int, count: int}> $troops */
-    private function armyLoad(array $troops): int
+    public function armyLoad(array $troops): int
     {
         $basePerTroop = (int) GameConfig::map()['march']['load_per_troop'];
         $total = 0.0;

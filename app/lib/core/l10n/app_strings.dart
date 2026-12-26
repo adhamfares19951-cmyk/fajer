@@ -871,6 +871,18 @@ class AppStrings {
       'materials_missing': 'ناقصك مواد: بتلاقيها عند أعداء الخريطة',
       'settings_title': 'الإعدادات',
       'settings_language': 'اللغة',
+      'march_travel_time': 'وقت المسير',
+      'march_load': 'الحمولة',
+      'march_slots': 'الحملات',
+      'march_recall': 'استرجاع',
+      'march_recalled': 'تم استرجاع الحملة',
+      'march_already_arrived': 'الحملة وصلت بالفعل ولا يمكن استرجاعها',
+      'army_presets_title': 'تركيبات الجيش',
+      'army_preset_slot': 'تركيبة',
+      'army_preset_save': 'حفظ',
+      'army_preset_saved': 'تم حفظ التركيبة',
+      'army_preset_shortage': 'بعض الجنود ناقصون — تم ملء المتوفر',
+      'army_preset_empty': 'فارغة',
       'settings_audio_motion': 'الصوت والحركة',
       'settings_music': 'الموسيقى',
       'settings_sfx': 'المؤثرات الصوتية',
@@ -1912,6 +1924,18 @@ class AppStrings {
       'materials_missing': 'Materials missing: enemies on the map drop them',
       'settings_title': 'Settings',
       'settings_language': 'Language',
+      'march_travel_time': 'Travel time',
+      'march_load': 'Load',
+      'march_slots': 'Marches',
+      'march_recall': 'Recall',
+      'march_recalled': 'March recalled',
+      'march_already_arrived': 'This march has already arrived',
+      'army_presets_title': 'Army presets',
+      'army_preset_slot': 'Preset',
+      'army_preset_save': 'Save',
+      'army_preset_saved': 'Preset saved',
+      'army_preset_shortage': 'Some troops are short — filled what is available',
+      'army_preset_empty': 'Empty',
       'settings_audio_motion': 'Audio & Motion',
       'settings_music': 'Music',
       'settings_sfx': 'Sound Effects',
@@ -2478,6 +2502,18 @@ class AppStrings {
   String get materialsMissing => get('materials_missing');
   String get settingsTitle => get('settings_title');
   String get settingsLanguage => get('settings_language');
+  String get marchTravelTime => get('march_travel_time');
+  String get marchLoad => get('march_load');
+  String get marchSlots => get('march_slots');
+  String get marchRecall => get('march_recall');
+  String get marchRecalled => get('march_recalled');
+  String get marchAlreadyArrived => get('march_already_arrived');
+  String get armyPresetsTitle => get('army_presets_title');
+  String get armyPresetSlot => get('army_preset_slot');
+  String get armyPresetSave => get('army_preset_save');
+  String get armyPresetSaved => get('army_preset_saved');
+  String get armyPresetShortage => get('army_preset_shortage');
+  String get armyPresetEmpty => get('army_preset_empty');
   String get settingsAudioMotion => get('settings_audio_motion');
   String get settingsMusic => get('settings_music');
   String get settingsSfx => get('settings_sfx');

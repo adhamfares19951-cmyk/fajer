@@ -1620,6 +1620,7 @@ class MarchInfo extends Equatable {
     required this.arrivesAt,
     this.returnsAt,
     this.battleReportId,
+    this.canRecall = false,
   });
 
   factory MarchInfo.fromJson(Map<String, dynamic> json) => MarchInfo(
@@ -1636,6 +1637,7 @@ class MarchInfo extends Equatable {
             ? null
             : DateTime.parse(json['returns_at'] as String).toUtc(),
         battleReportId: (json['battle_report_id'] as num?)?.toInt(),
+        canRecall: (json['can_recall'] as bool?) ?? false,
       );
 
   final int id;
@@ -1649,6 +1651,7 @@ class MarchInfo extends Equatable {
   final DateTime arrivesAt;
   final DateTime? returnsAt;
   final int? battleReportId;
+  final bool canRecall;
 
   DateTime get nextMilestone =>
       status == 'returning' && returnsAt != null ? returnsAt! : arrivesAt;
@@ -1673,7 +1676,88 @@ class MarchInfo extends Equatable {
         arrivesAt,
         returnsAt,
         battleReportId,
+        canRecall,
       ];
+}
+
+class MarchPreview extends Equatable {
+  const MarchPreview({
+    required this.travelSeconds,
+    required this.load,
+    required this.slotsUsed,
+    required this.slotsMax,
+  });
+
+  factory MarchPreview.fromJson(Map<String, dynamic> json) {
+    final slots = (json['slots'] as Map<String, dynamic>?) ?? const {};
+    return MarchPreview(
+      travelSeconds: (json['travel_seconds'] as num?)?.toInt() ?? 0,
+      load: (json['load'] as num?)?.toInt() ?? 0,
+      slotsUsed: (slots['used'] as num?)?.toInt() ?? 0,
+      slotsMax: (slots['max'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  final int travelSeconds;
+  final int load;
+  final int slotsUsed;
+  final int slotsMax;
+
+  @override
+  List<Object?> get props => [travelSeconds, load, slotsUsed, slotsMax];
+}
+
+class ArmyPresetTroop extends Equatable {
+  const ArmyPresetTroop({
+    required this.type,
+    required this.tier,
+    required this.count,
+  });
+
+  factory ArmyPresetTroop.fromJson(Map<String, dynamic> json) =>
+      ArmyPresetTroop(
+        type: json['type'] as String,
+        tier: (json['tier'] as num).toInt(),
+        count: (json['count'] as num).toInt(),
+      );
+
+  final String type;
+  final int tier;
+  final int count;
+
+  Map<String, dynamic> toJson() => {
+        'type': type,
+        'tier': tier,
+        'count': count,
+      };
+
+  @override
+  List<Object?> get props => [type, tier, count];
+}
+
+class ArmyPreset extends Equatable {
+  const ArmyPreset({
+    required this.slot,
+    this.name,
+    this.troops = const [],
+  });
+
+  factory ArmyPreset.fromJson(Map<String, dynamic> json) => ArmyPreset(
+        slot: (json['slot'] as num).toInt(),
+        name: json['name'] as String?,
+        troops: ((json['troops'] as List?) ?? const [])
+            .map((e) => ArmyPresetTroop.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+
+  final int slot;
+  final String? name;
+  final List<ArmyPresetTroop> troops;
+
+  bool get isEmpty => troops.isEmpty;
+
+  @override
+  List<Object?> get props => [slot, name, troops];
 }
 
 class AllianceSummary extends Equatable {
