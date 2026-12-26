@@ -1,12 +1,12 @@
-# Audio Assets Licenses (CC0 1.0 Public Domain)
+# Audio Assets Licenses
 
-All audio files in `app/assets/audio/` are released under **CC0 1.0 Universal (Public Domain)** — free for commercial and non-commercial use with no attribution required.
+Except for `sfx_button_click.ogg` (made for this project), all audio files in `app/assets/audio/` are released under **CC0 1.0 Universal (Public Domain)** — free for commercial and non-commercial use with no attribution required.
 
 ## Sound Effects (SFX)
 
 | File | Original Source Pack | Original File | License | URL |
 | --- | --- | --- | --- | --- |
-| `sfx_button_click.ogg` | Kenney — Interface Sounds | `Audio/click_002.ogg` | CC0 1.0 | https://opengameart.org/content/interface-sounds (https://kenney.nl/assets/interface-sounds) |
+| `sfx_button_click.ogg` | Fajr al-Andalus (original) | Synthesized in-house wooden click (~0.09 s), no third-party samples | Project-owned | — |
 | `sfx_dialog_open.ogg` | Kenney — Interface Sounds | `Audio/open_001.ogg` | CC0 1.0 | https://opengameart.org/content/interface-sounds (https://kenney.nl/assets/interface-sounds) |
 | `sfx_dialog_close.ogg` | Kenney — Interface Sounds | `Audio/close_002.ogg` | CC0 1.0 | https://opengameart.org/content/interface-sounds (https://kenney.nl/assets/interface-sounds) |
 | `sfx_claim_resource.ogg` | Kenney — Interface Sounds | `Audio/confirmation_002.ogg` | CC0 1.0 | https://opengameart.org/content/interface-sounds (https://kenney.nl/assets/interface-sounds) |
