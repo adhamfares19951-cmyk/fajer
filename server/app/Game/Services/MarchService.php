@@ -230,6 +230,9 @@ class MarchService
                     throw new GameRuleViolation('cannot_attack_self', 'Cannot attack your own city.');
                 }
                 $defenderCity = City::query()->findOrFail($tile->owner_city_id);
+                if ($this->sameAlliance($city->id, $defenderCity->id)) {
+                    throw new GameRuleViolation('cannot_attack_ally', 'Cannot attack a member of your own alliance.');
+                }
                 if ($defenderCity->hasShield()) {
                     throw new GameRuleViolation('target_shielded', 'Target city is shielded.');
                 }
@@ -514,10 +517,59 @@ class MarchService
     }
 
     /**
+     * Resolve all due incoming PvP attacks (`arrives_at <= $now`) on $targetCityId
+     * before a state change (withdraw/sendBack/leave/kick/delete).
+     */
+    public function resolveDueAttacksOnCity(int $targetCityId, ?Carbon $now = null): int
+    {
+        return $this->resolveDueAttacksOnCities([$targetCityId], $now);
+    }
+
+    /**
+     * Resolve all due incoming PvP attacks (`arrives_at <= $now`) targeting any of $targetCityIds
+     * in strict chronological order before a state change.
+     *
+     * @param  list<int>  $targetCityIds
+     */
+    public function resolveDueAttacksOnCities(array $targetCityIds, ?Carbon $now = null): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $targetCityIds))));
+        if ($ids === []) {
+            return 0;
+        }
+
+        $now ??= now();
+        $dueAttacks = March::query()
+            ->whereIn('target_city_id', $ids)
+            ->where('purpose', 'attack_city')
+            ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->get();
+
+        $done = 0;
+        foreach ($dueAttacks as $attack) {
+            $done += $this->resolveArrival($attack, $now) ? 1 : 0;
+        }
+
+        return $done;
+    }
+
+    /**
      * Withdraw a reinforcement march belonging to $senderCity (full march duration, idempotent).
      */
     public function withdrawReinforcement(City $senderCity, int $marchId): March
     {
+        $preMarch = March::query()
+            ->where('id', $marchId)
+            ->where('city_id', $senderCity->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->first(['target_city_id']);
+        if ($preMarch !== null && $preMarch->target_city_id !== null) {
+            $this->resolveDueAttacksOnCity((int) $preMarch->target_city_id);
+        }
+
         return DB::transaction(function () use ($senderCity, $marchId) {
             $march = March::query()->lockForUpdate()->find($marchId);
             if ($march === null || $march->purpose !== March::PURPOSE_REINFORCE || (int) $march->city_id !== (int) $senderCity->id) {
@@ -549,6 +601,8 @@ class MarchService
      */
     public function sendBackReinforcement(City $hostCity, int $marchId): March
     {
+        $this->resolveDueAttacksOnCity($hostCity->id);
+
         return DB::transaction(function () use ($hostCity, $marchId) {
             $march = March::query()->lockForUpdate()->find($marchId);
             if ($march === null || $march->purpose !== March::PURPOSE_REINFORCE || (int) $march->target_city_id !== (int) $hostCity->id) {
@@ -1080,8 +1134,8 @@ class MarchService
             ? City::query()->lockForUpdate()->find($march->target_city_id)
             : null);
 
-        if ($defenderCity === null || $defenderCity->hasShield()) {
-            return; // Shielded in the meantime -> march returns safely with no battle.
+        if ($defenderCity === null || $defenderCity->hasShield() || $this->sameAlliance($attackerCity->id, $defenderCity->id)) {
+            return; // Shielded or became allies in the meantime -> march returns safely with no battle or loot.
         }
 
         // Settle both sides before every battle (CLAUDE.md §3.2).
@@ -1095,10 +1149,19 @@ class MarchService
             ->values()
             ->all();
 
-        // Item 8: Only include garrisoned reinforcements whose sender is STILL in the defender's alliance.
+        // Only include garrisoned reinforcements that:
+        // - arrived on or before this attack's arrives_at (even if host opened app later),
+        // - do NOT belong to the attacker city itself,
+        // - still share the defender's alliance at battle time.
         /** @var list<March> $participating */
         $participating = [];
         foreach ($garrisonedReinforcements ?? [] as $reinf) {
+            if ($reinf->arrives_at->gt($march->arrives_at)) {
+                continue;
+            }
+            if ((int) $reinf->city_id === (int) $attackerCity->id) {
+                continue;
+            }
             if (! $this->sameAlliance($defenderCity->id, (int) $reinf->city_id)) {
                 continue;
             }
@@ -1202,9 +1265,9 @@ class MarchService
                 ];
             }
 
-            // Item 11 + Refinement 2: combined hospital_free = defender free beds + unique participating allies' free beds.
-            $totalDefHospFree = array_sum($freeBedsByCityId);
-
+            // Reinforced defense: pass PHP_INT_MAX so BattleSimulator outputs all losses as wounded,
+            // then ReinforcementSplitter splits proportionally and caps each owner by their own free beds
+            // using config defender_excess_dead (no owner with free beds suffers dead troops).
             $res = BattleSimulator::run(
                 [
                     'troops' => $march->troops,
@@ -1218,7 +1281,7 @@ class MarchService
                     'formation' => 'shield_wall',
                     'bonuses' => $this->bonuses->all($defenderCity),
                     'hungry' => (bool) $defenderCity->hungry,
-                    'hospital_free' => $totalDefHospFree,
+                    'hospital_free' => PHP_INT_MAX,
                     'wall_bonus' => $wallLevel * 0.02,
                 ],
                 $battleCfg,
@@ -1226,7 +1289,7 @@ class MarchService
                 seed: $this->battleSeed,
             );
 
-            // Item 10 + Refinements 1 & 3: proportional split + per-owner hospital cap using config defender_excess_dead.
+            // Proportional split + per-owner hospital cap using config defender_excess_dead.
             $excessDeadRatio = (float) ($battleCfg['loss_rules']['pvp']['defender_excess_dead'] ?? 0.50);
             $allocated = ReinforcementSplitter::split(
                 $res['defender']['stacks'],
@@ -1234,6 +1297,58 @@ class MarchService
                 $freeBedsByCityId,
                 $excessDeadRatio,
             );
+
+            // Rebuild defender totals & stacks from post-split results for BattleReport and auto-shield.
+            $aggByKey = [];
+            foreach ($res['defender']['stacks'] as $simStack) {
+                $k = "{$simStack['type']}:{$simStack['tier']}";
+                $aggByKey[$k] = [
+                    'type' => (string) $simStack['type'],
+                    'tier' => (int) $simStack['tier'],
+                    'initial' => 0,
+                    'remaining' => 0,
+                    'wounded' => 0,
+                    'dead' => 0,
+                ];
+            }
+            foreach ($allocated as $ownerStacks) {
+                foreach ($ownerStacks as $st) {
+                    $k = "{$st['type']}:{$st['tier']}";
+                    if (! isset($aggByKey[$k])) {
+                        $aggByKey[$k] = [
+                            'type' => (string) $st['type'],
+                            'tier' => (int) $st['tier'],
+                            'initial' => 0,
+                            'remaining' => 0,
+                            'wounded' => 0,
+                            'dead' => 0,
+                        ];
+                    }
+                    $aggByKey[$k]['initial'] += (int) $st['initial'];
+                    $aggByKey[$k]['remaining'] += (int) $st['remaining'];
+                    $aggByKey[$k]['wounded'] += (int) $st['wounded'];
+                    $aggByKey[$k]['dead'] += (int) $st['dead'];
+                }
+            }
+            $excludeDefSiege = (bool) ($battleCfg['siege']['defender_excludes_siege'] ?? true);
+            $postDefStacks = array_values($aggByKey);
+            $postDefWounded = 0;
+            $postDefDead = 0;
+            $postDefRemaining = 0;
+            $postDefRemainingPower = 0.0;
+            foreach ($postDefStacks as $st) {
+                $postDefWounded += $st['wounded'];
+                $postDefDead += $st['dead'];
+                if (! ($excludeDefSiege && $st['type'] === 'siege')) {
+                    $postDefRemaining += $st['remaining'];
+                    $postDefRemainingPower += $st['remaining'] * (float) (2 ** ($st['tier'] - 1));
+                }
+            }
+            $res['defender']['stacks'] = $postDefStacks;
+            $res['defender']['wounded_total'] = $postDefWounded;
+            $res['defender']['dead_total'] = $postDefDead;
+            $res['defender']['remaining_total'] = $postDefRemaining;
+            $res['defender']['remaining_power'] = (int) round($postDefRemainingPower);
 
             // Apply defender city's own losses.
             foreach ($allocated['city'] ?? [] as $stack) {
@@ -1301,15 +1416,15 @@ class MarchService
 
                 $reinf->troops = $updatedTroops;
 
-                // Item 12: If no healthy troops remain, return automatically with wounded or close if 0 total.
+                // Item 12 + Review Fix 5: If no healthy troops remain, return automatically from attack arrival time.
                 if ($healthyLeft <= 0) {
                     if ($woundedTotalOnMarch > 0) {
                         $reinfTravel = max(1, (int) $reinf->departs_at->diffInSeconds($reinf->arrives_at));
                         $reinf->status = March::STATUS_RETURNING;
-                        $reinf->returns_at = now()->addSeconds($reinfTravel);
+                        $reinf->returns_at = $march->arrives_at->copy()->addSeconds($reinfTravel);
                     } else {
                         $reinf->status = March::STATUS_DONE;
-                        $reinf->returns_at = now();
+                        $reinf->returns_at = $march->arrives_at->copy();
                     }
                 }
                 $reinf->save();

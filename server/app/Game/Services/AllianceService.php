@@ -12,6 +12,7 @@ use App\Models\AllianceMember;
 use App\Models\AllianceTech;
 use App\Models\City;
 use App\Models\HeroRecruitState;
+use App\Models\March;
 use App\Models\PlayerBlock;
 use App\Models\TimedAction;
 use Illuminate\Database\Eloquent\Builder;
@@ -314,6 +315,17 @@ class AllianceService
     /** Kick a lower-ranked member (requires R4 or R5, and actor rank > target rank). */
     public function kick(City $actor, AllianceMember $target): void
     {
+        // Settle any due incoming PvP attacks on the kicked member or hosts they reinforce BEFORE membership changes.
+        $affectedHostIds = March::query()
+            ->where('city_id', $target->city_id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
+            ->whereNotNull('target_city_id')
+            ->pluck('target_city_id')
+            ->all();
+        $affectedHostIds[] = (int) $target->city_id;
+        app(MarchService::class)->resolveDueAttacksOnCities($affectedHostIds);
+
         $kickedCityId = null;
 
         DB::transaction(function () use ($actor, $target, &$kickedCityId) {
@@ -388,6 +400,17 @@ class AllianceService
     /** Leave current alliance (auto-transfers leadership if R5 leaves, or disbands if last member). */
     public function leave(City $city): void
     {
+        // Settle any due incoming PvP attacks on this city or hosts it reinforces BEFORE membership changes.
+        $affectedHostIds = March::query()
+            ->where('city_id', $city->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
+            ->whereNotNull('target_city_id')
+            ->pluck('target_city_id')
+            ->all();
+        $affectedHostIds[] = (int) $city->id;
+        app(MarchService::class)->resolveDueAttacksOnCities($affectedHostIds);
+
         DB::transaction(function () use ($city) {
             $city = City::query()->lockForUpdate()->findOrFail($city->id);
             $member = $this->requireMember($city, lock: true);

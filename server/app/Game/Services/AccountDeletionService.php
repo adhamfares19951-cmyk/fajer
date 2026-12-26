@@ -30,11 +30,24 @@ class AccountDeletionService
 {
     public function deleteUser(User $user): void
     {
+        // Resolve any due incoming PvP attacks on this user's cities or hosts they reinforce BEFORE returning/deleting.
+        $marchService = app(MarchService::class);
+        $userCityIds = $user->cities()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $reinforcedHostIds = $userCityIds === []
+            ? []
+            : March::query()
+                ->whereIn('city_id', $userCityIds)
+                ->where('purpose', March::PURPOSE_REINFORCE)
+                ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
+                ->whereNotNull('target_city_id')
+                ->pluck('target_city_id')
+                ->all();
+        $marchService->resolveDueAttacksOnCities(array_merge($userCityIds, $reinforcedHostIds));
+
         // Item 16: Return allied troops garrisoned/marching to any of this user's cities BEFORE deleting cities
         // (target_city_id becomes null on delete, so allied troops must already be returning).
-        $marchService = app(MarchService::class);
-        foreach ($user->cities()->pluck('id') as $cityId) {
-            $marchService->returnIncomingReinforcementsForHost((int) $cityId);
+        foreach ($userCityIds as $cityId) {
+            $marchService->returnIncomingReinforcementsForHost($cityId);
         }
 
         DB::transaction(function () use ($user) {

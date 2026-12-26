@@ -2,6 +2,8 @@ import 'package:fajr_andalus/core/api/api_exception.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/view/rankings_screen.dart';
+import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
+import 'package:fajr_andalus/features/city/view/world_map_view.dart';
 import 'package:fajr_andalus/features/reinforcement/bloc/reinforcement_cubit.dart';
 import 'package:fajr_andalus/features/reinforcement/data/reinforcement_models.dart';
 import 'package:fajr_andalus/features/reinforcement/data/reinforcement_repository.dart';
@@ -337,5 +339,49 @@ void main() {
     expect(find.text('موسى'), findsOneWidget);
     expect(find.byKey(const ValueKey('alliance_profile_join_btn')),
         findsOneWidget);
+  });
+
+  testWidgets('WorldMapScreen hides Attack button on ally city and shows Reinforce Ally', (tester) async {
+    phone(tester);
+    final city = testCity({'x': 200, 'y': 200});
+    final cubit = mockCity(city);
+    when(() => cubit.fetchMapChunk(x: any(named: 'x'), y: any(named: 'y')))
+        .thenAnswer((_) async => {
+              'map_size': 500,
+              'radius': 6,
+              'region': 'plains',
+              'tiles': [
+                {
+                  'id': 50,
+                  'x': 200,
+                  'y': 200,
+                  'type': 'city',
+                  'level': 6,
+                  'remaining': null,
+                  'data': <String, dynamic>{},
+                  'city': {
+                    'id': 9,
+                    'name': 'مدينة الحليف',
+                    'palace_level': 6,
+                    'power': 5000,
+                    'is_mine': false,
+                    'is_ally': true,
+                    'alliance_tag': 'FAL',
+                    'shielded': false,
+                  },
+                },
+              ],
+            });
+
+    await tester.pumpWidget(arabicApp(const WorldMapScreen(), cubit: cubit));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Tap the center of WorldMapView where tile (200, 200) sits.
+    await tester.tap(find.byType(WorldMapView));
+    await tester.pump();
+
+    expect(find.bySemanticsLabel(ar.reinforceTitle), findsOneWidget);
+    expect(find.bySemanticsLabel(ar.get('map_attack')), findsNothing);
   });
 }

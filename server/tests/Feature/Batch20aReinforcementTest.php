@@ -488,12 +488,18 @@ class Batch20aReinforcementTest extends TestCase
             (int) $allyInfo['remaining_total'] + (int) $allyInfo['wounded_total'] + (int) $allyInfo['dead_total'],
         );
 
-        // Half of excess saved -> ally kept more surviving troops than if 100% of excess had died.
+        // Half of excess saved + report totals reflect post-split results (not raw simulator output).
         $report = BattleReport::query()->latest('id')->firstOrFail();
-        $simDefRem = (int) $report->result['defender']['remaining_total'];
-        // Host had 100, ally had 150 (60% share). Without excess save, ally remaining would be ~60% of simDefRem;
-        // with defender_excess_dead=0.50 saving half of ally's excess wounded, ally remaining is strictly higher!
-        $this->assertGreaterThan((int) floor($simDefRem * 0.60), (int) $allyInfo['remaining_total']);
+        $hostTroop = Troop::where('city_id', $host->id)->where('type', 'infantry')->where('tier', 1)->firstOrFail();
+        $hostRem = (int) $hostTroop->count;
+        $hostWounded = (int) $hostTroop->wounded;
+        $hostDead = 100 - $hostRem - $hostWounded;
+
+        $this->assertSame(0, $hostDead);
+        $this->assertSame($hostRem + (int) $allyInfo['remaining_total'], (int) $report->result['defender']['remaining_total']);
+        $this->assertSame($hostWounded + (int) $allyInfo['wounded_total'], (int) $report->result['defender']['wounded_total']);
+        $this->assertSame((int) $allyInfo['dead_total'], (int) $report->result['defender']['dead_total']);
+        $this->assertGreaterThan((int) floor((int) $report->result['defender']['remaining_total'] * 0.60), (int) $allyInfo['remaining_total']);
 
         Carbon::setTestNow();
     }
@@ -670,7 +676,7 @@ class Batch20aReinforcementTest extends TestCase
                 'formation' => 'shield_wall',
                 'bonuses' => app(\App\Game\Services\BonusResolver::class)->all($host),
                 'hungry' => (bool) $host->hungry,
-                'hospital_free' => app(TroopService::class)->freeHospitalBeds($host) + app(TroopService::class)->freeHospitalBeds($ally),
+                'hospital_free' => PHP_INT_MAX,
                 'wall_bonus' => 0.0,
             ],
             GameConfig::battleConfig(),
@@ -920,5 +926,336 @@ class Batch20aReinforcementTest extends TestCase
         $this->getJson("/api/v1/alliances/{$otherAlliance->id}")
             ->assertStatus(422)
             ->assertJsonPath('code', 'different_kingdom');
+    }
+
+    public function test_review1_late_reinforcement_arriving_after_attack_does_not_participate(): void
+    {
+        [, $host] = $this->createPlayer('rev1host@andalus.test', 120, embassyLevel: 2, hospitalLevel: 5);
+        [$uAlly, $ally] = $this->createPlayer('rev1ally@andalus.test', 200, embassyLevel: 1, hospitalLevel: 5);
+        [$uAtk, $attacker] = $this->createPlayer('rev1atk@andalus.test', 150, embassyLevel: 0, hospitalLevel: 5);
+        $this->createAllianceWith($host, [$ally]);
+
+        $base = now()->copy();
+        Carbon::setTestNow($base);
+
+        // Attacker dispatches attack arriving at T+10.
+        Sanctum::actingAs($uAtk);
+        $atkMarch = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 120]],
+        ])->assertOk()->json('march.id'));
+        $atkMarch->arrives_at = $base->copy()->addSeconds(10);
+        $atkMarch->save();
+
+        // Ally dispatches reinforcement arriving LATER at T+20.
+        Sanctum::actingAs($uAlly);
+        $reinfMarch = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
+            'target_city_id' => $host->id,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 180]],
+        ])->assertOk()->json('march.id'));
+        $reinfMarch->arrives_at = $base->copy()->addSeconds(20);
+        $reinfMarch->save();
+
+        // Host opens the app FIRST at T+30 -> late reinforcement becomes garrisoned BEFORE older attack settles!
+        Carbon::setTestNow($base->copy()->addSeconds(30));
+        $marchService = app(MarchService::class);
+        $marchService->finishDue($host);
+        $this->assertSame(March::STATUS_GARRISONED, $reinfMarch->fresh()->status);
+
+        // Now attacker settles the older T+10 attack.
+        $marchService->finishDue($attacker);
+
+        $report = BattleReport::query()->latest('id')->firstOrFail();
+        // Defender count MUST be host's 120 troops ONLY — late reinforcement (T+20 > T+10) must NOT participate!
+        $this->assertSame(120, (int) $report->result['defender']['initial_total']);
+        $this->assertSame(180, (int) ($reinfMarch->fresh()->troops[0]['count'] ?? 0));
+        $this->assertNull(Mail::query()->where('city_id', $ally->id)->where('category', Mail::CATEGORY_BATTLE)->first());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_review2_withdraw_and_leave_after_attack_due_time_settle_battle_first(): void
+    {
+        [, $host] = $this->createPlayer('rev2host@andalus.test', 100, embassyLevel: 3, hospitalLevel: 5);
+        [$uAlly1, $ally1] = $this->createPlayer('rev2ally1@andalus.test', 200, embassyLevel: 1, hospitalLevel: 5);
+        [$uAlly2, $ally2] = $this->createPlayer('rev2ally2@andalus.test', 200, embassyLevel: 1, hospitalLevel: 5);
+        [$uAtk, $attacker] = $this->createPlayer('rev2atk@andalus.test', 400, embassyLevel: 0, hospitalLevel: 5);
+        $this->createAllianceWith($host, [$ally1, $ally2]);
+
+        // Ally 1 garrisons 150 troops at Host.
+        Sanctum::actingAs($uAlly1);
+        $reinf1 = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
+            'target_city_id' => $host->id,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 150]],
+        ])->assertOk()->json('march.id'));
+        Carbon::setTestNow($reinf1->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishDue($ally1);
+        $this->assertSame(March::STATUS_GARRISONED, $reinf1->fresh()->status);
+
+        // Attack arrives at T+10.
+        $t0 = now()->copy();
+        Sanctum::actingAs($uAtk);
+        $atk1 = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 180]],
+        ])->assertOk()->json('march.id'));
+        $atk1->arrives_at = $t0->copy()->addSeconds(10);
+        $atk1->save();
+
+        // At T+15 (after attack was due, BEFORE attacker calls finishDue), Ally 1 tries to withdraw!
+        Carbon::setTestNow($t0->copy()->addSeconds(15));
+        Sanctum::actingAs($uAlly1);
+        $this->postJson("/api/v1/alliance/reinforcements/{$reinf1->id}/withdraw")->assertOk();
+
+        // Battle MUST have been resolved first with Ally 1 participating (100 + 150 = 250), then survivors withdrawn!
+        $report1 = BattleReport::query()->latest('id')->firstOrFail();
+        $this->assertSame(250, (int) $report1->result['defender']['initial_total']);
+        $ally1Mail = Mail::query()->where('city_id', $ally1->id)->where('category', Mail::CATEGORY_BATTLE)->latest('id')->first();
+        $this->assertNotNull($ally1Mail);
+        $reinf1->refresh();
+        $this->assertSame(March::STATUS_RETURNING, $reinf1->status);
+        $this->assertLessThan(150, (int) ($reinf1->troops[0]['count'] ?? 0));
+
+        // Part B: Ally 2 garrisons at Host; attack arrives at T+10; at T+15 Ally 2 calls leave()!
+        City::where('id', $host->id)->update(['shield_until' => null]);
+        $host->refresh();
+        $host->troops()->where('type', 'infantry')->update(['count' => 100, 'wounded' => 0]);
+
+        Sanctum::actingAs($uAlly2);
+        $reinf2 = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
+            'target_city_id' => $host->id,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 150]],
+        ])->assertOk()->json('march.id'));
+        Carbon::setTestNow($reinf2->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishDue($ally2);
+
+        $t1 = now()->copy();
+        Sanctum::actingAs($uAtk);
+        $atk2 = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 180]],
+        ])->assertOk()->json('march.id'));
+        $atk2->arrives_at = $t1->copy()->addSeconds(10);
+        $atk2->save();
+
+        Carbon::setTestNow($t1->copy()->addSeconds(15));
+        app(AllianceService::class)->leave($ally2);
+
+        $report2 = BattleReport::query()->latest('id')->firstOrFail();
+        $this->assertNotSame($report1->id, $report2->id);
+        $this->assertSame(250, (int) $report2->result['defender']['initial_total']);
+        $this->assertSame(March::STATUS_RETURNING, $reinf2->fresh()->status);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_review3_host_with_110_free_beds_suffers_zero_dead_and_report_uses_post_split_totals(): void
+    {
+        [, $host] = $this->createPlayer('rev3host@andalus.test', 150, embassyLevel: 2, hospitalLevel: 5);
+        [$uAlly, $ally] = $this->createPlayer('rev3ally@andalus.test', 150, embassyLevel: 1, hospitalLevel: 1);
+        [$uAtk, $attacker] = $this->createPlayer('rev3atk@andalus.test', 0, embassyLevel: 0, hospitalLevel: 5);
+        $this->createAllianceWith($host, [$ally]);
+
+        // Give Host EXACTLY 110 free hospital beds, and Ally EXACTLY 0 free beds.
+        $troopService = app(TroopService::class);
+        $hostCap = $troopService->hospitalCapacity($host);
+        $this->assertGreaterThanOrEqual(110, $hostCap);
+        Troop::where('city_id', $host->id)->where('type', 'infantry')->update(['wounded' => $hostCap - 110]);
+        $this->assertSame(110, $troopService->freeHospitalBeds($host));
+
+        $allyCap = $troopService->hospitalCapacity($ally);
+        Troop::where('city_id', $ally->id)->where('type', 'infantry')->update(['wounded' => $allyCap]);
+        $this->assertSame(0, $troopService->freeHospitalBeds($ally));
+
+        // Attacker uses 400 T1 archers (counter infantry -> combined losses exceed 110 while host's share < 110).
+        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'archer', 'tier' => 1], ['count' => 400, 'wounded' => 0]);
+
+        Sanctum::actingAs($uAlly);
+        $reinf = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
+            'target_city_id' => $host->id,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 150]],
+        ])->assertOk()->json('march.id'));
+        Carbon::setTestNow($reinf->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishDue($ally);
+
+        Sanctum::actingAs($uAtk);
+        $atkMarch = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'archer', 'tier' => 1, 'count' => 400]],
+        ])->assertOk()->json('march.id'));
+
+        Carbon::setTestNow($atkMarch->arrives_at->copy()->addSecond());
+        $marchService = app(MarchService::class);
+        $marchService->setBattleSeed(555333);
+        $marchService->finishDue($attacker);
+        $marchService->setBattleSeed(null);
+
+        $hostRow = Troop::where('city_id', $host->id)->where('type', 'infantry')->where('tier', 1)->firstOrFail();
+        $hostRem = (int) $hostRow->count;
+        $hostNewWounded = (int) $hostRow->wounded - ($hostCap - 110);
+        $hostDead = 150 - $hostRem - $hostNewWounded;
+
+        $allyMail = Mail::query()->where('city_id', $ally->id)->where('category', Mail::CATEGORY_BATTLE)->latest('id')->firstOrFail();
+        $allyInfo = $allyMail->data['ally_reinforcement'];
+
+        // Verify combined pre-cap losses exceeded 110 (so old pooled-beds rule would have killed host troops!).
+        $this->assertGreaterThan(55, $hostNewWounded);
+        $this->assertLessThanOrEqual(110, $hostNewWounded);
+        // Host had 110 free beds and lost fewer than 110 -> Host MUST suffer 0 dead!
+        $this->assertSame(0, $hostDead);
+        // Ally had 0 free beds -> 0 new wounded, >0 dead, exact conservation.
+        $this->assertSame(0, (int) $allyInfo['wounded_total']);
+        $this->assertGreaterThan(0, (int) $allyInfo['dead_total']);
+        $this->assertSame(150, (int) $allyInfo['remaining_total'] + (int) $allyInfo['wounded_total'] + (int) $allyInfo['dead_total']);
+
+        // BattleReport totals & stack counts MUST come from post-split results, NOT raw simulator output.
+        $report = BattleReport::query()->latest('id')->firstOrFail();
+        $expectedRem = $hostRem + (int) $allyInfo['remaining_total'];
+        $expectedWounded = $hostNewWounded + (int) $allyInfo['wounded_total'];
+        $expectedDead = $hostDead + (int) $allyInfo['dead_total'];
+
+        $this->assertSame($expectedRem, (int) $report->result['defender']['remaining_total']);
+        $this->assertSame($expectedWounded, (int) $report->result['defender']['wounded_total']);
+        $this->assertSame($expectedDead, (int) $report->result['defender']['dead_total']);
+        $this->assertSame($expectedDead, (int) $report->result['defender']['stacks'][0]['dead']);
+        $this->assertSame($expectedWounded, (int) $report->result['defender']['stacks'][0]['wounded']);
+        $this->assertSame($expectedRem, (int) $report->result['defender']['stacks'][0]['remaining']);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_review4_cannot_attack_ally_at_dispatch_or_arrival(): void
+    {
+        [, $host] = $this->createPlayer('rev4host@andalus.test', 150, embassyLevel: 2);
+        [$uAlly, $ally] = $this->createPlayer('rev4ally@andalus.test', 200);
+        [$uSoonAlly, $soonAlly] = $this->createPlayer('rev4soon@andalus.test', 200);
+        $alliance = $this->createAllianceWith($host, [$ally]);
+
+        // Part A: Dispatching attack_city against an existing alliance mate is rejected with cannot_attack_ally.
+        Sanctum::actingAs($uAlly);
+        $this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 50]],
+        ])->assertStatus(422)->assertJsonPath('code', 'cannot_attack_ally');
+
+        // Part B: Dispatched before joining the alliance; attacker joins defender's alliance before arrival.
+        Sanctum::actingAs($uSoonAlly);
+        $atkMarch = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 80]],
+        ])->assertOk()->json('march.id'));
+
+        AllianceMember::create([
+            'alliance_id' => $alliance->id,
+            'city_id' => $soonAlly->id,
+            'rank' => AllianceMember::RANK_R1,
+            'last_active_at' => now(),
+            'joined_at' => now(),
+        ]);
+
+        Carbon::setTestNow($atkMarch->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishDue($soonAlly);
+
+        // Returns safely with NO battle report and NO loot!
+        $this->assertSame(0, BattleReport::query()->count());
+        $atkMarch->refresh();
+        $this->assertSame(March::STATUS_RETURNING, $atkMarch->status);
+        $this->assertNull($atkMarch->battle_report_id);
+        $this->assertNull($atkMarch->loot);
+
+        // Part C: Attacker's own reinforcement row on target city must never defend against attacker.
+        [, $host2] = $this->createPlayer('rev4host2@andalus.test', 100, embassyLevel: 2);
+        [$uAtk2, $atk2] = $this->createPlayer('rev4atk2@andalus.test', 200);
+        $ownGarrison = March::create([
+            'city_id' => $atk2->id,
+            'target_city_id' => $host2->id,
+            'purpose' => March::PURPOSE_REINFORCE,
+            'formation' => 'balanced',
+            'from_x' => $atk2->x,
+            'from_y' => $atk2->y,
+            'to_x' => $host2->x,
+            'to_y' => $host2->y,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 90]],
+            'departs_at' => now()->subMinutes(5),
+            'arrives_at' => now()->subMinutes(4),
+            'status' => March::STATUS_GARRISONED,
+        ]);
+
+        Sanctum::actingAs($uAtk2);
+        $atkMarch2 = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host2->x,
+            'to_y' => $host2->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk()->json('march.id'));
+
+        Carbon::setTestNow($atkMarch2->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishDue($atk2);
+
+        $report = BattleReport::query()->latest('id')->firstOrFail();
+        $this->assertSame(100, (int) $report->result['defender']['initial_total']);
+        $this->assertSame(90, (int) ($ownGarrison->fresh()->troops[0]['count'] ?? 0));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_review5_wiped_reinforcement_returns_at_uses_attack_arrives_at_not_now(): void
+    {
+        [, $host] = $this->createPlayer('rev5host@andalus.test', 0, embassyLevel: 2, hospitalLevel: 1);
+        [$uAlly, $ally] = $this->createPlayer('rev5ally@andalus.test', 0, embassyLevel: 1, hospitalLevel: 5);
+        [$uAtk, $attacker] = $this->createPlayer('rev5atk@andalus.test', 0, embassyLevel: 0, hospitalLevel: 5);
+        $this->createAllianceWith($host, [$ally]);
+
+        Troop::updateOrCreate(['city_id' => $ally->id, 'type' => 'archer', 'tier' => 1], ['count' => 10, 'wounded' => 0]);
+        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'cavalry', 'tier' => 1], ['count' => 1000000, 'wounded' => 0]);
+        CityResource::query()->where('city_id', $attacker->id)->update(['amount' => 5000000]);
+
+        Sanctum::actingAs($uAlly);
+        $reinf = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
+            'target_city_id' => $host->id,
+            'troops' => [['type' => 'archer', 'tier' => 1, 'count' => 1]],
+        ])->assertOk()->json('march.id'));
+        $reinfTravel = max(1, (int) $reinf->departs_at->diffInSeconds($reinf->arrives_at));
+
+        Carbon::setTestNow($reinf->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishDue($ally);
+
+        Sanctum::actingAs($uAtk);
+        $atkMarch = March::findOrFail($this->postJson('/api/v1/map/march', [
+            'to_x' => $host->x,
+            'to_y' => $host->y,
+            'purpose' => 'attack_city',
+            'formation' => 'balanced',
+            'troops' => [['type' => 'cavalry', 'tier' => 1, 'count' => 1000000]],
+        ])->assertOk()->json('march.id'));
+
+        // Process the attack 90 seconds LATE (now() = arrives_at + 90s).
+        Carbon::setTestNow($atkMarch->arrives_at->copy()->addSeconds(90));
+        $marchService = app(MarchService::class);
+        $marchService->setBattleSeed(10101);
+        $marchService->finishDue($attacker);
+        $marchService->setBattleSeed(null);
+
+        $reinf->refresh();
+        $this->assertSame(March::STATUS_RETURNING, $reinf->status);
+        $expectedReturn = $atkMarch->arrives_at->copy()->addSeconds($reinfTravel);
+        $this->assertTrue(
+            $reinf->returns_at->equalTo($expectedReturn),
+            "Expected returns_at {$expectedReturn->toIso8601String()}, got {$reinf->returns_at?->toIso8601String()}",
+        );
+
+        Carbon::setTestNow();
     }
 }

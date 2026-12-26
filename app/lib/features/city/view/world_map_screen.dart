@@ -872,7 +872,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           const Color(0xFF2D769C),
           () => _scout(context, tile),
         ),
-        (Icons.gavel, s.get('map_attack'), const Color(0xFFA93A2D), march),
+        if (info?['is_ally'] != true)
+          (Icons.gavel, s.get('map_attack'), const Color(0xFFA93A2D), march),
         if (info?['id'] case final num cityId) ...[
           (
             Icons.person,
