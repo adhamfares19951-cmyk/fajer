@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import '../support/city_harness.dart';
 
 void main() {
-  final ar = AppStrings(const Locale('ar'));
+  const ar = AppStrings(Locale('ar'));
 
   test('MarchInfo parses can_recall and MarchPreview / ArmyPreset parse JSON', () {
     final march = MarchInfo.fromJson({

@@ -7,7 +7,7 @@ use App\Game\Services\MarchService;
 use App\Models\ArmyPreset;
 use App\Models\BattleReport;
 use App\Models\City;
-use App\Models\DailyQuest;
+use App\Models\DailyState;
 use App\Models\Kingdom;
 use App\Models\MapTile;
 use App\Models\March;
@@ -31,8 +31,9 @@ class Batch16MarchTest extends TestCase
             'map_size' => 500,
         ]);
 
+        $tag = substr(md5($email), 0, 6);
         $this->postJson('/api/v1/auth/register', [
-            'name' => 'أمير المسير',
+            'name' => "أمير {$tag}",
             'email' => $email,
             'password' => 'password123',
             'password_confirmation' => 'password123',
@@ -102,7 +103,8 @@ class Batch16MarchTest extends TestCase
         $this->assertSame($energyBefore, (int) $emirBefore->fresh()->energy);
         $this->assertTrue($city->fresh()->hasShield());
         $this->assertSame(0, March::where('city_id', $city->id)->count());
-        $this->assertSame(0, (int) DailyQuest::where('city_id', $city->id)->where('quest_key', 'map_march')->value('progress'));
+        $daily = DailyState::where('city_id', $city->id)->first();
+        $this->assertSame(0, (int) ($daily?->progress['map_march'] ?? 0));
     }
 
     public function test_repeated_dispatch_and_recall_grants_no_quest_progress_while_arrival_grants_once(): void
@@ -128,9 +130,10 @@ class Batch16MarchTest extends TestCase
             ])->assertOk();
 
             $marchId = (int) $dispatch->json('march.id');
+            $daily = DailyState::where('city_id', $city->id)->first();
             $this->assertSame(
                 0,
-                (int) DailyQuest::where('city_id', $city->id)->where('quest_key', 'map_march')->value('progress'),
+                (int) ($daily?->progress['map_march'] ?? 0),
                 'Dispatch must not credit map_march before arrival.'
             );
 
@@ -141,10 +144,8 @@ class Batch16MarchTest extends TestCase
             app(MarchService::class)->finishDue($city, $march->returns_at->copy()->addSecond());
         }
 
-        $this->assertSame(
-            0,
-            (int) DailyQuest::where('city_id', $city->id)->where('quest_key', 'map_march')->value('progress')
-        );
+        $daily = DailyState::where('city_id', $city->id)->first();
+        $this->assertSame(0, (int) ($daily?->progress['map_march'] ?? 0));
 
         // Now dispatch and let it actually arrive -> progress becomes 1 (exactly once).
         $dispatch = $this->postJson('/api/v1/map/march', [
@@ -159,10 +160,8 @@ class Batch16MarchTest extends TestCase
         // Calling finishDue again must not double-credit.
         app(MarchService::class)->finishDue($city, $march->arrives_at->copy()->addSeconds(2));
 
-        $this->assertSame(
-            1,
-            (int) DailyQuest::where('city_id', $city->id)->where('quest_key', 'map_march')->value('progress')
-        );
+        $daily = DailyState::where('city_id', $city->id)->firstOrFail();
+        $this->assertSame(1, (int) ($daily->progress['map_march'] ?? 0));
     }
 
     public function test_recall_lifecycle_locks_permissions_and_full_troop_return(): void
@@ -282,10 +281,15 @@ class Batch16MarchTest extends TestCase
             app(MarchService::class)->finishDue($city, $march->arrives_at->copy()->addSecond());
             $march->refresh();
 
-            return [
+            $result = [
                 'dinar' => (int) ($march->loot['resources']['dinar'] ?? 0),
                 'xp' => (int) ($march->loot['xp'] ?? 0),
             ];
+
+            // Complete return so the march slot frees up for the next run.
+            app(MarchService::class)->finishDue($city, $march->returns_at->copy()->addSecond());
+
+            return $result;
         };
 
         $smallArmy = $runForCount(40, 1);

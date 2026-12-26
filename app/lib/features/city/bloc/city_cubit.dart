@@ -402,7 +402,7 @@ class CityCubit extends Cubit<CityState> {
     } on ApiException catch (e) {
       emit(state.copyWith(busy: false, actionError: e));
       if (e.code == 'already_arrived') {
-        await refresh();
+        await load();
       }
       return e.code;
     }
