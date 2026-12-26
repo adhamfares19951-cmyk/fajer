@@ -11,6 +11,8 @@ class ContentReport extends Model
 
     public const TARGET_ALLIANCE = 'alliance';
 
+    public const TARGET_ALLIANCE_MESSAGE = 'alliance_message';
+
     public const STATUS_OPEN = 'open';
 
     public const STATUS_RESOLVED = 'resolved';

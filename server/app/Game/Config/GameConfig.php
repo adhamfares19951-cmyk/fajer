@@ -410,4 +410,10 @@ final class GameConfig
     {
         return config('game.mail');
     }
+
+    /** @return array<string, mixed> */
+    public static function chatConfig(): array
+    {
+        return config('game.chat');
+    }
 }

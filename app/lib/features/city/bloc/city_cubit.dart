@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/clock/server_clock.dart';
+import '../data/alliance_chat_message.dart';
 import '../data/city.dart';
 import '../data/affordability.dart';
 import '../data/city_destination.dart';
@@ -518,6 +519,35 @@ class CityCubit extends Cubit<CityState> {
       return null;
     }
   }
+
+  Future<AllianceChatPage> fetchAllianceChat({
+    int? beforeId,
+    int? afterId,
+    int? limit,
+  }) =>
+      _repository.fetchAllianceChat(
+        beforeId: beforeId,
+        afterId: afterId,
+        limit: limit,
+      );
+
+  Future<AllianceChatMessage> sendAllianceChat({
+    required String body,
+    required String clientMessageId,
+  }) =>
+      _repository.sendAllianceChat(
+        body: body,
+        clientMessageId: clientMessageId,
+      );
+
+  Future<void> reportAllianceMessage({
+    required int messageId,
+    String reason = 'harassment',
+  }) =>
+      _repository.reportAllianceMessage(
+        messageId: messageId,
+        reason: reason,
+      );
 
   Future<Map<String, dynamic>> fetchEvents() => _repository.fetchEvents();
 

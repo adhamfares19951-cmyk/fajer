@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/clock/server_clock.dart';
+import 'alliance_chat_message.dart';
 import 'city.dart';
 import 'mail.dart';
 import 'player_settings.dart';
@@ -390,6 +391,43 @@ class CityRepository {
       city: _read(json),
       detail: json['alliance_detail'] as Map<String, dynamic>?,
     );
+  }
+
+  Future<AllianceChatPage> fetchAllianceChat({
+    int? beforeId,
+    int? afterId,
+    int? limit,
+  }) async {
+    final params = <String>[];
+    if (beforeId != null) params.add('before_id=$beforeId');
+    if (afterId != null) params.add('after_id=$afterId');
+    if (limit != null) params.add('limit=$limit');
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    final json = await _api.get('/alliance/chat$query');
+    return AllianceChatPage.fromJson(json);
+  }
+
+  Future<AllianceChatMessage> sendAllianceChat({
+    required String body,
+    required String clientMessageId,
+  }) async {
+    final json = await _api.post('/alliance/chat', {
+      'body': body,
+      'client_message_id': clientMessageId,
+    });
+    return AllianceChatMessage.fromJson(
+      (json['message'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<void> reportAllianceMessage({
+    required int messageId,
+    String reason = 'harassment',
+  }) async {
+    await _api.post('/reports', {
+      'message_id': messageId,
+      'reason': reason,
+    });
   }
 
   Future<Map<String, dynamic>> fetchEvents() async =>

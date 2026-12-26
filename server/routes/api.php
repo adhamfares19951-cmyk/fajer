@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AccountComplianceController;
+use App\Http\Controllers\Api\V1\AllianceChatController;
 use App\Http\Controllers\Api\V1\AllianceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BattleController;
@@ -98,6 +99,8 @@ Route::prefix('v1')->group(function () {
         Route::post('alliance/help-all', [AllianceController::class, 'helpAll']);
         Route::post('alliance/donate', [AllianceController::class, 'donate']);
         Route::post('alliance/shop/buy', [AllianceController::class, 'buyShopItem']);
+        Route::get('alliance/chat', [AllianceChatController::class, 'index']);
+        Route::post('alliance/chat', [AllianceChatController::class, 'store']);
         Route::get('events', [EventController::class, 'show']);
         Route::post('events/daily/chest', [EventController::class, 'claimDailyChest']);
         Route::post('events/sign-in', [EventController::class, 'claimSignIn']);

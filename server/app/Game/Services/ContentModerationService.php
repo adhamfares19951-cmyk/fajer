@@ -5,8 +5,11 @@ namespace App\Game\Services;
 use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\Alliance;
+use App\Models\AllianceMember;
+use App\Models\AllianceMessage;
 use App\Models\City;
 use App\Models\ContentReport;
+use App\Models\PlayerBlock;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -118,12 +121,17 @@ class ContentModerationService
             throw new GameRuleViolation('invalid_report_reason', 'Unknown report reason.');
         }
 
-        if (! in_array($targetType, [ContentReport::TARGET_PLAYER, ContentReport::TARGET_ALLIANCE], true)) {
-            throw new GameRuleViolation('invalid_report_target', 'Report target must be player or alliance.');
+        if (! in_array($targetType, [
+            ContentReport::TARGET_PLAYER,
+            ContentReport::TARGET_ALLIANCE,
+            ContentReport::TARGET_ALLIANCE_MESSAGE,
+        ], true)) {
+            throw new GameRuleViolation('invalid_report_target', 'Report target must be player, alliance, or alliance_message.');
         }
 
         return DB::transaction(function () use ($reporter, $targetType, $targetId, $reason, $details) {
             $snapshot = [];
+            $storedDetails = $details !== null && trim($details) !== '' ? trim($details) : null;
 
             if ($targetType === ContentReport::TARGET_PLAYER) {
                 $city = City::query()->with('user:id,name')->find($targetId);
@@ -139,7 +147,7 @@ class ContentModerationService
                     'user_id' => $city->user_id,
                     'user_name' => $city->user?->name,
                 ];
-            } else {
+            } elseif ($targetType === ContentReport::TARGET_ALLIANCE) {
                 $alliance = Alliance::query()->find($targetId);
                 if ($alliance === null) {
                     throw new GameRuleViolation('target_not_found', 'Reported alliance not found.');
@@ -149,6 +157,55 @@ class ContentModerationService
                     'name' => $alliance->name,
                     'tag' => $alliance->tag,
                     'description' => $alliance->description,
+                ];
+            } else {
+                // Alliance message report: never trust client text; verify membership & visibility server-side.
+                $storedDetails = null;
+                $reporterCity = $reporter->cities()->orderBy('id')->first();
+                $member = $reporterCity !== null
+                    ? AllianceMember::query()->where('city_id', $reporterCity->id)->first()
+                    : null;
+
+                if ($member === null) {
+                    throw new GameRuleViolation('not_in_alliance', 'You must be in an alliance to report a chat message.');
+                }
+
+                $message = AllianceMessage::query()->find($targetId);
+                if ($message === null || (int) $message->alliance_id !== (int) $member->alliance_id) {
+                    throw new GameRuleViolation('target_not_found', 'Reported message not found in your alliance.');
+                }
+
+                if ((int) $message->sender_user_id === (int) $reporter->id) {
+                    throw new GameRuleViolation('cannot_report_self', 'You cannot report your own message.');
+                }
+
+                $retentionDays = max(1, (int) (GameConfig::chatConfig()['retention_days'] ?? 14));
+                $retentionCutoff = now()->subDays($retentionDays);
+                $joinedAt = $member->joined_at ?? $member->created_at ?? now();
+                $visibleFrom = $joinedAt->greaterThan($retentionCutoff) ? $joinedAt : $retentionCutoff;
+
+                if ($message->created_at === null || $message->created_at->lessThan($visibleFrom)) {
+                    throw new GameRuleViolation('target_not_found', 'Reported message is not visible to you.');
+                }
+
+                $isBlocked = PlayerBlock::query()
+                    ->where('user_id', $reporter->id)
+                    ->where('blocked_user_id', $message->sender_user_id)
+                    ->exists();
+
+                if ($isBlocked) {
+                    throw new GameRuleViolation('target_not_found', 'Reported message is not visible to you.');
+                }
+
+                $snapshot = [
+                    'message_id' => (int) $message->id,
+                    'alliance_id' => (int) $message->alliance_id,
+                    'sender_user_id' => (int) $message->sender_user_id,
+                    'sender_city_id' => (int) $message->sender_city_id,
+                    'sender_name' => $message->sender_name,
+                    'sender_rank' => (int) $message->sender_rank,
+                    'body' => $message->body,
+                    'sent_at' => $message->created_at->toIso8601String(),
                 ];
             }
 
@@ -169,7 +226,7 @@ class ContentModerationService
                 'target_id' => $targetId,
                 'target_snapshot' => $snapshot,
                 'reason' => $reason,
-                'details' => $details !== null && trim($details) !== '' ? trim($details) : null,
+                'details' => $storedDetails,
                 'status' => ContentReport::STATUS_OPEN,
             ]);
         });

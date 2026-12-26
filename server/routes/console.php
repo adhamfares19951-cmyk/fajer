@@ -12,3 +12,10 @@ Artisan::command('inspire', function () {
 
 // Daily compressed database backup keeping the latest 14 snapshots.
 \Illuminate\Support\Facades\Schedule::command('game:backup-db --keep=14')->dailyAt('03:00')->withoutOverlapping();
+
+Artisan::command('game:prune-chat', function (\App\Game\Services\AllianceChatService $chat) {
+    $deleted = $chat->pruneExpired();
+    $this->info("Pruned {$deleted} expired alliance chat messages.");
+})->purpose('Delete alliance chat messages older than retention_days');
+
+\Illuminate\Support\Facades\Schedule::command('game:prune-chat')->dailyAt('03:30')->withoutOverlapping();

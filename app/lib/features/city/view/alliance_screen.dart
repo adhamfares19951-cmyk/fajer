@@ -7,6 +7,7 @@ import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
+import 'alliance_chat_screen.dart';
 import 'block_player.dart';
 
 Future<void> showAllianceScreen(BuildContext context) {
@@ -396,6 +397,21 @@ class _AllianceScreenState extends State<AllianceScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              key: const ValueKey('open_alliance_chat_btn'),
+              tooltip: s.get('alliance_chat_title'),
+              icon: const Icon(Icons.chat_bubble_outline, color: AppTheme.gold),
+              onPressed: () async {
+                final kicked = await showAllianceChatScreen(
+                  context,
+                  allianceName: '${d['name'] ?? ''}',
+                  allianceTag: '${d['tag'] ?? ''}',
+                );
+                if (kicked == true && mounted) {
+                  _load();
+                }
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () => _load(),
