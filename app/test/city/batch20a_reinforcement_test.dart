@@ -131,8 +131,7 @@ void main() {
     when(() => repo.fetchOverview()).thenAnswer((_) async {
       attempts++;
       if (attempts == 1) {
-        throw const ApiException(
-            status: 503, code: 'network', message: 'offline', isNetwork: true);
+        throw const ApiException(message: 'network');
       }
       return sampleOverview();
     });
@@ -190,7 +189,7 @@ void main() {
       calls++;
       if (calls == 1) {
         throw const ApiException(
-            status: 500, code: 'server_error', message: 'boom');
+            statusCode: 500, code: 'server_error', message: 'boom');
       }
       return const ReinforcementTargetInfo(
         cityId: 5,
@@ -272,8 +271,7 @@ void main() {
     when(() => repo.fetchPublicAlliance(5)).thenAnswer((_) async {
       calls++;
       if (calls == 1) {
-        throw const ApiException(
-            status: 503, code: 'network', message: 'offline', isNetwork: true);
+        throw const ApiException(message: 'network');
       }
       return const AlliancePublicProfile(
         id: 5,

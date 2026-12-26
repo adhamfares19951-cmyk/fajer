@@ -684,6 +684,8 @@ class Batch20aReinforcementTest extends TestCase
         $this->assertSame($expected['attacker']['remaining_total'], $report->result['attacker']['remaining_total']);
         Carbon::setTestNow();
     }
+
+    public function test_item14_withdraw_and_send_back_use_full_duration_and_are_idempotent(): void
     {
         [$uHost, $host] = $this->createPlayer('host14@andalus.test', 100, embassyLevel: 2);
         [$uAlly1, $ally1] = $this->createPlayer('ally14a@andalus.test', 200);
