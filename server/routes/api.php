@@ -84,6 +84,10 @@ Route::prefix('v1')->group(function () {
         Route::post('mail/{mail}/claim', [MailController::class, 'claim'])->whereNumber('mail');
         Route::delete('mail/{mail}', [MailController::class, 'destroy'])->whereNumber('mail');
         Route::get('map/chunk', [MapController::class, 'chunk']);
+        Route::get('map/search', [MapController::class, 'search']);
+        Route::get('map/favorites', [MapController::class, 'favorites']);
+        Route::post('map/favorites', [MapController::class, 'addFavorite']);
+        Route::delete('map/favorites/{id}', [MapController::class, 'deleteFavorite'])->whereNumber('id');
         Route::post('map/march/preview', [MapController::class, 'preview']);
         Route::post('map/march', [MapController::class, 'march']);
         Route::post('map/march/{id}/recall', [MapController::class, 'recall'])->whereNumber('id');

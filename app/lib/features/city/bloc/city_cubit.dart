@@ -433,6 +433,51 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<List<MapSearchResult>> searchMap({
+    required String type,
+    required int level,
+    String? resource,
+  }) async {
+    try {
+      return await _repository.searchMap(
+        type: type,
+        level: level,
+        resource: resource,
+      );
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  Future<List<MapFavoriteItem>> fetchFavorites() async {
+    try {
+      return await _repository.fetchFavorites();
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  Future<({List<MapFavoriteItem>? items, String? errorCode})> addFavorite({
+    required int x,
+    required int y,
+    String? label,
+  }) async {
+    try {
+      final items = await _repository.addFavorite(x: x, y: y, label: label);
+      return (items: items, errorCode: null);
+    } on ApiException catch (e) {
+      return (items: null, errorCode: e.code);
+    }
+  }
+
+  Future<List<MapFavoriteItem>?> deleteFavorite(int id) async {
+    try {
+      return await _repository.deleteFavorite(id);
+    } on ApiException {
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> scoutTile(int tileId) async {
     if (state.busy) return null;
     emit(state.copyWith(busy: true, clearErrors: true));

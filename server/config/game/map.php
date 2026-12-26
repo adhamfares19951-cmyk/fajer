@@ -19,6 +19,14 @@ return [
     'min_tiles_per_chunk' => 16,
     // Empty squares kept around every target and city, so their pictures do not cover each other.
     'target_spacing' => 1,
+    'search_results_limit' => 10,
+    'favorites_max' => 10,
+
+    // Read-only difficulty thresholds for attack_pve march preview (ratio = your_power / recommended_power).
+    'preview_difficulty' => [
+        'easy_min_ratio' => 1.3,
+        'even_min_ratio' => 0.8,
+    ],
 
     // Emir Energy (الهمة) lazy regeneration (CLAUDE.md §9.1).
     'energy' => [

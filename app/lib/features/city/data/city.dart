@@ -1686,6 +1686,9 @@ class MarchPreview extends Equatable {
     required this.load,
     required this.slotsUsed,
     required this.slotsMax,
+    this.yourPower,
+    this.recommendedPower,
+    this.difficulty,
   });
 
   factory MarchPreview.fromJson(Map<String, dynamic> json) {
@@ -1695,6 +1698,9 @@ class MarchPreview extends Equatable {
       load: (json['load'] as num?)?.toInt() ?? 0,
       slotsUsed: (slots['used'] as num?)?.toInt() ?? 0,
       slotsMax: (slots['max'] as num?)?.toInt() ?? 1,
+      yourPower: (json['your_power'] as num?)?.toInt(),
+      recommendedPower: (json['recommended_power'] as num?)?.toInt(),
+      difficulty: json['difficulty'] as String?,
     );
   }
 
@@ -1702,9 +1708,73 @@ class MarchPreview extends Equatable {
   final int load;
   final int slotsUsed;
   final int slotsMax;
+  final int? yourPower;
+  final int? recommendedPower;
+  final String? difficulty;
 
   @override
-  List<Object?> get props => [travelSeconds, load, slotsUsed, slotsMax];
+  List<Object?> get props => [
+        travelSeconds,
+        load,
+        slotsUsed,
+        slotsMax,
+        yourPower,
+        recommendedPower,
+        difficulty,
+      ];
+}
+
+class MapSearchResult extends Equatable {
+  const MapSearchResult({
+    required this.x,
+    required this.y,
+    required this.level,
+    required this.subtype,
+    this.remaining,
+  });
+
+  factory MapSearchResult.fromJson(Map<String, dynamic> json) =>
+      MapSearchResult(
+        x: (json['x'] as num).toInt(),
+        y: (json['y'] as num).toInt(),
+        level: (json['level'] as num).toInt(),
+        subtype: (json['subtype'] as String?) ?? '',
+        remaining: (json['remaining'] as num?)?.toInt(),
+      );
+
+  final int x;
+  final int y;
+  final int level;
+  final String subtype;
+  final int? remaining;
+
+  @override
+  List<Object?> get props => [x, y, level, subtype, remaining];
+}
+
+class MapFavoriteItem extends Equatable {
+  const MapFavoriteItem({
+    required this.id,
+    required this.x,
+    required this.y,
+    this.label,
+  });
+
+  factory MapFavoriteItem.fromJson(Map<String, dynamic> json) =>
+      MapFavoriteItem(
+        id: (json['id'] as num).toInt(),
+        x: (json['x'] as num).toInt(),
+        y: (json['y'] as num).toInt(),
+        label: json['label'] as String?,
+      );
+
+  final int id;
+  final int x;
+  final int y;
+  final String? label;
+
+  @override
+  List<Object?> get props => [id, x, y, label];
 }
 
 class ArmyPresetTroop extends Equatable {

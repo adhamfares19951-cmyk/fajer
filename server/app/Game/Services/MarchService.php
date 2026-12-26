@@ -221,7 +221,7 @@ class MarchService
             ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
             ->count();
 
-        return [
+        $result = [
             'travel_seconds' => $this->travelSeconds($city->x, $city->y, $toX, $toY, $normalized),
             'load' => $this->armyLoad($normalized),
             'slots' => [
@@ -229,6 +229,55 @@ class MarchService
                 'max' => $this->maxMarches($city),
             ],
         ];
+
+        // Read-only power & difficulty estimate for attack_pve ONLY (never expose PvP target power without scout).
+        if ($purpose === 'attack_pve') {
+            $yourPower = 0;
+            foreach ($normalized as $stack) {
+                $yourPower += $stack['count'] * (int) GameConfig::troopTier($stack['tier'])['power'];
+            }
+            if ($heroId !== null) {
+                $hero = PlayerHero::query()
+                    ->where('city_id', $city->id)
+                    ->where('id', $heroId)
+                    ->where('recruited', true)
+                    ->first();
+                if ($hero !== null) {
+                    $yourPower += (int) app(HeroService::class)->statsFor(
+                        $hero->hero_key,
+                        (int) $hero->level,
+                        (int) $hero->stars,
+                    )['power'];
+                }
+            }
+
+            $tile = MapTile::query()
+                ->where('kingdom_id', $city->kingdom_id)
+                ->where('x', $toX)
+                ->where('y', $toY)
+                ->where('type', 'enemy')
+                ->first();
+
+            $enemyKey = (string) ($tile?->data['enemy_key'] ?? 'bandits');
+            $enemiesCfg = GameConfig::map()['enemies'];
+            $enemyDef = $enemiesCfg[$enemyKey] ?? $enemiesCfg['bandits'];
+            $lvl = max(1, (int) ($tile?->level ?? 1));
+            $enemyCount = (int) $enemyDef['troops_per_level'] * $lvl;
+            $enemyTier = min(5, max(1, intdiv($lvl + 1, 2)));
+            $recommendedPower = max(1, $enemyCount * (int) GameConfig::troopTier($enemyTier)['power']);
+
+            $diffCfg = GameConfig::map()['preview_difficulty'] ?? ['easy_min_ratio' => 1.3, 'even_min_ratio' => 0.8];
+            $ratio = $yourPower / $recommendedPower;
+            $difficulty = $ratio >= (float) $diffCfg['easy_min_ratio']
+                ? 'easy'
+                : ($ratio >= (float) $diffCfg['even_min_ratio'] ? 'even' : 'hard');
+
+            $result['your_power'] = $yourPower;
+            $result['recommended_power'] = $recommendedPower;
+            $result['difficulty'] = $difficulty;
+        }
+
+        return $result;
     }
 
     /**

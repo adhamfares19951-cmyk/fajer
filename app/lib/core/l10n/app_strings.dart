@@ -883,6 +883,24 @@ class AppStrings {
       'army_preset_saved': 'تم حفظ التركيبة',
       'army_preset_shortage': 'بعض الجنود ناقصون — تم ملء المتوفر',
       'army_preset_empty': 'فارغة',
+      'map_search': 'بحث بالخريطة',
+      'map_search_enemy': 'عدو',
+      'map_search_resource': 'مورد',
+      'map_search_all_resources': 'الكل',
+      'map_search_go': 'ابحث',
+      'map_search_next': 'التالي',
+      'map_search_empty': 'لا توجد نتائج بهذا المستوى',
+      'map_favorites': 'المفضلة',
+      'map_favorite_save_here': 'حفظ الإحداثي الحالي',
+      'map_favorite_label_hint': 'اسم اختياري للموقع',
+      'map_favorite_saved': 'تم الحفظ في المفضلة',
+      'map_favorite_full': 'المفضلة ممتلئة (الحد الأقصى 10)',
+      'map_favorite_empty': 'لا توجد إحداثيات محفوظة بعد',
+      'march_your_power': 'قوتك',
+      'march_recommended_power': 'المقترحة',
+      'difficulty_easy': 'سهل',
+      'difficulty_even': 'متكافئ',
+      'difficulty_hard': 'صعب',
       'settings_audio_motion': 'الصوت والحركة',
       'settings_music': 'الموسيقى',
       'settings_sfx': 'المؤثرات الصوتية',
@@ -1936,6 +1954,24 @@ class AppStrings {
       'army_preset_saved': 'Preset saved',
       'army_preset_shortage': 'Some troops are short — filled what is available',
       'army_preset_empty': 'Empty',
+      'map_search': 'Map search',
+      'map_search_enemy': 'Enemy',
+      'map_search_resource': 'Resource',
+      'map_search_all_resources': 'All',
+      'map_search_go': 'Search',
+      'map_search_next': 'Next',
+      'map_search_empty': 'No results found at this level',
+      'map_favorites': 'Favorites',
+      'map_favorite_save_here': 'Save current coordinates',
+      'map_favorite_label_hint': 'Optional label',
+      'map_favorite_saved': 'Saved to favorites',
+      'map_favorite_full': 'Favorites list is full (max 10)',
+      'map_favorite_empty': 'No saved coordinates yet',
+      'march_your_power': 'Your power',
+      'march_recommended_power': 'Recommended',
+      'difficulty_easy': 'Easy',
+      'difficulty_even': 'Even',
+      'difficulty_hard': 'Hard',
       'settings_audio_motion': 'Audio & Motion',
       'settings_music': 'Music',
       'settings_sfx': 'Sound Effects',
@@ -2514,6 +2550,26 @@ class AppStrings {
   String get armyPresetSaved => get('army_preset_saved');
   String get armyPresetShortage => get('army_preset_shortage');
   String get armyPresetEmpty => get('army_preset_empty');
+  String get mapSearch => get('map_search');
+  String get mapSearchEnemy => get('map_search_enemy');
+  String get mapSearchResource => get('map_search_resource');
+  String get mapSearchAllResources => get('map_search_all_resources');
+  String get mapSearchGo => get('map_search_go');
+  String get mapSearchNext => get('map_search_next');
+  String get mapSearchEmpty => get('map_search_empty');
+  String get mapFavorites => get('map_favorites');
+  String get mapFavoriteSaveHere => get('map_favorite_save_here');
+  String get mapFavoriteLabelHint => get('map_favorite_label_hint');
+  String get mapFavoriteSaved => get('map_favorite_saved');
+  String get mapFavoriteFull => get('map_favorite_full');
+  String get mapFavoriteEmpty => get('map_favorite_empty');
+  String get marchYourPower => get('march_your_power');
+  String get marchRecommendedPower => get('march_recommended_power');
+  String difficultyLabel(String code) => switch (code) {
+        'easy' => get('difficulty_easy'),
+        'even' => get('difficulty_even'),
+        _ => get('difficulty_hard'),
+      };
   String get settingsAudioMotion => get('settings_audio_motion');
   String get settingsMusic => get('settings_music');
   String get settingsSfx => get('settings_sfx');

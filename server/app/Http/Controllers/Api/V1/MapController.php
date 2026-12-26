@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Game\Services\ArmyPresetService;
+use App\Game\Services\MapFavoriteService;
 use App\Game\Services\MapService;
 use App\Game\Services\MarchService;
 use App\Game\Services\ShieldService;
@@ -24,6 +25,69 @@ class MapController extends Controller
         $y = $request->query('y') !== null ? (int) $request->query('y') : (int) $city->y;
 
         return response()->json($map->chunk($city, $x, $y));
+    }
+
+    /** GET /api/v1/map/search — find nearest matching resource or enemy tiles in the city's kingdom. */
+    public function search(Request $request, MapService $map): JsonResponse
+    {
+        $data = $request->validate([
+            'type' => ['required', 'string', 'in:resource,enemy'],
+            'level' => ['required', 'integer', 'min:1', 'max:50'],
+            'resource' => ['nullable', 'string', 'in:wheat,wood,stone,dinar'],
+        ]);
+
+        $city = CityController::cityOf($request);
+
+        return response()->json([
+            'results' => $map->search(
+                $city,
+                $data['type'],
+                (int) $data['level'],
+                $data['type'] === 'resource' ? ($data['resource'] ?? null) : null,
+            ),
+        ]);
+    }
+
+    /** GET /api/v1/map/favorites — list saved favorite coordinates for the current city. */
+    public function favorites(Request $request, MapFavoriteService $favorites): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+
+        return response()->json([
+            'favorites' => $favorites->list($city),
+            'max' => $favorites->maxFavorites(),
+        ]);
+    }
+
+    /** POST /api/v1/map/favorites — save or update a favorite coordinate. */
+    public function addFavorite(Request $request, MapFavoriteService $favorites): JsonResponse
+    {
+        $data = $request->validate([
+            'x' => ['required', 'integer'],
+            'y' => ['required', 'integer'],
+            'label' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $fav = $favorites->addOrUpdate($city, (int) $data['x'], (int) $data['y'], $data['label'] ?? null);
+
+        return response()->json([
+            'favorite' => $fav,
+            'favorites' => $favorites->list($city),
+            'max' => $favorites->maxFavorites(),
+        ]);
+    }
+
+    /** DELETE /api/v1/map/favorites/{id} — remove a saved favorite belonging to the current city. */
+    public function deleteFavorite(Request $request, int $id, MapFavoriteService $favorites): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $favorites->delete($city, $id);
+
+        return response()->json([
+            'favorites' => $favorites->list($city),
+            'max' => $favorites->maxFavorites(),
+        ]);
     }
 
     /** POST /api/v1/map/march — dispatch a gather, PvE, or PvP march. */

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -102,6 +103,185 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
   Offset _lastFocal = Offset.zero;
   Size _viewport = Size.zero;
   Timer? _loadDebounce;
+
+  // Map search state (Batch 17)
+  bool _searchOpen = false;
+  String _searchType = 'enemy';
+  String? _searchResource;
+  int _searchLevel = 1;
+  bool _searching = false;
+  List<MapSearchResult> _searchResults = const [];
+  int _searchIndex = 0;
+  String? _searchNotice;
+
+  Future<void> _runSearch(BuildContext context) async {
+    final s = AppStrings.of(context);
+    setState(() {
+      _searching = true;
+      _searchNotice = null;
+    });
+    final results = await context.read<CityCubit>().searchMap(
+          type: _searchType,
+          level: _searchLevel,
+          resource: _searchType == 'resource' ? _searchResource : null,
+        );
+    if (!mounted) return;
+    if (results.isEmpty) {
+      setState(() {
+        _searching = false;
+        _searchResults = const [];
+        _searchIndex = 0;
+        _searchNotice = s.mapSearchEmpty;
+      });
+      return;
+    }
+    setState(() {
+      _searching = false;
+      _searchResults = results;
+      _searchIndex = 0;
+      _searchNotice = null;
+    });
+    _jumpTo(results.first.x, results.first.y);
+  }
+
+  void _nextSearchResult() {
+    if (_searchResults.isEmpty) return;
+    final next = (_searchIndex + 1) % _searchResults.length;
+    setState(() => _searchIndex = next);
+    _jumpTo(_searchResults[next].x, _searchResults[next].y);
+  }
+
+  Future<void> _openFavoritesSheet(BuildContext context) async {
+    final cubit = context.read<CityCubit>();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _MapFavoritesSheet(
+          currentX: _cameraX.round().clamp(0, _mapSize - 1),
+          currentY: _cameraY.round().clamp(0, _mapSize - 1),
+          onJump: (x, y) {
+            Navigator.of(context).pop();
+            _jumpTo(x, y);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(BuildContext context, AppStrings s) {
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFF13202D),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              GameChip(
+                label: s.mapSearchEnemy,
+                selected: _searchType == 'enemy',
+                onTap: () => setState(() {
+                  _searchType = 'enemy';
+                  _searchResults = const [];
+                  _searchNotice = null;
+                }),
+              ),
+              GameChip(
+                label: s.mapSearchResource,
+                selected: _searchType == 'resource',
+                onTap: () => setState(() {
+                  _searchType = 'resource';
+                  _searchResults = const [];
+                  _searchNotice = null;
+                }),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.remove_circle_outline,
+                        size: 18, color: AppTheme.gold),
+                    onPressed: _searchLevel > 1
+                        ? () => setState(() => _searchLevel--)
+                        : null,
+                  ),
+                  Text(
+                    '${s.level} ${AppStrings.ltr('$_searchLevel')}',
+                    style: const TextStyle(
+                      color: AppTheme.ivory,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add_circle_outline,
+                        size: 18, color: AppTheme.gold),
+                    onPressed: _searchLevel < 10
+                        ? () => setState(() => _searchLevel++)
+                        : null,
+                  ),
+                ],
+              ),
+              GameButton(
+                label: s.mapSearchGo,
+                height: 32,
+                busy: _searching,
+                onTap: _searching ? null : () => _runSearch(context),
+              ),
+              if (_searchResults.length > 1)
+                GameButton(
+                  label:
+                      '${s.mapSearchNext} (${AppStrings.ltr('${_searchIndex + 1}/${_searchResults.length}')})',
+                  variant: GameButtonVariant.green,
+                  height: 32,
+                  onTap: _nextSearchResult,
+                ),
+            ],
+          ),
+          if (_searchType == 'resource') ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                GameChip(
+                  label: s.mapSearchAllResources,
+                  selected: _searchResource == null,
+                  onTap: () => setState(() => _searchResource = null),
+                ),
+                for (final res in const ['wheat', 'wood', 'stone', 'dinar'])
+                  GameChip(
+                    label: s.resource(res),
+                    selected: _searchResource == res,
+                    onTap: () => setState(() => _searchResource = res),
+                  ),
+              ],
+            ),
+          ],
+          if (_searchNotice != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _searchNotice!,
+              style: const TextStyle(
+                color: Color(0xFFFFB0A8),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -417,6 +597,27 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                 ),
               ),
               IconButton(
+                tooltip: s.mapSearch,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                icon: Icon(
+                  Icons.search,
+                  size: 21,
+                  color: _searchOpen ? AppTheme.gold : AppTheme.sand,
+                ),
+                onPressed: () => setState(() => _searchOpen = !_searchOpen),
+              ),
+              IconButton(
+                tooltip: s.mapFavorites,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                icon: const Icon(Icons.star_outline,
+                    size: 21, color: AppTheme.gold),
+                onPressed: () => _openFavoritesSheet(context),
+              ),
+              IconButton(
                 tooltip: s.shield,
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -453,6 +654,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           ),
           body: Column(
             children: [
+              if (_searchOpen) _buildSearchBar(context, s),
               if (city.marches.isNotEmpty)
                 _ActiveMarchesBar(marches: city.marches, now: now),
               Expanded(
@@ -551,6 +753,9 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                   scale: _scale,
                   mapSize: _mapSize,
                   selected: _selected,
+                  marches: city.marches,
+                  now: now,
+                  reducedMotion: GameAudio.instance.reducedMotion,
                   describe: (item) => _targetName(s, item.tile!),
                   onSelect: (item) =>
                       setState(() => _selected = (item.x, item.y)),
@@ -1389,6 +1594,37 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                             ),
                           ],
                         ),
+                        if (purpose == 'attack_pve' &&
+                            _preview!.difficulty != null &&
+                            _preview!.yourPower != null &&
+                            _preview!.recommendedPower != null)
+                          Builder(
+                            builder: (_) {
+                              final diff = _preview!.difficulty!;
+                              final badgeColor = switch (diff) {
+                                'easy' => const Color(0xFF56AD5E),
+                                'even' => const Color(0xFFE9A825),
+                                _ => const Color(0xFFD9534F),
+                              };
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: badgeColor.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: badgeColor),
+                                ),
+                                child: Text(
+                                  '${s.difficultyLabel(diff)} · ${s.marchYourPower} ${AppStrings.ltr('${_preview!.yourPower}')} / ${s.marchRecommendedPower} ${AppStrings.ltr('${_preview!.recommendedPower}')}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: badgeColor,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -1660,6 +1896,194 @@ class _CoordJumpDialogState extends State<_CoordJumpDialog> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _MapFavoritesSheet extends StatefulWidget {
+  const _MapFavoritesSheet({
+    required this.currentX,
+    required this.currentY,
+    required this.onJump,
+  });
+
+  final int currentX;
+  final int currentY;
+  final void Function(int x, int y) onJump;
+
+  @override
+  State<_MapFavoritesSheet> createState() => _MapFavoritesSheetState();
+}
+
+class _MapFavoritesSheetState extends State<_MapFavoritesSheet> {
+  final _labelCtrl = TextEditingController();
+  List<MapFavoriteItem> _items = const [];
+  bool _loading = true;
+  bool _saving = false;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final items = await context.read<CityCubit>().fetchFavorites();
+    if (!mounted) return;
+    setState(() {
+      _items = items;
+      _loading = false;
+    });
+  }
+
+  Future<void> _saveCurrent(AppStrings s) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _notice = null;
+    });
+    final res = await context.read<CityCubit>().addFavorite(
+          x: widget.currentX,
+          y: widget.currentY,
+          label: _labelCtrl.text,
+        );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (res.items != null) {
+        _items = res.items!;
+        _labelCtrl.clear();
+        _notice = s.mapFavoriteSaved;
+      } else {
+        _notice = res.errorCode == 'favorites_full'
+            ? s.mapFavoriteFull
+            : s.error(res.errorCode ?? 'error');
+      }
+    });
+  }
+
+  Future<void> _remove(int id) async {
+    final items = await context.read<CityCubit>().deleteFavorite(id);
+    if (!mounted || items == null) return;
+    setState(() => _items = items);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return SafeArea(
+      child: GamePanel(
+        margin: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: GameTitleRibbon(title: s.mapFavorites)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _labelCtrl,
+                maxLength: 40,
+                decoration: InputDecoration(
+                  hintText: s.mapFavoriteLabelHint,
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 8),
+              GameButton(
+                label:
+                    '${s.mapFavoriteSaveHere} (${AppStrings.ltr('${widget.currentX},${widget.currentY}')})',
+                icon: Icons.star,
+                busy: _saving,
+                onTap: _saving ? null : () => _saveCurrent(s),
+              ),
+              if (_notice != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _notice!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFF3CF7A),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (_loading)
+                const Center(
+                    child: CircularProgressIndicator(color: AppTheme.gold))
+              else if (_items.isEmpty)
+                Text(
+                  s.mapFavoriteEmpty,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.sand),
+                )
+              else
+                for (final fav in _items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => widget.onJump(fav.x, fav.y),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0x66122130),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: const Color(0x44D9A441)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.location_on,
+                                      size: 16, color: AppTheme.gold),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      fav.label ??
+                                          AppStrings.ltr('${fav.x},${fav.y}'),
+                                      style: const TextStyle(
+                                        color: AppTheme.ivory,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    AppStrings.ltr('(${fav.x},${fav.y})'),
+                                    style: const TextStyle(
+                                      color: AppTheme.sand,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline,
+                              color: Color(0xFFFF9A90), size: 20),
+                          onPressed: () => _remove(fav.id),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
       ),
     );
   }

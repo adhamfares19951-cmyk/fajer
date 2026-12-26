@@ -271,4 +271,53 @@ class MapService
 
         return $all[random_int(0, count($all) - 1)];
     }
+
+    /**
+     * Read-only search for map tiles in the city's kingdom sorted by squared distance.
+     *
+     * @return list<array{x: int, y: int, level: int, subtype: string, remaining?: int}>
+     */
+    public function search(City $city, string $type, int $level, ?string $resource = null): array
+    {
+        $limit = max(1, (int) (GameConfig::map()['search_results_limit'] ?? 10));
+
+        $query = MapTile::query()
+            ->where('kingdom_id', $city->kingdom_id)
+            ->where('type', $type)
+            ->where('level', $level);
+
+        if ($type === 'resource') {
+            $query->where('remaining', '>', 0);
+        }
+
+        $tiles = $query->get();
+
+        if ($type === 'resource' && $resource !== null) {
+            $tiles = $tiles->filter(fn (MapTile $t) => ($t->data['resource'] ?? null) === $resource);
+        }
+
+        $cx = (int) $city->x;
+        $cy = (int) $city->y;
+
+        return $tiles
+            ->sortBy(fn (MapTile $t) => (($t->x - $cx) ** 2) + (($t->y - $cy) ** 2))
+            ->take($limit)
+            ->map(function (MapTile $t) use ($type) {
+                $row = [
+                    'x' => (int) $t->x,
+                    'y' => (int) $t->y,
+                    'level' => (int) $t->level,
+                    'subtype' => $type === 'resource'
+                        ? (string) ($t->data['resource'] ?? 'wheat')
+                        : (string) ($t->data['enemy_key'] ?? 'bandits'),
+                ];
+                if ($type === 'resource') {
+                    $row['remaining'] = (int) $t->remaining;
+                }
+
+                return $row;
+            })
+            ->values()
+            ->all();
+    }
 }

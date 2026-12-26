@@ -305,6 +305,50 @@ class CityRepository {
         .toList();
   }
 
+  Future<List<MapSearchResult>> searchMap({
+    required String type,
+    required int level,
+    String? resource,
+  }) async {
+    final q = StringBuffer('/map/search?type=$type&level=$level');
+    if (type == 'resource' && resource != null && resource.isNotEmpty) {
+      q.write('&resource=$resource');
+    }
+    final json = await _api.get(q.toString());
+    return ((json['results'] as List?) ?? const [])
+        .map((e) => MapSearchResult.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<MapFavoriteItem>> fetchFavorites() async {
+    final json = await _api.get('/map/favorites');
+    return ((json['favorites'] as List?) ?? const [])
+        .map((e) => MapFavoriteItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<MapFavoriteItem>> addFavorite({
+    required int x,
+    required int y,
+    String? label,
+  }) async {
+    final json = await _api.post('/map/favorites', {
+      'x': x,
+      'y': y,
+      if (label != null && label.trim().isNotEmpty) 'label': label.trim(),
+    });
+    return ((json['favorites'] as List?) ?? const [])
+        .map((e) => MapFavoriteItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<MapFavoriteItem>> deleteFavorite(int id) async {
+    final json = await _api.delete('/map/favorites/$id');
+    return ((json['favorites'] as List?) ?? const [])
+        .map((e) => MapFavoriteItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<({City city, Map<String, dynamic> scout})> scoutTile(
       int tileId) async {
     final json = await _api.post('/map/scout', {'tile_id': tileId});

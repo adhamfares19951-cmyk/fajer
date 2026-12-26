@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../core/widgets/game_asset_image.dart';
+import '../data/city.dart';
 import 'world_map_iso.dart';
 
 /// Pure viewport geometry for the isometric 500×500 world map.
@@ -374,6 +375,9 @@ class WorldMapPainter extends CustomPainter {
     required this.selected,
     required this.describe,
     required this.onSelect,
+    this.marches = const [],
+    this.now,
+    this.reducedMotion = false,
   }) : super(repaint: art);
 
   final MapArtCache art;
@@ -383,6 +387,9 @@ class WorldMapPainter extends CustomPainter {
   final double scale;
   final int mapSize;
   final (int, int)? selected;
+  final List<MarchInfo> marches;
+  final DateTime? now;
+  final bool reducedMotion;
 
   /// Spoken name of a target, for screen readers.
   final String Function(MapSceneItem item) describe;
@@ -416,6 +423,9 @@ class WorldMapPainter extends CustomPainter {
     _paintGround(canvas, world);
     if (selected case (final x, final y)) {
       _paintSelection(canvas, x, y);
+    }
+    if (marches.isNotEmpty) {
+      _paintMarches(canvas);
     }
 
     final sprite = Paint()..filterQuality = FilterQuality.medium;
@@ -665,6 +675,69 @@ class WorldMapPainter extends CustomPainter {
     level.paint(canvas, badge - Offset(level.width / 2, level.height / 2));
   }
 
+  void _paintMarches(Canvas canvas) {
+    final current = now ?? DateTime.now().toUtc();
+    for (final m in marches) {
+      final isReturning = m.status == 'returning';
+      final from = WorldMapIso.gridToIso(m.fromX.toDouble(), m.fromY.toDouble());
+      final to = WorldMapIso.gridToIso(m.toX.toDouble(), m.toY.toDouble());
+      final start = isReturning ? to : from;
+      final end = isReturning ? from : to;
+
+      final lineColor = isReturning
+          ? _resource
+          : (m.purpose == 'gather' ? _gold : _enemy);
+
+      // Dashed line from origin to destination.
+      final delta = end - start;
+      final dist = delta.distance;
+      if (dist > 1.0) {
+        final dir = delta / dist;
+        final paint = Paint()
+          ..color = lineColor.withValues(alpha: 0.85)
+          ..strokeWidth = 3.0
+          ..strokeCap = StrokeCap.round;
+        const dash = 14.0;
+        const gap = 10.0;
+        var pos = 0.0;
+        while (pos < dist) {
+          final segEnd = math.min(pos + dash, dist);
+          canvas.drawLine(start + dir * pos, start + dir * segEnd, paint);
+          pos += dash + gap;
+        }
+      }
+
+      // Compute real-time marker progress along the active leg.
+      double progress;
+      if (reducedMotion) {
+        progress = 0.5;
+      } else if (isReturning) {
+        final legStart = m.arrivesAt;
+        final legEnd = m.returnsAt ?? m.arrivesAt;
+        final totalMs = legEnd.difference(legStart).inMilliseconds;
+        final elapsedMs = current.difference(legStart).inMilliseconds;
+        progress = totalMs <= 0 ? 1.0 : (elapsedMs / totalMs).clamp(0.0, 1.0);
+      } else {
+        final totalMs = m.arrivesAt.difference(m.departsAt).inMilliseconds;
+        final elapsedMs = current.difference(m.departsAt).inMilliseconds;
+        progress = totalMs <= 0 ? 1.0 : (elapsedMs / totalMs).clamp(0.0, 1.0);
+      }
+
+      final marker = Offset.lerp(start, end, progress)!;
+      canvas
+        ..drawCircle(marker, 9.0, Paint()..color = const Color(0xEE101C28))
+        ..drawCircle(
+          marker,
+          9.0,
+          Paint()
+            ..color = lineColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2,
+        )
+        ..drawCircle(marker, 3.8, Paint()..color = lineColor);
+    }
+  }
+
   @override
   bool shouldRepaint(WorldMapPainter old) =>
       !identical(old.scene, scene) ||
@@ -672,7 +745,10 @@ class WorldMapPainter extends CustomPainter {
       old.cameraY != cameraY ||
       old.scale != scale ||
       old.mapSize != mapSize ||
-      old.selected != selected;
+      old.selected != selected ||
+      old.marches != marches ||
+      old.reducedMotion != reducedMotion ||
+      (!reducedMotion && marches.isNotEmpty && old.now != now);
 
   @override
   SemanticsBuilderCallback get semanticsBuilder => (size) {
