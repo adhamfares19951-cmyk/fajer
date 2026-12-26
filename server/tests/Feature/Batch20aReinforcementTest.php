@@ -374,8 +374,8 @@ class Batch20aReinforcementTest extends TestCase
 
         // Item 13: Scout report shows total garrisoned reinforcement troops.
         $hostTile = MapTile::where('owner_city_id', $host->id)->firstOrFail();
-        $host->shield_until = null;
-        $host->save();
+        City::where('id', $host->id)->update(['shield_until' => null]);
+        $host->refresh();
         Sanctum::actingAs($uAtk);
         $scoutRes = $this->postJson('/api/v1/map/scout', ['tile_id' => $hostTile->id])->assertOk();
         $this->assertSame((int) $allyInfo['remaining_total'], (int) $scoutRes->json('scout.reinforcement_troops'));
@@ -533,8 +533,8 @@ class Batch20aReinforcementTest extends TestCase
         app(MarchService::class)->finishDue($attacker);
 
         // Clear any auto-shield on host and send Battle 2 against the SAME garrisoned reinforcement.
-        $host->shield_until = null;
-        $host->save();
+        City::where('id', $host->id)->update(['shield_until' => null]);
+        $host->refresh();
 
         $atk2 = March::findOrFail($this->postJson('/api/v1/map/march', [
             'to_x' => $host->x,
@@ -603,8 +603,8 @@ class Batch20aReinforcementTest extends TestCase
 
         // Test closure (STATUS_DONE) when 0 healthy and 0 wounded remain (0 beds + 100% excess dead config).
         config(['game.battle.loss_rules.pvp.defender_excess_dead' => 1.0]);
-        $host->shield_until = null;
-        $host->save();
+        City::where('id', $host->id)->update(['shield_until' => null]);
+        $host->refresh();
         $allyCap = app(TroopService::class)->hospitalCapacity($ally);
         Troop::where('city_id', $ally->id)->where('type', 'archer')->where('tier', 1)->update(['count' => 10, 'wounded' => $allyCap]);
 
