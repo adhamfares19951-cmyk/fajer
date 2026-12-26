@@ -562,9 +562,10 @@ class Batch20aReinforcementTest extends TestCase
         [$uAtk, $attacker] = $this->createPlayer('atk12@andalus.test', 0, embassyLevel: 0, hospitalLevel: 5);
         $this->createAllianceWith($host, [$ally]);
 
-        // 1 T1 archer vs 2000 T5 cavalry in spearhead formation guarantees 0 healthy remaining even with frontage_exponent=0.10.
+        // 1 T1 archer vs 1,000,000 T1 cavalry (balanced) guarantees 0 healthy remaining even with frontage_exponent=0.10.
         Troop::updateOrCreate(['city_id' => $ally->id, 'type' => 'archer', 'tier' => 1], ['count' => 10, 'wounded' => 0]);
-        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'cavalry', 'tier' => 5], ['count' => 2000, 'wounded' => 0]);
+        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'cavalry', 'tier' => 1], ['count' => 1000000, 'wounded' => 0]);
+        CityResource::query()->where('city_id', $attacker->id)->update(['amount' => 5000000]);
 
         Sanctum::actingAs($uAlly);
         $reinfMarch = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
@@ -580,8 +581,8 @@ class Batch20aReinforcementTest extends TestCase
             'to_x' => $host->x,
             'to_y' => $host->y,
             'purpose' => 'attack_city',
-            'formation' => 'spearhead',
-            'troops' => [['type' => 'cavalry', 'tier' => 5, 'count' => 2000]],
+            'formation' => 'balanced',
+            'troops' => [['type' => 'cavalry', 'tier' => 1, 'count' => 1000000]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($atkMarch->arrives_at->copy()->addSecond());
@@ -621,8 +622,8 @@ class Batch20aReinforcementTest extends TestCase
             'to_x' => $host->x,
             'to_y' => $host->y,
             'purpose' => 'attack_city',
-            'formation' => 'spearhead',
-            'troops' => [['type' => 'cavalry', 'tier' => 5, 'count' => 1500]],
+            'formation' => 'balanced',
+            'troops' => [['type' => 'cavalry', 'tier' => 1, 'count' => 900000]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($atk2->arrives_at->copy()->addSecond());
