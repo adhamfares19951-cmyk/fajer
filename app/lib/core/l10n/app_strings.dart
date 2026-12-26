@@ -881,7 +881,7 @@ class AppStrings {
           'اختيارك محفوظ، والإشعارات رح توصلك لما نشغّلها بالنسخة الجاية.',
       'settings_blocked': 'قائمة الحظر',
       'settings_blocked_note':
-          'اللاعب المحظور ما بتظهرلك طلباته للانضمام لتحالفك.',
+          'اللاعب المحظور ما بتظهرلك رسائله بالدردشة ولا طلباته للانضمام لتحالفك.',
       'settings_no_blocked': 'ما حظرت حدا.',
       'settings_help': 'المساعدة',
       'settings_account': 'الحساب والخصوصية',
@@ -890,7 +890,8 @@ class AppStrings {
       'link_copied': 'انتسخ الرابط',
       'block_player': 'حظر',
       'unblock_player': 'فك الحظر',
-      'block_player_ask': 'بدك تحظر «{n}»؟ ما رح تشوف طلباته للانضمام لتحالفك.',
+      'block_player_ask':
+          'بدك تحظر «{n}»؟ ما رح تشوف رسائله بالدردشة ولا طلباته للانضمام لتحالفك.',
       'player_blocked': 'انحظر «{n}»',
       'notify_timers': 'خلص البناء أو التدريب أو البحث',
       'notify_attacks': 'هجوم جاي على مدينتك',
@@ -1921,7 +1922,7 @@ class AppStrings {
           'Your choice is saved. Notifications start when we switch them on in a coming version.',
       'settings_blocked': 'Blocked players',
       'settings_blocked_note':
-          'You do not see a blocked player\'s requests to join your alliance.',
+          'You do not see a blocked player\'s chat messages or requests to join your alliance.',
       'settings_no_blocked': 'You have not blocked anyone.',
       'settings_help': 'Help',
       'settings_account': 'Account and privacy',
@@ -1931,7 +1932,7 @@ class AppStrings {
       'block_player': 'Block',
       'unblock_player': 'Unblock',
       'block_player_ask':
-          'Block "{n}"? You will not see their requests to join your alliance.',
+          'Block "{n}"? You will not see their chat messages or their requests to join your alliance.',
       'player_blocked': '"{n}" is blocked',
       'notify_timers': 'Building, training or research done',
       'notify_attacks': 'An attack on your city',
