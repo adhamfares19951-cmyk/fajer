@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\HeroController;
 use App\Http\Controllers\Api\V1\MailController;
 use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
+use App\Http\Controllers\Api\V1\PlayerController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\ResearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
@@ -100,7 +101,9 @@ Route::prefix('v1')->group(function () {
         Route::post('alliance/donate', [AllianceController::class, 'donate']);
         Route::post('alliance/shop/buy', [AllianceController::class, 'buyShopItem']);
         Route::get('alliance/chat', [AllianceChatController::class, 'index']);
+        Route::get('alliance/chat/latest', [AllianceChatController::class, 'latest']);
         Route::post('alliance/chat', [AllianceChatController::class, 'store']);
+        Route::get('players/{cityId}', [PlayerController::class, 'show'])->whereNumber('cityId');
         Route::get('events', [EventController::class, 'show']);
         Route::post('events/daily/chest', [EventController::class, 'claimDailyChest']);
         Route::post('events/sign-in', [EventController::class, 'claimSignIn']);

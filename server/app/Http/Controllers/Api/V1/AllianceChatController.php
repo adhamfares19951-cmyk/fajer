@@ -38,6 +38,16 @@ class AllianceChatController extends Controller
         return response()->json($result);
     }
 
+    /** GET /api/v1/alliance/chat/latest */
+    public function latest(Request $request, AllianceChatService $chat): JsonResponse
+    {
+        try {
+            return response()->json($chat->latestMessage(CityController::cityOf($request)));
+        } catch (GameRuleViolation $e) {
+            return $this->violationResponse($e);
+        }
+    }
+
     /** POST /api/v1/alliance/chat */
     public function store(Request $request, AllianceChatService $chat): JsonResponse
     {

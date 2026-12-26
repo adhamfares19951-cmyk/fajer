@@ -14,6 +14,7 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/alliance_chat_message.dart';
 import 'block_player.dart';
+import 'player_profile_dialog.dart';
 
 /// Opens the alliance chat screen. Returns `true` if the player is no longer in the alliance.
 Future<bool?> showAllianceChatScreen(
@@ -706,6 +707,14 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
               ),
               const SizedBox(height: 8),
               ListTile(
+                leading: const Icon(Icons.person_outline, color: AppTheme.gold),
+                title: Text(
+                  s.get('player_profile'),
+                  style: const TextStyle(color: AppTheme.ivory),
+                ),
+                onTap: () => Navigator.of(ctx).pop('profile'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.flag_outlined, color: AppTheme.gold),
                 title: Text(
                   s.get('alliance_chat_report'),
@@ -728,25 +737,38 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     );
 
     if (!mounted || _exitedOnKick || choice == null) return;
-    if (choice == 'report') {
+    if (choice == 'profile') {
+      await _openProfile(msg);
+    } else if (choice == 'report') {
       await _reportMessage(msg);
     } else if (choice == 'block') {
       final blocked = await blockPlayerFlow(
         context,
         cityId: msg.senderCityId,
         cityName: msg.senderName,
+        notify: _showBanner,
       );
-      if (blocked && mounted && !_exitedOnKick) {
-        setState(() {
-          _messages = _messages
-              .where((m) => m.senderCityId != msg.senderCityId)
-              .toList();
-          _incomingMessages = _incomingMessages
-              .where((m) => m.senderCityId != msg.senderCityId)
-              .toList();
-        });
-      }
+      if (blocked) _hideSender(msg.senderCityId);
     }
+  }
+
+  Future<void> _openProfile(AllianceChatMessage msg) async {
+    final blocked = await showPlayerProfile(
+      context,
+      cityId: msg.senderCityId,
+      cityName: msg.senderName,
+      notify: _showBanner,
+    );
+    if (blocked) _hideSender(msg.senderCityId);
+  }
+
+  void _hideSender(int cityId) {
+    if (!mounted || _exitedOnKick) return;
+    setState(() {
+      _messages = _messages.where((m) => m.senderCityId != cityId).toList();
+      _incomingMessages =
+          _incomingMessages.where((m) => m.senderCityId != cityId).toList();
+    });
   }
 
   Future<void> _reportMessage(AllianceChatMessage msg) async {
@@ -1071,13 +1093,17 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(
-                        '${msg.senderName} · R${msg.senderRank}',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isMine ? AppTheme.gold : AppTheme.sand,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
+                      child: GestureDetector(
+                        key: isMine ? null : ValueKey('chat_sender_${msg.id}'),
+                        onTap: isMine ? null : () => _openProfile(msg),
+                        child: Text(
+                          '${msg.senderName} · R${msg.senderRank}',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isMine ? AppTheme.gold : AppTheme.sand,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),

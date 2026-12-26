@@ -3,6 +3,7 @@ import '../../../core/clock/server_clock.dart';
 import 'alliance_chat_message.dart';
 import 'city.dart';
 import 'mail.dart';
+import 'player_profile.dart';
 import 'player_settings.dart';
 import 'reward.dart';
 
@@ -405,6 +406,34 @@ class CityRepository {
     final query = params.isEmpty ? '' : '?${params.join('&')}';
     final json = await _api.get('/alliance/chat$query');
     return AllianceChatPage.fromJson(json);
+  }
+
+  Future<LatestAllianceMessage> fetchLatestAllianceMessage() async {
+    final json = await _api.get('/alliance/chat/latest');
+    final message = json['message'] as Map<String, dynamic>?;
+    return (
+      message: message == null ? null : AllianceChatMessage.fromJson(message),
+      pollIntervalSeconds:
+          (json['poll_interval_seconds'] as num?)?.toInt() ?? 20,
+    );
+  }
+
+  Future<PlayerProfile> fetchPlayerProfile(int cityId) async {
+    final json = await _api.get('/players/$cityId');
+    return PlayerProfile.fromJson(
+      (json['player'] as Map<String, dynamic>?) ?? const {},
+    );
+  }
+
+  Future<void> reportPlayer({
+    required int cityId,
+    required String reason,
+  }) async {
+    await _api.post('/reports', {
+      'target_type': 'player',
+      'target_id': cityId,
+      'reason': reason,
+    });
   }
 
   Future<AllianceChatMessage> sendAllianceChat({

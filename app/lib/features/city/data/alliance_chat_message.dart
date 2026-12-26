@@ -103,6 +103,12 @@ class AllianceChatMessage extends Equatable {
       ];
 }
 
+/// The newest message the player may see; null when the chat is empty.
+typedef LatestAllianceMessage = ({
+  AllianceChatMessage? message,
+  int pollIntervalSeconds,
+});
+
 class AllianceChatPage {
   const AllianceChatPage({
     required this.messages,

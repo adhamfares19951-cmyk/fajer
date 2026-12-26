@@ -11,6 +11,7 @@ import '../data/affordability.dart';
 import '../data/city_destination.dart';
 import '../data/city_repository.dart';
 import '../data/mail.dart';
+import '../data/player_profile.dart';
 import '../data/player_settings.dart';
 import '../data/reward.dart';
 
@@ -530,6 +531,15 @@ class CityCubit extends Cubit<CityState> {
         afterId: afterId,
         limit: limit,
       );
+
+  Future<LatestAllianceMessage> fetchLatestAllianceMessage() =>
+      _repository.fetchLatestAllianceMessage();
+
+  Future<PlayerProfile> fetchPlayerProfile(int cityId) =>
+      _repository.fetchPlayerProfile(cityId);
+
+  Future<void> reportPlayer({required int cityId, required String reason}) =>
+      _repository.reportPlayer(cityId: cityId, reason: reason);
 
   Future<AllianceChatMessage> sendAllianceChat({
     required String body,

@@ -59,11 +59,7 @@ class AllianceChatService
         $pageSize = max(1, min($maxLimit, $limit ?? $defaultLimit));
         $cutoff = $this->visibleCutoff($member);
 
-        $blockedUserIds = PlayerBlock::query()
-            ->where('user_id', $city->user_id)
-            ->pluck('blocked_user_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $blockedUserIds = $this->blockedUserIds($city);
 
         $base = AllianceMessage::query()
             ->where('alliance_id', $member->alliance_id)
@@ -121,6 +117,28 @@ class AllianceChatService
             'next_before_id' => $nextBeforeId,
             'poll_interval_seconds' => (int) ($cfg['poll_interval_seconds'] ?? 5),
             'max_length' => (int) ($cfg['max_length'] ?? 300),
+        ];
+    }
+
+    /**
+     * The newest message the player may see, for the strip over the city and the map.
+     *
+     * @return array{message: array<string, mixed>|null, poll_interval_seconds: int}
+     */
+    public function latestMessage(City $city): array
+    {
+        $member = $this->requireMember($city);
+
+        $message = AllianceMessage::query()
+            ->where('alliance_id', $member->alliance_id)
+            ->where('created_at', '>=', $this->visibleCutoff($member))
+            ->whereNotIn('sender_user_id', $this->blockedUserIds($city))
+            ->orderByDesc('id')
+            ->first();
+
+        return [
+            'message' => $message === null ? null : $this->presentMessage($message, $city),
+            'poll_interval_seconds' => (int) (GameConfig::chatConfig()['preview_poll_interval_seconds'] ?? 20),
         ];
     }
 
@@ -259,6 +277,17 @@ class AllianceChatService
             'is_mine' => (int) $message->sender_user_id === (int) $viewerCity->user_id,
             'created_at' => $message->created_at?->toIso8601String(),
         ];
+    }
+
+    /** @return list<int> */
+    private function blockedUserIds(City $city): array
+    {
+        return PlayerBlock::query()
+            ->where('user_id', $city->user_id)
+            ->pluck('blocked_user_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     private function requireMember(City $city): AllianceMember

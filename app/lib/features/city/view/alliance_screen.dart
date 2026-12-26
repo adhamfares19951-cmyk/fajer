@@ -9,6 +9,7 @@ import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
 import 'alliance_chat_screen.dart';
 import 'block_player.dart';
+import 'player_profile_dialog.dart';
 
 Future<void> showAllianceScreen(BuildContext context) {
   final cubit = context.read<CityCubit>();
@@ -640,6 +641,11 @@ class _AllianceScreenState extends State<AllianceScreen> {
         const SizedBox(height: 6),
         for (final m in members)
           GameListCard(
+            onTap: () => showPlayerProfile(
+              context,
+              cityId: (m['city_id'] as num).toInt(),
+              cityName: '${m['city_name']}',
+            ),
             margin: const EdgeInsets.only(bottom: 8),
             leading: CircleAvatar(
               backgroundColor: (m['rank'] == 5)

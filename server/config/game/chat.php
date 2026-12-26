@@ -23,4 +23,7 @@ return [
     // Recommended polling interval in seconds while the chat screen is active.
     'poll_interval_seconds' => 5,
 
+    // Slower polling for the one-line latest message strip over the city and the map (Batch 15b).
+    'preview_poll_interval_seconds' => 20,
+
 ];

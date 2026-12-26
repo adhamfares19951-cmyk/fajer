@@ -16,6 +16,7 @@ import 'count_badge.dart';
 import 'events_screen.dart';
 import '../data/guide_step.dart';
 import 'guide_spotlight.dart';
+import 'last_chat_strip.dart';
 import 'slot_sheet.dart';
 import 'tutorial_banner.dart';
 
@@ -266,6 +267,7 @@ class CityHud extends StatelessWidget {
                 ],
                 _BuilderPill(state: state, onTap: onBuilderTap),
                 const SizedBox(height: 8),
+                LastChatStrip(alliance: city.alliance),
                 _BottomMenu(
                     badges: badges,
                     spotlightHint: spotlightHint,

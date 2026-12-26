@@ -16,7 +16,9 @@ import 'battle_screen.dart';
 import 'block_player.dart';
 import 'count_badge.dart';
 import 'guide_spotlight.dart';
+import 'last_chat_strip.dart';
 import 'mail_screen.dart';
+import 'player_profile_dialog.dart';
 import 'requirement_line.dart';
 import 'shield_dialog.dart';
 import 'world_map_iso.dart';
@@ -510,6 +512,10 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                         ],
                       ),
               ),
+              SafeArea(
+                top: false,
+                child: LastChatStrip(alliance: city.alliance),
+              ),
             ],
           ),
         );
@@ -648,7 +654,17 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           () => _scout(context, tile),
         ),
         (Icons.gavel, s.get('map_attack'), const Color(0xFFA93A2D), march),
-        if (info?['id'] case final num cityId)
+        if (info?['id'] case final num cityId) ...[
+          (
+            Icons.person,
+            s.get('player_profile'),
+            const Color(0xFFB3741A),
+            () => showPlayerProfile(
+                  context,
+                  cityId: cityId.toInt(),
+                  cityName: _targetName(s, tile),
+                ),
+          ),
           (
             Icons.block,
             s.blockPlayer,
@@ -659,6 +675,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                   cityName: _targetName(s, tile),
                 ),
           ),
+        ],
       ],
     ];
 

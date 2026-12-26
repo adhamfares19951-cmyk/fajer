@@ -6,15 +6,28 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../bloc/city_cubit.dart';
 
+/// Tells the player how an action on another player went.
+typedef PlayerNotice = void Function(String text, {bool isError});
+
+PlayerNotice snackBarNotice(BuildContext context) {
+  final messenger = ScaffoldMessenger.of(context);
+  return (text, {isError = false}) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
 /// Asks, then blocks the player who owns [cityId]. True when it went through.
+///
+/// [notify] replaces the snack bar on screens where one would cover something.
 Future<bool> blockPlayerFlow(
   BuildContext context, {
   required int cityId,
   required String cityName,
+  PlayerNotice? notify,
 }) async {
   final s = AppStrings.of(context);
   final cubit = context.read<CityCubit>();
-  final messenger = ScaffoldMessenger.of(context);
+  final say = notify ?? snackBarNotice(context);
 
   final sure = await confirmAction(
     context,
@@ -33,8 +46,6 @@ Future<bool> blockPlayerFlow(
   } on ApiException catch (e) {
     message = s.error(e.code, network: e.isNetwork);
   }
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  say(message, isError: !blocked);
   return blocked;
 }
