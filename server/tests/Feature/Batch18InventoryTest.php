@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Game\Services\AccountDeletionService;
+use App\Models\CityResource;
 use App\Models\InventoryItem;
 use App\Models\Kingdom;
 use App\Models\March;
-use App\Models\ResourceStock;
 use App\Models\TimedAction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,7 +105,7 @@ class Batch18InventoryTest extends TestCase
         [, $city] = $this->createPlayer('chest@andalus.test');
         InventoryItem::create(['city_id' => $city->id, 'item_key' => 'chest_resources_small', 'quantity' => 1]);
 
-        $wheatBefore = (int) ResourceStock::where('city_id', $city->id)->where('type', 'wheat')->value('amount');
+        $wheatBefore = (int) CityResource::where('city_id', $city->id)->where('type', 'wheat')->value('amount');
 
         $this->postJson('/api/v1/inventory/use', [
             'item_key' => 'chest_resources_small',
@@ -113,7 +113,7 @@ class Batch18InventoryTest extends TestCase
             ->assertJsonPath('used_item.category', 'resource_chest')
             ->assertJsonPath('used_item.reward.resources.wheat', 1000);
 
-        $wheatAfter = (int) ResourceStock::where('city_id', $city->id)->where('type', 'wheat')->value('amount');
+        $wheatAfter = (int) CityResource::where('city_id', $city->id)->where('type', 'wheat')->value('amount');
         $this->assertGreaterThanOrEqual($wheatBefore + 1000, $wheatAfter);
         $this->assertSame(0, (int) InventoryItem::where('city_id', $city->id)->where('item_key', 'chest_resources_small')->value('quantity'));
     }

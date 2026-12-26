@@ -15,6 +15,8 @@ class Batch19RankingTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $nextX = 100;
+
     private function createPlayerIn(Kingdom $kingdom, string $email, int $power): array
     {
         $tag = substr(md5($email), 0, 6);
@@ -28,7 +30,7 @@ class Batch19RankingTest extends TestCase
             'user_id' => $user->id,
             'kingdom_id' => $kingdom->id,
             'name' => "مدينة {$tag}",
-            'x' => 100,
+            'x' => $this->nextX++,
             'y' => 100,
             'palace_level' => 5,
             'power' => $power,

@@ -81,7 +81,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       out.add(_RunningTimerOption(
         actionId: a.id,
         type: 'research',
-        label: '${s.techName(a.techKey)} · ${s.level} ${a.toLevel}',
+        label: '${s.tech(a.techKey)} · ${s.level} ${a.toLevel}',
         finishesAt: a.finishesAt,
       ));
     }
