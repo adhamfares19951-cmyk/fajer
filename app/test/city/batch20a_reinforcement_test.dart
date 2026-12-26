@@ -3,7 +3,6 @@ import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/view/rankings_screen.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
-import 'package:fajr_andalus/features/city/view/world_map_view.dart';
 import 'package:fajr_andalus/features/reinforcement/bloc/reinforcement_cubit.dart';
 import 'package:fajr_andalus/features/reinforcement/data/reinforcement_models.dart';
 import 'package:fajr_andalus/features/reinforcement/data/reinforcement_repository.dart';
@@ -374,13 +373,13 @@ void main() {
             });
 
     await tester.pumpWidget(arabicApp(const WorldMapScreen(), cubit: cubit));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
 
-    // Tap the center of WorldMapView where tile (200, 200) sits.
-    await tester.tap(find.byType(WorldMapView));
+    // Tap the center of the map canvas where tile (200, 200) sits.
+    await tester.tap(find.byKey(const Key('world_map_canvas')));
     await tester.pump();
 
+    expect(find.bySemanticsLabel(ar.scout), findsOneWidget);
     expect(find.bySemanticsLabel(ar.reinforceTitle), findsOneWidget);
     expect(find.bySemanticsLabel(ar.get('map_attack')), findsNothing);
   });

@@ -1057,8 +1057,8 @@ class Batch20aReinforcementTest extends TestCase
 
     public function test_review3_host_with_110_free_beds_suffers_zero_dead_and_report_uses_post_split_totals(): void
     {
-        [, $host] = $this->createPlayer('rev3host@andalus.test', 150, embassyLevel: 2, hospitalLevel: 5);
-        [$uAlly, $ally] = $this->createPlayer('rev3ally@andalus.test', 150, embassyLevel: 1, hospitalLevel: 1);
+        [, $host] = $this->createPlayer('rev3host@andalus.test', 250, embassyLevel: 2, hospitalLevel: 5);
+        [$uAlly, $ally] = $this->createPlayer('rev3ally@andalus.test', 250, embassyLevel: 1, hospitalLevel: 1);
         [$uAtk, $attacker] = $this->createPlayer('rev3atk@andalus.test', 0, embassyLevel: 0, hospitalLevel: 5);
         $this->createAllianceWith($host, [$ally]);
 
@@ -1073,13 +1073,14 @@ class Batch20aReinforcementTest extends TestCase
         Troop::where('city_id', $ally->id)->where('type', 'infantry')->update(['wounded' => $allyCap]);
         $this->assertSame(0, $troopService->freeHospitalBeds($ally));
 
-        // Attacker uses 400 T1 archers (counter infantry -> combined losses exceed 110 while host's share < 110).
-        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'archer', 'tier' => 1], ['count' => 400, 'wounded' => 0]);
+        // Attacker uses 670 T1 archers vs 500 defending T1 infantry (250 host + 250 ally)
+        // so combined losses (~158) clearly exceed 110 while Host's share (~79) stays under 110.
+        Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'archer', 'tier' => 1], ['count' => 670, 'wounded' => 0]);
 
         Sanctum::actingAs($uAlly);
         $reinf = March::findOrFail($this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 150]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 250]],
         ])->assertOk()->json('march.id'));
         Carbon::setTestNow($reinf->arrives_at->copy()->addSecond());
         app(MarchService::class)->finishDue($ally);
@@ -1089,7 +1090,7 @@ class Batch20aReinforcementTest extends TestCase
             'to_x' => $host->x,
             'to_y' => $host->y,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'archer', 'tier' => 1, 'count' => 400]],
+            'troops' => [['type' => 'archer', 'tier' => 1, 'count' => 670]],
         ])->assertOk()->json('march.id'));
 
         Carbon::setTestNow($atkMarch->arrives_at->copy()->addSecond());
@@ -1101,7 +1102,7 @@ class Batch20aReinforcementTest extends TestCase
         $hostRow = Troop::where('city_id', $host->id)->where('type', 'infantry')->where('tier', 1)->firstOrFail();
         $hostRem = (int) $hostRow->count;
         $hostNewWounded = (int) $hostRow->wounded - ($hostCap - 110);
-        $hostDead = 150 - $hostRem - $hostNewWounded;
+        $hostDead = 250 - $hostRem - $hostNewWounded;
 
         $allyMail = Mail::query()->where('city_id', $ally->id)->where('category', Mail::CATEGORY_BATTLE)->latest('id')->firstOrFail();
         $allyInfo = $allyMail->data['ally_reinforcement'];
@@ -1114,7 +1115,7 @@ class Batch20aReinforcementTest extends TestCase
         // Ally had 0 free beds -> 0 new wounded, >0 dead, exact conservation.
         $this->assertSame(0, (int) $allyInfo['wounded_total']);
         $this->assertGreaterThan(0, (int) $allyInfo['dead_total']);
-        $this->assertSame(150, (int) $allyInfo['remaining_total'] + (int) $allyInfo['wounded_total'] + (int) $allyInfo['dead_total']);
+        $this->assertSame(250, (int) $allyInfo['remaining_total'] + (int) $allyInfo['wounded_total'] + (int) $allyInfo['dead_total']);
 
         // BattleReport totals & stack counts MUST come from post-split results, NOT raw simulator output.
         $report = BattleReport::query()->latest('id')->firstOrFail();
