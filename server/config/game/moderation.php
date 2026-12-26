@@ -69,6 +69,28 @@ return [
         'other',
     ],
 
+    // Per-token allowlist for chat substring matching (applies only to the exact token, never the whole message).
+    'chat_allowed_words' => [
+        'ar' => [
+            'تحقير',
+            'التحقير',
+            'وتحقير',
+            'للتحقير',
+        ],
+        'en' => [
+            'crisis',
+            'crises',
+            'analysis',
+            'basis',
+            'oasis',
+            'thesis',
+            'synthesis',
+            'administer',
+            'administration',
+            'administrative',
+        ],
+    ],
+
     // Safe fallback prefixes used by `php artisan game:moderate` when resetting offending UGC.
     'default_city_name_prefix' => 'مدينة الأندلس',
     'default_alliance_name_prefix' => 'تحالف الأندلس',

@@ -41,9 +41,9 @@
 
     <h2>ماذا يُحذف وخلال كم يوم؟</h2>
     <ul>
-        <li><strong>الحذف الفوري من داخل التطبيق:</strong> يُحذف الحساب والمدينة والمباني والجيوش والأبطال والحيوانات ورموز الإشعارات فوراً، وتُنقل قيادة التحالف تلقائياً للأعلى رتبة ونشاطاً إذا كنت قائداً.</li>
+        <li><strong>الحذف الفوري من داخل التطبيق:</strong> يُحذف الحساب والمدينة والمباني والجيوش والأبطال والحيوانات ورسائل دردشة التحالف ورموز الإشعارات فوراً، وتُنقل قيادة التحالف تلقائياً للأعلى رتبة ونشاطاً إذا كنت قائداً. (تُحفظ رسائل الدردشة في الأصل لمدة <strong>14 يوماً</strong> فقط.)</li>
         <li><strong>الحذف عبر نموذج الويب (حتى لو حذفت اللعبة):</strong> تُراجع الطلبات وتُنفّذ نهائياً خلال <strong>7 أيام</strong> كحد أقصى.</li>
-        <li><strong>البيانات المجهّلة:</strong> تُزال جميع المعرّفات الشخصية (البريد، الاسم، معرّف الجهاز، وعنوان الـ IP) من سجلات التدقيق وسجلات التحالف، وتُفصل سجلات الشراء عن حسابك (<code>user_id = null</code>) مع الاحتفاظ فقط ببيانات الفاتورة المجهّلة (المنتج، المبلغ، التاريخ، رمز الطلب) لمتطلبات المحاسبة.</li>
+        <li><strong>البيانات المجهّلة وسجلات الإشراف:</strong> تُزال جميع المعرّفات الشخصية (البريد، الاسم، معرّف الجهاز، وعنوان الـ IP) من سجلات التدقيق وسجلات التحالف، وتُفصل سجلات الشراء عن حسابك (<code>user_id = null</code>) مع الاحتفاظ فقط ببيانات الفاتورة المجهّلة (المنتج، المبلغ، التاريخ، رمز الطلب) لمتطلبات المحاسبة. كما تبقى نسخة أي رسالة دردشة سبق الإبلاغ عنها محفوظة داخل سجل البلاغ لأغراض الإشراف.</li>
     </ul>
 
     <form method="POST" action="{{ route('compliance.account-delete.submit') }}">
@@ -65,9 +65,9 @@
     <div class="en">
         <h2>What is deleted &amp; timeline (English)</h2>
         <ul>
-            <li><strong>In-app deletion:</strong> Immediate permanent removal of your account, city, buildings, troops, heroes, pets, and FCM push tokens. Alliance leadership is transferred automatically if you are the leader.</li>
+            <li><strong>In-app deletion:</strong> Immediate permanent removal of your account, city, buildings, troops, heroes, pets, alliance chat messages, and FCM push tokens. Alliance leadership is transferred automatically if you are the leader. (Alliance chat messages are normally retained for <strong>14 days</strong>.)</li>
             <li><strong>Web request (even after uninstalling the game):</strong> Processed permanently within <strong>7 days</strong>.</li>
-            <li><strong>Anonymized logs &amp; billing records:</strong> Personal identifiers (email, player name, device ID, IP address) are stripped from audit and alliance logs. Purchase receipts are unlinked from your account (<code>user_id = null</code>) and retained only as anonymized accounting records (product ID, amount, date, order ID).</li>
+            <li><strong>Anonymized logs, moderation &amp; billing records:</strong> Personal identifiers (email, player name, device ID, IP address) are stripped from audit and alliance logs. Purchase receipts are unlinked from your account (<code>user_id = null</code>) and retained only as anonymized accounting records (product ID, amount, date, order ID). Snapshots of previously reported chat messages remain in moderation reports for review even after the message or account is deleted.</li>
         </ul>
         <p><a href="{{ route('compliance.privacy') }}">Read Privacy Policy / سياسة الخصوصية</a></p>
     </div>

@@ -20,6 +20,7 @@
     <ul>
         <li><strong>بيانات الحساب:</strong> اسم الأمير، البريد الإلكتروني، وكلمة المرور (مشفّرة بالكامل ولا يمكن قراءتها).</li>
         <li><strong>بيانات اللعب:</strong> تقدم المدينة، المباني، الجيوش، الأبطال، الحيوانات، التحالفات، وتقارير المعارك.</li>
+        <li><strong>دردشة التحالف:</strong> تُحفظ رسائل دردشة التحالف لمدة <strong>14 يوماً</strong> فقط ثم تُحذف تلقائياً، وتُحذف جميع رسائل اللاعب فوراً عند حذف حسابه. في حال الإبلاغ عن رسالة مخالفة، تبقى نسخة من الرسالة وصاحبها ووقتها داخل سجل البلاغ لأغراض الإشراف والمراجعة حتى بعد حذف الرسالة أو الحساب.</li>
         <li><strong>معرّفات تقنية:</strong> رمز الإشعارات (FCM) ومعرّف الجهاز (<code>device_id</code>) لمنع التلاعب، وسجل تدقيق مؤقت لحماية اللعب العادل. لا نبيع بياناتك لأي طرف ثالث.</li>
         <li><strong>المشتريات:</strong> تُعالج حصراً عبر Google Play. عند حذف حسابك يُفصل سجل الشراء عن هويتك (<code>user_id = null</code>) ونحتفظ فقط بسجل محاسبي مجهّل (<code>product_id</code>، المبلغ، التاريخ، ورمز الطلب) للالتزام المالي ومنع الاحتيال.</li>
     </ul>
@@ -33,6 +34,7 @@
         <ul>
             <li><strong>Account data:</strong> Emir name, email address, and securely hashed password.</li>
             <li><strong>Gameplay data:</strong> City progress, buildings, troops, heroes, pets, alliances, and battle reports.</li>
+            <li><strong>Alliance chat:</strong> Alliance chat messages are retained for <strong>14 days</strong> and then automatically pruned, and all of your messages are permanently deleted when you delete your account. If a message is reported for moderation, a snapshot of the reported message, sender metadata, and timestamp is retained in the moderation report even after the message or account is deleted.</li>
             <li><strong>Technical identifiers:</strong> Push notification token (FCM) and device identifier (<code>device_id</code>) for fair-play enforcement. We never sell player data to third parties.</li>
             <li><strong>Purchases:</strong> Processed exclusively via Google Play Billing. On account deletion, purchase records are unlinked from your identity (<code>user_id = null</code>) and retained strictly in anonymized form (product ID, amount, date, order ID) for tax/accounting and anti-fraud compliance.</li>
         </ul>

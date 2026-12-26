@@ -8,8 +8,10 @@ use App\Models\AllianceMember;
 use App\Models\AllianceMessage;
 use App\Models\City;
 use App\Models\PlayerBlock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -163,50 +165,74 @@ class AllianceChatService
             throw new GameRuleViolation('message_too_long', "Message cannot exceed {$maxLength} characters.");
         }
 
-        $this->moderation->assertClean($body, 'message');
+        $this->moderation->assertCleanChat($body, 'message');
 
-        $rateKey = "alliance_chat:{$city->user_id}";
-        if (RateLimiter::tooManyAttempts($rateKey, $rateLimit)) {
+        // Serialize per-user idempotency check + atomic rate-limit reservation before DB insert.
+        try {
+            return Cache::lock("alliance_chat_send:{$city->user_id}", 5)->block(3, function () use ($city, $member, $clientId, $body, $rateLimit) {
+                $existing = AllianceMessage::query()
+                    ->where('sender_user_id', $city->user_id)
+                    ->where('client_message_id', $clientId)
+                    ->first();
+
+                if ($existing !== null) {
+                    if ((int) $existing->alliance_id === (int) $member->alliance_id) {
+                        return [
+                            'message' => $this->presentMessage($existing, $city),
+                            'duplicate' => true,
+                        ];
+                    }
+
+                    throw new GameRuleViolation('duplicate_client_message_id', 'Message ID already used in another alliance.');
+                }
+
+                $rateKey = "alliance_chat:{$city->user_id}";
+                if (RateLimiter::tooManyAttempts($rateKey, $rateLimit)) {
+                    throw new GameRuleViolation('chat_rate_limited', 'You are sending messages too quickly.');
+                }
+
+                // Reserve the rate-limit slot atomically BEFORE inserting the message.
+                RateLimiter::hit($rateKey, 60);
+
+                try {
+                    $message = AllianceMessage::query()->create([
+                        'alliance_id' => $member->alliance_id,
+                        'sender_user_id' => $city->user_id,
+                        'sender_city_id' => $city->id,
+                        'client_message_id' => $clientId,
+                        'sender_name' => $city->name,
+                        'sender_rank' => (int) $member->rank,
+                        'body' => $body,
+                        'created_at' => now(),
+                    ]);
+                } catch (QueryException $e) {
+                    $raced = AllianceMessage::query()
+                        ->where('sender_user_id', $city->user_id)
+                        ->where('client_message_id', $clientId)
+                        ->where('alliance_id', $member->alliance_id)
+                        ->first();
+
+                    if ($raced !== null) {
+                        return [
+                            'message' => $this->presentMessage($raced, $city),
+                            'duplicate' => true,
+                        ];
+                    }
+
+                    throw $e;
+                }
+
+                $member->last_active_at = now();
+                $member->save();
+
+                return [
+                    'message' => $this->presentMessage($message, $city),
+                    'duplicate' => false,
+                ];
+            });
+        } catch (LockTimeoutException) {
             throw new GameRuleViolation('chat_rate_limited', 'You are sending messages too quickly.');
         }
-
-        try {
-            $message = AllianceMessage::query()->create([
-                'alliance_id' => $member->alliance_id,
-                'sender_user_id' => $city->user_id,
-                'sender_city_id' => $city->id,
-                'client_message_id' => $clientId,
-                'sender_name' => $city->name,
-                'sender_rank' => (int) $member->rank,
-                'body' => $body,
-                'created_at' => now(),
-            ]);
-        } catch (QueryException $e) {
-            $raced = AllianceMessage::query()
-                ->where('sender_user_id', $city->user_id)
-                ->where('client_message_id', $clientId)
-                ->where('alliance_id', $member->alliance_id)
-                ->first();
-
-            if ($raced !== null) {
-                return [
-                    'message' => $this->presentMessage($raced, $city),
-                    'duplicate' => true,
-                ];
-            }
-
-            throw $e;
-        }
-
-        RateLimiter::hit($rateKey, 60);
-
-        $member->last_active_at = now();
-        $member->save();
-
-        return [
-            'message' => $this->presentMessage($message, $city),
-            'duplicate' => false,
-        ];
     }
 
     /** Delete messages older than retention_days. Returns count deleted. */

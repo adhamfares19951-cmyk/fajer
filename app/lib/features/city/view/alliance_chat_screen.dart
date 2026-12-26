@@ -85,18 +85,22 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   bool _pollInFlight = false;
   bool _appResumed = true;
   bool _exitedOnKick = false;
+  bool _hasUnreadNew = false;
+  ModalRoute<dynamic>? _ownRoute;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _inputCtrl.addListener(_onInputChanged);
+    _scrollCtrl.addListener(_onScrollChanged);
     _loadInitial();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _ownRoute = ModalRoute.of(context);
     _syncPollingState();
   }
 
@@ -111,6 +115,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     _stopPolling();
     WidgetsBinding.instance.removeObserver(this);
     _inputCtrl.removeListener(_onInputChanged);
+    _scrollCtrl.removeListener(_onScrollChanged);
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -118,6 +123,17 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
 
   void _onInputChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onScrollChanged() {
+    if (_hasUnreadNew && _isNearBottom() && mounted) {
+      setState(() => _hasUnreadNew = false);
+    }
+  }
+
+  bool _isNearBottom() {
+    if (!_scrollCtrl.hasClients) return true;
+    return _scrollCtrl.offset <= 80;
   }
 
   bool get _canPoll {
@@ -157,19 +173,32 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     _stopPolling();
     GameAudio.instance.playSfx(GameSfx.error);
     final s = AppStrings.of(context);
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _messages = [];
       _pending = [];
       _loading = false;
       _loadError = null;
+      _hasUnreadNew = false;
     });
-    ScaffoldMessenger.of(context)
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(s.get('alliance_chat_kicked')),
         backgroundColor: const Color(0xFFB33A2E),
       ));
-    Navigator.of(context).pop(true);
+    // Close any modal/dialog routes above this screen first (cancelling them with null),
+    // then pop this chat screen with `true` so AllianceScreen reloads.
+    final own = _ownRoute;
+    if (own != null && own.isActive) {
+      nav.popUntil((route) => route == own);
+      if (own.isCurrent) {
+        nav.pop(true);
+      }
+    } else if (nav.canPop()) {
+      nav.pop(true);
+    }
   }
 
   Future<void> _loadInitial() async {
@@ -177,17 +206,41 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     setState(() {
       _loading = true;
       _loadError = null;
+      _hasUnreadNew = false;
     });
     try {
-      final page = await context.read<CityCubit>().fetchAllianceChat();
+      final cubit = context.read<CityCubit>();
+      var page = await cubit.fetchAllianceChat();
       if (!mounted || _exitedOnKick) return;
+
+      var collected = List<AllianceChatMessage>.from(page.messages);
+      var hasMore = page.hasMore;
+      final lastScanned = page.lastScannedId;
+      var oldestScanned = page.nextBeforeId;
+      final pollInterval = page.pollIntervalSeconds;
+      final maxLen = page.maxLength;
+
+      // If the initial page was entirely filtered out (blocked senders), auto-walk older pages up to 5 times.
+      var autoPages = 0;
+      while (collected.isEmpty &&
+          hasMore &&
+          oldestScanned != null &&
+          autoPages < 5) {
+        autoPages++;
+        final older = await cubit.fetchAllianceChat(beforeId: oldestScanned);
+        if (!mounted || _exitedOnKick) return;
+        collected = _mergeMessages(older.messages, collected);
+        hasMore = older.hasMore;
+        oldestScanned = older.nextBeforeId;
+      }
+
       setState(() {
-        _messages = page.messages;
-        _hasMoreOlder = page.hasMore;
-        _lastScannedId = page.lastScannedId;
-        _oldestScannedId = page.nextBeforeId;
-        _pollIntervalSeconds = page.pollIntervalSeconds;
-        _maxLength = page.maxLength;
+        _messages = collected;
+        _hasMoreOlder = hasMore;
+        _lastScannedId = lastScanned;
+        _oldestScannedId = oldestScanned;
+        _pollIntervalSeconds = pollInterval;
+        _maxLength = maxLen;
         _loading = false;
         _loadError = null;
       });
@@ -218,14 +271,30 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     if (_loadingOlder || !_hasMoreOlder || _oldestScannedId == null) return;
     setState(() => _loadingOlder = true);
     try {
-      final page = await context.read<CityCubit>().fetchAllianceChat(
-            beforeId: _oldestScannedId,
-          );
-      if (!mounted || _exitedOnKick) return;
+      final cubit = context.read<CityCubit>();
+      var collected = <AllianceChatMessage>[];
+      var hasMore = _hasMoreOlder;
+      var nextBefore = _oldestScannedId;
+      var autoPages = 0;
+
+      while (collected.isEmpty &&
+          hasMore &&
+          nextBefore != null &&
+          autoPages < 5) {
+        autoPages++;
+        final page = await cubit.fetchAllianceChat(beforeId: nextBefore);
+        if (!mounted || _exitedOnKick) return;
+        collected = _mergeMessages(page.messages, collected);
+        hasMore = page.hasMore;
+        nextBefore = page.nextBeforeId;
+      }
+
+      // With ListView(reverse: true), older messages append at the far end of the scroll axis,
+      // so the current reading position stays anchored naturally without estimating maxScrollExtent.
       setState(() {
-        _messages = _mergeMessages(page.messages, _messages);
-        _hasMoreOlder = page.hasMore;
-        _oldestScannedId = page.nextBeforeId;
+        _messages = _mergeMessages(collected, _messages);
+        _hasMoreOlder = hasMore;
+        _oldestScannedId = nextBefore;
         _loadingOlder = false;
       });
     } on ApiException catch (e) {
@@ -247,9 +316,11 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     _pollInFlight = true;
     try {
       final cubit = context.read<CityCubit>();
+      final wasNearBottom = _isNearBottom();
       var guard = 0;
       var keepGoing = true;
       var addedAny = false;
+      final existingIds = _messages.map((m) => m.id).toSet();
 
       while (keepGoing && guard < 5 && mounted && !_exitedOnKick && _canPoll) {
         guard++;
@@ -261,7 +332,9 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         _lastScannedId = nextCursor;
 
         if (page.messages.isNotEmpty) {
-          addedAny = true;
+          if (page.messages.any((m) => !existingIds.contains(m.id))) {
+            addedAny = true;
+          }
           final sentClientIds =
               page.messages.map((m) => m.clientMessageId).toSet();
           setState(() {
@@ -277,7 +350,11 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       }
 
       if (addedAny && mounted) {
-        _scrollToBottom();
+        if (wasNearBottom) {
+          _scrollToBottom();
+        } else {
+          setState(() => _hasUnreadNew = true);
+        }
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -309,7 +386,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollCtrl.hasClients) return;
-      _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+      _scrollCtrl.jumpTo(0);
     });
   }
 
@@ -372,12 +449,13 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
           );
       if (!mounted || _exitedOnKick) return;
       GameAudio.instance.playSfx(GameSfx.buttonClick);
+      // Do NOT advance _lastScannedId here; only read responses advance the cursor
+      // so messages from allies with smaller IDs are never skipped.
       setState(() {
         _pending = _pending
             .where((p) => p.clientMessageId != pending.clientMessageId)
             .toList();
         _messages = _mergeMessages(_messages, [saved]);
-        _lastScannedId = math.max(_lastScannedId, saved.id);
       });
       _scrollToBottom();
     } on ApiException catch (e) {
@@ -413,6 +491,24 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
             .toList();
       });
     }
+  }
+
+  void _editFailed(AllianceChatMessage failed) {
+    setState(() {
+      _pending = _pending
+          .where((p) => p.clientMessageId != failed.clientMessageId)
+          .toList();
+    });
+    _inputCtrl.text = failed.body;
+    _inputCtrl.selection = TextSelection.collapsed(offset: failed.body.length);
+  }
+
+  void _deleteFailed(AllianceChatMessage failed) {
+    setState(() {
+      _pending = _pending
+          .where((p) => p.clientMessageId != failed.clientMessageId)
+          .toList();
+    });
   }
 
   void _showErrorSnack(ApiException e) {
@@ -474,7 +570,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       ),
     );
 
-    if (!mounted || choice == null) return;
+    if (!mounted || _exitedOnKick || choice == null) return;
     if (choice == 'report') {
       await _reportMessage(msg);
     } else if (choice == 'block') {
@@ -483,7 +579,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         cityId: msg.senderCityId,
         cityName: msg.senderName,
       );
-      if (blocked && mounted) {
+      if (blocked && mounted && !_exitedOnKick) {
         setState(() {
           _messages = _messages
               .where((m) => m.senderCityId != msg.senderCityId)
@@ -501,7 +597,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       message: s.fill('alliance_chat_report_ask', msg.senderName),
       confirmLabel: s.get('alliance_chat_report'),
     );
-    if (!sure || !mounted) return;
+    if (!sure || !mounted || _exitedOnKick) return;
 
     try {
       await context.read<CityCubit>().reportAllianceMessage(messageId: msg.id);
@@ -553,7 +649,39 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       body: Column(
         children: [
           Expanded(
-            child: _buildBody(context, s, allItems),
+            child: Stack(
+              children: [
+                _buildBody(context, s, allItems),
+                if (_hasUnreadNew)
+                  Positioned(
+                    bottom: 10,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('alliance_chat_new_messages_btn'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.gold,
+                          foregroundColor: const Color(0xFF0E1621),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                        ),
+                        onPressed: () {
+                          setState(() => _hasUnreadNew = false);
+                          _scrollToBottom();
+                        },
+                        icon: const Icon(Icons.arrow_downward, size: 16),
+                        label: Text(
+                          s.get('alliance_chat_new_messages'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           if (!_loading && _loadError == null)
             _buildComposer(context, s, charLen, overLimit),
@@ -623,6 +751,26 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppTheme.sand, fontSize: 14),
               ),
+              if (_hasMoreOlder) ...[
+                const SizedBox(height: 12),
+                _loadingOlder
+                    ? const SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.gold,
+                        ),
+                      )
+                    : TextButton.icon(
+                        onPressed: _loadOlder,
+                        icon: const Icon(Icons.history, color: AppTheme.gold),
+                        label: Text(
+                          s.get('alliance_chat_load_older'),
+                          style: const TextStyle(color: AppTheme.gold),
+                        ),
+                      ),
+              ],
             ],
           ),
         ),
@@ -631,10 +779,11 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
 
     return ListView.builder(
       controller: _scrollCtrl,
+      reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       itemCount: items.length + (_hasMoreOlder ? 1 : 0),
       itemBuilder: (context, index) {
-        if (_hasMoreOlder && index == 0) {
+        if (_hasMoreOlder && index == items.length) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Center(
@@ -659,7 +808,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
           );
         }
 
-        final msg = items[_hasMoreOlder ? index - 1 : index];
+        final msg = items[items.length - 1 - index];
         return _buildMessageBubble(context, s, msg);
       },
     );
@@ -775,19 +924,49 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                         ),
                       ),
                       const SizedBox(width: 8),
-                      InkWell(
-                        key: ValueKey('chat_retry_${msg.clientMessageId}'),
-                        onTap: () => _retryPending(msg),
-                        child: Text(
-                          s.get('alliance_chat_retry'),
-                          style: const TextStyle(
-                            color: AppTheme.gold,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            decoration: TextDecoration.underline,
+                      if (msg.isRetryable)
+                        InkWell(
+                          key: ValueKey('chat_retry_${msg.clientMessageId}'),
+                          onTap: () => _retryPending(msg),
+                          child: Text(
+                            s.get('alliance_chat_retry'),
+                            style: const TextStyle(
+                              color: AppTheme.gold,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        InkWell(
+                          key: ValueKey('chat_edit_${msg.clientMessageId}'),
+                          onTap: () => _editFailed(msg),
+                          child: Text(
+                            s.get('alliance_chat_edit'),
+                            style: const TextStyle(
+                              color: AppTheme.gold,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        InkWell(
+                          key: ValueKey('chat_delete_${msg.clientMessageId}'),
+                          onTap: () => _deleteFailed(msg),
+                          child: Text(
+                            s.get('alliance_chat_delete'),
+                            style: const TextStyle(
+                              color: Color(0xFFE06D6D),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],

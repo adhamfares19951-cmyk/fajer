@@ -50,6 +50,21 @@ class AllianceChatMessage extends Equatable {
   final String? errorCode;
   final bool isNetworkError;
 
+  static const _permanentErrorCodes = <String>{
+    'inappropriate_content',
+    'message_too_long',
+    'empty_message',
+    'invalid_client_message_id',
+    'duplicate_client_message_id',
+  };
+
+  /// Only known permanent validation/moderation rejections require editing with a new ID.
+  /// Any transient/server/unknown error (500, 503, uncoded 429 throttle, network) retries with the same clientMessageId.
+  bool get isRetryable =>
+      isNetworkError ||
+      errorCode == null ||
+      !_permanentErrorCodes.contains(errorCode);
+
   AllianceChatMessage copyWith({
     int? id,
     AllianceChatDeliveryStatus? status,

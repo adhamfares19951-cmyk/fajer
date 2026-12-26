@@ -359,4 +359,146 @@ class AllianceChatTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_chat_filter_allows_normal_sentences_while_blocking_obfuscated_profanity(): void
+    {
+        [$u1] = $this->createPlayer('CleanChat', 'clean@chat.test');
+        $this->createAlliance($u1, 'حوار الأندلس', 'CLN');
+
+        Sanctum::actingAs($u1);
+        RateLimiter::clear("alliance_chat:{$u1->id}");
+
+        // Normal sentences that previously false-positived when squashing across word boundaries.
+        $allowed = [
+            'من يكون معي بالهجوم',
+            'من يكتب الخطة',
+            'this is my city',
+            'crisis in the city',
+            'لا للتحقير بين الحلفاء',
+        ];
+        foreach ($allowed as $idx => $body) {
+            $this->postJson('/api/v1/alliance/chat', [
+                'body' => $body,
+                'client_message_id' => "clean-{$idx}",
+            ])->assertCreated();
+        }
+
+        // Obfuscated and inflected/prefixed profanity inside a single word must be blocked.
+        $blocked = [
+            'f u c k',
+            'ش ر م و ط',
+            'شَـرمُـوط',
+            'الشرموط',
+            'يا شرموطين',
+            'والمنيوك',
+            'fucking',
+            'motherfucker',
+            'و ش ر م و ط',
+            'crisis fucking',
+        ];
+        foreach ($blocked as $idx => $body) {
+            $this->postJson('/api/v1/alliance/chat', [
+                'body' => $body,
+                'client_message_id' => "blocked-{$idx}",
+            ])->assertStatus(422)->assertJsonPath('code', 'inappropriate_content');
+        }
+    }
+
+    public function test_lock_timeout_returns_chat_rate_limited_instead_of_500(): void
+    {
+        [$u1] = $this->createPlayer('LockUser', 'lock@chat.test');
+        $this->createAlliance($u1, 'حلف القفل', 'LCK');
+
+        Sanctum::actingAs($u1);
+        RateLimiter::clear("alliance_chat:{$u1->id}");
+
+        $fakeLock = \Mockery::mock(\Illuminate\Contracts\Cache\Lock::class);
+        $fakeLock->shouldReceive('block')
+            ->once()
+            ->andThrow(new \Illuminate\Contracts\Cache\LockTimeoutException);
+
+        \Illuminate\Support\Facades\Cache::shouldReceive('lock')
+            ->with("alliance_chat_send:{$u1->id}", 5)
+            ->once()
+            ->andReturn($fakeLock);
+
+        $this->postJson('/api/v1/alliance/chat', [
+            'body' => 'اختبار القفل',
+            'client_message_id' => 'lock-1',
+        ])->assertStatus(429)->assertJsonPath('code', 'chat_rate_limited');
+    }
+
+    public function test_game_moderate_displays_and_deletes_reported_message_and_rejects_reset(): void
+    {
+        [$u1] = $this->createPlayer('ModLead', 'mod-l@chat.test');
+        [$u2] = $this->createPlayer('ModSender', 'mod-s@chat.test');
+        $alliance = $this->createAlliance($u1, 'حلف الإشراف', 'MOD');
+
+        Sanctum::actingAs($u2);
+        $this->postJson("/api/v1/alliances/{$alliance->id}/join")->assertOk();
+        $msg = $this->postJson('/api/v1/alliance/chat', [
+            'body' => 'رسالة مخالفة للحذف',
+            'client_message_id' => 'mod-msg-1',
+        ])->assertCreated();
+        $msgId = (int) $msg->json('message.id');
+
+        Sanctum::actingAs($u1);
+        $rep = $this->postJson('/api/v1/reports', [
+            'message_id' => $msgId,
+            'reason' => 'harassment',
+        ])->assertCreated();
+        $reportId = (int) $rep->json('report.id');
+
+        // Listing reports shows sender name and message text from target_snapshot.
+        $this->artisan('game:moderate')
+            ->expectsOutputToContain('رسالة مخالفة للحذف')
+            ->assertSuccessful();
+
+        // Reset options must be rejected on alliance_message reports and leave status open.
+        $this->artisan("game:moderate --reset-name={$reportId}")->assertFailed();
+        $this->assertSame(ContentReport::STATUS_OPEN, ContentReport::findOrFail($reportId)->status);
+
+        // --delete-message deletes the message, records the action, and keeps snapshot intact.
+        $this->artisan("game:moderate --delete-message={$reportId} --note=\"removed\"")
+            ->assertSuccessful();
+
+        $this->assertSame(0, AllianceMessage::where('id', $msgId)->count());
+        $report = ContentReport::findOrFail($reportId);
+        $this->assertSame(ContentReport::STATUS_RESOLVED, $report->status);
+        $this->assertSame('delete_message', $report->moderator_action);
+        $this->assertSame('رسالة مخالفة للحذف', $report->target_snapshot['body']);
+    }
+
+    public function test_rate_limit_reserves_slot_before_insert_and_keeps_retry_free(): void
+    {
+        [$u1] = $this->createPlayer('AtomRate', 'atom@chat.test');
+        $this->createAlliance($u1, 'حلف السرعة', 'ATM');
+
+        Sanctum::actingAs($u1);
+        RateLimiter::clear("alliance_chat:{$u1->id}");
+
+        $attemptsDuringInsert = null;
+        AllianceMessage::creating(function () use ($u1, &$attemptsDuringInsert) {
+            $attemptsDuringInsert = RateLimiter::attempts("alliance_chat:{$u1->id}");
+        });
+
+        try {
+            $this->postJson('/api/v1/alliance/chat', [
+                'body' => 'اختبار الحجز الذري',
+                'client_message_id' => 'atom-1',
+            ])->assertCreated();
+        } finally {
+            AllianceMessage::flushEventListeners();
+        }
+
+        // Slot must already be reserved (>= 1) BEFORE the DB insert runs.
+        $this->assertSame(1, $attemptsDuringInsert);
+
+        // Retrying the same client_message_id must NOT increment attempts.
+        $this->postJson('/api/v1/alliance/chat', [
+            'body' => 'اختبار الحجز الذري',
+            'client_message_id' => 'atom-1',
+        ])->assertOk();
+        $this->assertSame(1, RateLimiter::attempts("alliance_chat:{$u1->id}"));
+    }
 }

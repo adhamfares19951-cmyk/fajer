@@ -108,6 +108,119 @@ class ContentModerationService
         }
     }
 
+    /**
+     * Chat-specific profanity check:
+     * - Multi-word phrases and short (<4 char) blocked words match at word boundaries.
+     * - Single-word blocked terms >= 4 chars match as substrings INSIDE a single token
+     *   (and inside collapsed consecutive single-char tokens like "f u c k" or "و ش ر م و ط"),
+     *   never crossing spaces between multi-char words.
+     * - Per-token allowlist (config/game/moderation.php -> chat_allowed_words) exempts only that
+     *   exact token, never the rest of the message.
+     */
+    public function containsBlockedWordForChat(?string $text): bool
+    {
+        if ($text === null || trim($text) === '') {
+            return false;
+        }
+
+        $normalized = $this->normalize($text);
+        if ($normalized === '') {
+            return false;
+        }
+
+        $tokens = explode(' ', $normalized);
+        $collapsed = [];
+        $run = '';
+        $runCount = 0;
+
+        foreach ($tokens as $tok) {
+            if (mb_strlen($tok, 'UTF-8') === 1) {
+                $run .= $tok;
+                $runCount++;
+            } else {
+                if ($runCount > 0) {
+                    $collapsed[] = $run;
+                    $run = '';
+                    $runCount = 0;
+                }
+                $collapsed[] = $tok;
+            }
+        }
+        if ($runCount > 0) {
+            $collapsed[] = $run;
+        }
+
+        $padded = ' '.$normalized.' ';
+        $collapsedPadded = ' '.implode(' ', $collapsed).' ';
+
+        $modCfg = GameConfig::moderationConfig();
+        $allowedRaw = array_merge(
+            $modCfg['chat_allowed_words']['ar'] ?? [],
+            $modCfg['chat_allowed_words']['en'] ?? [],
+        );
+        $allowedSet = [];
+        foreach ($allowedRaw as $aw) {
+            $normAllowed = $this->normalize((string) $aw);
+            if ($normAllowed !== '') {
+                $allowedSet[$normAllowed] = true;
+            }
+        }
+
+        $words = array_merge(
+            $modCfg['blocked_words']['ar'] ?? [],
+            $modCfg['blocked_words']['en'] ?? [],
+        );
+
+        foreach ($words as $rawWord) {
+            $word = $this->normalize((string) $rawWord);
+            if ($word === '') {
+                continue;
+            }
+
+            // Whole-word / phrase boundary match.
+            if (str_contains($padded, ' '.$word.' ') || str_contains($collapsedPadded, ' '.$word.' ')) {
+                return true;
+            }
+
+            $isMultiWord = str_contains($word, ' ');
+            $wordNoSpace = str_replace(' ', '', $word);
+            if ($isMultiWord) {
+                // Phrase obfuscated as single letters (e.g. "ك س ا م ك").
+                if (str_contains($collapsedPadded, ' '.$wordNoSpace.' ')) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            // Single-word blocked terms >= 4 chars: match inside individual tokens (never across spaces),
+            // respecting the per-token allowlist.
+            if (mb_strlen($word, 'UTF-8') >= 4) {
+                foreach ($collapsed as $token) {
+                    if (isset($allowedSet[$token])) {
+                        continue;
+                    }
+                    if (str_contains($token, $word)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Throws GameRuleViolation('inappropriate_content') if a chat message fails the chat filter. */
+    public function assertCleanChat(?string $text, string $field = 'message'): void
+    {
+        if ($this->containsBlockedWordForChat($text)) {
+            throw new GameRuleViolation(
+                'inappropriate_content',
+                "The {$field} contains inappropriate or prohibited language.",
+            );
+        }
+    }
+
     /** File a moderation report against a player (city_id) or an alliance (alliance_id). */
     public function submitReport(
         User $reporter,
@@ -235,10 +348,23 @@ class ContentModerationService
     /** Moderator action: reset offending name and/or description for a report and mark it resolved. */
     public function resolveWithReset(ContentReport $report, bool $resetName, bool $resetDescription, ?string $note = null): ContentReport
     {
+        if ($report->target_type === ContentReport::TARGET_ALLIANCE_MESSAGE) {
+            throw new GameRuleViolation(
+                'invalid_moderation_action',
+                'Reset actions are not supported for alliance_message reports; use delete_message or dismiss.',
+            );
+        }
+
         $cfg = GameConfig::moderationConfig();
 
         return DB::transaction(function () use ($report, $resetName, $resetDescription, $note, $cfg) {
             $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
+            if ($report->target_type === ContentReport::TARGET_ALLIANCE_MESSAGE) {
+                throw new GameRuleViolation(
+                    'invalid_moderation_action',
+                    'Reset actions are not supported for alliance_message reports; use delete_message or dismiss.',
+                );
+            }
 
             if ($report->target_type === ContentReport::TARGET_PLAYER) {
                 $city = City::query()->lockForUpdate()->find($report->target_id);
@@ -270,6 +396,30 @@ class ContentModerationService
 
             $report->status = ContentReport::STATUS_RESOLVED;
             $report->moderator_action = $action;
+            $report->moderator_note = $note !== null && trim($note) !== '' ? trim($note) : null;
+            $report->resolved_at = now();
+            $report->save();
+
+            return $report;
+        });
+    }
+
+    /** Moderator action: delete a reported alliance chat message while preserving its report snapshot. */
+    public function resolveDeleteMessage(ContentReport $report, ?string $note = null): ContentReport
+    {
+        if ($report->target_type !== ContentReport::TARGET_ALLIANCE_MESSAGE) {
+            throw new GameRuleViolation(
+                'invalid_moderation_action',
+                'delete_message can only be used on alliance_message reports.',
+            );
+        }
+
+        return DB::transaction(function () use ($report, $note) {
+            $report = ContentReport::query()->lockForUpdate()->findOrFail($report->id);
+            AllianceMessage::query()->whereKey($report->target_id)->delete();
+
+            $report->status = ContentReport::STATUS_RESOLVED;
+            $report->moderator_action = 'delete_message';
             $report->moderator_note = $note !== null && trim($note) !== '' ? trim($note) : null;
             $report->resolved_at = now();
             $report->save();

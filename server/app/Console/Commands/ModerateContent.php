@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Game\Exceptions\GameRuleViolation;
 use App\Game\Services\ContentModerationService;
 use App\Models\ContentReport;
 use Illuminate\Console\Command;
@@ -24,6 +25,7 @@ class ModerateContent extends Command
         {--reset-name= : Report ID whose target name should be reset}
         {--reset-description= : Report ID whose alliance description should be cleared}
         {--reset-all= : Report ID whose target name and description should be reset}
+        {--delete-message= : Report ID whose reported alliance chat message should be deleted}
         {--dismiss= : Report ID to dismiss without changes}
         {--note= : Optional moderator note recorded on the report}';
 
@@ -47,6 +49,10 @@ class ModerateContent extends Command
                 $this->option('reset-description') !== null,
                 $note,
             );
+        }
+
+        if ($this->option('delete-message') !== null) {
+            return $this->applyDeleteMessage($moderation, (int) $this->option('delete-message'), $note);
         }
 
         if ($this->option('dismiss') !== null) {
@@ -78,9 +84,13 @@ class ModerateContent extends Command
 
         $rows = $reports->map(function (ContentReport $r) {
             $snap = $r->target_snapshot ?? [];
-            $label = $r->target_type === ContentReport::TARGET_ALLIANCE
-                ? trim(($snap['name'] ?? '').' ['.($snap['tag'] ?? '').']')
-                : (string) ($snap['city_name'] ?? $snap['user_name'] ?? '');
+            $label = match ($r->target_type) {
+                ContentReport::TARGET_ALLIANCE => trim(($snap['name'] ?? '').' ['.($snap['tag'] ?? '').']'),
+                ContentReport::TARGET_ALLIANCE_MESSAGE => trim(
+                    ($snap['sender_name'] ?? '?').': '.mb_strimwidth((string) ($snap['body'] ?? ''), 0, 60, '…', 'UTF-8')
+                ),
+                default => (string) ($snap['city_name'] ?? $snap['user_name'] ?? ''),
+            };
 
             return [
                 $r->id,
@@ -116,8 +126,39 @@ class ModerateContent extends Command
             return self::FAILURE;
         }
 
-        $resolved = $moderation->resolveWithReset($report, $resetName, $resetDescription, $note);
+        try {
+            $resolved = $moderation->resolveWithReset($report, $resetName, $resetDescription, $note);
+        } catch (GameRuleViolation $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->info("Report #{$resolved->id} resolved ({$resolved->moderator_action}) for {$resolved->target_type} #{$resolved->target_id}.");
+
+        return self::SUCCESS;
+    }
+
+    private function applyDeleteMessage(
+        ContentModerationService $moderation,
+        int $reportId,
+        ?string $note,
+    ): int {
+        $report = ContentReport::query()->find($reportId);
+        if ($report === null) {
+            $this->error("Report #{$reportId} not found.");
+
+            return self::FAILURE;
+        }
+
+        try {
+            $resolved = $moderation->resolveDeleteMessage($report, $note);
+        } catch (GameRuleViolation $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->info("Report #{$resolved->id} resolved (delete_message) for message #{$resolved->target_id}.");
 
         return self::SUCCESS;
     }
