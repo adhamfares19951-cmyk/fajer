@@ -478,6 +478,45 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
+  Future<List<BagItem>> fetchInventory() async {
+    try {
+      return await _repository.fetchInventory();
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  Future<
+      ({
+        List<BagItem>? items,
+        Map<String, dynamic>? usedItem,
+        String? errorCode,
+      })> useItem({
+    required String itemKey,
+    Map<String, dynamic>? target,
+  }) async {
+    if (state.busy) {
+      return (items: null, usedItem: null, errorCode: 'busy');
+    }
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await _repository.useItem(itemKey: itemKey, target: target);
+      _show(res.city);
+      return (items: res.items, usedItem: res.usedItem, errorCode: null);
+    } on ApiException catch (e) {
+      emit(state.copyWith(busy: false, actionError: e));
+      return (items: null, usedItem: null, errorCode: e.code);
+    }
+  }
+
+  Future<RankingBoard?> fetchRankings({String type = 'cities'}) async {
+    try {
+      return await _repository.fetchRankings(type: type);
+    } on ApiException {
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> scoutTile(int tileId) async {
     if (state.busy) return null;
     emit(state.copyWith(busy: true, clearErrors: true));

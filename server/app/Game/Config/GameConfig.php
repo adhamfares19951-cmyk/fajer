@@ -416,4 +416,16 @@ final class GameConfig
     {
         return config('game.chat');
     }
+
+    /** @return array<string, mixed> */
+    public static function itemsConfig(): array
+    {
+        return config('game.items');
+    }
+
+    /** @return array<string, mixed> */
+    public static function rankingsConfig(): array
+    {
+        return config('game.rankings');
+    }
 }

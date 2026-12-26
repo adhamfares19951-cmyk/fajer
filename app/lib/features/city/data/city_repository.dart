@@ -349,6 +349,35 @@ class CityRepository {
         .toList();
   }
 
+  Future<List<BagItem>> fetchInventory() async {
+    final json = await _api.get('/inventory');
+    return ((json['items'] as List?) ?? const [])
+        .map((e) => BagItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<({City city, List<BagItem> items, Map<String, dynamic> usedItem})>
+      useItem({
+    required String itemKey,
+    Map<String, dynamic>? target,
+  }) async {
+    final json = await _api.post('/inventory/use', {
+      'item_key': itemKey,
+      if (target != null) 'target': target,
+    });
+    final city = _read(json);
+    final items = ((json['items'] as List?) ?? const [])
+        .map((e) => BagItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final usedItem = (json['used_item'] as Map<String, dynamic>?) ?? const {};
+    return (city: city, items: items, usedItem: usedItem);
+  }
+
+  Future<RankingBoard> fetchRankings({String type = 'cities'}) async {
+    final json = await _api.get('/rankings?type=$type');
+    return RankingBoard.fromJson(json);
+  }
+
   Future<({City city, Map<String, dynamic> scout})> scoutTile(
       int tileId) async {
     final json = await _api.post('/map/scout', {'tile_id': tileId});

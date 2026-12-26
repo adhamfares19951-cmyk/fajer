@@ -901,6 +901,25 @@ class AppStrings {
       'difficulty_easy': 'سهل',
       'difficulty_even': 'متكافئ',
       'difficulty_hard': 'صعب',
+      'bag_title': 'الحقيبة',
+      'bag_empty': 'حقيبتك فارغة حالياً',
+      'bag_cat_speedup': 'التسريعات',
+      'bag_cat_resource_chest': 'صناديق الموارد',
+      'bag_cat_shield': 'الدروع',
+      'bag_use': 'استعمال',
+      'bag_pick_timer': 'اختر إجراءً جارياً لتسريعه',
+      'bag_no_running_timers': 'لا توجد إجراءات جارية حالياً',
+      'bag_confirm_chest': 'فتح الصندوق وإضافة موارده لمدينتك؟',
+      'bag_confirm_shield': 'تفعيل درع الحماية الآن؟',
+      'bag_used_speedup': 'تم تطبيق التسريع بنجاح',
+      'bag_used_shield': 'تم تفعيل درع الحماية',
+      'rankings_title': 'الترتيب',
+      'rankings_cities': 'المدن',
+      'rankings_alliances': 'الأحلاف',
+      'rankings_empty': 'لا توجد بيانات بعد',
+      'rankings_your_rank': 'ترتيبك',
+      'rankings_members': 'عضو',
+      'rankings_not_in_alliance': 'لست عضواً في حلف بعد',
       'settings_audio_motion': 'الصوت والحركة',
       'settings_music': 'الموسيقى',
       'settings_sfx': 'المؤثرات الصوتية',
@@ -1972,6 +1991,25 @@ class AppStrings {
       'difficulty_easy': 'Easy',
       'difficulty_even': 'Even',
       'difficulty_hard': 'Hard',
+      'bag_title': 'Bag',
+      'bag_empty': 'Your bag is currently empty',
+      'bag_cat_speedup': 'Speedups',
+      'bag_cat_resource_chest': 'Resource Chests',
+      'bag_cat_shield': 'Shields',
+      'bag_use': 'Use',
+      'bag_pick_timer': 'Choose a running timer to speed up',
+      'bag_no_running_timers': 'No running timers right now',
+      'bag_confirm_chest': 'Open this chest and add its resources to your city?',
+      'bag_confirm_shield': 'Activate this peace shield now?',
+      'bag_used_speedup': 'Speedup applied',
+      'bag_used_shield': 'Peace shield activated',
+      'rankings_title': 'Rankings',
+      'rankings_cities': 'Cities',
+      'rankings_alliances': 'Alliances',
+      'rankings_empty': 'No rankings yet',
+      'rankings_your_rank': 'Your rank',
+      'rankings_members': 'members',
+      'rankings_not_in_alliance': 'You are not in an alliance yet',
       'settings_audio_motion': 'Audio & Motion',
       'settings_music': 'Music',
       'settings_sfx': 'Sound Effects',
@@ -2570,6 +2608,23 @@ class AppStrings {
         'even' => get('difficulty_even'),
         _ => get('difficulty_hard'),
       };
+  String get bagTitle => get('bag_title');
+  String get bagEmpty => get('bag_empty');
+  String bagCategory(String cat) => get('bag_cat_$cat');
+  String get bagUse => get('bag_use');
+  String get bagPickTimer => get('bag_pick_timer');
+  String get bagNoRunningTimers => get('bag_no_running_timers');
+  String get bagConfirmChest => get('bag_confirm_chest');
+  String get bagConfirmShield => get('bag_confirm_shield');
+  String get bagUsedSpeedup => get('bag_used_speedup');
+  String get bagUsedShield => get('bag_used_shield');
+  String get rankingsTitle => get('rankings_title');
+  String get rankingsCities => get('rankings_cities');
+  String get rankingsAlliances => get('rankings_alliances');
+  String get rankingsEmpty => get('rankings_empty');
+  String get rankingsYourRank => get('rankings_your_rank');
+  String get rankingsMembers => get('rankings_members');
+  String get rankingsNotInAlliance => get('rankings_not_in_alliance');
   String get settingsAudioMotion => get('settings_audio_motion');
   String get settingsMusic => get('settings_music');
   String get settingsSfx => get('settings_sfx');

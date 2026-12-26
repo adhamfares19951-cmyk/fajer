@@ -11,6 +11,7 @@ use App\Models\ArmyPreset;
 use App\Models\City;
 use App\Models\ContentReport;
 use App\Models\DeviceToken;
+use App\Models\InventoryItem;
 use App\Models\MapFavorite;
 use App\Models\Purchase;
 use App\Models\User;
@@ -88,6 +89,7 @@ class AccountDeletionService
             foreach ($cities as $city) {
                 ArmyPreset::query()->where('city_id', $city->id)->delete();
                 MapFavorite::query()->where('city_id', $city->id)->delete();
+                InventoryItem::query()->where('city_id', $city->id)->delete();
                 $city->delete();
             }
 

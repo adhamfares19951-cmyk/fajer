@@ -1777,6 +1777,141 @@ class MapFavoriteItem extends Equatable {
   List<Object?> get props => [id, x, y, label];
 }
 
+class BagItem extends Equatable {
+  const BagItem({
+    required this.itemKey,
+    required this.category,
+    required this.nameAr,
+    required this.nameEn,
+    required this.quantity,
+    this.minutes,
+    this.resources = const {},
+    this.hours,
+    this.shieldTier,
+  });
+
+  factory BagItem.fromJson(Map<String, dynamic> json) {
+    final name = (json['name'] as Map?) ?? const {};
+    final rawRes = (json['resources'] as Map?) ?? const {};
+    return BagItem(
+      itemKey: json['item_key'] as String,
+      category: json['category'] as String,
+      nameAr: (name['ar'] as String?) ?? (json['item_key'] as String),
+      nameEn: (name['en'] as String?) ?? (json['item_key'] as String),
+      quantity: (json['quantity'] as num).toInt(),
+      minutes: (json['minutes'] as num?)?.toInt(),
+      resources: {
+        for (final e in rawRes.entries)
+          e.key.toString(): (e.value as num).toInt(),
+      },
+      hours: (json['hours'] as num?)?.toInt(),
+      shieldTier: json['shield_tier'] as String?,
+    );
+  }
+
+  final String itemKey;
+  final String category;
+  final String nameAr;
+  final String nameEn;
+  final int quantity;
+  final int? minutes;
+  final Map<String, int> resources;
+  final int? hours;
+  final String? shieldTier;
+
+  String localizedName(String languageCode) =>
+      languageCode == 'en' ? nameEn : nameAr;
+
+  @override
+  List<Object?> get props => [
+        itemKey,
+        category,
+        nameAr,
+        nameEn,
+        quantity,
+        minutes,
+        resources,
+        hours,
+        shieldTier,
+      ];
+}
+
+class RankingEntry extends Equatable {
+  const RankingEntry({
+    required this.rank,
+    required this.id,
+    required this.name,
+    required this.power,
+    this.tag,
+    this.palaceLevel,
+    this.membersCount,
+    this.isMine = false,
+  });
+
+  factory RankingEntry.fromJson(Map<String, dynamic> json) => RankingEntry(
+        rank: (json['rank'] as num).toInt(),
+        id: ((json['city_id'] ?? json['alliance_id']) as num).toInt(),
+        name: (json['name'] as String?) ?? '',
+        power: (json['power'] as num).toInt(),
+        tag: json['tag'] as String?,
+        palaceLevel: (json['palace_level'] as num?)?.toInt(),
+        membersCount: (json['members_count'] as num?)?.toInt(),
+        isMine: (json['is_me'] as bool?) ?? (json['is_mine'] as bool?) ?? false,
+      );
+
+  final int rank;
+  final int id;
+  final String name;
+  final int power;
+  final String? tag;
+  final int? palaceLevel;
+  final int? membersCount;
+  final bool isMine;
+
+  @override
+  List<Object?> get props => [
+        rank,
+        id,
+        name,
+        power,
+        tag,
+        palaceLevel,
+        membersCount,
+        isMine,
+      ];
+}
+
+class RankingBoard extends Equatable {
+  const RankingBoard({
+    required this.type,
+    required this.limit,
+    required this.entries,
+    this.myEntry,
+  });
+
+  factory RankingBoard.fromJson(Map<String, dynamic> json) => RankingBoard(
+        type: (json['type'] as String?) ?? 'cities',
+        limit: (json['limit'] as num?)?.toInt() ?? 100,
+        entries: ((json['entries'] as List?) ?? const [])
+            .map((e) => RankingEntry.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        myEntry: json['my_entry'] == null
+            ? null
+            : RankingEntry.fromJson(json['my_entry'] as Map<String, dynamic>),
+      );
+
+  final String type;
+  final int limit;
+  final List<RankingEntry> entries;
+  final RankingEntry? myEntry;
+
+  bool get myEntryInList =>
+      myEntry != null && entries.any((e) => e.id == myEntry!.id);
+
+  @override
+  List<Object?> get props => [type, limit, entries, myEntry];
+}
+
 class ArmyPresetTroop extends Equatable {
   const ArmyPresetTroop({
     required this.type,

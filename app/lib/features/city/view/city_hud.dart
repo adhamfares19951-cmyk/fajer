@@ -44,6 +44,7 @@ class CityHud extends StatelessWidget {
     required this.onSettingsTap,
     required this.onGo,
     this.onMailTap,
+    this.onRankingsTap,
     this.badges = const CityBadges(),
   });
 
@@ -66,6 +67,7 @@ class CityHud extends StatelessWidget {
   final VoidCallback onSettingsTap;
   final void Function(CityDestination to) onGo;
   final VoidCallback? onMailTap;
+  final VoidCallback? onRankingsTap;
   final CityBadges badges;
 
   void _soon(BuildContext context) {
@@ -182,6 +184,14 @@ class CityHud extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (onRankingsTap != null) ...[
+                          _SmallTopButton(
+                            icon: Icons.emoji_events_outlined,
+                            label: s.rankingsTitle,
+                            onTap: onRankingsTap!,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                         if (onMailTap != null) ...[
                           GuideSpotlight(
                             active: spotlightHint == 'mail',
