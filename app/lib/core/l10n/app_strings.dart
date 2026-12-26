@@ -565,7 +565,9 @@ class AppStrings {
       'march_gather': 'جمع موارد',
       'march_attack_pve': 'هجوم على عدو',
       'march_attack_city': 'هجوم على مدينة',
+      'march_reinforce': 'تعزيز حليف',
       'status_marching': 'في الطريق',
+      'status_garrisoned': 'مرابط',
       'status_returning': 'عائد',
       'scout': 'تجسس',
       'scout_report': 'تقرير التجسس',
@@ -920,6 +922,36 @@ class AppStrings {
       'rankings_your_rank': 'ترتيبك',
       'rankings_members': 'عضو',
       'rankings_not_in_alliance': 'لست عضواً في حلف بعد',
+      'reinforce_title': 'تعزيز حليف',
+      'reinforce_send': 'إرسال تعزيز حليف',
+      'reinforce_sent': 'تم إرسال تعزيز حليف بنجاح',
+      'reinforce_troops_only_note': 'جنود فقط — بدون بطل وبدون آلات حصار.',
+      'reinforce_tab_garrisoned': 'مرابطة لديك',
+      'reinforce_tab_incoming': 'في الطريق',
+      'reinforce_tab_outgoing': 'مُرسَلة',
+      'reinforce_empty_garrisoned': 'لا يوجد جنود حلفاء مرابطون في مدينتك حالياً.',
+      'reinforce_empty_incoming': 'لا يوجد تعزيز حليف في طريقه إليك حالياً.',
+      'reinforce_empty_outgoing': 'لم ترسل تعزيز حليف لأي مدينة حالياً.',
+      'reinforce_withdraw': 'سحب',
+      'reinforce_withdraw_confirm': 'هل تريد سحب جنودك العائدين من مدينة الحليف؟',
+      'reinforce_withdrawn': 'جاري سحب جنودك إلى مدينتك',
+      'reinforce_send_back': 'إرجاع',
+      'reinforce_send_back_confirm': 'هل تريد إرجاع جنود هذا الحليف إلى مدينته؟',
+      'reinforce_sent_back': 'تم إرجاع جنود الحليف إلى مدينته',
+      'reinforce_build_embassy_hint': 'ابنِ دار السفراء لاستقبال تعزيز حليف في مدينتك.',
+      'reinforce_ally_battle_losses': 'خسائر تعزيزك لمدينة',
+      'scout_reinforcement_troops': 'جنود تعزيز حليف',
+      'alliance_leader_label': 'القائد',
+      'alliance_joined_success': 'تم الانضمام إلى التحالف',
+      'err_reinforce_no_hero': 'لا يمكن إرسال بطل مع تعزيز حليف.',
+      'err_reinforce_no_siege': 'لا يمكن إرسال آلات حصار مع تعزيز حليف.',
+      'err_cannot_reinforce_self': 'لا يمكنك إرسال تعزيز حليف لمدينتك.',
+      'err_no_embassy': 'لا توجد دار سفراء في مدينة الحليف لاستقبال التعزيز.',
+      'err_reinforce_capacity_exceeded': 'تجاوزت سعة دار السفراء المتاحة لدى الحليف.',
+      'err_not_garrisoned': 'هذا الجيش غير مرابط في مدينتك حالياً.',
+      'err_already_returned': 'عاد هذا الجيش بالفعل.',
+      'err_not_same_alliance': 'يمكنك إرسال تعزيز حليف لأعضاء تحالفك فقط.',
+      'err_different_kingdom': 'هذا التحالف في مملكة أخرى.',
       'settings_audio_motion': 'الصوت والحركة',
       'settings_music': 'الموسيقى',
       'settings_sfx': 'المؤثرات الصوتية',
@@ -1651,7 +1683,9 @@ class AppStrings {
       'march_gather': 'Gather',
       'march_attack_pve': 'Attack Enemy',
       'march_attack_city': 'Attack City',
+      'march_reinforce': 'Reinforce Ally',
       'status_marching': 'Marching',
+      'status_garrisoned': 'Garrisoned',
       'status_returning': 'Returning',
       'scout': 'Scout',
       'scout_report': 'Scout Report',
@@ -2010,6 +2044,36 @@ class AppStrings {
       'rankings_your_rank': 'Your rank',
       'rankings_members': 'members',
       'rankings_not_in_alliance': 'You are not in an alliance yet',
+      'reinforce_title': 'Reinforce Ally',
+      'reinforce_send': 'Send Reinforcement',
+      'reinforce_sent': 'Ally reinforcement sent',
+      'reinforce_troops_only_note': 'Troops only — no hero and no siege engines.',
+      'reinforce_tab_garrisoned': 'Garrisoned',
+      'reinforce_tab_incoming': 'Incoming',
+      'reinforce_tab_outgoing': 'Outgoing',
+      'reinforce_empty_garrisoned': 'No allied troops are garrisoned in your city.',
+      'reinforce_empty_incoming': 'No allied reinforcements are on the way.',
+      'reinforce_empty_outgoing': 'You have no active ally reinforcements sent.',
+      'reinforce_withdraw': 'Withdraw',
+      'reinforce_withdraw_confirm': 'Withdraw your troops back to your city?',
+      'reinforce_withdrawn': 'Your troops are returning home',
+      'reinforce_send_back': 'Send Back',
+      'reinforce_send_back_confirm': 'Send these allied troops back to their city?',
+      'reinforce_sent_back': 'Allied troops sent back',
+      'reinforce_build_embassy_hint': 'Build an Embassy to receive ally reinforcements.',
+      'reinforce_ally_battle_losses': 'Your reinforcement losses defending',
+      'scout_reinforcement_troops': 'Ally Reinforcement Troops',
+      'alliance_leader_label': 'Leader',
+      'alliance_joined_success': 'Joined alliance',
+      'err_reinforce_no_hero': 'Reinforcements cannot include a hero.',
+      'err_reinforce_no_siege': 'Siege engines cannot be sent as reinforcements.',
+      'err_cannot_reinforce_self': 'You cannot reinforce your own city.',
+      'err_no_embassy': 'Target ally has no Embassy to receive reinforcements.',
+      'err_reinforce_capacity_exceeded': 'Exceeds ally Embassy reinforcement capacity.',
+      'err_not_garrisoned': 'This reinforcement is not currently garrisoned.',
+      'err_already_returned': 'This reinforcement has already returned.',
+      'err_not_same_alliance': 'You can only reinforce members of your alliance.',
+      'err_different_kingdom': 'This alliance belongs to another kingdom.',
       'settings_audio_motion': 'Audio & Motion',
       'settings_music': 'Music',
       'settings_sfx': 'Sound Effects',
@@ -2625,6 +2689,27 @@ class AppStrings {
   String get rankingsYourRank => get('rankings_your_rank');
   String get rankingsMembers => get('rankings_members');
   String get rankingsNotInAlliance => get('rankings_not_in_alliance');
+  String get reinforceTitle => get('reinforce_title');
+  String get reinforceSend => get('reinforce_send');
+  String get reinforceSent => get('reinforce_sent');
+  String get reinforceTroopsOnlyNote => get('reinforce_troops_only_note');
+  String get reinforceTabGarrisoned => get('reinforce_tab_garrisoned');
+  String get reinforceTabIncoming => get('reinforce_tab_incoming');
+  String get reinforceTabOutgoing => get('reinforce_tab_outgoing');
+  String get reinforceEmptyGarrisoned => get('reinforce_empty_garrisoned');
+  String get reinforceEmptyIncoming => get('reinforce_empty_incoming');
+  String get reinforceEmptyOutgoing => get('reinforce_empty_outgoing');
+  String get reinforceWithdraw => get('reinforce_withdraw');
+  String get reinforceWithdrawConfirm => get('reinforce_withdraw_confirm');
+  String get reinforceWithdrawn => get('reinforce_withdrawn');
+  String get reinforceSendBack => get('reinforce_send_back');
+  String get reinforceSendBackConfirm => get('reinforce_send_back_confirm');
+  String get reinforceSentBack => get('reinforce_sent_back');
+  String get reinforceBuildEmbassyHint => get('reinforce_build_embassy_hint');
+  String get reinforceAllyBattleLosses => get('reinforce_ally_battle_losses');
+  String get scoutReinforcementTroops => get('scout_reinforcement_troops');
+  String get allianceLeaderLabel => get('alliance_leader_label');
+  String get allianceJoinedSuccess => get('alliance_joined_success');
   String get settingsAudioMotion => get('settings_audio_motion');
   String get settingsMusic => get('settings_music');
   String get settingsSfx => get('settings_sfx');

@@ -96,7 +96,7 @@ class MapController extends Controller
         $data = $request->validate([
             'to_x' => ['required', 'integer', 'min:0'],
             'to_y' => ['required', 'integer', 'min:0'],
-            'purpose' => ['required', 'string', 'in:gather,attack_pve,attack_city'],
+            'purpose' => ['required', 'string', 'in:gather,attack_pve,attack_city,reinforce'],
             'troops' => ['required', 'array', 'min:1'],
             'troops.*.type' => ['required', 'string'],
             'troops.*.tier' => ['required', 'integer', 'min:1', 'max:5'],
@@ -138,7 +138,7 @@ class MapController extends Controller
         $data = $request->validate([
             'to_x' => ['required', 'integer', 'min:0'],
             'to_y' => ['required', 'integer', 'min:0'],
-            'purpose' => ['required', 'string', 'in:gather,attack_pve,attack_city'],
+            'purpose' => ['required', 'string', 'in:gather,attack_pve,attack_city,reinforce'],
             'troops' => ['required', 'array', 'min:1'],
             'troops.*.type' => ['required', 'string'],
             'troops.*.tier' => ['required', 'integer', 'min:1', 'max:5'],

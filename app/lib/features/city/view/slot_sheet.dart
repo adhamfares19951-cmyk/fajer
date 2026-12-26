@@ -6,6 +6,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
+import '../../reinforcement/view/reinforcement_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
@@ -235,6 +236,19 @@ class _BuildingDetails extends StatelessWidget {
           onTap: () {
             Navigator.of(context).pop();
             showEmirForgeScreen(hostContext, initialTab: EmirForgeTab.forge);
+          },
+        ),
+      ],
+      if (building.type == 'embassy' && building.level > 0) ...[
+        const SizedBox(height: 12),
+        GameButton(
+          label: s.reinforceTitle,
+          icon: Icons.shield_outlined,
+          variant: GameButtonVariant.green,
+          height: 48,
+          onTap: () {
+            Navigator.of(context).pop();
+            showReinforcementScreen(hostContext);
           },
         ),
       ],

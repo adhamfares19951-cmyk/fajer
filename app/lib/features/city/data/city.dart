@@ -1612,25 +1612,30 @@ class MarchInfo extends Equatable {
     required this.id,
     required this.purpose,
     required this.status,
+    this.targetCityId,
     required this.fromX,
     required this.fromY,
     required this.toX,
     required this.toY,
+    this.troopsCount = 0,
     required this.departsAt,
     required this.arrivesAt,
     this.returnsAt,
     this.battleReportId,
     this.canRecall = false,
+    this.canWithdraw = false,
   });
 
   factory MarchInfo.fromJson(Map<String, dynamic> json) => MarchInfo(
         id: (json['id'] as num).toInt(),
         purpose: json['purpose'] as String,
         status: json['status'] as String,
+        targetCityId: (json['target_city_id'] as num?)?.toInt(),
         fromX: (json['from_x'] as num).toInt(),
         fromY: (json['from_y'] as num).toInt(),
         toX: (json['to_x'] as num).toInt(),
         toY: (json['to_y'] as num).toInt(),
+        troopsCount: (json['troops_count'] as num?)?.toInt() ?? 0,
         departsAt: DateTime.parse(json['departs_at'] as String).toUtc(),
         arrivesAt: DateTime.parse(json['arrives_at'] as String).toUtc(),
         returnsAt: json['returns_at'] == null
@@ -1638,45 +1643,55 @@ class MarchInfo extends Equatable {
             : DateTime.parse(json['returns_at'] as String).toUtc(),
         battleReportId: (json['battle_report_id'] as num?)?.toInt(),
         canRecall: (json['can_recall'] as bool?) ?? false,
+        canWithdraw: (json['can_withdraw'] as bool?) ?? false,
       );
 
   final int id;
   final String purpose;
   final String status;
+  final int? targetCityId;
   final int fromX;
   final int fromY;
   final int toX;
   final int toY;
+  final int troopsCount;
   final DateTime departsAt;
   final DateTime arrivesAt;
   final DateTime? returnsAt;
   final int? battleReportId;
   final bool canRecall;
+  final bool canWithdraw;
+
+  bool get isGarrisoned => status == 'garrisoned';
 
   DateTime get nextMilestone =>
       status == 'returning' && returnsAt != null ? returnsAt! : arrivesAt;
 
   Duration leftAt(DateTime now) {
+    if (isGarrisoned) return Duration.zero;
     final left = nextMilestone.difference(now);
     return left.isNegative ? Duration.zero : left;
   }
 
-  bool isDueAt(DateTime now) => !nextMilestone.isAfter(now);
+  bool isDueAt(DateTime now) => !isGarrisoned && !nextMilestone.isAfter(now);
 
   @override
   List<Object?> get props => [
         id,
         purpose,
         status,
+        targetCityId,
         fromX,
         fromY,
         toX,
         toY,
+        troopsCount,
         departsAt,
         arrivesAt,
         returnsAt,
         battleReportId,
         canRecall,
+        canWithdraw,
       ];
 }
 

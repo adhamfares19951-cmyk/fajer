@@ -698,6 +698,15 @@ class _BattleMailBody extends StatelessWidget {
           heroKey: mail.data['defender_hero_key'] as String?,
           accent: const Color(0xFFE06D6D),
         ),
+        if (mail.data['ally_reinforcement'] case final Map allyReinf) ...[
+          const SizedBox(height: 8),
+          _ArmySummaryBox(
+            role: s.reinforceAllyBattleLosses,
+            name: (allyReinf['reinforced_city_name'] as String?) ?? defName,
+            side: allyReinf,
+            accent: const Color(0xFF4CA8E0),
+          ),
+        ],
         if (loot.isNotEmpty ||
             matLoot.isNotEmpty ||
             gemLoot.isNotEmpty ||
@@ -880,6 +889,11 @@ class _ScoutMailBody extends StatelessWidget {
         _FactLine(s.power, formatAmount((d['power'] as num?) ?? 0)),
         _FactLine(
             s.totalTroops, formatAmount((d['total_troops'] as num?) ?? 0)),
+        if (d.containsKey('reinforcement_troops'))
+          _FactLine(
+            s.scoutReinforcementTroops,
+            formatAmount((d['reinforcement_troops'] as num?) ?? 0),
+          ),
         if (res.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(

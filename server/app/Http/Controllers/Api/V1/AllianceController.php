@@ -31,6 +31,16 @@ class AllianceController extends Controller
         ]);
     }
 
+    /** GET /api/v1/alliances/{alliance} — read-only public alliance profile card (Batch 20a). */
+    public function showPublic(Request $request, Alliance $alliance, AllianceService $alliances): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+
+        return response()->json([
+            'alliance' => $alliances->presentPublicAlliance($city, $alliance),
+        ]);
+    }
+
     /** GET /api/v1/alliance — current player's alliance details (null if none). */
     public function show(Request $request, AllianceService $alliances): JsonResponse
     {

@@ -314,7 +314,9 @@ class AllianceService
     /** Kick a lower-ranked member (requires R4 or R5, and actor rank > target rank). */
     public function kick(City $actor, AllianceMember $target): void
     {
-        DB::transaction(function () use ($actor, $target) {
+        $kickedCityId = null;
+
+        DB::transaction(function () use ($actor, $target, &$kickedCityId) {
             $actorMember = $this->requireMember($actor, lock: true);
             $alliance = Alliance::query()->lockForUpdate()->findOrFail($actorMember->alliance_id);
             $this->checkInactiveLeader($alliance);
@@ -330,6 +332,7 @@ class AllianceService
             }
 
             $targetCity = City::query()->lockForUpdate()->find($target->city_id);
+            $kickedCityId = $targetCity?->id ?? (int) $target->city_id;
             $target->delete();
             $this->touchActive($actorMember);
             $this->syncAlliancePower($alliance);
@@ -342,6 +345,11 @@ class AllianceService
             }
             $this->logEvent($alliance, 'kicked', $targetCity?->name ?? 'Member');
         });
+
+        // Items 15 & 17: Return reinforcements in both directions in a separate lock-ordered transaction.
+        if ($kickedCityId !== null) {
+            app(MarchService::class)->returnReinforcementsForCity($kickedCityId);
+        }
     }
 
     /** Transfer R5 leadership to another member (current leader becomes R4). */
@@ -415,6 +423,9 @@ class AllianceService
 
             $this->resources->recalculate($city);
         });
+
+        // Items 15 & 17: Return reinforcements in both directions in a separate lock-ordered transaction.
+        app(MarchService::class)->returnReinforcementsForCity($city->id);
     }
 
     /**
@@ -1112,6 +1123,66 @@ class AllianceService
             'techs' => $techs,
             'shop' => $shop,
             'events' => $events,
+        ];
+    }
+
+    /**
+     * Read-only public profile card for any alliance in the viewer's kingdom (Batch 20a).
+     *
+     * @return array<string, mixed>
+     */
+    public function presentPublicAlliance(City $viewer, Alliance $alliance): array
+    {
+        if ((int) $alliance->kingdom_id !== (int) $viewer->kingdom_id) {
+            throw new GameRuleViolation('different_kingdom', 'Alliance is in another kingdom.');
+        }
+
+        $cfg = GameConfig::allianceConfig();
+        $maxMembers = (int) $cfg['max_members'];
+
+        $members = AllianceMember::query()
+            ->where('alliance_id', $alliance->id)
+            ->with('city')
+            ->orderByDesc('rank')
+            ->orderBy('id')
+            ->get()
+            ->sortByDesc(fn (AllianceMember $m) => [$m->rank, (int) ($m->city?->power ?? 0)])
+            ->values();
+
+        $totalPower = (int) $members->sum(fn (AllianceMember $m) => (int) ($m->city?->power ?? 0));
+        $leader = $members->firstWhere('rank', AllianceMember::RANK_R5) ?? $members->first();
+
+        $viewerMember = AllianceMember::query()->where('city_id', $viewer->id)->first();
+        $isMine = $viewerMember !== null && (int) $viewerMember->alliance_id === (int) $alliance->id;
+        $requested = AllianceJoinRequest::query()
+            ->where('alliance_id', $alliance->id)
+            ->where('city_id', $viewer->id)
+            ->where('status', AllianceJoinRequest::STATUS_PENDING)
+            ->exists();
+
+        return [
+            'id' => $alliance->id,
+            'name' => $alliance->name,
+            'tag' => $alliance->tag,
+            'emblem' => $alliance->emblem,
+            'join_mode' => $alliance->join_mode,
+            'description' => $alliance->description,
+            'power' => $totalPower,
+            'members_count' => $members->count(),
+            'max_members' => $maxMembers,
+            'leader_city_id' => $leader?->city_id,
+            'leader_name' => $leader?->city?->name ?? '',
+            'is_mine' => $isMine,
+            'viewer_in_alliance' => $viewerMember !== null,
+            'requested' => $requested,
+            'can_join' => $viewerMember === null && ! $requested && $members->count() < $maxMembers,
+            'members' => $members->map(fn (AllianceMember $m) => [
+                'city_id' => (int) $m->city_id,
+                'city_name' => $m->city?->name ?? '',
+                'power' => (int) ($m->city?->power ?? 0),
+                'palace_level' => (int) ($m->city?->palace_level ?? 1),
+                'rank' => (int) $m->rank,
+            ])->values()->all(),
         ];
     }
 

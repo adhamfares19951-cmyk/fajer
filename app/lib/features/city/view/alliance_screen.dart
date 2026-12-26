@@ -6,6 +6,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
+import '../../reinforcement/view/reinforcement_screen.dart';
+import '../../reinforcement/view/send_reinforcement_sheet.dart';
 import '../bloc/city_cubit.dart';
 import 'alliance_chat_screen.dart';
 import 'block_player.dart';
@@ -399,6 +401,12 @@ class _AllianceScreenState extends State<AllianceScreen> {
           ),
           actions: [
             IconButton(
+              key: const ValueKey('open_alliance_reinforcements_btn'),
+              tooltip: s.reinforceTitle,
+              icon: const Icon(Icons.shield_outlined, color: AppTheme.gold),
+              onPressed: () => showReinforcementScreen(context),
+            ),
+            IconButton(
               key: const ValueKey('open_alliance_chat_btn'),
               tooltip: s.get('alliance_chat_title'),
               icon: const Icon(Icons.chat_bubble_outline, color: AppTheme.gold),
@@ -484,6 +492,12 @@ class _AllianceScreenState extends State<AllianceScreen> {
         title: '${member['city_name']}',
         actions: [
           for (final (key, label, icon, variant) in [
+            (
+              'reinforce',
+              s.reinforceTitle,
+              Icons.shield_outlined,
+              GameButtonVariant.green,
+            ),
             if (myRank == 5 && rank < 4)
               ('r4', s.promoteR4, Icons.arrow_upward, GameButtonVariant.green),
             if (myRank == 5 && rank > 1)
@@ -518,6 +532,14 @@ class _AllianceScreenState extends State<AllianceScreen> {
       ),
     );
     if (action == null || !mounted) return;
+    if (action == 'reinforce') {
+      await showSendReinforcementSheet(
+        context,
+        targetCityId: (member['city_id'] as num).toInt(),
+        targetCityName: '${member['city_name']}',
+      );
+      return;
+    }
     if (action == 'block') {
       await blockPlayerFlow(
         context,

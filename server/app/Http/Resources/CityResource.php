@@ -374,22 +374,25 @@ class CityResource extends JsonResource
                 ])->values(),
             ],
             'marches' => $this->marches
-                ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+                ->whereIn('status', March::ACTIVE_STATUSES)
                 ->sortBy('arrives_at')
                 ->values()
                 ->map(fn (March $m) => [
                     'id' => $m->id,
                     'purpose' => $m->purpose,
                     'status' => $m->status,
+                    'target_city_id' => $m->target_city_id,
                     'from_x' => $m->from_x,
                     'from_y' => $m->from_y,
                     'to_x' => $m->to_x,
                     'to_y' => $m->to_y,
+                    'troops_count' => (int) array_sum(array_map(fn ($s) => (int) ($s['count'] ?? 0), $m->troops ?? [])),
                     'departs_at' => $m->departs_at->toIso8601String(),
                     'arrives_at' => $m->arrives_at->toIso8601String(),
                     'returns_at' => $m->returns_at?->toIso8601String(),
                     'battle_report_id' => $m->battle_report_id,
                     'can_recall' => $m->status === March::STATUS_MARCHING && $now->lt($m->arrives_at),
+                    'can_withdraw' => $m->purpose === March::PURPOSE_REINFORCE && $m->status === March::STATUS_GARRISONED,
                 ]),
             'max_marches' => $marchService->maxMarches($this->resource),
             'alliance' => $this->allianceMember?->alliance === null ? null : [

@@ -6,6 +6,7 @@ use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\CityResource;
+use App\Models\March;
 use App\Models\TimedAction;
 use App\Models\Troop;
 use Illuminate\Support\Carbon;
@@ -84,13 +85,29 @@ class TroopService
         return (int) round($this->bonuses->applyMultiplier($base, $this->bonuses->forStat($city, 'hospital_capacity')));
     }
 
-    /** Total wheat/hour upkeep for all living troops in the city (machines like siege have upkeep_mult = 0). */
+    /** Total wheat/hour upkeep for all living troops in the city and garrisoned at allies (machines like siege have upkeep_mult = 0). */
     public function upkeepPerHour(City $city): float
     {
         $total = 0.0;
         foreach ($city->troops()->get() as $troop) {
             $upkeepMult = (float) (GameConfig::troop($troop->type)['upkeep_mult'] ?? 1.0);
             $total += $troop->count * (float) GameConfig::troopTier($troop->tier)['upkeep'] * $upkeepMult;
+        }
+
+        foreach ($this->garrisonedMarches($city) as $march) {
+            foreach ($march->troops ?? [] as $stack) {
+                $count = (int) ($stack['count'] ?? 0);
+                if ($count <= 0) {
+                    continue;
+                }
+                $type = (string) ($stack['type'] ?? '');
+                $tier = (int) ($stack['tier'] ?? 1);
+                if (! in_array($type, GameConfig::troopTypes(), true)) {
+                    continue;
+                }
+                $upkeepMult = (float) (GameConfig::troop($type)['upkeep_mult'] ?? 1.0);
+                $total += $count * (float) GameConfig::troopTier($tier)['upkeep'] * $upkeepMult;
+            }
         }
 
         return round($total, 4);
@@ -103,7 +120,52 @@ class TroopService
             $total += $troop->count * (int) GameConfig::troopTier($troop->tier)['power'];
         }
 
+        foreach ($this->garrisonedMarches($city) as $march) {
+            foreach ($march->troops ?? [] as $stack) {
+                $count = (int) ($stack['count'] ?? 0);
+                if ($count <= 0) {
+                    continue;
+                }
+                $tier = (int) ($stack['tier'] ?? 1);
+                $total += $count * (int) GameConfig::troopTier($tier)['power'];
+            }
+        }
+
         return $total;
+    }
+
+    /** Wounded soldiers currently carried by this city's garrisoned reinforcements at allies. */
+    public function garrisonedWoundedCount(City $city): int
+    {
+        $total = 0;
+        foreach ($this->garrisonedMarches($city) as $march) {
+            foreach ($march->troops ?? [] as $stack) {
+                $total += max(0, (int) ($stack['wounded'] ?? 0));
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * Actual free hospital beds for $city:
+     * hospital capacity - wounded inside the city - wounded carried by its garrisoned reinforcements.
+     */
+    public function freeHospitalBeds(City $city): int
+    {
+        $inCityWounded = (int) $city->troops()->sum('wounded');
+        $garrisonedWounded = $this->garrisonedWoundedCount($city);
+
+        return max(0, $this->hospitalCapacity($city) - $inCityWounded - $garrisonedWounded);
+    }
+
+    /** @return Collection<int, March> */
+    private function garrisonedMarches(City $city): Collection
+    {
+        return March::query()
+            ->where('city_id', $city->id)
+            ->where('status', March::STATUS_GARRISONED)
+            ->get();
     }
 
     public function barracksLevel(City $city): int

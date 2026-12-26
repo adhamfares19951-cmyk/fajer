@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../reinforcement/data/reinforcement_repository.dart';
+import '../../reinforcement/view/send_reinforcement_sheet.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
@@ -852,6 +855,17 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           () => _showShieldDialog(context, city, now),
         ),
       ] else ...[
+        if (info?['is_ally'] == true && info?['id'] is num)
+          (
+            Icons.shield_outlined,
+            s.reinforceTitle,
+            const Color(0xFF3E8347),
+            () => showSendReinforcementSheet(
+                  context,
+                  targetCityId: (info!['id'] as num).toInt(),
+                  targetCityName: _targetName(s, tile),
+                ),
+          ),
         (
           Icons.visibility,
           s.scout,
@@ -1033,6 +1047,26 @@ class _ActiveMarchesBar extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Future<void> _withdraw(BuildContext context, MarchInfo march) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    try {
+      await context.read<ReinforcementRepository>().withdraw(march.id);
+      await cubit.load();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(s.reinforceWithdrawn)));
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.error(e.code, network: e.isNetwork))),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -1049,6 +1083,10 @@ class _ActiveMarchesBar extends StatelessWidget {
                 builder: (context) {
                   final left = m.leftAt(now);
                   final showRecall = m.canRecall && left > Duration.zero;
+                  final showWithdraw = m.canWithdraw;
+                  final statusText = m.isGarrisoned
+                      ? s.marchStatus(m.status)
+                      : '${s.marchStatus(m.status)} ${AppStrings.clock(left)}';
                   return Container(
                     margin: const EdgeInsetsDirectional.only(end: 8),
                     padding:
@@ -1059,7 +1097,9 @@ class _ActiveMarchesBar extends StatelessWidget {
                       border: Border.all(
                         color: m.status == 'returning'
                             ? const Color(0xFF6BC47D)
-                            : AppTheme.gold,
+                            : (m.isGarrisoned
+                                ? const Color(0xFF4CA8E0)
+                                : AppTheme.gold),
                       ),
                     ),
                     child: Row(
@@ -1068,15 +1108,19 @@ class _ActiveMarchesBar extends StatelessWidget {
                         Icon(
                           m.status == 'returning'
                               ? Icons.keyboard_return
-                              : Icons.directions_run,
+                              : (m.isGarrisoned
+                                  ? Icons.shield
+                                  : Icons.directions_run),
                           size: 15,
                           color: m.status == 'returning'
                               ? const Color(0xFF6BC47D)
-                              : AppTheme.gold,
+                              : (m.isGarrisoned
+                                  ? const Color(0xFF4CA8E0)
+                                  : AppTheme.gold),
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          '${s.marchPurpose(m.purpose)} (${m.toX},${m.toY}) · ${s.marchStatus(m.status)} ${AppStrings.clock(left)}',
+                          '${s.marchPurpose(m.purpose)} (${m.toX},${m.toY}) · $statusText',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.ivory,
@@ -1098,6 +1142,29 @@ class _ActiveMarchesBar extends StatelessWidget {
                               ),
                               child: Text(
                                 s.marchRecall,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else if (showWithdraw) ...[
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () => _withdraw(context, m),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xCC245B7A),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: const Color(0xFF8ED1FC), width: 0.8),
+                              ),
+                              child: Text(
+                                s.reinforceWithdraw,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Colors.white,

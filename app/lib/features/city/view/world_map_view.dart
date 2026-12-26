@@ -678,6 +678,7 @@ class WorldMapPainter extends CustomPainter {
   void _paintMarches(Canvas canvas) {
     final current = now ?? DateTime.now().toUtc();
     for (final m in marches) {
+      if (m.isGarrisoned) continue;
       final isReturning = m.status == 'returning';
       final from = WorldMapIso.gridToIso(m.fromX.toDouble(), m.fromY.toDouble());
       final to = WorldMapIso.gridToIso(m.toX.toDouble(), m.toY.toDouble());
@@ -686,7 +687,9 @@ class WorldMapPainter extends CustomPainter {
 
       final lineColor = isReturning
           ? _resource
-          : (m.purpose == 'gather' ? _gold : _enemy);
+          : (m.purpose == 'reinforce'
+              ? const Color(0xFF4CA8E0)
+              : (m.purpose == 'gather' ? _gold : _enemy));
 
       // Dashed line from origin to destination.
       final delta = end - start;

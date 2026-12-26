@@ -9,9 +9,20 @@ class March extends Model
 {
     public const STATUS_MARCHING = 'marching';
 
+    public const STATUS_GARRISONED = 'garrisoned';
+
     public const STATUS_RETURNING = 'returning';
 
     public const STATUS_DONE = 'done';
+
+    public const PURPOSE_REINFORCE = 'reinforce';
+
+    /** All statuses that occupy one of the sender's active march slots. */
+    public const ACTIVE_STATUSES = [
+        self::STATUS_MARCHING,
+        self::STATUS_GARRISONED,
+        self::STATUS_RETURNING,
+    ];
 
     protected $fillable = [
         'city_id',
@@ -52,6 +63,12 @@ class March extends Model
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
+    }
+
+    /** @return BelongsTo<City, $this> */
+    public function targetCity(): BelongsTo
+    {
+        return $this->belongsTo(City::class, 'target_city_id');
     }
 
     /** @return BelongsTo<MapTile, $this> */

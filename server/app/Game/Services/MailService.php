@@ -152,6 +152,9 @@ class MailService
             'reasons' => $report->result['reasons'] ?? [],
             'round_log' => $report->round_log ?? [],
         ];
+        if (isset($meta['ally_reinforcement'])) {
+            $payload['ally_reinforcement'] = $meta['ally_reinforcement'];
+        }
 
         $mail = Mail::create([
             'city_id' => $recipient->id,

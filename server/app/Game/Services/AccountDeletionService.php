@@ -13,6 +13,7 @@ use App\Models\ContentReport;
 use App\Models\DeviceToken;
 use App\Models\InventoryItem;
 use App\Models\MapFavorite;
+use App\Models\March;
 use App\Models\Purchase;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,13 @@ class AccountDeletionService
 {
     public function deleteUser(User $user): void
     {
+        // Item 16: Return allied troops garrisoned/marching to any of this user's cities BEFORE deleting cities
+        // (target_city_id becomes null on delete, so allied troops must already be returning).
+        $marchService = app(MarchService::class);
+        foreach ($user->cities()->pluck('id') as $cityId) {
+            $marchService->returnIncomingReinforcementsForHost((int) $cityId);
+        }
+
         DB::transaction(function () use ($user) {
             $cities = $user->cities()->get();
             $namesToAnonymize = array_values(array_filter(array_unique(array_merge(
@@ -87,6 +95,25 @@ class AccountDeletionService
 
             // Delete cities explicitly (cascades buildings, resources, troops, heroes, emir, pets, marches, presets, favorites, tutorial, etc.).
             foreach ($cities as $city) {
+                // Safety net: ensure any last-millisecond incoming reinforcement is flipped to returning before target_city_id becomes null.
+                $incoming = March::query()
+                    ->where('target_city_id', $city->id)
+                    ->where('purpose', March::PURPOSE_REINFORCE)
+                    ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+                $now = now();
+                foreach ($incoming as $m) {
+                    $fullTravel = max(1, (int) $m->departs_at->diffInSeconds($m->arrives_at));
+                    $m->status = March::STATUS_RETURNING;
+                    $m->returns_at = $now->copy()->addSeconds($fullTravel);
+                    $m->save();
+                }
+
+                // Explicitly remove outgoing marches so sender account deletion frees allies' Embassy capacity immediately.
+                March::query()->where('city_id', $city->id)->delete();
+
                 ArmyPreset::query()->where('city_id', $city->id)->delete();
                 MapFavorite::query()->where('city_id', $city->id)->delete();
                 InventoryItem::query()->where('city_id', $city->id)->delete();

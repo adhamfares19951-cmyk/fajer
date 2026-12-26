@@ -5,7 +5,9 @@ namespace App\Game\Services;
 use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSimulator;
 use App\Game\Domain\BattleSummary;
+use App\Game\Domain\ReinforcementSplitter;
 use App\Game\Exceptions\GameRuleViolation;
+use App\Models\AllianceMember;
 use App\Models\BattleReport;
 use App\Models\City;
 use App\Models\MapTile;
@@ -14,13 +16,16 @@ use App\Models\PlayerHero;
 use App\Models\Troop;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Real-time marches: gather, attack_pve (bandits & 7 themed enemies), attack_city (PvP) — CLAUDE.md §11.
+ * Real-time marches: gather, attack_pve (bandits & 7 themed enemies), attack_city (PvP), reinforce (allies) — CLAUDE.md §11.
  */
 class MarchService
 {
+    private ?int $battleSeed = null;
+
     public function __construct(
         private readonly BonusResolver $bonuses,
         private readonly ResourceService $resources,
@@ -29,6 +34,60 @@ class MarchService
         private readonly GemService $gems,
         private readonly ShieldService $shields,
     ) {}
+
+    /** Optional deterministic seed hook for tests (never alters BattleSimulator). */
+    public function setBattleSeed(?int $seed): void
+    {
+        $this->battleSeed = $seed;
+    }
+
+    public function embassyLevel(City $city): int
+    {
+        return (int) ($city->buildings()->where('type', 'embassy')->value('level') ?? 0);
+    }
+
+    public function embassyCapacity(City $city): int
+    {
+        $perLevel = (int) (GameConfig::allianceConfig()['reinforcement_capacity_per_embassy_level'] ?? 200);
+
+        return $this->embassyLevel($city) * $perLevel;
+    }
+
+    /**
+     * Compute used reinforcement capacity directly from active marches (no cached counter).
+     */
+    public function reinforcementUsedCapacity(City $targetCity, ?int $excludeMarchId = null, bool $includeIncoming = true): int
+    {
+        $statuses = $includeIncoming
+            ? [March::STATUS_MARCHING, March::STATUS_GARRISONED]
+            : [March::STATUS_GARRISONED];
+
+        $query = March::query()
+            ->where('target_city_id', $targetCity->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->whereIn('status', $statuses);
+
+        if ($excludeMarchId !== null) {
+            $query->where('id', '!=', $excludeMarchId);
+        }
+
+        $used = 0;
+        foreach ($query->get(['troops']) as $march) {
+            $used += $this->totalTroopCount($march->troops ?? []);
+        }
+
+        return $used;
+    }
+
+    public function sameAlliance(int $cityIdA, int $cityIdB): bool
+    {
+        $memberships = AllianceMember::query()
+            ->whereIn('city_id', [$cityIdA, $cityIdB])
+            ->pluck('alliance_id', 'city_id');
+
+        return isset($memberships[$cityIdA], $memberships[$cityIdB])
+            && (int) $memberships[$cityIdA] === (int) $memberships[$cityIdB];
+    }
 
     public function maxMarches(City $city): int
     {
@@ -57,7 +116,7 @@ class MarchService
         string $formation = 'balanced',
         ?int $heroId = null,
     ): March {
-        if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city'], true)) {
+        if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city', March::PURPOSE_REINFORCE], true)) {
             throw new GameRuleViolation('invalid_purpose', "Unknown march purpose [{$purpose}].");
         }
 
@@ -73,12 +132,52 @@ class MarchService
             throw new GameRuleViolation('empty_army', 'Select at least one troop.');
         }
 
-        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId) {
-            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+        if ($purpose === March::PURPOSE_REINFORCE) {
+            if ($heroId !== null) {
+                throw new GameRuleViolation('reinforce_no_hero', 'Reinforcements cannot include a hero.');
+            }
+            foreach ($normalized as $stack) {
+                if ($stack['type'] === 'siege') {
+                    throw new GameRuleViolation('reinforce_no_siege', 'Siege engines cannot be sent as reinforcements.');
+                }
+            }
+        }
+
+        // Pre-resolve target city ID for reinforce so we can lock both cities in ascending ID order.
+        $preTargetCityId = null;
+        if ($purpose === March::PURPOSE_REINFORCE) {
+            $preTile = MapTile::query()
+                ->where('kingdom_id', $city->kingdom_id)
+                ->where('x', $toX)
+                ->where('y', $toY)
+                ->first();
+            if ($preTile === null || $preTile->type !== MapTile::TYPE_CITY || $preTile->owner_city_id === null) {
+                throw new GameRuleViolation('invalid_target', 'Target is not an ally city.');
+            }
+            if ((int) $preTile->owner_city_id === (int) $city->id) {
+                throw new GameRuleViolation('cannot_reinforce_self', 'Cannot reinforce your own city.');
+            }
+            $preTargetCityId = (int) $preTile->owner_city_id;
+        }
+
+        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId, $preTargetCityId) {
+            $lockedTargetCity = null;
+            if ($preTargetCityId !== null) {
+                $ids = array_values(array_unique([$city->id, $preTargetCityId]));
+                sort($ids);
+                $lockedCities = City::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $city = $lockedCities->get($city->id) ?? throw (new ModelNotFoundException)->setModel(City::class, [$city->id]);
+                $lockedTargetCity = $lockedCities->get($preTargetCityId);
+                if ($lockedTargetCity === null) {
+                    throw new GameRuleViolation('invalid_target', 'Target city no longer exists.');
+                }
+            } else {
+                $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            }
 
             $activeCount = March::query()
                 ->where('city_id', $city->id)
-                ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+                ->whereIn('status', March::ACTIVE_STATUSES)
                 ->count();
 
             if ($activeCount >= $this->maxMarches($city)) {
@@ -106,6 +205,23 @@ class MarchService
                 }
                 $energyCost = (int) GameConfig::map()['energy']['pve_attack_cost'];
                 $this->emir->spendEnergy($city, $energyCost);
+            } elseif ($purpose === March::PURPOSE_REINFORCE) {
+                if ($tile->type !== MapTile::TYPE_CITY || (int) $tile->owner_city_id !== (int) $lockedTargetCity?->id) {
+                    throw new GameRuleViolation('invalid_target', 'Target is not an ally city.');
+                }
+                if (! $this->sameAlliance($city->id, $lockedTargetCity->id)) {
+                    throw new GameRuleViolation('not_same_alliance', 'You can only reinforce cities in your alliance.');
+                }
+                $capacity = $this->embassyCapacity($lockedTargetCity);
+                if ($capacity <= 0) {
+                    throw new GameRuleViolation('no_embassy', 'Target city has no Embassy to receive reinforcements.');
+                }
+                $used = $this->reinforcementUsedCapacity($lockedTargetCity, includeIncoming: true);
+                $sending = $this->totalTroopCount($normalized);
+                if ($used + $sending > $capacity) {
+                    throw new GameRuleViolation('reinforce_capacity_exceeded', 'Target city Embassy cannot hold that many reinforcing troops.');
+                }
+                $targetCityId = $lockedTargetCity->id;
             } else {
                 if ($tile->type !== MapTile::TYPE_CITY || $tile->owner_city_id === null) {
                     throw new GameRuleViolation('invalid_target', 'Target is not a player city.');
@@ -137,7 +253,7 @@ class MarchService
                 $heroBusy = March::query()
                     ->where('city_id', $city->id)
                     ->where('hero_id', $hero->id)
-                    ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+                    ->whereIn('status', March::ACTIVE_STATUSES)
                     ->exists();
                 if ($heroBusy) {
                     throw new GameRuleViolation('hero_busy', 'This hero is already leading another march.');
@@ -202,7 +318,7 @@ class MarchService
         string $formation = 'balanced',
         ?int $heroId = null,
     ): array {
-        if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city'], true)) {
+        if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city', March::PURPOSE_REINFORCE], true)) {
             throw new GameRuleViolation('invalid_purpose', "Unknown march purpose [{$purpose}].");
         }
 
@@ -216,9 +332,20 @@ class MarchService
             throw new GameRuleViolation('empty_army', 'Select at least one troop.');
         }
 
+        if ($purpose === March::PURPOSE_REINFORCE) {
+            if ($heroId !== null) {
+                throw new GameRuleViolation('reinforce_no_hero', 'Reinforcements cannot include a hero.');
+            }
+            foreach ($normalized as $stack) {
+                if ($stack['type'] === 'siege') {
+                    throw new GameRuleViolation('reinforce_no_siege', 'Siege engines cannot be sent as reinforcements.');
+                }
+            }
+        }
+
         $used = March::query()
             ->where('city_id', $city->id)
-            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+            ->whereIn('status', March::ACTIVE_STATUSES)
             ->count();
 
         $result = [
@@ -310,17 +437,24 @@ class MarchService
         });
     }
 
-    /** Process every arrived or returned march for $city. */
+    /** Process every arrived or returned march for $city (and incoming arrived reinforcements). */
     public function finishDue(City $city, ?Carbon $now = null): int
     {
         $now ??= now();
         $done = 0;
 
         $arrived = March::query()
-            ->where('city_id', $city->id)
+            ->where(function ($q) use ($city) {
+                $q->where('city_id', $city->id)
+                    ->orWhere(function ($q2) use ($city) {
+                        $q2->where('target_city_id', $city->id)
+                            ->where('purpose', March::PURPOSE_REINFORCE);
+                    });
+            })
             ->where('status', March::STATUS_MARCHING)
             ->where('arrives_at', '<=', $now)
             ->orderBy('arrives_at')
+            ->orderBy('id')
             ->get();
 
         foreach ($arrived as $march) {
@@ -332,6 +466,7 @@ class MarchService
             ->where('status', March::STATUS_RETURNING)
             ->where('returns_at', '<=', $now)
             ->orderBy('returns_at')
+            ->orderBy('id')
             ->get();
 
         foreach ($returned as $march) {
@@ -378,28 +513,398 @@ class MarchService
         return $done;
     }
 
-    private function resolveArrival(March $march, Carbon $now): bool
+    /**
+     * Withdraw a reinforcement march belonging to $senderCity (full march duration, idempotent).
+     */
+    public function withdrawReinforcement(City $senderCity, int $marchId): March
     {
-        return DB::transaction(function () use ($march) {
-            $march = March::query()->lockForUpdate()->find($march->id);
-            if ($march === null || $march->status !== March::STATUS_MARCHING) {
-                return false;
+        return DB::transaction(function () use ($senderCity, $marchId) {
+            $march = March::query()->lockForUpdate()->find($marchId);
+            if ($march === null || $march->purpose !== March::PURPOSE_REINFORCE || (int) $march->city_id !== (int) $senderCity->id) {
+                throw (new ModelNotFoundException)->setModel(March::class, [$marchId]);
             }
 
-            // Lock cities in deterministic ID order to prevent deadlocks and double-looting on simultaneous PvP arrivals.
-            $lockedDefender = null;
+            $cityIds = array_values(array_unique(array_filter([$march->city_id, $march->target_city_id])));
+            sort($cityIds);
+            City::query()->whereIn('id', $cityIds)->orderBy('id')->lockForUpdate()->get();
+
+            if ($march->status === March::STATUS_RETURNING) {
+                return $march;
+            }
+            if ($march->status === March::STATUS_DONE) {
+                throw new GameRuleViolation('already_returned', 'This reinforcement has already returned.');
+            }
+
+            $fullTravel = max(1, (int) $march->departs_at->diffInSeconds($march->arrives_at));
+            $march->status = March::STATUS_RETURNING;
+            $march->returns_at = now()->addSeconds($fullTravel);
+            $march->save();
+
+            return $march;
+        });
+    }
+
+    /**
+     * Host city sends back a garrisoned ally reinforcement (full march duration, idempotent).
+     */
+    public function sendBackReinforcement(City $hostCity, int $marchId): March
+    {
+        return DB::transaction(function () use ($hostCity, $marchId) {
+            $march = March::query()->lockForUpdate()->find($marchId);
+            if ($march === null || $march->purpose !== March::PURPOSE_REINFORCE || (int) $march->target_city_id !== (int) $hostCity->id) {
+                throw (new ModelNotFoundException)->setModel(March::class, [$marchId]);
+            }
+
+            $cityIds = array_values(array_unique(array_filter([$march->city_id, $march->target_city_id])));
+            sort($cityIds);
+            City::query()->whereIn('id', $cityIds)->orderBy('id')->lockForUpdate()->get();
+
+            if ($march->status === March::STATUS_RETURNING) {
+                return $march;
+            }
+            if ($march->status !== March::STATUS_GARRISONED) {
+                throw new GameRuleViolation('not_garrisoned', 'This reinforcement is not currently garrisoned in your city.');
+            }
+
+            $fullTravel = max(1, (int) $march->departs_at->diffInSeconds($march->arrives_at));
+            $march->status = March::STATUS_RETURNING;
+            $march->returns_at = now()->addSeconds($fullTravel);
+            $march->save();
+
+            return $march;
+        });
+    }
+
+    /**
+     * Return all reinforcements sent BY or TO $cityId in a separate lock-ordered transaction
+     * (called after alliance leave/kick/dissolve so lock ordering stays marches-by-id -> cities-by-id).
+     */
+    public function returnReinforcementsForCity(int $cityId): int
+    {
+        $ids = March::query()
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
+            ->where(function ($q) use ($cityId) {
+                $q->where('city_id', $cityId)
+                    ->orWhere('target_city_id', $cityId);
+            })
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        return $this->flipReinforcementsToReturning($ids);
+    }
+
+    /**
+     * Return all incoming reinforcements targeting $hostCityId before host city deletion.
+     */
+    public function returnIncomingReinforcementsForHost(int $hostCityId): int
+    {
+        $ids = March::query()
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->where('target_city_id', $hostCityId)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        return $this->flipReinforcementsToReturning($ids);
+    }
+
+    /**
+     * Full Embassy reinforcement overview for $city (incoming, garrisoned, outgoing).
+     *
+     * @return array<string, mixed>
+     */
+    public function presentReinforcements(City $city): array
+    {
+        $this->finishDue($city);
+
+        $embassyLevel = $this->embassyLevel($city);
+        $capacity = $this->embassyCapacity($city);
+
+        $incoming = March::query()
+            ->where('target_city_id', $city->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->where('status', March::STATUS_MARCHING)
+            ->with('city')
+            ->orderBy('arrives_at')
+            ->get();
+
+        $garrisoned = March::query()
+            ->where('target_city_id', $city->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->where('status', March::STATUS_GARRISONED)
+            ->with('city')
+            ->orderBy('id')
+            ->get();
+
+        $outgoing = March::query()
+            ->where('city_id', $city->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->whereIn('status', March::ACTIVE_STATUSES)
+            ->with('targetCity')
+            ->orderBy('id')
+            ->get();
+
+        $incomingCount = $incoming->sum(fn (March $m) => $this->totalTroopCount($m->troops ?? []));
+        $garrisonedCount = $garrisoned->sum(fn (March $m) => $this->totalTroopCount($m->troops ?? []));
+
+        return [
+            'embassy_level' => $embassyLevel,
+            'capacity' => $capacity,
+            'incoming_count' => $incomingCount,
+            'garrisoned_count' => $garrisonedCount,
+            'used_capacity' => $incomingCount + $garrisonedCount,
+            'incoming' => $incoming->map(fn (March $m) => $this->presentReinforcementRow($m, 'incoming'))->values()->all(),
+            'garrisoned' => $garrisoned->map(fn (March $m) => $this->presentReinforcementRow($m, 'garrisoned'))->values()->all(),
+            'outgoing' => $outgoing->map(fn (March $m) => $this->presentReinforcementRow($m, 'outgoing'))->values()->all(),
+        ];
+    }
+
+    /**
+     * Target ally Embassy capacity details before sending a reinforcement.
+     *
+     * @return array<string, mixed>
+     */
+    public function targetReinforcementCapacity(City $viewer, int $targetCityId): array
+    {
+        if ((int) $viewer->id === $targetCityId) {
+            throw new GameRuleViolation('cannot_reinforce_self', 'Cannot reinforce your own city.');
+        }
+
+        $target = City::query()
+            ->where('kingdom_id', $viewer->kingdom_id)
+            ->find($targetCityId);
+
+        if ($target === null) {
+            throw (new ModelNotFoundException)->setModel(City::class, [$targetCityId]);
+        }
+
+        if (! $this->sameAlliance($viewer->id, $target->id)) {
+            throw new GameRuleViolation('not_same_alliance', 'You can only reinforce cities in your alliance.');
+        }
+
+        $this->finishDue($target);
+
+        $embassyLevel = $this->embassyLevel($target);
+        $capacity = $this->embassyCapacity($target);
+        $used = $this->reinforcementUsedCapacity($target, includeIncoming: true);
+
+        return [
+            'city_id' => $target->id,
+            'city_name' => $target->name,
+            'x' => $target->x,
+            'y' => $target->y,
+            'embassy_level' => $embassyLevel,
+            'capacity' => $capacity,
+            'used' => $used,
+            'remaining' => max(0, $capacity - $used),
+        ];
+    }
+
+    /** @param list<int> $marchIds */
+    private function flipReinforcementsToReturning(array $marchIds): int
+    {
+        if ($marchIds === []) {
+            return 0;
+        }
+
+        sort($marchIds);
+
+        return DB::transaction(function () use ($marchIds) {
+            $lockedMarches = March::query()
+                ->whereIn('id', $marchIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $cityIds = [];
+            foreach ($lockedMarches as $m) {
+                $cityIds[] = (int) $m->city_id;
+                if ($m->target_city_id !== null) {
+                    $cityIds[] = (int) $m->target_city_id;
+                }
+            }
+            $cityIds = array_values(array_unique($cityIds));
+            sort($cityIds);
+            if ($cityIds !== []) {
+                City::query()->whereIn('id', $cityIds)->orderBy('id')->lockForUpdate()->get();
+            }
+
+            $now = now();
+            $changed = 0;
+            foreach ($lockedMarches as $m) {
+                if (! in_array($m->status, [March::STATUS_MARCHING, March::STATUS_GARRISONED], true)) {
+                    continue;
+                }
+                $fullTravel = max(1, (int) $m->departs_at->diffInSeconds($m->arrives_at));
+                $m->status = March::STATUS_RETURNING;
+                $m->returns_at = $now->copy()->addSeconds($fullTravel);
+                $m->save();
+                $changed++;
+            }
+
+            return $changed;
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function presentReinforcementRow(March $m, string $direction): array
+    {
+        $troopsCount = $this->totalTroopCount($m->troops ?? []);
+        $woundedCount = $this->totalWoundedCount($m->troops ?? []);
+
+        return [
+            'id' => $m->id,
+            'direction' => $direction,
+            'status' => $m->status,
+            'from_city_id' => $m->city_id,
+            'from_city_name' => $direction === 'outgoing' ? null : ($m->city?->name ?? ''),
+            'target_city_id' => $m->target_city_id,
+            'target_city_name' => $direction === 'outgoing' ? ($m->targetCity?->name ?? '') : null,
+            'from_x' => $m->from_x,
+            'from_y' => $m->from_y,
+            'to_x' => $m->to_x,
+            'to_y' => $m->to_y,
+            'troops_count' => $troopsCount,
+            'wounded_count' => $woundedCount,
+            'troops' => $m->troops ?? [],
+            'departs_at' => $m->departs_at->toIso8601String(),
+            'arrives_at' => $m->arrives_at->toIso8601String(),
+            'returns_at' => $m->returns_at?->toIso8601String(),
+        ];
+    }
+
+    private function resolveArrival(March $march, Carbon $now): bool
+    {
+        // Item 7: Before resolving a PvP attack on a city, settle every incoming reinforcement
+        // that arrived on or before the attack's arrives_at, regardless of whose finishDue ran.
+        if ($march->purpose === 'attack_city' && $march->target_city_id !== null) {
+            $dueReinforcements = March::query()
+                ->where('target_city_id', $march->target_city_id)
+                ->where('purpose', March::PURPOSE_REINFORCE)
+                ->where('status', March::STATUS_MARCHING)
+                ->where('arrives_at', '<=', $march->arrives_at)
+                ->orderBy('arrives_at')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($dueReinforcements as $reinf) {
+                $this->resolveArrival($reinf, $march->arrives_at);
+            }
+        }
+
+        return DB::transaction(function () use ($march) {
+            // Item 17: Always lock marches in ascending ID order FIRST, then cities in ascending ID order.
             if ($march->purpose === 'attack_city' && $march->target_city_id !== null) {
-                $ids = array_values(array_unique([$march->city_id, $march->target_city_id]));
-                sort($ids);
-                $lockedCities = City::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $garrisonIds = March::query()
+                    ->where('target_city_id', $march->target_city_id)
+                    ->where('purpose', March::PURPOSE_REINFORCE)
+                    ->where('status', March::STATUS_GARRISONED)
+                    ->pluck('id')
+                    ->all();
+
+                $marchIds = array_values(array_unique(array_merge([$march->id], $garrisonIds)));
+                sort($marchIds);
+
+                $lockedMarches = March::query()
+                    ->whereIn('id', $marchIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                $march = $lockedMarches->get($march->id);
+                if ($march === null || $march->status !== March::STATUS_MARCHING) {
+                    return false;
+                }
+
+                $garrisoned = $lockedMarches
+                    ->filter(fn (March $m) => (int) $m->id !== (int) $march->id
+                        && $m->purpose === March::PURPOSE_REINFORCE
+                        && $m->status === March::STATUS_GARRISONED
+                        && (int) $m->target_city_id === (int) $march->target_city_id)
+                    ->sortBy('id')
+                    ->values();
+
+                $cityIds = array_values(array_unique(array_merge(
+                    [$march->city_id, $march->target_city_id],
+                    $garrisoned->pluck('city_id')->all(),
+                )));
+                sort($cityIds);
+
+                $lockedCities = City::query()
+                    ->whereIn('id', $cityIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
                 $city = $lockedCities->get($march->city_id);
                 $lockedDefender = $lockedCities->get($march->target_city_id);
                 if ($city === null) {
                     return false;
                 }
-            } else {
-                $city = City::query()->lockForUpdate()->findOrFail($march->city_id);
+
+                $travel = max(1, (int) $march->departs_at->diffInSeconds($march->arrives_at));
+                $returnsAt = $march->arrives_at->copy()->addSeconds($travel);
+
+                $this->handlePvpArrival($city, $march, $lockedDefender, $garrisoned, $lockedCities);
+
+                $march->status = March::STATUS_RETURNING;
+                $march->returns_at = $returnsAt;
+                $march->save();
+
+                app(EventService::class)->recordProgress($city, 'map_march', 1, 60);
+
+                return true;
             }
+
+            $march = March::query()->lockForUpdate()->find($march->id);
+            if ($march === null || $march->status !== March::STATUS_MARCHING) {
+                return false;
+            }
+
+            if ($march->purpose === March::PURPOSE_REINFORCE) {
+                $cityIds = array_values(array_unique(array_filter([$march->city_id, $march->target_city_id])));
+                sort($cityIds);
+                $lockedCities = City::query()->whereIn('id', $cityIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $city = $lockedCities->get($march->city_id);
+                $targetCity = $march->target_city_id !== null ? $lockedCities->get($march->target_city_id) : null;
+                if ($city === null) {
+                    return false;
+                }
+
+                $travel = max(1, (int) $march->departs_at->diffInSeconds($march->arrives_at));
+                $returnsAt = $march->arrives_at->copy()->addSeconds($travel);
+
+                $canGarrison = false;
+                if ($targetCity !== null && $this->sameAlliance($city->id, $targetCity->id)) {
+                    $capacity = $this->embassyCapacity($targetCity);
+                    $garrisonedUsed = $this->reinforcementUsedCapacity($targetCity, excludeMarchId: $march->id, includeIncoming: false);
+                    $incomingCount = $this->totalTroopCount($march->troops ?? []);
+                    $canGarrison = $capacity > 0 && ($garrisonedUsed + $incomingCount <= $capacity);
+                }
+
+                if ($canGarrison) {
+                    $march->status = March::STATUS_GARRISONED;
+                    $march->returns_at = null;
+                    $march->save();
+                    // Item 5: Sender pays wheat upkeep & retains troop power for garrisoned troops.
+                    $this->emir->syncCityPower($city);
+                    $this->resources->recalculate($city);
+                } else {
+                    $march->status = March::STATUS_RETURNING;
+                    $march->returns_at = $returnsAt;
+                    $march->save();
+                }
+
+                // Item 6: Reinforce never records map_march or awards race points.
+                return true;
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($march->city_id);
 
             $travel = max(1, (int) $march->departs_at->diffInSeconds($march->arrives_at));
             $returnsAt = $march->arrives_at->copy()->addSeconds($travel);
@@ -409,7 +914,7 @@ class MarchService
             } elseif ($march->purpose === 'attack_pve') {
                 $this->handlePveArrival($city, $march);
             } elseif ($march->purpose === 'attack_city') {
-                $this->handlePvpArrival($city, $march, $lockedDefender);
+                $this->handlePvpArrival($city, $march, null);
             }
 
             $march->status = March::STATUS_RETURNING;
@@ -560,8 +1065,17 @@ class MarchService
         $march->battle_report_id = $report->id;
     }
 
-    private function handlePvpArrival(City $attackerCity, March $march, ?City $lockedDefender = null): void
-    {
+    /**
+     * @param  Collection<int, March>|null  $garrisonedReinforcements
+     * @param  Collection<int, City>|null  $lockedCities
+     */
+    private function handlePvpArrival(
+        City $attackerCity,
+        March $march,
+        ?City $lockedDefender = null,
+        ?Collection $garrisonedReinforcements = null,
+        ?Collection $lockedCities = null,
+    ): void {
         $defenderCity = $lockedDefender ?? ($march->target_city_id
             ? City::query()->lockForUpdate()->find($march->target_city_id)
             : null);
@@ -581,46 +1095,249 @@ class MarchService
             ->values()
             ->all();
 
-        $wallLevel = (int) ($defenderCity->buildings()->where('type', 'wall')->value('level') ?? 0);
-        $atkHospFree = max(0, $this->troops->hospitalCapacity($attackerCity) - (int) $attackerCity->troops()->sum('wounded'));
-        $defHospFree = max(0, $this->troops->hospitalCapacity($defenderCity) - (int) $defenderCity->troops()->sum('wounded'));
-
-        $res = BattleSimulator::run(
-            [
-                'troops' => $march->troops,
-                'formation' => $march->formation,
-                'bonuses' => $this->bonuses->all($attackerCity, $march->hero_id ? ['hero_id' => $march->hero_id] : []),
-                'hungry' => (bool) $attackerCity->hungry,
-                'hospital_free' => $atkHospFree,
-            ],
-            [
-                'troops' => $defTroops,
-                'formation' => 'shield_wall',
-                'bonuses' => $this->bonuses->all($defenderCity),
-                'hungry' => (bool) $defenderCity->hungry,
-                'hospital_free' => $defHospFree,
-                'wall_bonus' => $wallLevel * 0.02,
-            ],
-            GameConfig::battleConfig(),
-            mode: 'pvp',
-        );
-
-        // Apply defender losses.
-        foreach ($res['defender']['stacks'] as $stack) {
-            $lost = (int) $stack['wounded'] + (int) $stack['dead'];
-            if ($lost <= 0) {
+        // Item 8: Only include garrisoned reinforcements whose sender is STILL in the defender's alliance.
+        /** @var list<March> $participating */
+        $participating = [];
+        foreach ($garrisonedReinforcements ?? [] as $reinf) {
+            if (! $this->sameAlliance($defenderCity->id, (int) $reinf->city_id)) {
                 continue;
             }
-            $row = Troop::query()
-                ->where('city_id', $defenderCity->id)
-                ->where('type', $stack['type'])
-                ->where('tier', $stack['tier'])
-                ->lockForUpdate()
-                ->first();
-            if ($row !== null) {
-                $row->count = max(0, $row->count - $lost);
-                $row->wounded += (int) $stack['wounded'];
-                $row->save();
+            if ($this->totalTroopCount($reinf->troops ?? []) <= 0) {
+                continue;
+            }
+            if ($lockedCities !== null && ! $lockedCities->has($reinf->city_id)) {
+                continue;
+            }
+            $participating[] = $reinf;
+        }
+
+        $wallLevel = (int) ($defenderCity->buildings()->where('type', 'wall')->value('level') ?? 0);
+        $atkHospFree = $this->troops->freeHospitalBeds($attackerCity);
+        $defCityFreeBeds = $this->troops->freeHospitalBeds($defenderCity);
+
+        $battleCfg = GameConfig::battleConfig();
+
+        if ($participating === []) {
+            // Unreinforced city: identical inputs & seed path as before.
+            $res = BattleSimulator::run(
+                [
+                    'troops' => $march->troops,
+                    'formation' => $march->formation,
+                    'bonuses' => $this->bonuses->all($attackerCity, $march->hero_id ? ['hero_id' => $march->hero_id] : []),
+                    'hungry' => (bool) $attackerCity->hungry,
+                    'hospital_free' => $atkHospFree,
+                ],
+                [
+                    'troops' => $defTroops,
+                    'formation' => 'shield_wall',
+                    'bonuses' => $this->bonuses->all($defenderCity),
+                    'hungry' => (bool) $defenderCity->hungry,
+                    'hospital_free' => $defCityFreeBeds,
+                    'wall_bonus' => $wallLevel * 0.02,
+                ],
+                $battleCfg,
+                mode: 'pvp',
+                seed: $this->battleSeed,
+            );
+
+            // Apply defender losses.
+            foreach ($res['defender']['stacks'] as $stack) {
+                $lost = (int) $stack['wounded'] + (int) $stack['dead'];
+                if ($lost <= 0) {
+                    continue;
+                }
+                $row = Troop::query()
+                    ->where('city_id', $defenderCity->id)
+                    ->where('type', $stack['type'])
+                    ->where('tier', $stack['tier'])
+                    ->lockForUpdate()
+                    ->first();
+                if ($row !== null) {
+                    $row->count = max(0, $row->count - $lost);
+                    $row->wounded += (int) $stack['wounded'];
+                    $row->save();
+                }
+            }
+
+            $allySummaries = [];
+        } else {
+            // Combined defense: defender city + participating allied reinforcements.
+            // Item 9: Defender city's buffs and formation apply; BattleSimulator is untouched.
+            $freeBedsByCityId = [$defenderCity->id => $defCityFreeBeds];
+            $ownerContributions = [
+                'city' => [
+                    'city_id' => $defenderCity->id,
+                    'stacks' => $this->stackCountMap($defTroops),
+                ],
+            ];
+            $combinedDefTroops = $defTroops;
+
+            foreach ($participating as $reinf) {
+                $allyCityId = (int) $reinf->city_id;
+                if (! isset($freeBedsByCityId[$allyCityId])) {
+                    $allyCity = $lockedCities?->get($allyCityId) ?? City::query()->findOrFail($allyCityId);
+                    $freeBedsByCityId[$allyCityId] = $this->troops->freeHospitalBeds($allyCity);
+                }
+
+                $reinfHealthy = [];
+                foreach ($reinf->troops ?? [] as $stack) {
+                    $cnt = (int) ($stack['count'] ?? 0);
+                    if ($cnt > 0) {
+                        $reinfHealthy[] = [
+                            'type' => (string) $stack['type'],
+                            'tier' => (int) $stack['tier'],
+                            'count' => $cnt,
+                        ];
+                        $combinedDefTroops[] = [
+                            'type' => (string) $stack['type'],
+                            'tier' => (int) $stack['tier'],
+                            'count' => $cnt,
+                        ];
+                    }
+                }
+
+                $ownerContributions["march:{$reinf->id}"] = [
+                    'city_id' => $allyCityId,
+                    'stacks' => $this->stackCountMap($reinfHealthy),
+                ];
+            }
+
+            // Item 11 + Refinement 2: combined hospital_free = defender free beds + unique participating allies' free beds.
+            $totalDefHospFree = array_sum($freeBedsByCityId);
+
+            $res = BattleSimulator::run(
+                [
+                    'troops' => $march->troops,
+                    'formation' => $march->formation,
+                    'bonuses' => $this->bonuses->all($attackerCity, $march->hero_id ? ['hero_id' => $march->hero_id] : []),
+                    'hungry' => (bool) $attackerCity->hungry,
+                    'hospital_free' => $atkHospFree,
+                ],
+                [
+                    'troops' => $combinedDefTroops,
+                    'formation' => 'shield_wall',
+                    'bonuses' => $this->bonuses->all($defenderCity),
+                    'hungry' => (bool) $defenderCity->hungry,
+                    'hospital_free' => $totalDefHospFree,
+                    'wall_bonus' => $wallLevel * 0.02,
+                ],
+                $battleCfg,
+                mode: 'pvp',
+                seed: $this->battleSeed,
+            );
+
+            // Item 10 + Refinements 1 & 3: proportional split + per-owner hospital cap using config defender_excess_dead.
+            $excessDeadRatio = (float) ($battleCfg['loss_rules']['pvp']['defender_excess_dead'] ?? 0.50);
+            $allocated = ReinforcementSplitter::split(
+                $res['defender']['stacks'],
+                $ownerContributions,
+                $freeBedsByCityId,
+                $excessDeadRatio,
+            );
+
+            // Apply defender city's own losses.
+            foreach ($allocated['city'] ?? [] as $stack) {
+                $lost = (int) $stack['wounded'] + (int) $stack['dead'];
+                if ($lost <= 0) {
+                    continue;
+                }
+                $row = Troop::query()
+                    ->where('city_id', $defenderCity->id)
+                    ->where('type', $stack['type'])
+                    ->where('tier', $stack['tier'])
+                    ->lockForUpdate()
+                    ->first();
+                if ($row !== null) {
+                    $row->count = max(0, $row->count - $lost);
+                    $row->wounded += (int) $stack['wounded'];
+                    $row->save();
+                }
+            }
+
+            // Apply each participating reinforcement's losses, preserving prior wounded, and auto-return/close if 0 healthy.
+            $allySummaries = [];
+            $allyCitiesToSync = [];
+
+            foreach ($participating as $reinf) {
+                $ownerKey = "march:{$reinf->id}";
+                $reinfStacks = $allocated[$ownerKey] ?? [];
+                $allyCityId = (int) $reinf->city_id;
+                $allyCity = $lockedCities?->get($allyCityId) ?? City::query()->findOrFail($allyCityId);
+                $allyCitiesToSync[$allyCityId] = $allyCity;
+
+                $priorWounded = [];
+                foreach ($reinf->troops ?? [] as $st) {
+                    $k = "{$st['type']}:{$st['tier']}";
+                    $priorWounded[$k] = ($priorWounded[$k] ?? 0) + max(0, (int) ($st['wounded'] ?? 0));
+                }
+
+                $allocByKey = [];
+                foreach ($reinfStacks as $st) {
+                    $allocByKey["{$st['type']}:{$st['tier']}"] = $st;
+                }
+
+                $allKeys = array_values(array_unique(array_merge(array_keys($priorWounded), array_keys($allocByKey))));
+                $updatedTroops = [];
+                $healthyLeft = 0;
+                $woundedTotalOnMarch = 0;
+
+                foreach ($allKeys as $k) {
+                    [$tType, $tTierStr] = explode(':', $k);
+                    $tTier = (int) $tTierStr;
+                    $newCount = isset($allocByKey[$k]) ? (int) $allocByKey[$k]['remaining'] : 0;
+                    $newWounded = ($priorWounded[$k] ?? 0) + (isset($allocByKey[$k]) ? (int) $allocByKey[$k]['wounded'] : 0);
+
+                    if ($newCount > 0 || $newWounded > 0) {
+                        $updatedTroops[] = [
+                            'type' => $tType,
+                            'tier' => $tTier,
+                            'count' => $newCount,
+                            'wounded' => $newWounded,
+                        ];
+                        $healthyLeft += $newCount;
+                        $woundedTotalOnMarch += $newWounded;
+                    }
+                }
+
+                $reinf->troops = $updatedTroops;
+
+                // Item 12: If no healthy troops remain, return automatically with wounded or close if 0 total.
+                if ($healthyLeft <= 0) {
+                    if ($woundedTotalOnMarch > 0) {
+                        $reinfTravel = max(1, (int) $reinf->departs_at->diffInSeconds($reinf->arrives_at));
+                        $reinf->status = March::STATUS_RETURNING;
+                        $reinf->returns_at = now()->addSeconds($reinfTravel);
+                    } else {
+                        $reinf->status = March::STATUS_DONE;
+                        $reinf->returns_at = now();
+                    }
+                }
+                $reinf->save();
+
+                // Aggregate ally battle losses for their battle report mail (Item 13).
+                if (! isset($allySummaries[$allyCityId])) {
+                    $allySummaries[$allyCityId] = [
+                        'city' => $allyCity,
+                        'initial_total' => 0,
+                        'remaining_total' => 0,
+                        'wounded_total' => 0,
+                        'dead_total' => 0,
+                        'stacks' => [],
+                    ];
+                }
+                foreach ($reinfStacks as $st) {
+                    $allySummaries[$allyCityId]['initial_total'] += (int) $st['initial'];
+                    $allySummaries[$allyCityId]['remaining_total'] += (int) $st['remaining'];
+                    $allySummaries[$allyCityId]['wounded_total'] += (int) $st['wounded'];
+                    $allySummaries[$allyCityId]['dead_total'] += (int) $st['dead'];
+                    $allySummaries[$allyCityId]['stacks'][] = $st;
+                }
+            }
+
+            // Item 5: Recompute ally city power & wheat upkeep after garrisoned losses/return.
+            foreach ($allyCitiesToSync as $allyCity) {
+                $this->emir->syncCityPower($allyCity);
+                $this->resources->recalculate($allyCity);
             }
         }
 
@@ -639,7 +1356,6 @@ class MarchService
         $lootRes = [];
         if ($res['winner'] === 'attacker') {
             $marchCfg = GameConfig::map()['march'];
-            $surviving = (int) $res['attacker']['remaining_total'];
             $survivingStacks = array_map(fn ($s) => [
                 'type' => $s['type'],
                 'tier' => (int) $s['tier'],
@@ -683,7 +1399,7 @@ class MarchService
                 'attacker_hungry' => (bool) $attackerCity->hungry,
                 'defender_hungry' => (bool) $defenderCity->hungry,
             ],
-            GameConfig::battleConfig(),
+            $battleCfg,
             GameConfig::mailConfig()['reason_thresholds'] ?? [],
         );
 
@@ -719,6 +1435,24 @@ class MarchService
         $mailService->sendBattleMail($defenderCity, $report, 'defender', array_merge($mailMeta, [
             'opponent' => $attackerCity->name,
         ]));
+
+        // Item 13: Send battle report mail to each participating ally with battle outcome and their own losses.
+        foreach ($allySummaries as $allyData) {
+            /** @var City $allyCity */
+            $allyCity = $allyData['city'];
+            $mailService->sendBattleMail($allyCity, $report, 'defender', array_merge($mailMeta, [
+                'opponent' => $attackerCity->name,
+                'ally_reinforcement' => [
+                    'reinforced_city_id' => $defenderCity->id,
+                    'reinforced_city_name' => $defenderCity->name,
+                    'initial_total' => $allyData['initial_total'],
+                    'remaining_total' => $allyData['remaining_total'],
+                    'wounded_total' => $allyData['wounded_total'],
+                    'dead_total' => $allyData['dead_total'],
+                    'stacks' => $allyData['stacks'],
+                ],
+            ]));
+        }
 
         $march->troops = array_map(fn ($s) => [
             'type' => $s['type'],
@@ -849,5 +1583,46 @@ class MarchService
         }
 
         return array_values($merged);
+    }
+
+    /** @param list<array<string, mixed>> $troops */
+    private function totalTroopCount(array $troops): int
+    {
+        $sum = 0;
+        foreach ($troops as $stack) {
+            $sum += max(0, (int) ($stack['count'] ?? 0));
+        }
+
+        return $sum;
+    }
+
+    /** @param list<array<string, mixed>> $troops */
+    private function totalWoundedCount(array $troops): int
+    {
+        $sum = 0;
+        foreach ($troops as $stack) {
+            $sum += max(0, (int) ($stack['wounded'] ?? 0));
+        }
+
+        return $sum;
+    }
+
+    /**
+     * @param  list<array{type: string, tier: int, count: int}>  $troops
+     * @return array<string, int>
+     */
+    private function stackCountMap(array $troops): array
+    {
+        $map = [];
+        foreach ($troops as $stack) {
+            $cnt = max(0, (int) ($stack['count'] ?? 0));
+            if ($cnt <= 0) {
+                continue;
+            }
+            $k = "{$stack['type']}:{$stack['tier']}";
+            $map[$k] = ($map[$k] ?? 0) + $cnt;
+        }
+
+        return $map;
     }
 }

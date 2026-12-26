@@ -4,6 +4,7 @@ namespace App\Game\Services;
 
 use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
+use App\Models\AllianceMember;
 use App\Models\City;
 use App\Models\Kingdom;
 use App\Models\MapTile;
@@ -64,12 +65,16 @@ class MapService
             ->where('kingdom_id', $city->kingdom_id)
             ->whereBetween('x', [$minX, $maxX])
             ->whereBetween('y', [$minY, $maxY])
-            ->with('ownerCity')
+            ->with('ownerCity.allianceMember.alliance')
             ->get();
+
+        $myAllianceId = AllianceMember::query()
+            ->where('city_id', $city->id)
+            ->value('alliance_id');
 
         $marches = March::query()
             ->where('city_id', $city->id)
-            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RETURNING])
+            ->whereIn('status', March::ACTIVE_STATUSES)
             ->orderBy('arrives_at')
             ->get();
 
@@ -93,6 +98,11 @@ class MapService
                     'palace_level' => $t->ownerCity->palace_level,
                     'power' => $t->ownerCity->power,
                     'is_mine' => (int) $t->ownerCity->id === (int) $city->id,
+                    'is_ally' => $myAllianceId !== null
+                        && (int) $t->ownerCity->id !== (int) $city->id
+                        && $t->ownerCity->allianceMember !== null
+                        && (int) $t->ownerCity->allianceMember->alliance_id === (int) $myAllianceId,
+                    'alliance_tag' => $t->ownerCity->allianceMember?->alliance?->tag,
                     'shielded' => $t->ownerCity->hasShield(),
                 ],
             ])->values(),
@@ -141,6 +151,24 @@ class MapService
         $watchtowerLvl = (int) ($city->buildings()->where('type', 'watchtower')->value('level') ?? 0);
         $liveResources = $this->resources->current($target);
 
+        // Item 13: Scout report shows total garrisoned same-alliance reinforcing troops.
+        $marchService = app(MarchService::class);
+        $marchService->finishDue($target);
+        $reinforcementTroops = 0;
+        $garrisoned = March::query()
+            ->where('target_city_id', $target->id)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->where('status', March::STATUS_GARRISONED)
+            ->get(['city_id', 'troops']);
+        foreach ($garrisoned as $g) {
+            if (! $marchService->sameAlliance($target->id, (int) $g->city_id)) {
+                continue;
+            }
+            foreach ($g->troops ?? [] as $st) {
+                $reinforcementTroops += max(0, (int) ($st['count'] ?? 0));
+            }
+        }
+
         $report = [
             'city_name' => $target->name,
             'x' => $target->x,
@@ -148,6 +176,7 @@ class MapService
             'palace_level' => $target->palace_level,
             'power' => $target->power,
             'total_troops' => (int) $target->troops->sum('count'),
+            'reinforcement_troops' => $reinforcementTroops,
             'resources' => array_map(fn ($r) => (int) floor($r['amount']), $liveResources),
             'troops_detail' => $watchtowerLvl >= 3
                 ? $target->troops->map(fn ($t) => ['type' => $t->type, 'tier' => $t->tier, 'count' => $t->count])->values()->all()
