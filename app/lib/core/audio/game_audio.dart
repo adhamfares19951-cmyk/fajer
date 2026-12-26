@@ -199,32 +199,168 @@ class SilentAudioBackend implements GameAudioBackend {
   Future<void> dispose() => _completeController.close();
 }
 
-/// Real `audioplayers` implementation for Android / iOS.
-class AudioplayersBackend implements GameAudioBackend {
-  AudioplayersBackend() {
-    _bgmPlayer = AudioPlayer(playerId: 'fajr_bgm');
-    _sfxPlayer = AudioPlayer(playerId: 'fajr_sfx');
-    _bgmPlayer.setReleaseMode(ReleaseMode.stop);
-    _sfxPlayer.setPlayerMode(PlayerMode.lowLatency);
-    _sfxPlayer.setReleaseMode(ReleaseMode.stop);
-  }
+/// Thin wrapper around `AudioPlayer` so `AudioplayersBackend` can be unit-tested
+/// directly without platform channels.
+abstract class AudioPlayerHandle {
+  Future<void> setReleaseMode(ReleaseMode mode);
+  Future<void> setPlayerMode(PlayerMode mode);
+  Future<void> setAudioContext(AudioContext context);
+  Future<void> setVolume(double volume);
+  Future<void> play(Source source);
+  Future<void> pause();
+  Future<void> resume();
+  Future<void> stop();
+  Stream<void> get onPlayerComplete;
+  Future<void> dispose();
+}
 
-  late final AudioPlayer _bgmPlayer;
-  late final AudioPlayer _sfxPlayer;
+class _RealAudioPlayerHandle implements AudioPlayerHandle {
+  _RealAudioPlayerHandle(String playerId)
+      : _player = AudioPlayer(playerId: playerId);
+
+  final AudioPlayer _player;
 
   @override
-  Future<void> playSfx(String assetPath, double volume) async {
-    try {
-      await _sfxPlayer.setVolume(volume.clamp(0.0, 1.0));
-      await _sfxPlayer.play(AssetSource(assetPath));
-    } catch (_) {
-      // Ignore audio failures on emulators or unsupported test environments.
-    }
+  Future<void> setReleaseMode(ReleaseMode mode) => _player.setReleaseMode(mode);
+
+  @override
+  Future<void> setPlayerMode(PlayerMode mode) => _player.setPlayerMode(mode);
+
+  @override
+  Future<void> setAudioContext(AudioContext context) =>
+      _player.setAudioContext(context);
+
+  @override
+  Future<void> setVolume(double volume) => _player.setVolume(volume);
+
+  @override
+  Future<void> play(Source source) => _player.play(source);
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> resume() => _player.resume();
+
+  @override
+  Future<void> stop() => _player.stop();
+
+  @override
+  Stream<void> get onPlayerComplete => _player.onPlayerComplete;
+
+  @override
+  Future<void> dispose() => _player.dispose();
+}
+
+typedef AudioPlayerFactory = AudioPlayerHandle Function(String playerId);
+
+class _SfxSlot {
+  _SfxSlot(this.player, this._sfxContext);
+
+  final AudioPlayerHandle player;
+  final AudioContext _sfxContext;
+  Future<void>? _initFuture;
+  Future<void> queue = Future<void>.value();
+
+  Future<void> ensureInitialized() {
+    final existing = _initFuture;
+    if (existing != null) return existing;
+    final future = () async {
+      try {
+        await player.setPlayerMode(PlayerMode.lowLatency);
+        await player.setReleaseMode(ReleaseMode.stop);
+        await player.setAudioContext(_sfxContext);
+      } catch (_) {
+        _initFuture = null;
+        rethrow;
+      }
+    }();
+    _initFuture = future;
+    return future;
+  }
+}
+
+/// Real `audioplayers` implementation for Android / iOS.
+///
+/// - BGM uses `AudioContextConfigFocus.gain` so phone calls or other media apps
+///   pause game music cleanly.
+/// - SFX players are created lazily per asset with `AudioContextConfigFocus.mixWithOthers`
+///   (`AndroidAudioFocus.none`), so SFX never steal focus from BGM.
+/// - Every `playSfx` awaits `setAudioContext` before the first play, serializes
+///   overlapping triggers on the same SFX player, and calls `stop()` before `play()`
+///   to work around `audioplayers_android` SoundPool `playing` state retention.
+class AudioplayersBackend implements GameAudioBackend {
+  AudioplayersBackend({AudioPlayerFactory? playerFactory})
+      : _playerFactory = playerFactory ?? _defaultPlayerFactory,
+        _bgmContext = AudioContextConfig(
+          focus: AudioContextConfigFocus.gain,
+        ).build(),
+        _sfxContext = AudioContextConfig(
+          focus: AudioContextConfigFocus.mixWithOthers,
+        ).build() {
+    _bgmPlayer = _playerFactory('fajr_bgm');
+  }
+
+  static AudioPlayerHandle _defaultPlayerFactory(String playerId) =>
+      _RealAudioPlayerHandle(playerId);
+
+  final AudioPlayerFactory _playerFactory;
+  final AudioContext _bgmContext;
+  final AudioContext _sfxContext;
+  late final AudioPlayerHandle _bgmPlayer;
+  Future<void>? _bgmInitFuture;
+  final Map<String, _SfxSlot> _sfxSlots = {};
+  bool _disposed = false;
+
+  Future<void> _ensureBgmInitialized() {
+    final existing = _bgmInitFuture;
+    if (existing != null) return existing;
+    final future = () async {
+      try {
+        await _bgmPlayer.setReleaseMode(ReleaseMode.stop);
+        await _bgmPlayer.setAudioContext(_bgmContext);
+      } catch (_) {
+        _bgmInitFuture = null;
+        rethrow;
+      }
+    }();
+    _bgmInitFuture = future;
+    return future;
+  }
+
+  _SfxSlot _slotFor(String assetPath) {
+    return _sfxSlots.putIfAbsent(assetPath, () {
+      final safeId = assetPath.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
+      return _SfxSlot(_playerFactory('fajr_sfx_$safeId'), _sfxContext);
+    });
+  }
+
+  @override
+  Future<void> playSfx(String assetPath, double volume) {
+    if (_disposed) return Future<void>.value();
+    final slot = _slotFor(assetPath);
+    final next = slot.queue.then((_) async {
+      if (_disposed) return;
+      try {
+        await slot.ensureInitialized();
+        if (_disposed) return;
+        await slot.player.stop();
+        await slot.player.setVolume(volume.clamp(0.0, 1.0));
+        await slot.player.play(AssetSource(assetPath));
+      } catch (_) {
+        // Ignore audio failures on emulators or unsupported environments.
+      }
+    });
+    slot.queue = next;
+    return next;
   }
 
   @override
   Future<void> playBgm(String assetPath, double volume) async {
+    if (_disposed) return;
     try {
+      await _ensureBgmInitialized();
+      if (_disposed) return;
       await _bgmPlayer.setVolume(volume.clamp(0.0, 1.0));
       await _bgmPlayer.play(AssetSource(assetPath));
     } catch (_) {}
@@ -232,6 +368,7 @@ class AudioplayersBackend implements GameAudioBackend {
 
   @override
   Future<void> setBgmVolume(double volume) async {
+    if (_disposed) return;
     try {
       await _bgmPlayer.setVolume(volume.clamp(0.0, 1.0));
     } catch (_) {}
@@ -239,6 +376,7 @@ class AudioplayersBackend implements GameAudioBackend {
 
   @override
   Future<void> pauseBgm() async {
+    if (_disposed) return;
     try {
       await _bgmPlayer.pause();
     } catch (_) {}
@@ -246,6 +384,7 @@ class AudioplayersBackend implements GameAudioBackend {
 
   @override
   Future<void> resumeBgm() async {
+    if (_disposed) return;
     try {
       await _bgmPlayer.resume();
     } catch (_) {}
@@ -253,6 +392,7 @@ class AudioplayersBackend implements GameAudioBackend {
 
   @override
   Future<void> stopBgm() async {
+    if (_disposed) return;
     try {
       await _bgmPlayer.stop();
     } catch (_) {}
@@ -263,10 +403,16 @@ class AudioplayersBackend implements GameAudioBackend {
 
   @override
   Future<void> dispose() async {
+    _disposed = true;
     try {
       await _bgmPlayer.dispose();
-      await _sfxPlayer.dispose();
     } catch (_) {}
+    for (final slot in _sfxSlots.values) {
+      try {
+        await slot.player.dispose();
+      } catch (_) {}
+    }
+    _sfxSlots.clear();
   }
 }
 

@@ -53,6 +53,11 @@ class AppTheme {
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: panel,
+        contentTextStyle: TextStyle(color: ivory, fontSize: 14),
+        actionTextColor: gold,
+      ),
     );
   }
 }

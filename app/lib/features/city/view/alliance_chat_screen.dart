@@ -69,9 +69,12 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     with WidgetsBindingObserver {
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _centerKey = UniqueKey();
 
   List<AllianceChatMessage> _messages = [];
+  List<AllianceChatMessage> _incomingMessages = [];
   List<AllianceChatMessage> _pending = [];
+  final Map<String, AllianceChatMessage> _deferredPendingUpdates = {};
   bool _loading = true;
   bool _loadingOlder = false;
   ApiException? _loadError;
@@ -82,6 +85,9 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   int _maxLength = 300;
 
   Timer? _pollTimer;
+  Timer? _bannerTimer;
+  String? _bannerText;
+  bool _bannerIsError = false;
   bool _pollInFlight = false;
   bool _appResumed = true;
   bool _exitedOnKick = false;
@@ -113,6 +119,8 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   @override
   void dispose() {
     _stopPolling();
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
     WidgetsBinding.instance.removeObserver(this);
     _inputCtrl.removeListener(_onInputChanged);
     _scrollCtrl.removeListener(_onScrollChanged);
@@ -126,14 +134,80 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   }
 
   void _onScrollChanged() {
-    if (_hasUnreadNew && _isNearBottom() && mounted) {
-      setState(() => _hasUnreadNew = false);
+    if (!_isNearBottom() || !mounted) return;
+    if (_hasUnreadNew || _deferredPendingUpdates.isNotEmpty) {
+      setState(() {
+        _hasUnreadNew = false;
+        _applyDeferredPendingUpdates();
+      });
     }
+  }
+
+  /// Applies any pending send/fail/poll replacements that were deferred while
+  /// the user was scrolled up reading older messages. Must be called inside setState.
+  void _applyDeferredPendingUpdates() {
+    if (_deferredPendingUpdates.isEmpty) return;
+    final sentToMerge = <AllianceChatMessage>[];
+    for (final entry in _deferredPendingUpdates.entries) {
+      final cid = entry.key;
+      final updated = entry.value;
+      if (updated.status == AllianceChatDeliveryStatus.sent) {
+        _pending = _pending.where((p) => p.clientMessageId != cid).toList();
+        sentToMerge.add(updated);
+      } else {
+        _pending = _pending
+            .map((p) => p.clientMessageId == cid ? updated : p)
+            .toList();
+      }
+    }
+    _deferredPendingUpdates.clear();
+    if (sentToMerge.isEmpty) return;
+    // Keep id order: newer ally messages may still sit in the incoming sliver below.
+    if (_incomingMessages.isNotEmpty) {
+      _incomingMessages = _mergeMessages(_incomingMessages, sentToMerge);
+    } else {
+      _messages = _mergeMessages(_messages, sentToMerge);
+    }
+  }
+
+  /// Marks [pending] as failed, or defers it while the user is reading older messages.
+  /// Returns `false` when polling already proved the message was saved on the server.
+  bool _markFailed(AllianceChatMessage pending, AllianceChatMessage failed) {
+    final cid = pending.clientMessageId;
+    final alreadySaved = !_pending.any((p) => p.clientMessageId == cid) ||
+        _deferredPendingUpdates[cid]?.status == AllianceChatDeliveryStatus.sent;
+    if (alreadySaved) return false;
+    if (_isNearBottom()) {
+      setState(() {
+        _pending = _pending
+            .map((p) => p.clientMessageId == cid ? failed : p)
+            .toList();
+      });
+    } else {
+      // Defer the height-changing "Failed to send" row until the user returns to bottom.
+      _deferredPendingUpdates[cid] = failed;
+    }
+    return true;
   }
 
   bool _isNearBottom() {
     if (!_scrollCtrl.hasClients) return true;
-    return _scrollCtrl.offset <= 80;
+    final pos = _scrollCtrl.position;
+    return (pos.pixels - pos.minScrollExtent) <= 80;
+  }
+
+  void _showBanner(String text, {bool isError = false}) {
+    if (!mounted) return;
+    _bannerTimer?.cancel();
+    setState(() {
+      _bannerText = text;
+      _bannerIsError = isError;
+    });
+    _bannerTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) {
+        setState(() => _bannerText = null);
+      }
+    });
   }
 
   bool get _canPoll {
@@ -177,10 +251,13 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _messages = [];
+      _incomingMessages = [];
       _pending = [];
+      _deferredPendingUpdates.clear();
       _loading = false;
       _loadError = null;
       _hasUnreadNew = false;
+      _bannerText = null;
     });
     messenger
       ..hideCurrentSnackBar()
@@ -204,6 +281,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   Future<void> _loadInitial() async {
     _stopPolling();
     setState(() {
+      _applyDeferredPendingUpdates();
       _loading = true;
       _loadError = null;
       _hasUnreadNew = false;
@@ -234,8 +312,16 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         oldestScanned = older.nextBeforeId;
       }
 
+      final loadedClientIds = collected
+          .where((m) => m.isMine)
+          .map((m) => m.clientMessageId)
+          .toSet();
       setState(() {
         _messages = collected;
+        _incomingMessages = [];
+        _pending = _pending
+            .where((p) => !loadedClientIds.contains(p.clientMessageId))
+            .toList();
         _hasMoreOlder = hasMore;
         _lastScannedId = lastScanned;
         _oldestScannedId = oldestScanned;
@@ -289,7 +375,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         nextBefore = page.nextBeforeId;
       }
 
-      // With ListView(reverse: true), older messages append at the far end of the scroll axis,
+      // With a reversed CustomScrollView, older messages append at the far end of the scroll axis,
       // so the current reading position stays anchored naturally without estimating maxScrollExtent.
       setState(() {
         _messages = _mergeMessages(collected, _messages);
@@ -316,11 +402,16 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     _pollInFlight = true;
     try {
       final cubit = context.read<CityCubit>();
-      final wasNearBottom = _isNearBottom();
       var guard = 0;
       var keepGoing = true;
-      var addedAny = false;
-      final existingIds = _messages.map((m) => m.id).toSet();
+      var addedNewVisible = false;
+      final existingIds = {
+        ..._messages.map((m) => m.id),
+        ..._incomingMessages.map((m) => m.id),
+        ..._deferredPendingUpdates.values
+            .where((m) => m.status == AllianceChatDeliveryStatus.sent)
+            .map((m) => m.id),
+      };
 
       while (keepGoing && guard < 5 && mounted && !_exitedOnKick && _canPoll) {
         guard++;
@@ -331,17 +422,54 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         final nextCursor = math.max(_lastScannedId, page.lastScannedId);
         _lastScannedId = nextCursor;
 
+        // Re-check scroll position AFTER the await, right before setState.
+        final nearBottomNow = _isNearBottom();
+
         if (page.messages.isNotEmpty) {
-          if (page.messages.any((m) => !existingIds.contains(m.id))) {
-            addedAny = true;
+          final pendingClientIds =
+              _pending.map((p) => p.clientMessageId).toSet();
+          final freshNonPending = page.messages
+              .where((m) =>
+                  !existingIds.contains(m.id) &&
+                  !pendingClientIds.contains(m.clientMessageId))
+              .toList();
+          if (freshNonPending.isNotEmpty) {
+            addedNewVisible = true;
           }
-          final sentClientIds =
-              page.messages.map((m) => m.clientMessageId).toSet();
+          for (final m in page.messages) {
+            existingIds.add(m.id);
+          }
+
           setState(() {
-            _messages = _mergeMessages(_messages, page.messages);
-            _pending = _pending
-                .where((p) => !sentClientIds.contains(p.clientMessageId))
-                .toList();
+            if (nearBottomNow) {
+              _applyDeferredPendingUpdates();
+              final sentClientIds =
+                  page.messages.map((m) => m.clientMessageId).toSet();
+              _pending = _pending
+                  .where((p) => !sentClientIds.contains(p.clientMessageId))
+                  .toList();
+              _messages = _mergeMessages(
+                _mergeMessages(_messages, _incomingMessages),
+                page.messages,
+              );
+              _incomingMessages = [];
+              _hasUnreadNew = false;
+            } else {
+              // User is scrolled up: NEVER mutate _pending or _messages in the center sliver.
+              final anchoredIds = _messages.map((m) => m.id).toSet();
+              final onlyIncoming = <AllianceChatMessage>[];
+              for (final m in page.messages) {
+                if (pendingClientIds.contains(m.clientMessageId)) {
+                  _deferredPendingUpdates[m.clientMessageId] = m;
+                } else if (!anchoredIds.contains(m.id)) {
+                  onlyIncoming.add(m);
+                }
+              }
+              if (onlyIncoming.isNotEmpty) {
+                _incomingMessages =
+                    _mergeMessages(_incomingMessages, onlyIncoming);
+              }
+            }
           });
         }
 
@@ -349,10 +477,15 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         keepGoing = page.hasMore && nextCursor > prevCursor;
       }
 
-      if (addedAny && mounted) {
-        if (wasNearBottom) {
-          _scrollToBottom();
-        } else {
+      if (mounted && !_exitedOnKick) {
+        if (_isNearBottom()) {
+          if (addedNewVisible ||
+              _incomingMessages.isNotEmpty ||
+              _deferredPendingUpdates.isNotEmpty ||
+              _hasUnreadNew) {
+            _flushIncomingAndScrollToBottom();
+          }
+        } else if (addedNewVisible) {
           setState(() => _hasUnreadNew = true);
         }
       }
@@ -366,6 +499,23 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     } finally {
       _pollInFlight = false;
     }
+  }
+
+  void _flushIncomingAndScrollToBottom() {
+    if (!mounted) return;
+    if (_incomingMessages.isNotEmpty ||
+        _deferredPendingUpdates.isNotEmpty ||
+        _hasUnreadNew) {
+      setState(() {
+        _applyDeferredPendingUpdates();
+        if (_incomingMessages.isNotEmpty) {
+          _messages = _mergeMessages(_messages, _incomingMessages);
+          _incomingMessages = [];
+        }
+        _hasUnreadNew = false;
+      });
+    }
+    _scrollToBottom();
   }
 
   List<AllianceChatMessage> _mergeMessages(
@@ -386,7 +536,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollCtrl.hasClients) return;
-      _scrollCtrl.jumpTo(0);
+      _scrollCtrl.jumpTo(_scrollCtrl.position.minScrollExtent);
     });
   }
 
@@ -413,7 +563,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       clientMessageId: clientId,
       senderCityId: city?.id ?? 0,
       senderName: city?.name ?? '',
-      senderRank: 1,
+      senderRank: city?.alliance?.rank ?? 1,
       body: body,
       isMine: true,
       createdAt: DateTime.now(),
@@ -421,6 +571,12 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     );
 
     setState(() {
+      _applyDeferredPendingUpdates();
+      if (_incomingMessages.isNotEmpty) {
+        _messages = _mergeMessages(_messages, _incomingMessages);
+        _incomingMessages = [];
+        _hasUnreadNew = false;
+      }
       _pending = [..._pending, optimistic];
     });
     _scrollToBottom();
@@ -451,45 +607,51 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       GameAudio.instance.playSfx(GameSfx.buttonClick);
       // Do NOT advance _lastScannedId here; only read responses advance the cursor
       // so messages from allies with smaller IDs are never skipped.
-      setState(() {
-        _pending = _pending
-            .where((p) => p.clientMessageId != pending.clientMessageId)
-            .toList();
-        _messages = _mergeMessages(_messages, [saved]);
-      });
-      _scrollToBottom();
+      if (_isNearBottom()) {
+        setState(() {
+          _applyDeferredPendingUpdates();
+          _pending = _pending
+              .where((p) => p.clientMessageId != pending.clientMessageId)
+              .toList();
+          if (_incomingMessages.isNotEmpty) {
+            _messages = _mergeMessages(_messages, _incomingMessages);
+            _incomingMessages = [];
+            _hasUnreadNew = false;
+          }
+          _messages = _mergeMessages(_messages, [saved]);
+        });
+        _scrollToBottom();
+      } else {
+        // User scrolled up while send was in-flight: defer swap so center sliver moves 0px.
+        _deferredPendingUpdates[saved.clientMessageId] = saved;
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'not_in_alliance') {
         _handleNotInAlliance();
         return;
       }
+      final marked = _markFailed(
+        pending,
+        pending.copyWith(
+          status: AllianceChatDeliveryStatus.failed,
+          errorCode: e.code,
+          isNetworkError: e.isNetwork,
+        ),
+      );
+      if (!marked) return;
       GameAudio.instance.playSfx(GameSfx.error);
-      setState(() {
-        _pending = _pending
-            .map((p) => p.clientMessageId == pending.clientMessageId
-                ? p.copyWith(
-                    status: AllianceChatDeliveryStatus.failed,
-                    errorCode: e.code,
-                    isNetworkError: e.isNetwork,
-                  )
-                : p)
-            .toList();
-      });
-      _showErrorSnack(e);
+      if (_isNearBottom()) _showErrorSnack(e);
     } catch (_) {
       if (!mounted) return;
-      GameAudio.instance.playSfx(GameSfx.error);
-      setState(() {
-        _pending = _pending
-            .map((p) => p.clientMessageId == pending.clientMessageId
-                ? p.copyWith(
-                    status: AllianceChatDeliveryStatus.failed,
-                    isNetworkError: true,
-                  )
-                : p)
-            .toList();
-      });
+      final marked = _markFailed(
+        pending,
+        pending.copyWith(
+          status: AllianceChatDeliveryStatus.failed,
+          isNetworkError: true,
+        ),
+      );
+      if (marked) GameAudio.instance.playSfx(GameSfx.error);
     }
   }
 
@@ -514,12 +676,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   void _showErrorSnack(ApiException e) {
     if (!mounted) return;
     final s = AppStrings.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(s.error(e.code, network: e.isNetwork)),
-        backgroundColor: const Color(0xFFB33A2E),
-      ));
+    _showBanner(s.error(e.code, network: e.isNetwork), isError: true);
   }
 
   Future<void> _openMessageActions(AllianceChatMessage msg) async {
@@ -584,6 +741,9 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
           _messages = _messages
               .where((m) => m.senderCityId != msg.senderCityId)
               .toList();
+          _incomingMessages = _incomingMessages
+              .where((m) => m.senderCityId != msg.senderCityId)
+              .toList();
         });
       }
     }
@@ -603,11 +763,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       await context.read<CityCubit>().reportAllianceMessage(messageId: msg.id);
       if (!mounted) return;
       GameAudio.instance.playSfx(GameSfx.buttonClick);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(s.get('alliance_chat_reported')),
-        ));
+      _showBanner(s.get('alliance_chat_reported'));
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'not_in_alliance') {
@@ -624,7 +780,8 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     final s = AppStrings.of(context);
     final charLen = chatCharLength(_inputCtrl.text);
     final overLimit = charLen > _maxLength;
-    final allItems = [..._messages, ..._pending];
+    final anchoredItems = [..._messages, ..._pending];
+    final hasAnyItem = anchoredItems.isNotEmpty || _incomingMessages.isNotEmpty;
 
     return GameScreenScaffold(
       bgKey: 'alliance',
@@ -651,7 +808,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
           Expanded(
             child: Stack(
               children: [
-                _buildBody(context, s, allItems),
+                _buildBody(context, s, anchoredItems, hasAnyItem),
                 if (_hasUnreadNew)
                   Positioned(
                     bottom: 10,
@@ -668,10 +825,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                             vertical: 6,
                           ),
                         ),
-                        onPressed: () {
-                          setState(() => _hasUnreadNew = false);
-                          _scrollToBottom();
-                        },
+                        onPressed: _flushIncomingAndScrollToBottom,
                         icon: const Icon(Icons.arrow_downward, size: 16),
                         label: Text(
                           s.get('alliance_chat_new_messages'),
@@ -683,8 +837,45 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
               ],
             ),
           ),
+          if (_bannerText != null) _buildNoticeBanner(),
           if (!_loading && _loadError == null)
             _buildComposer(context, s, charLen, overLimit),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNoticeBanner() {
+    return Container(
+      key: const ValueKey('alliance_chat_notice_banner'),
+      width: double.infinity,
+      color: _bannerIsError ? const Color(0xFFB33A2E) : AppTheme.panel,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Icon(
+            _bannerIsError ? Icons.error_outline : Icons.check_circle_outline,
+            color: AppTheme.ivory,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _bannerText!,
+              style: const TextStyle(
+                color: AppTheme.ivory,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () {
+              _bannerTimer?.cancel();
+              setState(() => _bannerText = null);
+            },
+            child: const Icon(Icons.close, color: AppTheme.ivory, size: 18),
+          ),
         ],
       ),
     );
@@ -693,7 +884,8 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
   Widget _buildBody(
     BuildContext context,
     AppStrings s,
-    List<AllianceChatMessage> items,
+    List<AllianceChatMessage> anchoredItems,
+    bool hasAnyItem,
   ) {
     if (_loading) {
       return const Center(
@@ -701,7 +893,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       );
     }
 
-    if (_loadError != null && items.isEmpty) {
+    if (_loadError != null && !hasAnyItem) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -733,7 +925,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       );
     }
 
-    if (items.isEmpty) {
+    if (!hasAnyItem) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -777,40 +969,64 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       );
     }
 
-    return ListView.builder(
+    return CustomScrollView(
       controller: _scrollCtrl,
       reverse: true,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      itemCount: items.length + (_hasMoreOlder ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (_hasMoreOlder && index == items.length) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Center(
-              child: _loadingOlder
-                  ? const SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppTheme.gold,
-                      ),
-                    )
-                  : TextButton.icon(
-                      onPressed: _loadOlder,
-                      icon: const Icon(Icons.history, color: AppTheme.gold),
-                      label: Text(
-                        s.get('alliance_chat_load_older'),
-                        style: const TextStyle(color: AppTheme.gold),
-                      ),
-                    ),
+      center: _centerKey,
+      slivers: [
+        if (_incomingMessages.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _buildMessageBubble(
+                  context,
+                  s,
+                  _incomingMessages[index],
+                ),
+                childCount: _incomingMessages.length,
+              ),
             ),
-          );
-        }
-
-        final msg = items[items.length - 1 - index];
-        return _buildMessageBubble(context, s, msg);
-      },
+          ),
+        SliverPadding(
+          key: _centerKey,
+          padding: const EdgeInsets.only(left: 12, right: 12, top: 10, bottom: 10),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final msg = anchoredItems[anchoredItems.length - 1 - index];
+                return _buildMessageBubble(context, s, msg);
+              },
+              childCount: anchoredItems.length,
+            ),
+          ),
+        ),
+        if (_hasMoreOlder)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Center(
+                child: _loadingOlder
+                    ? const SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.gold,
+                        ),
+                      )
+                    : TextButton.icon(
+                        onPressed: _loadOlder,
+                        icon: const Icon(Icons.history, color: AppTheme.gold),
+                        label: Text(
+                          s.get('alliance_chat_load_older'),
+                          style: const TextStyle(color: AppTheme.gold),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
