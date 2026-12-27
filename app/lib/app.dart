@@ -13,6 +13,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/bloc/auth_cubit.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/city/data/city_repository.dart';
+import 'features/rally/data/rally_repository.dart';
 import 'features/reinforcement/data/reinforcement_repository.dart';
 import 'router.dart';
 
@@ -39,6 +40,7 @@ class _FajrAppState extends State<FajrApp> {
   late final ApiClient _api;
   late final AuthRepository _authRepository;
   late final CityRepository _cityRepository;
+  late final RallyRepository _rallyRepository;
   late final ReinforcementRepository _reinforcementRepository;
   late final AuthCubit _authCubit;
   late final LocaleCubit _localeCubit;
@@ -62,6 +64,7 @@ class _FajrAppState extends State<FajrApp> {
     _api = ApiClient(tokenStorage: tokens);
     _authRepository = AuthRepository(api: _api, tokenStorage: tokens);
     _cityRepository = CityRepository(api: _api, clock: _clock);
+    _rallyRepository = RallyRepository(api: _api);
     _reinforcementRepository = ReinforcementRepository(api: _api);
     _authCubit = AuthCubit(_authRepository)..restore();
     _localeCubit =
@@ -88,6 +91,7 @@ class _FajrAppState extends State<FajrApp> {
         RepositoryProvider.value(value: _clock),
         RepositoryProvider.value(value: _authRepository),
         RepositoryProvider.value(value: _cityRepository),
+        RepositoryProvider.value(value: _rallyRepository),
         RepositoryProvider.value(value: _reinforcementRepository),
       ],
       child: MultiBlocProvider(

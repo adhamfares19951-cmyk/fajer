@@ -237,6 +237,10 @@ class GameRules extends Equatable {
     this.freeFinishSeconds = 180,
     this.speedupGoldPerMinute = 1,
     this.pveEnergyCost = 10,
+    this.rallyDurationsMinutes = const [5, 10, 15],
+    this.rallyMaxParticipants = 10,
+    this.rallyCampEnergyCost = 10,
+    this.pvpMaxPalaceGap = 5,
   });
 
   factory GameRules.fromJson(Map<String, dynamic>? json) => json == null
@@ -246,12 +250,26 @@ class GameRules extends Equatable {
           freeFinishSeconds: json['free_finish_seconds'] as int,
           speedupGoldPerMinute: json['speedup_gold_per_minute'] as int,
           pveEnergyCost: (json['pve_energy_cost'] as num?)?.toInt() ?? 10,
+          rallyDurationsMinutes: ((json['rally_durations_minutes'] as List?) ??
+                  const [5, 10, 15])
+              .map((e) => (e as num).toInt())
+              .toList(),
+          rallyMaxParticipants:
+              (json['rally_max_participants'] as num?)?.toInt() ?? 10,
+          rallyCampEnergyCost:
+              (json['rally_camp_energy_cost'] as num?)?.toInt() ?? 10,
+          pvpMaxPalaceGap:
+              (json['pvp_max_palace_gap'] as num?)?.toInt() ?? 5,
         );
 
   final int builderQueues;
   final int freeFinishSeconds;
   final int speedupGoldPerMinute;
   final int pveEnergyCost;
+  final List<int> rallyDurationsMinutes;
+  final int rallyMaxParticipants;
+  final int rallyCampEnergyCost;
+  final int pvpMaxPalaceGap;
 
   /// Same rule as the server (BuildingService::speedupPrice).
   int speedupPrice(Duration left) {
@@ -266,6 +284,10 @@ class GameRules extends Equatable {
         freeFinishSeconds,
         speedupGoldPerMinute,
         pveEnergyCost,
+        rallyDurationsMinutes,
+        rallyMaxParticipants,
+        rallyCampEnergyCost,
+        pvpMaxPalaceGap,
       ];
 }
 
@@ -436,6 +458,9 @@ class ArmyInfo extends Equatable {
     this.hospitalCap = 0,
     this.hospitalLevel = 0,
     this.barracksLevel = 0,
+    this.drillGroundLevel = 0,
+    this.marchCap = 500,
+    this.defenseLineCap = 15000,
     this.trainActions = const [],
     this.healActions = const [],
     this.types = const [],
@@ -458,6 +483,9 @@ class ArmyInfo extends Equatable {
       hospitalCap: (json['hospital_cap'] as num?)?.toInt() ?? 0,
       hospitalLevel: (json['hospital_level'] as num?)?.toInt() ?? 0,
       barracksLevel: (json['barracks_level'] as num?)?.toInt() ?? 0,
+      drillGroundLevel: (json['drill_ground_level'] as num?)?.toInt() ?? 0,
+      marchCap: (json['march_cap'] as num?)?.toInt() ?? 500,
+      defenseLineCap: (json['defense_line_cap'] as num?)?.toInt() ?? 15000,
       trainActions: list('train_actions', TroopAction.fromJson),
       healActions: list('heal_actions', TroopAction.fromJson),
       types: list('types', TroopTypeInfo.fromJson),
@@ -472,6 +500,9 @@ class ArmyInfo extends Equatable {
   final int hospitalCap;
   final int hospitalLevel;
   final int barracksLevel;
+  final int drillGroundLevel;
+  final int marchCap;
+  final int defenseLineCap;
   final List<TroopAction> trainActions;
   final List<TroopAction> healActions;
   final List<TroopTypeInfo> types;
@@ -541,6 +572,9 @@ class ArmyInfo extends Equatable {
         hospitalCap,
         hospitalLevel,
         barracksLevel,
+        drillGroundLevel,
+        marchCap,
+        defenseLineCap,
         trainActions,
         healActions,
         types,
@@ -1622,6 +1656,7 @@ class MarchInfo extends Equatable {
     required this.arrivesAt,
     this.returnsAt,
     this.battleReportId,
+    this.rallyId,
     this.canRecall = false,
     this.canWithdraw = false,
   });
@@ -1642,6 +1677,7 @@ class MarchInfo extends Equatable {
             ? null
             : DateTime.parse(json['returns_at'] as String).toUtc(),
         battleReportId: (json['battle_report_id'] as num?)?.toInt(),
+        rallyId: (json['rally_id'] as num?)?.toInt(),
         canRecall: (json['can_recall'] as bool?) ?? false,
         canWithdraw: (json['can_withdraw'] as bool?) ?? false,
       );
@@ -1659,6 +1695,7 @@ class MarchInfo extends Equatable {
   final DateTime arrivesAt;
   final DateTime? returnsAt;
   final int? battleReportId;
+  final int? rallyId;
   final bool canRecall;
   final bool canWithdraw;
 

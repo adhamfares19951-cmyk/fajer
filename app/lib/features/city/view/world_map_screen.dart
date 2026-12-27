@@ -11,6 +11,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../reinforcement/data/reinforcement_repository.dart';
+import '../../rally/view/open_rally_sheet.dart';
 import '../../reinforcement/view/send_reinforcement_sheet.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -201,6 +202,17 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                 selected: _searchType == 'resource',
                 onTap: () => setState(() {
                   _searchType = 'resource';
+                  _searchResults = const [];
+                  _searchNotice = null;
+                }),
+              ),
+              GameChip(
+                key: const ValueKey('map_search_chip_big_raider_camp'),
+                label: s.mapSearchBigRaiderCamp,
+                selected: _searchType == 'big_raider_camp',
+                onTap: () => setState(() {
+                  _searchType = 'big_raider_camp';
+                  _searchLevel = _searchLevel.clamp(1, 5);
                   _searchResults = const [];
                   _searchNotice = null;
                 }),
@@ -836,12 +848,55 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
     final info = tile['city'] as Map?;
     void march() => _openTileSheet(context, city, tile);
 
+    final targetPalace = (info?['palace_level'] as num?)?.toInt() ?? 1;
+    final palaceTooLow = tile['type'] == 'city' &&
+        info?['is_mine'] != true &&
+        info?['is_ally'] != true &&
+        (city.palaceLevel - targetPalace) >= city.rules.pvpMaxPalaceGap;
+
+    void showPalaceGapNotice() {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(s.error('target_palace_too_low')),
+          backgroundColor: const Color(0xFFB33A2E),
+        ));
+    }
+
+    void openRally(String targetType) {
+      showOpenRallySheet(
+        context,
+        targetType: targetType,
+        toX: (tile['x'] as num).toInt(),
+        toY: (tile['y'] as num).toInt(),
+        targetTitle: _targetName(s, tile),
+        targetLevel: (tile['level'] as num?)?.toInt(),
+      );
+    }
+
     final actions = <(IconData, String, Color, VoidCallback)>[
       if (tile['type'] == 'resource')
         (Icons.shopping_basket, s.get('map_gather'), const Color(0xFF3E8347), march)
       else if (tile['type'] == 'enemy')
         (Icons.gavel, s.get('map_attack'), const Color(0xFFA93A2D), march)
-      else if (info?['is_mine'] == true) ...[
+      else if (tile['type'] == 'big_raider_camp') ...[
+        if (city.alliance != null)
+          (
+            Icons.campaign,
+            s.mapActionRally,
+            const Color(0xFFA93A2D),
+            () => openRally('big_raider_camp'),
+          )
+        else
+          (
+            Icons.campaign,
+            s.mapActionRally,
+            const Color(0xFF56606B),
+            () => ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(s.warNoAllianceMessage))),
+          ),
+      ] else if (info?['is_mine'] == true) ...[
         (
           Icons.home,
           s.get('map_enter'),
@@ -873,7 +928,19 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           () => _scout(context, tile),
         ),
         if (info?['is_ally'] != true)
-          (Icons.gavel, s.get('map_attack'), const Color(0xFFA93A2D), march),
+          (
+            Icons.gavel,
+            s.get('map_attack'),
+            palaceTooLow ? const Color(0xFF56606B) : const Color(0xFFA93A2D),
+            palaceTooLow ? showPalaceGapNotice : march,
+          ),
+        if (info?['is_ally'] != true && city.alliance != null)
+          (
+            Icons.campaign,
+            s.mapActionRally,
+            palaceTooLow ? const Color(0xFF56606B) : const Color(0xFFB35A1A),
+            palaceTooLow ? showPalaceGapNotice : () => openRally('city'),
+          ),
         if (info?['id'] case final num cityId) ...[
           (
             Icons.person,
@@ -1195,6 +1262,7 @@ String _targetName(AppStrings s, Map<String, dynamic> tile) {
       '${s.resource('${data['resource'] ?? 'wheat'}')} · ${s.level} $level',
     'enemy' =>
       '${s.enemyName('${data['enemy_key'] ?? 'bandits'}')} · ${s.level} $level',
+    'big_raider_camp' => '${s.bigRaiderCampName} · ${s.level} $level',
     _ => '${(tile['city'] as Map?)?['name'] ?? ''}',
   };
 }
@@ -1204,6 +1272,7 @@ String _targetFacts(AppStrings s, City city, Map<String, dynamic> tile) {
   return switch (tile['type']) {
     'resource' => '$at · ${tile['remaining'] ?? 0}',
     'enemy' => '$at · ⚡ ${city.rules.pveEnergyCost}',
+    'big_raider_camp' => '$at · ⚡ ${city.rules.rallyCampEnergyCost}',
     _ => '$at · ${s.power}: ${(tile['city'] as Map?)?['power'] ?? 0}',
   };
 }
@@ -1639,7 +1708,7 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                                   size: 15, color: Color(0xFF7BD389)),
                               const SizedBox(width: 4),
                               Text(
-                                '${s.marchLoad}: ${AppStrings.ltr('${_preview!.load}')}',
+                                '${s.marchLoad}: ${AppStrings.ltr('${_preview!.load}')} · ${s.rallyMarchCapLabel}: ${AppStrings.ltr('${widget.city.army.marchCap}')}',
                                 style: const TextStyle(
                                     fontSize: 12.5,
                                     color: AppTheme.ivory,

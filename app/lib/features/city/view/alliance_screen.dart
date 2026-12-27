@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
+import '../../rally/view/war_screen.dart';
 import '../../reinforcement/view/reinforcement_screen.dart';
 import '../../reinforcement/view/send_reinforcement_sheet.dart';
 import '../bloc/city_cubit.dart';
@@ -400,6 +401,12 @@ class _AllianceScreenState extends State<AllianceScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              key: const ValueKey('open_alliance_war_btn'),
+              tooltip: s.warScreenTitle,
+              icon: const Icon(Icons.campaign_outlined, color: AppTheme.gold),
+              onPressed: () => showWarScreen(context),
+            ),
             IconButton(
               key: const ValueKey('open_alliance_reinforcements_btn'),
               tooltip: s.reinforceTitle,

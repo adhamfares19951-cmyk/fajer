@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../rally/view/war_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/alliance_chat_message.dart';
 import 'block_player.dart';
@@ -1134,9 +1135,36 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  msg.body,
+                  msg.isRallyNotice
+                      ? s.rallyChatNoticeText(msg.meta!)
+                      : msg.body,
                   style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
                 ),
+                if (msg.isRallyNotice) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      key: ValueKey('chat_rally_open_${msg.id}'),
+                      onPressed: () => showWarScreen(context),
+                      icon: const Icon(Icons.campaign,
+                          size: 15, color: AppTheme.gold),
+                      label: Text(
+                        s.rallyChatOpenWar,
+                        style: const TextStyle(
+                          color: AppTheme.gold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        minimumSize: const Size(0, 28),
+                      ),
+                    ),
+                  ),
+                ],
                 if (msg.status == AllianceChatDeliveryStatus.sending) ...[
                   const SizedBox(height: 4),
                   Text(

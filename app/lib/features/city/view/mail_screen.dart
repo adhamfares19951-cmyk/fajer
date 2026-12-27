@@ -698,6 +698,45 @@ class _BattleMailBody extends StatelessWidget {
           heroKey: mail.data['defender_hero_key'] as String?,
           accent: const Color(0xFFE06D6D),
         ),
+        if (mail.data['defense_line'] case final Map defLine) ...[
+          const SizedBox(height: 8),
+          GamePanel.card(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '${s.defenseLineFighting}: ${AppStrings.ltr(formatAmount((defLine['fighting_total'] as num?)?.toInt() ?? 0))}',
+                  key: const ValueKey('mail_defense_line_fighting'),
+                  style: const TextStyle(
+                    color: AppTheme.gold,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+                Text(
+                  '${s.defenseLineReserve}: ${AppStrings.ltr(formatAmount((defLine['reserve_total'] as num?)?.toInt() ?? 0))}',
+                  key: const ValueKey('mail_defense_line_reserve'),
+                  style: const TextStyle(
+                    color: AppTheme.ivory,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (mail.data['rally_participant'] case final Map rallyPart) ...[
+          const SizedBox(height: 8),
+          _ArmySummaryBox(
+            role: s.rallyParticipantReportTitle,
+            name: atkName,
+            side: rallyPart,
+            accent: AppTheme.gold,
+          ),
+        ],
         if (mail.data['ally_reinforcement'] case final Map allyReinf) ...[
           const SizedBox(height: 8),
           _ArmySummaryBox(

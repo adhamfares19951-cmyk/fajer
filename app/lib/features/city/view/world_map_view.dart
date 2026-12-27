@@ -187,6 +187,10 @@ class MapSceneItem {
           MapItemKind.enemy,
           GameAssetImage.mapEnemy('${data['enemy_key'] ?? 'bandits'}'),
         ),
+      'big_raider_camp' => (
+          MapItemKind.enemy,
+          GameAssetImage.mapEnemy('rebel_fortresses'),
+        ),
       _ => (
           MapItemKind.city,
           WorldMapIso.castleAsset(

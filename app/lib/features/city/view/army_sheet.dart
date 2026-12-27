@@ -257,6 +257,35 @@ class _ArmySheetState extends State<ArmySheet> {
           ),
         ],
         const SizedBox(height: 12),
+        GamePanel.card(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                '${s.rallyMarchCapLabel}: ${AppStrings.ltr(formatAmount(city.army.marchCap))}',
+                key: const ValueKey('army_march_cap_text'),
+                style: const TextStyle(
+                  color: AppTheme.gold,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+              Text(
+                '${s.defenseLineCapLabel}: ${AppStrings.ltr(formatAmount(city.army.defenseLineCap))}',
+                key: const ValueKey('army_defense_line_cap_text'),
+                style: const TextStyle(
+                  color: AppTheme.ivory,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         GameButton(
           label: s.battleSim,
           icon: Icons.play_arrow,

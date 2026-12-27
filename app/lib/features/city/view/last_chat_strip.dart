@@ -187,7 +187,7 @@ class _LastChatStripState extends State<LastChatStrip>
                             ),
                             TextSpan(
                               text:
-                                  '\u2068${message.body.replaceAll(RegExp(r'\s+'), ' ')}\u2069',
+                                  '\u2068${(message.isRallyNotice ? s.rallyChatNoticeText(message.meta!) : message.body).replaceAll(RegExp(r'\s+'), ' ')}\u2069',
                             ),
                           ],
                         ),

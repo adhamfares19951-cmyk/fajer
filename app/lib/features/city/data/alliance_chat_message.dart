@@ -13,7 +13,9 @@ class AllianceChatMessage extends Equatable {
     required this.senderCityId,
     required this.senderName,
     required this.senderRank,
+    this.type = 'text',
     required this.body,
+    this.meta,
     required this.isMine,
     required this.createdAt,
     this.status = AllianceChatDeliveryStatus.sent,
@@ -30,7 +32,11 @@ class AllianceChatMessage extends Equatable {
       senderCityId: (json['sender_city_id'] as num?)?.toInt() ?? 0,
       senderName: (json['sender_name'] as String?) ?? '',
       senderRank: (json['sender_rank'] as num?)?.toInt() ?? 1,
+      type: (json['type'] as String?) ?? 'text',
       body: (json['body'] as String?) ?? '',
+      meta: json['meta'] is Map
+          ? Map<String, dynamic>.from(json['meta'] as Map)
+          : null,
       isMine: json['is_mine'] == true,
       createdAt: rawCreated != null ? DateTime.tryParse(rawCreated) : null,
       status: AllianceChatDeliveryStatus.sent,
@@ -43,8 +49,12 @@ class AllianceChatMessage extends Equatable {
   final int senderCityId;
   final String senderName;
   final int senderRank;
+  final String type;
   final String body;
+  final Map<String, dynamic>? meta;
   final bool isMine;
+
+  bool get isRallyNotice => type == 'rally_open' && meta != null;
   final DateTime? createdAt;
   final AllianceChatDeliveryStatus status;
   final String? errorCode;
@@ -78,7 +88,9 @@ class AllianceChatMessage extends Equatable {
         senderCityId: senderCityId,
         senderName: senderName,
         senderRank: senderRank,
+        type: type,
         body: body,
+        meta: meta,
         isMine: isMine,
         createdAt: createdAt,
         status: status ?? this.status,
@@ -94,7 +106,9 @@ class AllianceChatMessage extends Equatable {
         senderCityId,
         senderName,
         senderRank,
+        type,
         body,
+        meta,
         isMine,
         createdAt,
         status,

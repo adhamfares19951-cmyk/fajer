@@ -944,6 +944,76 @@ class AppStrings {
       'scout_reinforcement_troops': 'جنود تعزيز حليف',
       'alliance_leader_label': 'القائد',
       'alliance_joined_success': 'تم الانضمام إلى التحالف',
+      // Batch 20b: Rallies, War screen, Defense Line, Big Raider Camp
+      'err_too_far_for_rally': 'جيشك أبعد من أن يصل قبل انطلاق الحشد.',
+      'err_target_palace_too_low': 'قصر الهدف أقل من قصرك بـ 5 مستويات أو أكثر.',
+      'err_march_cap_exceeded': 'عدد الجنود يتجاوز حد المسير المسموح.',
+      'err_rally_full': 'اكتمل عدد المشاركين في الحشد.',
+      'err_rally_capacity_exceeded': 'السعة المتبقية للحشد لا تكفي لهذا العدد.',
+      'err_rally_already_launched': 'لا يمكن تنفيذ هذا الإجراء بعد انطلاق الحشد.',
+      'err_rally_not_gathering': 'هذا الحشد لم يعد يقبل مشاركين جدد.',
+      'err_already_joined': 'لقد انضممت إلى هذا الحشد مسبقاً.',
+      'err_not_same_alliance': 'هذا الإجراء متاح لأعضاء نفس التحالف فقط.',
+      'err_not_rally_leader': 'فقط قائد الحشد يمكنه تنفيذ هذا الإجراء.',
+      'err_not_rally_participant': 'أنت لست مشاركاً نشطاً في هذا الحشد.',
+      'err_leader_must_cancel': 'على قائد الحشد إلغاء الحشد بدلاً من الانسحاب.',
+      'err_invalid_rally_duration': 'مدة الحشد غير صالحة.',
+      'err_rally_only_target': 'معسكر الغزاة الكبير لا يُهاجم إلا بحشد تحالف.',
+      'err_rally_march_cannot_recall': 'استخدم الانسحاب أو إلغاء الحشد قبل الانطلاق.',
+      'war_screen_title': 'الحروب والحشود',
+      'war_tab_rallies': 'الحشود',
+      'war_tab_defense': 'الدفاع',
+      'war_tab_history': 'السجل',
+      'war_empty_rallies': 'لا توجد حشود جارية حالياً.',
+      'war_empty_defense': 'لا توجد هجمات قادمة على مدن التحالف.',
+      'war_empty_history': 'لا توجد حشود سابقة في السجل.',
+      'war_no_alliance_msg': 'يجب أن تنضم إلى تحالف أولاً لمتابعة الحروب والحشود.',
+      'war_join_alliance_btn': 'الانضمام إلى تحالف',
+      'war_incoming_rally': 'حشد قادم',
+      'war_incoming_solo': 'هجوم فردي',
+      'war_target_label': 'الهدف',
+      'war_view_report_btn': 'عرض التقرير',
+      'rally_open_title': 'فتح حشد',
+      'rally_open_btn': 'فتح الحشد',
+      'rally_join_title': 'انضمام للحشد',
+      'rally_join_btn': 'انضمام',
+      'rally_withdraw_btn': 'انسحاب',
+      'rally_withdraw_confirm': 'هل تريد الانسحاب من الحشد وإعادة جيشك؟',
+      'rally_cancel_btn': 'إلغاء الحشد',
+      'rally_cancel_confirm': 'هل تريد إلغاء الحشد وإعادة جيوش جميع المشاركين؟',
+      'rally_kick_btn': 'طرد',
+      'rally_kick_confirm': 'هل تريد طرد {name} من الحشد؟',
+      'rally_duration_label': 'مدة التجمع',
+      'rally_minutes': '{m} د',
+      'rally_leader_hero_label': 'بطل القائد (اختياري)',
+      'rally_march_cap_label': 'حد المسير',
+      'rally_remaining_cap_label': 'السعة المتبقية',
+      'rally_travel_time_label': 'وقت الوصول',
+      'rally_participants_label': 'المشاركون',
+      'rally_status_gathering': 'تجمع',
+      'rally_status_marching': 'في المسير',
+      'rally_status_resolved': 'منتهٍ',
+      'rally_status_cancelled': 'ملغى',
+      'rally_winner_attacker': 'انتصار الحشد',
+      'rally_winner_defender': 'هزيمة الحشد',
+      'rally_winner_draw': 'تعادل',
+      'rally_cancel_leader_cancelled': 'أُلغي بواسطة القائد',
+      'rally_cancel_not_enough_participants': 'أُلغي (مشاركون غير كافين)',
+      'rally_cancel_leader_left_alliance': 'أُلغي (مغادرة القائد)',
+      'rally_cancel_target_disappeared': 'اختفى الهدف قبل الوصول',
+      'rally_cancel_no_participants_remaining': 'انتهى دون مشاركين',
+      'rally_shield_warning_title': 'تحذير: الدرع سينتهي',
+      'rally_shield_warning_body': 'الحشد ضد مدينة لاعب سينهي درع مدينتك فوراً ولن يعود عند الإلغاء. هل تريد المتابعة؟',
+      'big_raider_camp_name': 'معسكر غزاة كبير',
+      'map_search_big_raider_camp': 'معسكر غزاة كبير',
+      'map_action_rally': 'حشد',
+      'defense_line_cap_label': 'سعة خط الدفاع',
+      'defense_line_fighting': 'مقاتلو خط الدفاع',
+      'defense_line_reserve': 'الاحتياط المحفوظ',
+      'rally_participant_report_title': 'حصتك في الحشد',
+      'rally_chat_open_war': 'عرض الحشد',
+      'rally_chat_notice_camp': 'حشد جديد ضد معسكر غزاة كبير (مستوى {level}) ({x}, {y}) — الانطلاق خلال {m} د',
+      'rally_chat_notice_city': 'حشد جديد ضد {target} ({x}, {y}) — الانطلاق خلال {m} د',
       'err_reinforce_no_hero': 'لا يمكن إرسال بطل مع تعزيز حليف.',
       'err_reinforce_no_siege': 'لا يمكن إرسال آلات حصار مع تعزيز حليف.',
       'err_cannot_reinforce_self': 'لا يمكنك إرسال تعزيز حليف لمدينتك.',
@@ -951,7 +1021,6 @@ class AppStrings {
       'err_reinforce_capacity_exceeded': 'تجاوزت سعة دار السفراء المتاحة لدى الحليف.',
       'err_not_garrisoned': 'هذا الجيش غير مرابط في مدينتك حالياً.',
       'err_already_returned': 'عاد هذا الجيش بالفعل.',
-      'err_not_same_alliance': 'يمكنك إرسال تعزيز حليف لأعضاء تحالفك فقط.',
       'err_different_kingdom': 'هذا التحالف في مملكة أخرى.',
       'settings_audio_motion': 'الصوت والحركة',
       'settings_music': 'الموسيقى',
@@ -2067,6 +2136,76 @@ class AppStrings {
       'scout_reinforcement_troops': 'Ally Reinforcement Troops',
       'alliance_leader_label': 'Leader',
       'alliance_joined_success': 'Joined alliance',
+      // Batch 20b: Rallies, War screen, Defense Line, Big Raider Camp
+      'err_too_far_for_rally': 'Your troops cannot reach the rally before launch.',
+      'err_target_palace_too_low': 'Target Palace is 5 or more levels below yours.',
+      'err_march_cap_exceeded': 'Selected troops exceed your march cap.',
+      'err_rally_full': 'This rally is already full.',
+      'err_rally_capacity_exceeded': 'Remaining rally capacity is not enough.',
+      'err_rally_already_launched': 'Cannot do this after the rally has launched.',
+      'err_rally_not_gathering': 'This rally is no longer accepting participants.',
+      'err_already_joined': 'You have already joined this rally.',
+      'err_not_same_alliance': 'Only members of the same alliance can do this.',
+      'err_not_rally_leader': 'Only the rally leader can perform this action.',
+      'err_not_rally_participant': 'You are not an active participant in this rally.',
+      'err_leader_must_cancel': 'The rally leader must cancel instead of withdrawing.',
+      'err_invalid_rally_duration': 'Invalid rally duration.',
+      'err_rally_only_target': 'Big Raider Camps can only be attacked via a rally.',
+      'err_rally_march_cannot_recall': 'Withdraw from or cancel the rally before launch.',
+      'war_screen_title': 'War & Rallies',
+      'war_tab_rallies': 'Rallies',
+      'war_tab_defense': 'Defense',
+      'war_tab_history': 'History',
+      'war_empty_rallies': 'No active rallies right now.',
+      'war_empty_defense': 'No incoming attacks on alliance cities.',
+      'war_empty_history': 'No past rallies in history.',
+      'war_no_alliance_msg': 'Join an alliance first to view alliance wars and rallies.',
+      'war_join_alliance_btn': 'Join Alliance',
+      'war_incoming_rally': 'Incoming Rally',
+      'war_incoming_solo': 'Incoming Attack',
+      'war_target_label': 'Target',
+      'war_view_report_btn': 'View Report',
+      'rally_open_title': 'Open Rally',
+      'rally_open_btn': 'Open Rally',
+      'rally_join_title': 'Join Rally',
+      'rally_join_btn': 'Join',
+      'rally_withdraw_btn': 'Withdraw',
+      'rally_withdraw_confirm': 'Withdraw from this rally and return your troops?',
+      'rally_cancel_btn': 'Cancel Rally',
+      'rally_cancel_confirm': 'Cancel this rally and return all participants\' troops?',
+      'rally_kick_btn': 'Kick',
+      'rally_kick_confirm': 'Kick {name} from this rally?',
+      'rally_duration_label': 'Gathering Time',
+      'rally_minutes': '{m}m',
+      'rally_leader_hero_label': 'Leader Hero (Optional)',
+      'rally_march_cap_label': 'March Cap',
+      'rally_remaining_cap_label': 'Remaining Cap',
+      'rally_travel_time_label': 'Arrival Time',
+      'rally_participants_label': 'Participants',
+      'rally_status_gathering': 'Gathering',
+      'rally_status_marching': 'Marching',
+      'rally_status_resolved': 'Resolved',
+      'rally_status_cancelled': 'Cancelled',
+      'rally_winner_attacker': 'Rally Victory',
+      'rally_winner_defender': 'Rally Defeat',
+      'rally_winner_draw': 'Draw',
+      'rally_cancel_leader_cancelled': 'Cancelled by leader',
+      'rally_cancel_not_enough_participants': 'Cancelled (not enough participants)',
+      'rally_cancel_leader_left_alliance': 'Cancelled (leader left)',
+      'rally_cancel_target_disappeared': 'Target disappeared',
+      'rally_cancel_no_participants_remaining': 'Ended without participants',
+      'rally_shield_warning_title': 'Warning: Shield Will Drop',
+      'rally_shield_warning_body': 'Rallying a player city ends your city shield immediately and it will not be restored if cancelled. Continue?',
+      'big_raider_camp_name': 'Big Raider Camp',
+      'map_search_big_raider_camp': 'Big Raider Camp',
+      'map_action_rally': 'Rally',
+      'defense_line_cap_label': 'Defense Line Cap',
+      'defense_line_fighting': 'Defense Line Fighters',
+      'defense_line_reserve': 'Saved Reserve',
+      'rally_participant_report_title': 'Your Rally Share',
+      'rally_chat_open_war': 'Open War',
+      'rally_chat_notice_camp': 'New rally vs Big Raider Camp (Lv {level}) ({x}, {y}) — launches in {m}m',
+      'rally_chat_notice_city': 'New rally vs {target} ({x}, {y}) — launches in {m}m',
       'err_reinforce_no_hero': 'Reinforcements cannot include a hero.',
       'err_reinforce_no_siege': 'Siege engines cannot be sent as reinforcements.',
       'err_cannot_reinforce_self': 'You cannot reinforce your own city.',
@@ -2074,7 +2213,6 @@ class AppStrings {
       'err_reinforce_capacity_exceeded': 'Exceeds ally Embassy reinforcement capacity.',
       'err_not_garrisoned': 'This reinforcement is not currently garrisoned.',
       'err_already_returned': 'This reinforcement has already returned.',
-      'err_not_same_alliance': 'You can only reinforce members of your alliance.',
       'err_different_kingdom': 'This alliance belongs to another kingdom.',
       'settings_audio_motion': 'Audio & Motion',
       'settings_music': 'Music',
@@ -2712,6 +2850,115 @@ class AppStrings {
   String get scoutReinforcementTroops => get('scout_reinforcement_troops');
   String get allianceLeaderLabel => get('alliance_leader_label');
   String get allianceJoinedSuccess => get('alliance_joined_success');
+
+  // Batch 20b: Rallies, War, Defense Line, Big Raider Camp
+  String get warScreenTitle => get('war_screen_title');
+  String get warTabRallies => get('war_tab_rallies');
+  String get warTabDefense => get('war_tab_defense');
+  String get warTabHistory => get('war_tab_history');
+  String get warEmptyRallies => get('war_empty_rallies');
+  String get warEmptyDefense => get('war_empty_defense');
+  String get warEmptyHistory => get('war_empty_history');
+  String get warNoAllianceMessage => get('war_no_alliance_msg');
+  String get warJoinAllianceButton => get('war_join_alliance_btn');
+  String get warIncomingRally => get('war_incoming_rally');
+  String get warIncomingSolo => get('war_incoming_solo');
+  String get warTargetLabel => get('war_target_label');
+  String get warViewReportButton => get('war_view_report_btn');
+  String get rallyOpenTitle => get('rally_open_title');
+  String get rallyOpenButton => get('rally_open_btn');
+  String get rallyJoinTitle => get('rally_join_title');
+  String get rallyJoinButton => get('rally_join_btn');
+  String get rallyWithdrawButton => get('rally_withdraw_btn');
+  String get rallyWithdrawConfirm => get('rally_withdraw_confirm');
+  String get rallyCancelButton => get('rally_cancel_btn');
+  String get rallyCancelConfirm => get('rally_cancel_confirm');
+  String get rallyKickButton => get('rally_kick_btn');
+  String get rallyDurationLabel => get('rally_duration_label');
+  String get rallyLeaderHeroLabel => get('rally_leader_hero_label');
+  String get rallyMarchCapLabel => get('rally_march_cap_label');
+  String get rallyRemainingCapLabel => get('rally_remaining_cap_label');
+  String get rallyTravelTimeLabel => get('rally_travel_time_label');
+  String get rallyParticipantsLabel => get('rally_participants_label');
+  String get rallyShieldWarningTitle => get('rally_shield_warning_title');
+  String get rallyShieldWarningBody => get('rally_shield_warning_body');
+  String get bigRaiderCampName => get('big_raider_camp_name');
+  String get mapSearchBigRaiderCamp => get('map_search_big_raider_camp');
+  String get mapActionRally => get('map_action_rally');
+  String get defenseLineCapLabel => get('defense_line_cap_label');
+  String get defenseLineFighting => get('defense_line_fighting');
+  String get defenseLineReserve => get('defense_line_reserve');
+  String get rallyParticipantReportTitle => get('rally_participant_report_title');
+  String get rallyChatOpenWar => get('rally_chat_open_war');
+  String get reinforceSendButton => get('reinforce_send');
+  String get noHero => get('no_hero_selected');
+  String get noTroopsAvailable => get('no_troops_yet');
+  String get energy => get('energy');
+  String get formation => get('formation');
+
+  String rallyMinutes(int minutes) =>
+      get('rally_minutes').replaceAll('{m}', '$minutes');
+
+  String rallyKickConfirm(String name) =>
+      get('rally_kick_confirm').replaceAll('{name}', name);
+
+  String rallyStatusLabel(String status) => switch (status) {
+        'gathering' => get('rally_status_gathering'),
+        'marching' => get('rally_status_marching'),
+        'resolved' => get('rally_status_resolved'),
+        'cancelled' => get('rally_status_cancelled'),
+        _ => status,
+      };
+
+  String rallyWinnerLabel(String winner) => switch (winner) {
+        'attacker' => get('rally_winner_attacker'),
+        'defender' => get('rally_winner_defender'),
+        'draw' => get('rally_winner_draw'),
+        _ => winner,
+      };
+
+  String rallyCancelReasonLabel(String? reason) => switch (reason) {
+        'leader_cancelled' => get('rally_cancel_leader_cancelled'),
+        'not_enough_participants' =>
+          get('rally_cancel_not_enough_participants'),
+        'leader_left_alliance' => get('rally_cancel_leader_left_alliance'),
+        'target_disappeared' => get('rally_cancel_target_disappeared'),
+        'no_participants_remaining' =>
+          get('rally_cancel_no_participants_remaining'),
+        _ => get('rally_status_cancelled'),
+      };
+
+  String rallyChatNoticeText(Map<String, dynamic> meta) {
+    final targetType = (meta['target_type'] as String?) ?? 'city';
+    final x = (meta['target_x'] as num?)?.toInt() ?? 0;
+    final y = (meta['target_y'] as num?)?.toInt() ?? 0;
+    final mins = (meta['duration_minutes'] as num?)?.toInt() ?? 5;
+    if (targetType == 'big_raider_camp') {
+      final level = (meta['target_level'] as num?)?.toInt() ?? 1;
+      return get('rally_chat_notice_camp')
+          .replaceAll('{level}', '$level')
+          .replaceAll('{x}', '$x')
+          .replaceAll('{y}', '$y')
+          .replaceAll('{m}', '$mins');
+    }
+    final target = (meta['target_city_name'] as String?) ?? '';
+    return get('rally_chat_notice_city')
+        .replaceAll('{target}', target)
+        .replaceAll('{x}', '$x')
+        .replaceAll('{y}', '$y')
+        .replaceAll('{m}', '$mins');
+  }
+
+  String formatDuration(Duration d) {
+    final total = d.isNegative ? 0 : d.inSeconds;
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final sec = total % 60;
+    if (h > 0) {
+      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
+    }
+    return '${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
+  }
   String get settingsAudioMotion => get('settings_audio_motion');
   String get settingsMusic => get('settings_music');
   String get settingsSfx => get('settings_sfx');
