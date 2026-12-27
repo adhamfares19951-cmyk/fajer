@@ -171,13 +171,13 @@ class ResourceService
     /** Amount of EACH resource protected from PvP looting at a given warehouse level. */
     public function protectedForLevel(City $city, int $warehouseLevel): int
     {
-        $capacity = $this->capacityForLevel($city, $warehouseLevel);
-        $ratio = GameConfig::warehouseProtectionRatio($warehouseLevel);
+        $baseProtected = GameConfig::warehouseBaseProtected($warehouseLevel);
+        $scaled = (int) round($this->bonuses->applyMultiplier(
+            $baseProtected,
+            $this->bonuses->forStat($city, 'warehouse_capacity'),
+        ));
 
-        return max(
-            GameConfig::warehouseMinProtected($warehouseLevel),
-            (int) round($capacity * $ratio),
-        );
+        return max(GameConfig::warehouseMinProtected($warehouseLevel), $scaled);
     }
 
     /** Amount of EACH resource protected from PvP looting by the Warehouse. */

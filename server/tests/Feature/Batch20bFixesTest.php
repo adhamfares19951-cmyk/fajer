@@ -1082,8 +1082,15 @@ class Batch20bFixesTest extends TestCase
         ])->assertOk(); // arrives 13:01:04
 
         Carbon::setTestNow(Carbon::parse('2026-12-27 13:05:00'));
-        // Open game on SECOND attacker ($solo2) first!
-        app(MarchService::class)->finishDue($solo2['city']);
+        // Seed RNG so Case D is 100% deterministic (first attack always triggers auto-shield).
+        $marchService = app(MarchService::class);
+        $marchService->setBattleSeed(20261227);
+        try {
+            // Open game on SECOND attacker ($solo2) first!
+            $marchService->finishDue($solo2['city']);
+        } finally {
+            $marchService->setBattleSeed(null);
+        }
 
         $this->assertTrue($def['city']->fresh()->hasShield());
         $this->assertSame(1, BattleReport::count());

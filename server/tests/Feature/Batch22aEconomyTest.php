@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Game\Config\GameConfig;
 use App\Game\Domain\Formulas;
+use App\Game\Exceptions\GameRuleViolation;
 use App\Game\Services\BuildingService;
+use App\Game\Services\EventService;
 use App\Game\Services\InventoryService;
 use App\Game\Services\MarchService;
 use App\Game\Services\ResourceService;
@@ -12,8 +14,10 @@ use App\Game\Services\TroopService;
 use App\Models\Building;
 use App\Models\City;
 use App\Models\CityResource;
+use App\Models\DailyState;
 use App\Models\InventoryItem;
 use App\Models\MapTile;
+use App\Models\ResourceLedger;
 use App\Models\TimedAction;
 use App\Models\Troop;
 use Database\Seeders\KingdomSeeder;
@@ -148,40 +152,40 @@ class Batch22aEconomyTest extends TestCase
         }
     }
 
-    public function test_item6_warehouse_protection_scales_10_to_30_percent_and_exposes_before_and_after(): void
+    public function test_item6_warehouse_protection_scales_10_percent_to_lv20_and_4m_at_lv25_and_exposes_before_and_after(): void
     {
         [$token, $city] = $this->registerCity();
         $resources = app(ResourceService::class);
 
-        // Levels 0..10: 10% of capacity, never below legacy 1500 + 1500*lvl.
-        for ($lvl = 0; $lvl <= 10; $lvl++) {
-            $this->assertEqualsWithDelta(0.10, GameConfig::warehouseProtectionRatio($lvl), 0.0001);
+        // Levels 0..20: 10% of capacity (Lv20 = 710,000), never below legacy 1500 + 1500*lvl.
+        $prevProt = 0;
+        for ($lvl = 0; $lvl <= 20; $lvl++) {
             $expected = max(1500 + $lvl * 1500, (int) round(GameConfig::capacity($lvl) * 0.10));
-            $this->assertSame($expected, $resources->protectedForLevel($city, $lvl));
-        }
-
-        // Levels 11..25: ramps smoothly from 10% to 30%, strictly increasing, never below legacy.
-        $prevProt = $resources->protectedForLevel($city, 10);
-        for ($lvl = 11; $lvl <= 25; $lvl++) {
-            $expectedRatio = 0.10 + (0.20 * ($lvl - 10) / 15.0);
-            $this->assertEqualsWithDelta($expectedRatio, GameConfig::warehouseProtectionRatio($lvl), 0.0001);
             $prot = $resources->protectedForLevel($city, $lvl);
-            $this->assertGreaterThan($prevProt, $prot);
+            $this->assertSame($expected, $prot, "WH Lv{$lvl}");
+            $this->assertGreaterThanOrEqual($prevProt, $prot);
+            $prevProt = $prot;
+        }
+        $this->assertSame(710_000, $resources->protectedForLevel($city, 20));
+
+        // Levels 21..25: ramps smoothly in amount from 710,000 to 4,000,000 at Lv25, strictly increasing & >= legacy.
+        for ($lvl = 21; $lvl <= 25; $lvl++) {
+            $prot = $resources->protectedForLevel($city, $lvl);
+            $this->assertGreaterThan($prevProt, $prot, "WH Lv{$lvl} did not increase");
             $this->assertGreaterThanOrEqual(1500 + $lvl * 1500, $prot);
             $prevProt = $prot;
         }
-        $this->assertEqualsWithDelta(0.30, GameConfig::warehouseProtectionRatio(25), 0.0001);
-        $this->assertSame(25_200_000, $resources->protectedForLevel($city, 25));
+        $this->assertSame(4_000_000, $resources->protectedForLevel($city, 25));
 
         // API payload exposes current and next-level protection before/after upgrade.
-        $city->buildings()->updateOrCreate(['type' => 'warehouse', 'plot' => 0], ['level' => 10]);
+        $city->buildings()->updateOrCreate(['type' => 'warehouse', 'plot' => 0], ['level' => 20]);
         $payload = $this->withToken($token)->getJson('/api/v1/city')->assertOk()->json('warehouse');
-        $this->assertSame(10, $payload['level']);
-        $this->assertSame(600_000, $payload['capacity']);
-        $this->assertSame(60_000, $payload['protected_per_resource']);
-        $this->assertSame(11, $payload['next_level']);
-        $this->assertSame(650_000, $payload['next_capacity']);
-        $this->assertSame($resources->protectedForLevel($city, 11), $payload['next_protected_per_resource']);
+        $this->assertSame(20, $payload['level']);
+        $this->assertSame(7_100_000, $payload['capacity']);
+        $this->assertSame(710_000, $payload['protected_per_resource']);
+        $this->assertSame(21, $payload['next_level']);
+        $this->assertSame(12_900_000, $payload['next_capacity']);
+        $this->assertSame($resources->protectedForLevel($city, 21), $payload['next_protected_per_resource']);
     }
 
     public function test_item3_and_4_iron_resource_cost_from_lv16_mine_half_quarry_and_plot9_exclusive(): void
@@ -455,5 +459,154 @@ class Batch22aEconomyTest extends TestCase
         $this->assertSame(19, $palace->fresh()->level);
         $this->assertSame(TimedAction::STATUS_DONE, $action2->fresh()->status);
         $this->assertSame(0, (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount'));
+    }
+
+    public function test_review1_recalculate_cities_command_updates_existing_capacity_and_wheat_upkeep_safely(): void
+    {
+        [, $city] = $this->registerCity('recalc@andalus.test');
+        $city->update(['palace_level' => 19]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0], ['level' => 19]);
+        // 1,000 T4 infantry (old upkeep 80/h, new upkeep 70/h) + farm Lv1 (100/h) => old net +20/h, new net +30/h.
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 4, 'count' => 1000, 'wounded' => 0]);
+
+        // Simulate stale pre-22a DB state: capacity 1,050,000 and old wheat rate +20/h settled 2 hours ago.
+        $twoHoursAgo = now()->copy()->subHours(2);
+        CityResource::where('city_id', $city->id)->update([
+            'capacity' => 1_050_000,
+            'settled_at' => $twoHoursAgo,
+        ]);
+        CityResource::where('city_id', $city->id)->where('resource', 'wheat')->update([
+            'amount' => 10_000,
+            'rate_per_hour' => 20.0,
+        ]);
+
+        // Run the artisan command once.
+        $this->artisan('game:recalculate-cities', ['--chunk' => 1])->assertSuccessful();
+
+        $wheatRow = CityResource::where('city_id', $city->id)->where('resource', 'wheat')->firstOrFail();
+        // Past 2h settled at OLD +20/h -> 10,000 + 40 = 10,040 (NOT retroactively at +30/h).
+        $this->assertEqualsWithDelta(10_040.0, (float) $wheatRow->amount, 0.01);
+        // Stored capacity updated to Batch 22a WH Lv19 = 3,900,000 for ALL 5 resources!
+        foreach (GameConfig::resourceTypes() as $res) {
+            $this->assertSame(
+                3_900_000,
+                (int) CityResource::where('city_id', $city->id)->where('resource', $res)->value('capacity'),
+                "Stale capacity for {$res}",
+            );
+        }
+        // New wheat rate reflects T4 upkeep 0.07 -> farm Lv1 (100/h) - 70/h = +30/h.
+        $this->assertEqualsWithDelta(30.0, (float) $wheatRow->rate_per_hour, 0.01);
+
+        // Re-running is idempotent: amounts, rates, and capacities stay identical.
+        $this->artisan('game:recalculate-cities', ['--chunk' => 1])->assertSuccessful();
+        $wheatAfterSecond = CityResource::where('city_id', $city->id)->where('resource', 'wheat')->firstOrFail();
+        $this->assertEqualsWithDelta(10_040.0, (float) $wheatAfterSecond->amount, 0.01);
+        $this->assertEqualsWithDelta(30.0, (float) $wheatAfterSecond->rate_per_hour, 0.01);
+        $this->assertSame(3_900_000, (int) $wheatAfterSecond->capacity);
+    }
+
+    public function test_review2_building_cancel_legacy_refund_due_timer_rejection_and_event_points_reversal(): void
+    {
+        // Freeze on a Monday (ISO weekday 1 = zahra_architecture -> upgrade_building race day).
+        Carbon::setTestNow(Carbon::parse('2026-12-28 12:00:00', 'UTC'));
+        [$token, $city] = $this->registerCity('cancel22a@andalus.test');
+        $buildings = app(BuildingService::class);
+        $palace = Building::where('city_id', $city->id)->where('type', 'palace')->firstOrFail();
+        $palace->update(['level' => 15]);
+        $city->update(['palace_level' => 15]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'wall', 'plot' => 0], ['level' => 15]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'barracks', 'plot' => 0], ['level' => 15]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0], ['level' => 15]);
+        CityResource::where('city_id', $city->id)->update(['amount' => 5_000_000, 'capacity' => 5_000_000, 'rate_per_hour' => 0]);
+
+        // Part A: Pre-22a timer WITHOUT paid_cost, WITH resource_ledger rows -> refunds exact ledger spend.
+        $startedAt = now()->copy();
+        ResourceLedger::create([
+            'city_id' => $city->id,
+            'resource' => 'wheat',
+            'delta' => -54_000,
+            'reason' => 'building_upgrade',
+            'ref_type' => Building::class,
+            'ref_id' => $palace->id,
+        ]);
+        ResourceLedger::create([
+            'city_id' => $city->id,
+            'resource' => 'wood',
+            'delta' => -54_000,
+            'reason' => 'building_upgrade',
+            'ref_type' => Building::class,
+            'ref_id' => $palace->id,
+        ]);
+        $legacyAction = TimedAction::create([
+            'city_id' => $city->id,
+            'type' => BuildingService::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $palace->id,
+                'building_type' => 'palace',
+                'to_level' => 16,
+            ],
+            'bonus_snapshot' => ['construction_speed' => 0.0],
+            'started_at' => $startedAt,
+            'finishes_at' => now()->copy()->addHours(2),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+
+        $refundLedger = $buildings->cancel($city, $legacyAction);
+        $this->assertSame(['wheat' => 54_000, 'wood' => 54_000], $refundLedger);
+        $this->assertArrayNotHasKey('iron', $refundLedger);
+
+        // Part B: Pre-22a timer WITHOUT paid_cost AND WITHOUT ledger rows -> falls back to legacy ×1.35 cost (no iron).
+        ResourceLedger::where('city_id', $city->id)->delete();
+        $legacyNoLedger = TimedAction::create([
+            'city_id' => $city->id,
+            'type' => BuildingService::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $palace->id,
+                'building_type' => 'palace',
+                'to_level' => 16,
+            ],
+            'bonus_snapshot' => ['construction_speed' => 0.0],
+            'started_at' => now()->copy()->subMinutes(10),
+            'finishes_at' => now()->copy()->addHours(2),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+        $refundFallback = $buildings->cancel($city, $legacyNoLedger);
+        $this->assertSame(Formulas::cost(600, 16, 1.35), $refundFallback['wheat']);
+        $this->assertSame(Formulas::cost(600, 16, 1.35), $refundFallback['wood']);
+        $this->assertSame(Formulas::cost(300, 16, 1.35), $refundFallback['stone']);
+        $this->assertArrayNotHasKey('iron', $refundFallback);
+
+        // Part C: Event points awarded on upgrade start are REVERTED on cancel (no start/cancel farming).
+        $action = $buildings->upgrade($city, $palace);
+        $day = app(EventService::class)->kingdomDay($city);
+        $stateBefore = DailyState::where('city_id', $city->id)->where('day', $day)->firstOrFail();
+        $this->assertSame(1, (int) ($stateBefore->progress['upgrade_building'] ?? 0));
+        $this->assertSame(60, (int) $stateBefore->race_points);
+
+        $buildings->cancel($city, $action);
+        $stateAfter = DailyState::where('city_id', $city->id)->where('day', $day)->firstOrFail();
+        $this->assertSame(0, (int) ($stateAfter->progress['upgrade_building'] ?? 0));
+        $this->assertSame(0, (int) $stateAfter->race_points);
+
+        // Part D: Due/expired timer is SETTLED first (building upgrades to 16), then cancel is REFUSED (no refund!).
+        $wheatBeforeDue = (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount');
+        $dueAction = $buildings->upgrade($city, $palace);
+        $wheatAfterPay = (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount');
+        $this->assertLessThan($wheatBeforeDue, $wheatAfterPay);
+
+        Carbon::setTestNow($dueAction->finishes_at->copy()->addSeconds(5));
+        try {
+            $buildings->cancel($city, $dueAction);
+            $this->fail('Expected cancel on expired timer to throw action_done.');
+        } catch (GameRuleViolation $e) {
+            $this->assertSame('action_done', $e->errorCode);
+        }
+
+        // Building finished upgrading to 16 and paid resources were NOT refunded.
+        $this->assertSame(16, $palace->fresh()->level);
+        $this->assertSame(16, $city->fresh()->palace_level);
+        $this->assertSame($wheatAfterPay, (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount'));
+
+        Carbon::setTestNow();
     }
 }

@@ -171,7 +171,7 @@ production_per_hour(n) = 100 × n × 1.12^(n−1)                      (iron_min
 - **Palace 25 (Long Speed):** ≈ 50M wheat, 70M wood, 7M iron; raw build time ≈ 5.5d (Lv20), 35d (Lv23), 65d (Lv24), 120d (Lv25).
 - **Warehouse capacity:** Lv N−1 holds the most expensive Lv N upgrade + 10% margin (Lv19 ≈ 3.9M, Lv22 ≈ 23.3M, Lv24 ≈ 77M, **Lv25 = 84M**), never below legacy capacity.
 - **Over-capacity rule:** Chests, gathering, loot, and mail may exceed warehouse capacity without clipping; only automatic production stops at capacity.
-- **Loot protection:** 10% of capacity up to Lv10, ramping linearly to 30% at Lv25 (never below legacy protection). Everything above protected is lootable. Inventory resource boxes (including 50k / 500k / 5M chests) can't be looted.
+- **Loot protection:** 10% of capacity up to Lv20 (710,000), ramping linearly in protected amount to 4,000,000 at Lv25 (never decreasing, never below legacy protection). Everything above protected is lootable. Inventory resource boxes (including 50k / 500k / 5M chests) can't be looted.
 - **Kingdom migration (Batch 30):** Allowed once every 3 days subject to kingdom rank condition; new kingdoms remain closed for 100 days.
 
 ### 5.4 City UI helpers (phase 1)

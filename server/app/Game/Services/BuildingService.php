@@ -8,6 +8,7 @@ use App\Game\Exceptions\GameRuleViolation;
 use App\Models\Building;
 use App\Models\City;
 use App\Models\CityResource;
+use App\Models\ResourceLedger;
 use App\Models\TimedAction;
 use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
@@ -334,29 +335,50 @@ class BuildingService
      * Cancel a pending building upgrade and refund the exact cost that was actually paid
      * (never the current config cost if prices changed mid-upgrade).
      *
+     * Settles due timers first, uses the exact same lock order as finish() (TimedAction -> City)
+     * to prevent deadlocks, falls back to resource_ledger / legacy ×1.35 cost for pre-22a timers
+     * without paid_cost, and reverts the event points awarded on start.
+     *
      * @return array<string, int> refunded resources
      */
     public function cancel(City $city, TimedAction $action): array
     {
         abort_if((int) $action->city_id !== (int) $city->id, 404);
 
-        return DB::transaction(function () use ($city, $action) {
-            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+        // Settle any due building timers first so an already-finished upgrade cannot be cancelled.
+        $this->finishDue($city);
+
+        $startedAt = null;
+
+        $refunded = DB::transaction(function () use ($city, $action, &$startedAt) {
+            // Lock order MUST match finish(): TimedAction first, then City.
             $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
 
             if ($action->type !== self::ACTION_TYPE || $action->status !== TimedAction::STATUS_PENDING) {
                 throw new GameRuleViolation('action_done', 'This timer has already finished.');
             }
 
+            if ($action->finishes_at->lte(now())) {
+                throw new GameRuleViolation('action_done', 'This timer has already finished.');
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
             $action->status = TimedAction::STATUS_CANCELLED;
             $action->save();
 
-            $building = Building::query()->find($action->payload['building_id'] ?? 0);
+            $startedAt = $action->started_at;
+            $buildingId = (int) ($action->payload['building_id'] ?? 0);
+            $buildingType = (string) ($action->payload['building_type'] ?? '');
+            $toLevel = (int) ($action->payload['to_level'] ?? 1);
+
+            $paid = $this->resolvePaidCostForCancel($city, $action, $buildingId, $buildingType, $toLevel);
+
+            $building = $buildingId > 0 ? Building::query()->find($buildingId) : null;
             if ($building !== null && (int) $building->level === 0) {
                 $building->delete();
             }
 
-            $paid = is_array($action->payload['paid_cost'] ?? null) ? $action->payload['paid_cost'] : [];
             $refunded = [];
             foreach ($paid as $resource => $amount) {
                 $amt = (int) $amount;
@@ -368,6 +390,70 @@ class BuildingService
 
             return $refunded;
         });
+
+        // Revert event progress awarded when this upgrade started (prevents start/cancel point farming).
+        app(EventService::class)->revertProgress($city, 'upgrade_building', 1, 60, $startedAt);
+
+        return $refunded;
+    }
+
+    /**
+     * Resolve the resources actually paid for a pending upgrade:
+     * 1) payload.paid_cost (new Batch 22a timers),
+     * 2) resource_ledger rows written for this building at started_at (pre-22a timers),
+     * 3) legacy ×1.35 formula with zero iron (fallback when ledger was pruned or absent).
+     *
+     * @return array<string, int>
+     */
+    private function resolvePaidCostForCancel(
+        City $city,
+        TimedAction $action,
+        int $buildingId,
+        string $buildingType,
+        int $toLevel,
+    ): array {
+        if (array_key_exists('paid_cost', $action->payload ?? []) && is_array($action->payload['paid_cost'])) {
+            return $action->payload['paid_cost'];
+        }
+
+        if ($buildingId > 0 && $action->started_at !== null) {
+            $ledgerRows = ResourceLedger::query()
+                ->where('city_id', $city->id)
+                ->where('reason', 'building_upgrade')
+                ->where('ref_type', Building::class)
+                ->where('ref_id', $buildingId)
+                ->where('delta', '<', 0)
+                ->whereBetween('created_at', [
+                    $action->started_at->copy()->subSeconds(5),
+                    $action->started_at->copy()->addSeconds(5),
+                ])
+                ->get();
+
+            if ($ledgerRows->isNotEmpty()) {
+                $fromLedger = [];
+                foreach ($ledgerRows as $row) {
+                    $res = (string) $row->resource;
+                    $fromLedger[$res] = ($fromLedger[$res] ?? 0) + (int) round(abs((float) $row->delta));
+                }
+
+                return $fromLedger;
+            }
+        }
+
+        if ($buildingType !== '' && in_array($buildingType, GameConfig::buildingTypes(), true)) {
+            $legacyGrowth = GameConfig::costGrowth(); // 1.35 for all levels, no iron
+            $legacy = [];
+            foreach (GameConfig::building($buildingType)['base_cost'] as $res => $base) {
+                $amt = $base > 0 ? Formulas::cost((float) $base, max(1, $toLevel), $legacyGrowth) : 0;
+                if ($amt > 0) {
+                    $legacy[(string) $res] = $amt;
+                }
+            }
+
+            return $legacy;
+        }
+
+        return [];
     }
 
     /** A building other than the palace can't go above the palace level. */

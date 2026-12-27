@@ -38,23 +38,37 @@ final class GameConfig
         return $legacy;
     }
 
-    public static function warehouseProtectionRatio(int $warehouseLevel): float
+    /**
+     * Base loot-protected amount per resource at warehouse level $warehouseLevel (before city capacity bonuses).
+     * 10% of capacity up to Lv20 (710,000), then ramps linearly to 4,000,000 at Lv25, never below legacy.
+     */
+    public static function warehouseBaseProtected(int $warehouseLevel): int
     {
         $lvl = max(0, $warehouseLevel);
         $cfg = config('game.resources.warehouse_protection', []);
-        $base = (float) ($cfg['base_ratio'] ?? 0.10);
-        $max = (float) ($cfg['max_ratio'] ?? 0.30);
-        $rampStart = (int) ($cfg['ramp_start_level'] ?? 10);
-        $maxLvl = max($rampStart + 1, (int) ($cfg['max_level'] ?? 25));
+        $baseRatio = (float) ($cfg['base_ratio'] ?? 0.10);
+        $untilLvl = (int) ($cfg['ratio_until_level'] ?? 20);
+        $maxLvl = max($untilLvl + 1, (int) ($cfg['max_level'] ?? 25));
+        $maxProtected = (int) ($cfg['max_protected_amount'] ?? 4000000);
 
-        if ($lvl <= $rampStart) {
-            return $base;
-        }
-        if ($lvl >= $maxLvl) {
-            return $max;
+        if ($lvl <= $untilLvl) {
+            $amount = (int) round(self::capacity($lvl) * $baseRatio);
+        } elseif ($lvl >= $maxLvl) {
+            $amount = $maxProtected;
+        } else {
+            $anchor = self::capacity($untilLvl) * $baseRatio;
+            $progress = ($lvl - $untilLvl) / ($maxLvl - $untilLvl);
+            $amount = (int) round($anchor + ($maxProtected - $anchor) * $progress);
         }
 
-        return $base + ($max - $base) * (($lvl - $rampStart) / ($maxLvl - $rampStart));
+        return max(self::warehouseMinProtected($lvl), $amount);
+    }
+
+    public static function warehouseProtectionRatio(int $warehouseLevel): float
+    {
+        $cap = max(1, self::capacity($warehouseLevel));
+
+        return self::warehouseBaseProtected($warehouseLevel) / $cap;
     }
 
     public static function warehouseMinProtected(int $warehouseLevel): int

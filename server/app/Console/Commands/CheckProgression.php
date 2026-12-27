@@ -607,8 +607,8 @@ class CheckProgression extends Command
 
         foreach ([5, 10, 15, 20, 25] as $lvl) {
             $cap = GameConfig::capacity($lvl);
-            $ratio = GameConfig::warehouseProtectionRatio($lvl);
-            $prot = max(GameConfig::warehouseMinProtected($lvl), (int) round($cap * $ratio));
+            $prot = GameConfig::warehouseBaseProtected($lvl);
+            $ratio = $prot / max(1, $cap);
             $hr = Formulas::productionPerHour($lvl, GameConfig::productionBase(), GameConfig::productionGrowth()) * 3;
 
             $prod1d = min($cap, (int) round($hr * 24));

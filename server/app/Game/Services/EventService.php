@@ -72,6 +72,42 @@ class EventService
         });
     }
 
+    /**
+     * Reverse previously recorded progress on a daily quest + weekly race day (e.g. cancelled upgrade).
+     * Floors counters at 0 so cancelling can never farm or underflow progress.
+     */
+    public function revertProgress(City $city, string $questKey, int $delta = 1, int $racePoints = 50, ?Carbon $at = null): void
+    {
+        $cfg = GameConfig::eventsConfig();
+        $day = $this->kingdomDay($city, $at);
+        $weekday = $this->kingdomWeekday($city, $at);
+
+        DB::transaction(function () use ($city, $questKey, $delta, $racePoints, $day, $weekday, $cfg) {
+            $state = DailyState::query()
+                ->where('city_id', $city->id)
+                ->where('day', $day)
+                ->lockForUpdate()
+                ->first();
+
+            if ($state === null) {
+                return;
+            }
+
+            $progress = $state->progress ?? [];
+            if (isset($cfg['daily_quests'][$questKey]) && isset($progress[$questKey])) {
+                $progress[$questKey] = max(0, (int) $progress[$questKey] - max(1, $delta));
+            }
+            $state->progress = $progress;
+
+            $todayRace = $cfg['weekly_race']['days'][$weekday] ?? null;
+            if ($todayRace !== null && ($todayRace['quest'] === $questKey || $todayRace['quest'] === 'any')) {
+                $state->race_points = max(0, (int) $state->race_points - max(1, $racePoints));
+            }
+
+            $state->save();
+        });
+    }
+
     /** Claim a daily milestone chest (20 / 40 / 60 / 80 / 100 points). */
     public function claimDailyChest(City $city, int $threshold, ?Carbon $now = null): array
     {

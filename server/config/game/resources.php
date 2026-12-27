@@ -54,12 +54,13 @@ return [
         25 => 84000000,
     ],
 
-    // Batch 22a: Loot protection ratio (10% up to Lv10, ramping linearly to 30% at Lv25, never below legacy).
+    // Batch 22a: Loot protection — 10% of capacity up to Lv20 (710,000), then ramps smoothly
+    // in protected amount up to 4,000,000 at Lv25 (never decreasing, never below legacy).
     'warehouse_protection' => [
         'base_ratio' => 0.10,
-        'max_ratio' => 0.30,
-        'ramp_start_level' => 10,
+        'ratio_until_level' => 20,
         'max_level' => 25,
+        'max_protected_amount' => 4000000,
         'min_base' => 1500,
         'min_per_level' => 1500,
     ],
