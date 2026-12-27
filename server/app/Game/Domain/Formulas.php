@@ -7,18 +7,40 @@ namespace App\Game\Domain;
  */
 final class Formulas
 {
-    /** Resource cost of upgrading to level $level. */
-    public static function cost(float $baseCost, int $level, float $growth = 1.35): int
-    {
+    /** Resource cost of upgrading to level $level (piecewise growth after $afterLevel when provided). */
+    public static function cost(
+        float $baseCost,
+        int $level,
+        float $growth = 1.35,
+        ?int $afterLevel = null,
+        ?float $highGrowth = null,
+    ): int {
         self::assertLevel($level);
+
+        if ($afterLevel !== null && $highGrowth !== null && $level > $afterLevel) {
+            return (int) round(
+                $baseCost * ($growth ** ($afterLevel - 1)) * ($highGrowth ** ($level - $afterLevel))
+            );
+        }
 
         return (int) round($baseCost * $growth ** ($level - 1));
     }
 
-    /** Seconds to upgrade to level $level, before bonuses. */
-    public static function time(float $baseSeconds, int $level, float $growth = 1.45): int
-    {
+    /** Seconds to upgrade to level $level, before bonuses (piecewise growth after $afterLevel when provided). */
+    public static function time(
+        float $baseSeconds,
+        int $level,
+        float $growth = 1.45,
+        ?int $afterLevel = null,
+        ?float $highGrowth = null,
+    ): int {
         self::assertLevel($level);
+
+        if ($afterLevel !== null && $highGrowth !== null && $level > $afterLevel) {
+            return (int) round(
+                $baseSeconds * ($growth ** ($afterLevel - 1)) * ($highGrowth ** ($level - $afterLevel))
+            );
+        }
 
         return (int) round($baseSeconds * $growth ** ($level - 1));
     }

@@ -158,14 +158,56 @@ class ResourceService
         });
     }
 
+    /** Effective storage capacity for a city at a given warehouse level (including bonuses). */
+    public function capacityForLevel(City $city, int $warehouseLevel): int
+    {
+        return (int) round($this->bonuses->applyMultiplier(
+            GameConfig::capacity($warehouseLevel),
+            $this->bonuses->forStat($city, 'warehouse_capacity'),
+        ));
+    }
+
+    /** Amount of EACH resource protected from PvP looting at a given warehouse level. */
+    public function protectedForLevel(City $city, int $warehouseLevel): int
+    {
+        $capacity = $this->capacityForLevel($city, $warehouseLevel);
+        $ratio = GameConfig::warehouseProtectionRatio($warehouseLevel);
+
+        return max(
+            GameConfig::warehouseMinProtected($warehouseLevel),
+            (int) round($capacity * $ratio),
+        );
+    }
+
     /** Amount of EACH resource protected from PvP looting by the Warehouse. */
     public function protectedPerResource(City $city): int
     {
         $warehouseLvl = (int) ($city->buildings()->where('type', 'warehouse')->value('level') ?? 0);
-        $cfg = GameConfig::map()['march'];
 
-        return (int) ($cfg['warehouse_protected_base'] ?? 1500)
-            + ($warehouseLvl * (int) ($cfg['warehouse_protected_per_level'] ?? 1500));
+        return $this->protectedForLevel($city, $warehouseLvl);
+    }
+
+    /**
+     * Current and next-level Warehouse capacity & loot protection summary for the city payload.
+     *
+     * @return array<string, mixed>
+     */
+    public function warehouseSummary(City $city): array
+    {
+        $lvl = (int) ($city->buildings()->where('type', 'warehouse')->value('level') ?? 0);
+        $max = (int) (GameConfig::building('warehouse')['max'] ?? 25);
+        $nextLvl = $lvl < $max ? $lvl + 1 : null;
+
+        return [
+            'level' => $lvl,
+            'capacity' => $this->capacityForLevel($city, $lvl),
+            'protected_per_resource' => $this->protectedForLevel($city, $lvl),
+            'protected_ratio' => round(GameConfig::warehouseProtectionRatio($lvl), 4),
+            'next_level' => $nextLvl,
+            'next_capacity' => $nextLvl !== null ? $this->capacityForLevel($city, $nextLvl) : null,
+            'next_protected_per_resource' => $nextLvl !== null ? $this->protectedForLevel($city, $nextLvl) : null,
+            'next_protected_ratio' => $nextLvl !== null ? round(GameConfig::warehouseProtectionRatio($nextLvl), 4) : null,
+        ];
     }
 
     /** Buildings that produce, with their hourly output (including bonuses), for the city screen. */

@@ -12,7 +12,16 @@
 return [
 
     'cost_growth' => 1.35,
+    'cost_growth_after_level' => 10,
+    'cost_growth_high' => 1.778,
+    'cost_growth_high_overrides' => [
+        'palace' => [
+            'wood' => 1.818,
+        ],
+    ],
     'time_growth' => 1.45,
+    'time_growth_after_level' => 15,
+    'time_growth_high' => 1.852,
     'production_base' => 100,
     'production_growth' => 1.12,
 

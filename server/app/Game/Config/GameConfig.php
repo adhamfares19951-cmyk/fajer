@@ -26,8 +26,43 @@ final class GameConfig
 
     public static function capacity(int $warehouseLevel): int
     {
-        return (int) config('game.resources.base_capacity')
-            + max(0, $warehouseLevel) * (int) config('game.resources.capacity_per_warehouse_level');
+        $lvl = max(0, $warehouseLevel);
+        $legacy = (int) config('game.resources.base_capacity')
+            + $lvl * (int) config('game.resources.capacity_per_warehouse_level');
+        $table = config('game.resources.warehouse_capacity_by_level', []);
+
+        if (isset($table[$lvl])) {
+            return max($legacy, (int) $table[$lvl]);
+        }
+
+        return $legacy;
+    }
+
+    public static function warehouseProtectionRatio(int $warehouseLevel): float
+    {
+        $lvl = max(0, $warehouseLevel);
+        $cfg = config('game.resources.warehouse_protection', []);
+        $base = (float) ($cfg['base_ratio'] ?? 0.10);
+        $max = (float) ($cfg['max_ratio'] ?? 0.30);
+        $rampStart = (int) ($cfg['ramp_start_level'] ?? 10);
+        $maxLvl = max($rampStart + 1, (int) ($cfg['max_level'] ?? 25));
+
+        if ($lvl <= $rampStart) {
+            return $base;
+        }
+        if ($lvl >= $maxLvl) {
+            return $max;
+        }
+
+        return $base + ($max - $base) * (($lvl - $rampStart) / ($maxLvl - $rampStart));
+    }
+
+    public static function warehouseMinProtected(int $warehouseLevel): int
+    {
+        $lvl = max(0, $warehouseLevel);
+        $cfg = config('game.resources.warehouse_protection', []);
+
+        return (int) ($cfg['min_base'] ?? 1500) + $lvl * (int) ($cfg['min_per_level'] ?? 1500);
     }
 
     /** @return array<string, string> building type => resource it produces */
@@ -75,9 +110,34 @@ final class GameConfig
         return (float) config('game.buildings.cost_growth');
     }
 
+    public static function costGrowthAfterLevel(): int
+    {
+        return (int) config('game.buildings.cost_growth_after_level', 10);
+    }
+
+    public static function costGrowthHigh(string $buildingType = '', string $resource = ''): float
+    {
+        $override = config("game.buildings.cost_growth_high_overrides.{$buildingType}.{$resource}");
+        if ($override !== null) {
+            return (float) $override;
+        }
+
+        return (float) config('game.buildings.cost_growth_high', config('game.buildings.cost_growth'));
+    }
+
     public static function timeGrowth(): float
     {
         return (float) config('game.buildings.time_growth');
+    }
+
+    public static function timeGrowthAfterLevel(): int
+    {
+        return (int) config('game.buildings.time_growth_after_level', 15);
+    }
+
+    public static function timeGrowthHigh(): float
+    {
+        return (float) config('game.buildings.time_growth_high', config('game.buildings.time_growth'));
     }
 
     /** @return array<string, mixed> */

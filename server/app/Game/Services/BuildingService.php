@@ -34,16 +34,33 @@ class BuildingService
     public function costFor(string $type, int $level): array
     {
         $growth = GameConfig::costGrowth();
+        $after = GameConfig::costGrowthAfterLevel();
+        $out = [];
 
-        return array_map(
-            fn ($base) => $base > 0 ? Formulas::cost($base, $level, $growth) : 0,
-            GameConfig::building($type)['base_cost'],
-        );
+        foreach (GameConfig::building($type)['base_cost'] as $resource => $base) {
+            $out[$resource] = $base > 0
+                ? Formulas::cost(
+                    $base,
+                    $level,
+                    $growth,
+                    $after,
+                    GameConfig::costGrowthHigh($type, (string) $resource),
+                )
+                : 0;
+        }
+
+        return $out;
     }
 
     public function secondsFor(string $type, int $level, ?City $city = null): int
     {
-        $base = Formulas::time(GameConfig::building($type)['base_time'], $level, GameConfig::timeGrowth());
+        $base = Formulas::time(
+            GameConfig::building($type)['base_time'],
+            $level,
+            GameConfig::timeGrowth(),
+            GameConfig::timeGrowthAfterLevel(),
+            GameConfig::timeGrowthHigh(),
+        );
 
         if ($city === null) {
             return $base;

@@ -96,6 +96,7 @@ class CityResource extends JsonResource
                 'timezone' => $this->kingdom->timezone,
             ],
             'resources' => $resources,
+            'warehouse' => $service->warehouseSummary($this->resource),
             'buildings' => $this->buildings
                 ->sortBy([['plot', 'asc'], ['type', 'asc']])
                 ->values()

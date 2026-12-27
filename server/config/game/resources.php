@@ -17,11 +17,51 @@ return [
         'dinar' => 1000,
     ],
 
-    // Storage capacity per resource before any warehouse level.
+    // Storage capacity per resource before any warehouse level (and lower-bound formula).
     'base_capacity' => 100000,
 
-    // Each warehouse level adds this much capacity per resource.
+    // Each warehouse level adds this much capacity per resource (levels 0..10 baseline).
     'capacity_per_warehouse_level' => 50000,
+
+    // Batch 22a: Warehouse capacity per level (N-1 holds max level-N upgrade + 10% margin, never below legacy).
+    'warehouse_capacity_by_level' => [
+        0 => 100000,
+        1 => 150000,
+        2 => 200000,
+        3 => 250000,
+        4 => 300000,
+        5 => 350000,
+        6 => 400000,
+        7 => 450000,
+        8 => 500000,
+        9 => 550000,
+        10 => 600000,
+        11 => 650000,
+        12 => 700000,
+        13 => 750000,
+        14 => 800000,
+        15 => 850000,
+        16 => 900000,
+        17 => 1200000,
+        18 => 2200000,
+        19 => 3900000,
+        20 => 7100000,
+        21 => 12900000,
+        22 => 23300000,
+        23 => 42400000,
+        24 => 77000000,
+        25 => 84000000,
+    ],
+
+    // Batch 22a: Loot protection ratio (10% up to Lv10, ramping linearly to 30% at Lv25, never below legacy).
+    'warehouse_protection' => [
+        'base_ratio' => 0.10,
+        'max_ratio' => 0.30,
+        'ramp_start_level' => 10,
+        'max_level' => 25,
+        'min_base' => 1500,
+        'min_per_level' => 1500,
+    ],
 
     // Which building produces which resource.
     'producers' => [

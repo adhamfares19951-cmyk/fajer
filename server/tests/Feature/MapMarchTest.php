@@ -279,11 +279,11 @@ class MapMarchTest extends TestCase
         }
         $def->troops()->update(['count' => 0]);
 
-        // Defender has Warehouse Lv 2 -> protected per resource = 1500 + 2*1500 = 4500.
+        // Defender has Warehouse Lv 2 (capacity 200,000) -> Batch 22a protected per resource = 10% = 20,000.
         $def->buildings()->updateOrCreate(['type' => 'warehouse', 'plot' => 0], ['level' => 2]);
-        // Set defender wheat to 6500 (2000 lootable), others to 4000 (below 4500 protected -> 0 lootable).
-        $def->resources()->where('resource', 'wheat')->update(['amount' => 6500, 'rate_per_hour' => 0]);
-        $def->resources()->whereIn('resource', ['wood', 'stone', 'dinar'])->update(['amount' => 4000, 'rate_per_hour' => 0]);
+        // Set defender wheat to 22,000 (2,000 lootable), others to 19,000 (below 20,000 protected -> 0 lootable).
+        $def->resources()->where('resource', 'wheat')->update(['amount' => 22000, 'rate_per_hour' => 0]);
+        $def->resources()->whereIn('resource', ['wood', 'stone', 'dinar'])->update(['amount' => 19000, 'rate_per_hour' => 0]);
 
         // Both attackers dispatch at the defender; align arrives_at to the EXACT same second.
         Sanctum::actingAs($u1);
@@ -312,16 +312,16 @@ class MapMarchTest extends TestCase
         $loot1 = $marches[0]->loot['resources'] ?? [];
         $loot2 = $marches[1]->loot['resources'] ?? [];
 
-        // Protected resources (wood/stone/dinar at 4000 <= 4500) must NOT be looted at all.
+        // Protected resources (wood/stone/dinar at 19,000 <= 20,000) must NOT be looted at all.
         $this->assertArrayNotHasKey('wood', $loot1);
         $this->assertArrayNotHasKey('stone', $loot1);
         $this->assertArrayNotHasKey('dinar', $loot1);
 
-        // First march loots 25% of (6500 - 4500) = 500 wheat.
+        // First march loots 25% of (22,000 - 20,000) = 500 wheat.
         $this->assertSame(500, $loot1['wheat']);
-        // Second march sees remaining 6000 -> 25% of (6000 - 4500) = 375 wheat (no double looting!).
+        // Second march sees remaining 21,500 -> 25% of (21,500 - 20,000) = 375 wheat (no double looting!).
         $this->assertSame(375, $loot2['wheat']);
-        $this->assertSame(5625, (int) $def->resources()->where('resource', 'wheat')->value('amount'));
+        $this->assertSame(21125, (int) $def->resources()->where('resource', 'wheat')->value('amount'));
 
         Carbon::setTestNow();
     }
