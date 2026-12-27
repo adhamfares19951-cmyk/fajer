@@ -66,6 +66,16 @@ jobs:
           SESSION_DRIVER: array
         run: php artisan game:simulate
 
+      - name: Run progression & economy check
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ":memory:"
+          APP_ENV: testing
+          CACHE_STORE: array
+          QUEUE_CONNECTION: sync
+          SESSION_DRIVER: array
+        run: php artisan game:progression
+
   app:
     name: App Checks (Flutter)
     runs-on: ubuntu-latest

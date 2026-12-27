@@ -59,11 +59,11 @@ class CheckProgression extends Command
             }
         }
 
-        // Verify NO shop product grants summon_seal, hero shards, or heroes (directly or inside nested chests).
+        // Verify NO shop product grants summon_seal, hero shards, heroes, or iron.
         foreach (GameConfig::shopConfig()['products'] ?? [] as $sku => $product) {
-            foreach (self::FORBIDDEN_PAID_HERO_KEYS as $fk) {
+            foreach (array_merge(self::FORBIDDEN_PAID_HERO_KEYS, ['iron']) as $fk) {
                 if ($this->arrayContainsKeyRecursive($product, $fk)) {
-                    $errors[] = "Shop product [{$sku}] contains forbidden hero/seal grant [{$fk}].";
+                    $errors[] = "Shop product [{$sku}] contains forbidden grant [{$fk}].";
                 }
             }
         }
@@ -152,6 +152,22 @@ class CheckProgression extends Command
         $this->table(
             ['Metric', 'Required (Day 3)', '3-Day F2P Estimate', 'Status'],
             $starterCheck['rows'],
+        );
+
+        $palaceSim = self::simulatePalaceProgression();
+        $this->newLine();
+        $this->info('Batch 22a — Palace Progression Before vs After (Active F2P, +45% build speed):');
+        $this->table(
+            ['Palace', 'Before (1B Raw)', 'After 1B (Raw / F2P)', 'After 2B (Raw / F2P)', 'Wheat d', 'Wood d', 'Stone d', 'Iron d', 'Bottleneck'],
+            $palaceSim['rows'],
+        );
+
+        $lootSim = self::simulateLootTable();
+        $this->newLine();
+        $this->info('Batch 22a — Offline Loot Table (City Lv 5/10/15/20/25, 1d & 3d, 25% ratio / 25k attack cap):');
+        $this->table(
+            ['City Lv', 'WH Cap', 'Protected (Ratio)', '1d Prod (3 Farms)', '1d Lootable / 1-Atk', '3d Prod (3 Farms)', '3d Lootable / 1-Atk'],
+            $lootSim['rows'],
         );
 
         return self::SUCCESS;
@@ -469,6 +485,153 @@ class CheckProgression extends Command
         ];
 
         return ['errors' => $errors, 'rows' => $rows];
+    }
+
+    /**
+     * Batch 22a: Compare Before (legacy ×1.35 cost / ×1.45 time, no palace prereqs)
+     * vs After (Long Speed piecewise cost/time, iron from Lv16, palace prereqs Lv8 & Lv16)
+     * for Palace 10, 15, 20, and 25 with 1 and 2 builders, plus resource gathering days.
+     *
+     * @return array{rows: list<list<string>>, bottlenecks: list<string>}
+     */
+    public static function simulatePalaceProgression(): array
+    {
+        $buildings = app(\App\Game\Services\BuildingService::class);
+        $palaceDef = GameConfig::building('palace');
+        $f2pBuildMult = 1.45; // active F2P mid-to-late average (+45% construction speed)
+        $f2pProdMult = 1.30;  // active F2P production bonus (+30%)
+        $rows = [];
+        $bottlenecks = [];
+
+        foreach ([10, 15, 20, 25] as $target) {
+            // Legacy raw seconds (Palace 2..target only at 1.45).
+            $oldSec = 0;
+            for ($n = 2; $n <= $target; $n++) {
+                $oldSec += Formulas::time((float) $palaceDef['base_time'], $n, 1.45);
+            }
+
+            // New required chain: Palace 2..T + Wall 1..T-1 (>=8) + Barracks 2..T-1 (>=8) + Warehouse 1..T-1 (>=16).
+            $pSec = 0;
+            $prereqSec = 0;
+            $totCost = ['wheat' => 0, 'wood' => 0, 'stone' => 0, 'iron' => 0];
+
+            $addBuilding = function (string $type, int $from, int $to, bool $isPalace) use ($buildings, &$pSec, &$prereqSec, &$totCost): void {
+                for ($n = $from; $n <= $to; $n++) {
+                    $sec = $buildings->secondsFor($type, $n);
+                    if ($isPalace) {
+                        $pSec += $sec;
+                    } else {
+                        $prereqSec += $sec;
+                    }
+                    foreach ($buildings->costFor($type, $n) as $res => $amt) {
+                        if (isset($totCost[$res])) {
+                            $totCost[$res] += $amt;
+                        }
+                    }
+                }
+            };
+
+            $addBuilding('palace', 2, $target, true);
+            if ($target >= 8) {
+                $addBuilding('wall', 1, $target - 1, false);
+                $addBuilding('barracks', 2, $target - 1, false);
+            }
+            if ($target >= 16) {
+                $addBuilding('warehouse', 1, $target - 1, false);
+            }
+
+            $raw1b = ($pSec + $prereqSec) / 86400;
+            $raw2b = max($pSec, $prereqSec) / 86400;
+            $f2p1b = $raw1b / $f2pBuildMult;
+            $f2p2b = $raw2b / $f2pBuildMult;
+
+            // City-only daily output at avg producer level (target - 2): 3 farms, 3 sawmills, 2 quarries, 1 iron_mine (>=16).
+            $prodLvl = max(1, $target - 2);
+            $baseHr = Formulas::productionPerHour($prodLvl, GameConfig::productionBase(), GameConfig::productionGrowth()) * $f2pProdMult;
+            $ironMult = (float) (GameConfig::building('iron_mine')['production_multiplier'] ?? 0.5);
+            $perDay = [
+                'wheat' => $baseHr * 3 * 24,
+                'wood' => $baseHr * 3 * 24,
+                'stone' => $baseHr * 2 * 24,
+                'iron' => $target >= 16 ? $baseHr * $ironMult * 24 : 0.0,
+            ];
+
+            $resDays = [];
+            $slowest = 'None';
+            $slowestDays = 0.0;
+            foreach (['wheat', 'wood', 'stone', 'iron'] as $res) {
+                if ($totCost[$res] <= 0 || $perDay[$res] <= 0) {
+                    $resDays[$res] = '-';
+
+                    continue;
+                }
+                $d = $totCost[$res] / $perDay[$res];
+                $resDays[$res] = round($d, 1).'d';
+                if ($d > $f2p2b && $d > $slowestDays) {
+                    $slowestDays = $d;
+                    $slowest = "{$res} (".round($d, 1).'d > 2B)';
+                }
+            }
+            if ($slowest !== 'None') {
+                $bottlenecks[] = "Palace {$target}: {$slowest}";
+            }
+
+            $rows[] = [
+                "Lv {$target}",
+                round($oldSec / 86400, 1).'d',
+                round($raw1b, 1).'d / '.round($f2p1b, 1).'d',
+                round($raw2b, 1).'d / '.round($f2p2b, 1).'d',
+                $resDays['wheat'],
+                $resDays['wood'],
+                $resDays['stone'],
+                $resDays['iron'],
+                $slowest,
+            ];
+        }
+
+        return ['rows' => $rows, 'bottlenecks' => $bottlenecks];
+    }
+
+    /**
+     * Batch 22a (Item 6): Offline loot exposure for a city at Lv 5, 10, 15, 20, and 25
+     * after 1 day (24h) and 3 days (72h) of city production (3 farms/sawmills at city level).
+     *
+     * @return array{rows: list<list<string>>}
+     */
+    public static function simulateLootTable(): array
+    {
+        $marchCfg = GameConfig::map()['march'];
+        $lootRatio = (float) ($marchCfg['pvp_loot_ratio'] ?? 0.25);
+        $maxPerAtk = (int) ($marchCfg['pvp_max_loot_per_attack'] ?? 25000);
+        $rows = [];
+
+        foreach ([5, 10, 15, 20, 25] as $lvl) {
+            $cap = GameConfig::capacity($lvl);
+            $ratio = GameConfig::warehouseProtectionRatio($lvl);
+            $prot = max(GameConfig::warehouseMinProtected($lvl), (int) round($cap * $ratio));
+            $hr = Formulas::productionPerHour($lvl, GameConfig::productionBase(), GameConfig::productionGrowth()) * 3;
+
+            $prod1d = min($cap, (int) round($hr * 24));
+            $prod3d = min($cap, (int) round($hr * 72));
+
+            $lootable1d = max(0, $prod1d - $prot);
+            $lootable3d = max(0, $prod3d - $prot);
+
+            $oneAtk1d = min($maxPerAtk, (int) floor($lootable1d * $lootRatio));
+            $oneAtk3d = min($maxPerAtk, (int) floor($lootable3d * $lootRatio));
+
+            $rows[] = [
+                "Lv {$lvl}",
+                number_format($cap),
+                number_format($prot).' ('.round($ratio * 100, 1).'%)',
+                number_format($prod1d),
+                number_format($lootable1d).' / '.number_format($oneAtk1d),
+                number_format($prod3d),
+                number_format($lootable3d).' / '.number_format($oneAtk3d),
+            ];
+        }
+
+        return ['rows' => $rows];
     }
 
     /** @param array<mixed> $data */

@@ -130,13 +130,15 @@ Target session 5–10 minutes, several times a day.
 | `wood` | خشب | Sawmill, gathering | Buildings, troops |
 | `stone` | حجر | Quarry, gathering | Walls, big buildings, forge |
 | `dinar` | دينار | Market, gathering, quests | Research, heroes, forge |
+| `iron` | حديد | Iron mine (palace 15, plot 9), gathering | Buildings Lv16+ (10% of wood cost), deep research (Batch 23). Never sold for gold or money |
 | `gold` | ذهب | Purchases, quests, events (premium) | Speed-ups, recruitment, cosmetics, loadouts |
 
 ### 5.2 Buildings (phase 1)
 | Key | Arabic | Max | Role | Unlock |
 | --- | --- | --- | --- | --- |
 | `palace` | القصر | 25 | Caps other buildings; plots; march slots | start |
-| `farm` / `sawmill` / `quarry` | مزرعة / منشرة / محجر | 25 | Production, **on resource plots** | start / start / palace 3 |
+| `farm` / `sawmill` / `quarry` | مزرعة / منشرة / محجر | 25 | Production, **on resource plots 1–8** | start / start / palace 3 |
+| `iron_mine` | منجم حديد | 25 | Iron production (half quarry output), **dedicated plot 9** | palace 15 |
 | `market` | السوق | 25 | Dinar per hour, trade with allies (daily cap) | palace 5 |
 | `warehouse` | المخزن | 25 | Storage capacity + loot protection | palace 2 |
 | `barracks` | الثكنة | 25 | Trains all troop types, tiers, batch size | start |
@@ -151,30 +153,26 @@ Target session 5–10 minutes, several times a day.
 | `mews` | دار الصقور | 25 | Pets and the hunt | palace 8 |
 
 - Every building except the resource buildings is unique per city (unique `city_id, type`).
-- Resource plots: 4 at start, +1 at palace 5/10/15/20. Each plot holds a farm, sawmill **or** quarry
-  (player chooses; can demolish and rebuild).
-- Palace N needs wall and barracks at N−1 (from palace 8).
+- Resource plots: 4 at start, +1 at palace 5/10/15/20 (plots 1–8 for farm, sawmill, or quarry), plus **plot 9 dedicated exclusively to `iron_mine` at palace 15** (Batch 22a).
+- Palace prerequisites (Batch 22a): Palace N needs `wall` and `barracks` at N−1 from palace 8, and `warehouse` at N−1 as well from palace 16.
 - Construction queues: 1 free; 2nd with the subscription or a 24 h queue item from events.
 - Upgrades shorter than 3 minutes finish free.
 
-### 5.3 Formulas
+### 5.3 Formulas (Batch 22a — Long Speed)
 ```
-cost(n)  = base_cost × 1.35^(n−1)
-time(n)  = base_time × 1.45^(n−1)        base: farm 30 s, standard 60 s, palace 120 s
+cost(n)  = base_cost × 1.35^(n−1)                                  (n ≤ 10)
+         = base_cost × 1.35^9 × 1.778^(n−10)                       (n > 10; palace wood uses 1.818)
+iron(n)  = round(wood_cost(n) × 0.10)                              (n ≥ 16)
+time(n)  = base_time × 1.45^(n−1)                                  (n ≤ 15)
+         = base_time × 1.45^14 × 1.852^(n−15)                      (n > 15; base: farm 30 s, standard 60 s, palace 120 s)
 power(n) = base_power × n²
-production_per_hour(n) = 100 × n × 1.12^(n−1)
+production_per_hour(n) = 100 × n × 1.12^(n−1)                      (iron_mine × 0.5)
 ```
-| Level | Cost × | Farm | Standard | Palace | Production/h |
-| --- | --- | --- | --- | --- | --- |
-| 5 | 3.3 | 2 m 12 s | 4 m 25 s | 8 m 50 s | 787 |
-| 10 | 14.9 | 14 m | 28 m | 57 m | 2,773 |
-| 15 | 66.8 | 1 h 30 m | 3 h | 6 h | 7,331 |
-| 20 | 299.5 | 9 h 42 m | 19 h 24 m | 1 d 15 h | 17,226 |
-| 25 | 1342.8 | 2 d 14 h | 5 d 4 h | 10 d 9 h | 37,947 |
-
-Palace 1→25 ≈ 33 days of pure build time before speed-ups.
-Warehouse protects a fixed amount per resource; above it max 30% can be looted per attack.
-Inventory resource boxes can't be looted.
+- **Palace 25 (Long Speed):** ≈ 50M wheat, 70M wood, 7M iron; raw build time ≈ 5.5d (Lv20), 35d (Lv23), 65d (Lv24), 120d (Lv25).
+- **Warehouse capacity:** Lv N−1 holds the most expensive Lv N upgrade + 10% margin (Lv19 ≈ 3.9M, Lv22 ≈ 23.3M, Lv24 ≈ 77M, **Lv25 = 84M**), never below legacy capacity.
+- **Over-capacity rule:** Chests, gathering, loot, and mail may exceed warehouse capacity without clipping; only automatic production stops at capacity.
+- **Loot protection:** 10% of capacity up to Lv10, ramping linearly to 30% at Lv25 (never below legacy protection). Everything above protected is lootable. Inventory resource boxes (including 50k / 500k / 5M chests) can't be looted.
+- **Kingdom migration (Batch 30):** Allowed once every 3 days subject to kingdom rank condition; new kingdoms remain closed for 100 days.
 
 ### 5.4 City UI helpers (phase 1)
 - **"Ready in" calculator** under any unaffordable button: time until resources are enough, from current
@@ -210,7 +208,7 @@ Fractions are allowed per soldier. Cost and time are computed on the whole batch
 
 ### 6.3 Training, upkeep, hospital
 - Batch cap = 1,000 + 400 × barracks level (+ research %). One training queue (+1 with subscription).
-- Upkeep (wheat/h per troop): T1 0.02, T2 0.04, T3 0.06, T4 0.08, T5 0.1.
+- Upkeep (wheat/h per troop): T1 0.02, T2 0.04, T3 0.06, T4 0.07, T5 0.08.
 - Wheat at 0 → "Hungry": troops don't die; −20% attack **when attacking and when defending**; no new training.
 - Hospital capacity = 20,000 + 15,000 × level. Healing = 30% of training cost, 20% of its time.
 - March cap = 5,000 + 3,000 × drill ground level. City defense line = 150,000 + 20,000 × wall level.
