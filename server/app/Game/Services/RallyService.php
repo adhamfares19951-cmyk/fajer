@@ -694,12 +694,29 @@ class RallyService
     /**
      * Settle due rally transitions (arrivals at leader, launches, target arrivals) for any active rally
      * involving $city (as leader, active participant, or defender target) in strict chronological order.
+     * For PvP city targets, delegates to MarchService::resolveDueAttacksOnCities first so earlier attacks
+     * from any player on the same target city are always settled first.
      */
     public function finishDueForCity(City $city, ?Carbon $now = null): int
     {
         $now ??= now();
         $done = $this->launchDueRalliesForCity($city, $now);
 
+        $dueRallies = $this->dueMarchingRalliesForCity($city, $now);
+        $targetCityIds = $dueRallies
+            ->where('target_type', Rally::TARGET_CITY)
+            ->pluck('target_city_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($targetCityIds !== []) {
+            $done += $this->marches->resolveDueAttacksOnCities($targetCityIds, $now);
+        }
+
+        // Resolve any remaining due marching rallies (e.g. Big Raider Camps).
         foreach ($this->dueMarchingRalliesForCity($city, $now) as $rally) {
             $done += $this->resolveRallyArrival($rally->id, $now) ? 1 : 0;
         }

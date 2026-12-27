@@ -37,7 +37,7 @@ class AccountDeletionService
             ? []
             : March::query()
                 ->whereIn('city_id', $userCityIds)
-                ->where('purpose', March::PURPOSE_REINFORCE)
+                ->whereIn('purpose', [March::PURPOSE_REINFORCE, 'attack_city'])
                 ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_GARRISONED])
                 ->whereNotNull('target_city_id')
                 ->pluck('target_city_id')

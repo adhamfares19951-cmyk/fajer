@@ -938,4 +938,157 @@ class Batch20bFixesTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_attacker_side_finish_due_preserves_target_city_chronological_order_and_idempotency(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+
+        $leader = $this->registerPlayer('atks_l@example.com', 'AtksL', 10);
+        $ally = $this->registerPlayer('atks_a@example.com', 'AtksA', 10);
+        $solo1 = $this->registerPlayer('atks_s1@example.com', 'AtksS1', 10);
+        $solo2 = $this->registerPlayer('atks_s2@example.com', 'AtksS2', 10);
+        $def = $this->registerPlayer('atks_def@example.com', 'AtksDef', 10);
+
+        $this->placeCityAt($leader['city'], 400, 400);
+        $this->placeCityAt($ally['city'], 401, 400);
+        $this->placeCityAt($def['city'], 404, 400); // dist from leader = 4 => 16s
+        $this->placeCityAt($solo1['city'], 406, 400); // dist from def = 2 => 8s
+        $this->placeCityAt($solo2['city'], 420, 400); // dist from def = 16 => 64s
+        $this->putInAlliance($leader['city'], [$ally['city']], 'ATS');
+
+        foreach ([$leader['city'], $ally['city'], $solo1['city'], $solo2['city']] as $c) {
+            $this->grantTroops($c, 'infantry', 1, 400);
+        }
+        $this->grantTroops($def['city'], 'infantry', 3, 5000);
+
+        // Case A: Solo arrives 8s BEFORE Rally, then finishDue called on RALLY LEADER -> Solo resolved FIRST!
+        $rA = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'duration_minutes' => 5, // launches 10:05:00, arrives 10:05:16
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rA}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:05:00'));
+        $this->actingAs($solo1['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk(); // arrives 10:05:08 (8s BEFORE rally at 10:05:16!)
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:06:00'));
+        // Open game on RALLY LEADER first!
+        app(MarchService::class)->finishDue($leader['city']);
+        $reportsA = BattleReport::orderBy('id')->get();
+        $this->assertCount(2, $reportsA);
+        $this->assertArrayNotHasKey('rally_id', $reportsA[0]->input);
+        $this->assertSame($rA, $reportsA[1]->input['rally_id'] ?? null);
+
+        // Idempotency: calling finishDue twice produces NO duplicate reports or extra losses.
+        $defTroopsAfterFirst = $this->totalOwnedTroops($def['city']);
+        app(MarchService::class)->finishDue($leader['city']);
+        app(MarchService::class)->finishDue($solo1['city']);
+        $this->assertSame(2, BattleReport::count());
+        $this->assertSame($defTroopsAfterFirst, $this->totalOwnedTroops($def['city']));
+
+        // Case B: Solo arrives 40s AFTER Rally, then finishDue called on SOLO ATTACKER -> Rally resolved FIRST!
+        BattleReport::query()->delete();
+        Carbon::setTestNow(Carbon::parse('2026-12-27 11:00:00'));
+        app(MarchService::class)->finishAllDue();
+
+        $rB = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'duration_minutes' => 5, // launches 11:05:00, arrives 11:05:16
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rB}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 11:04:52'));
+        $this->actingAs($solo2['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk(); // arrives 11:05:56 (40s AFTER rally at 11:05:16!)
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 11:07:00'));
+        // Open game on SOLO ATTACKER first!
+        app(MarchService::class)->finishDue($solo2['city']);
+        $reportsB = BattleReport::orderBy('id')->get();
+        $this->assertCount(2, $reportsB);
+        $this->assertSame($rB, $reportsB[0]->input['rally_id'] ?? null);
+        $this->assertArrayNotHasKey('rally_id', $reportsB[1]->input);
+
+        // Case C: Two solo attacks from different players; finishDue on LATER attacker -> EARLIER attacker resolved FIRST!
+        BattleReport::query()->delete();
+        Carbon::setTestNow(Carbon::parse('2026-12-27 12:00:00'));
+        app(MarchService::class)->finishAllDue();
+
+        $this->actingAs($solo1['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk(); // arrives 12:00:08
+        $this->actingAs($solo2['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk(); // arrives 12:01:04
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 12:02:00'));
+        // Open game on LATER attacker ($solo2) first!
+        app(MarchService::class)->finishDue($solo2['city']);
+        $reportsC = BattleReport::orderBy('id')->get();
+        $this->assertCount(2, $reportsC);
+        $this->assertSame($solo1['city']->id, (int) $reportsC[0]->attacker_city_id);
+        $this->assertSame($solo2['city']->id, (int) $reportsC[1]->attacker_city_id);
+
+        // Case D: First attack triggers auto-shield; SECOND attacker opens game first -> second returns with NO battle & 0 losses!
+        BattleReport::query()->delete();
+        Carbon::setTestNow(Carbon::parse('2026-12-27 13:00:00'));
+        app(MarchService::class)->finishAllDue();
+        Troop::where('city_id', $def['city']->id)->delete();
+        $this->grantTroops($def['city'], 'archer', 1, 2);
+        $def['city']->shield_until = null;
+        $def['city']->save();
+        Troop::where('city_id', $solo1['city']->id)->delete();
+        Troop::where('city_id', $solo2['city']->id)->delete();
+        $this->grantTroops($solo1['city'], 'cavalry', 5, 300);
+        $this->grantTroops($solo2['city'], 'cavalry', 5, 300);
+
+        $this->actingAs($solo1['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'cavalry', 'tier' => 5, 'count' => 300]],
+        ])->assertOk(); // arrives 13:00:08
+        $this->actingAs($solo2['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'cavalry', 'tier' => 5, 'count' => 300]],
+        ])->assertOk(); // arrives 13:01:04
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 13:05:00'));
+        // Open game on SECOND attacker ($solo2) first!
+        app(MarchService::class)->finishDue($solo2['city']);
+
+        $this->assertTrue($def['city']->fresh()->hasShield());
+        $this->assertSame(1, BattleReport::count());
+        $this->assertSame($solo1['city']->id, (int) BattleReport::first()->attacker_city_id);
+        $this->assertSame(300, $this->totalOwnedTroops($solo2['city']));
+
+        Carbon::setTestNow();
+    }
 }

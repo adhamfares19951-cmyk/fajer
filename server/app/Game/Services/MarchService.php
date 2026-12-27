@@ -507,6 +507,33 @@ class MarchService
         $rallyService = app(RallyService::class);
         $done += $rallyService->launchDueRalliesForCity($city, $now);
 
+        // Before settling any attack on a city (from attacker or defender), settle ALL due events
+        // targeting those cities from ANY player in strict unified chronological order.
+        $dueOutgoingAttackTargetIds = March::query()
+            ->where('city_id', $city->id)
+            ->where('purpose', 'attack_city')
+            ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '<=', $now)
+            ->whereNotNull('target_city_id')
+            ->pluck('target_city_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $dueRallyTargetIds = $rallyService->dueMarchingRalliesForCity($city, $now)
+            ->where('target_type', Rally::TARGET_CITY)
+            ->pluck('target_city_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $targetCityIds = array_values(array_unique(array_merge(
+            [$city->id],
+            $dueOutgoingAttackTargetIds,
+            $dueRallyTargetIds,
+        )));
+
+        $done += $this->resolveDueAttacksOnCities($targetCityIds, $now);
+
         $arrivedMarches = March::query()
             ->where(function ($q) use ($city) {
                 $q->where('city_id', $city->id)
