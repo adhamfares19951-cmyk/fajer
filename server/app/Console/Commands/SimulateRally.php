@@ -26,21 +26,21 @@ class SimulateRally extends Command
         $battleCfg = GameConfig::battleConfig();
         $marchCfg = GameConfig::map()['march'];
 
-        $defBase = (int) ($marchCfg['defense_line_base'] ?? 15000);
-        $defPerWall = (int) ($marchCfg['defense_line_per_wall_level'] ?? 2000);
+        $defBase = (int) ($marchCfg['defense_line_base'] ?? 150000);
+        $defPerWall = (int) ($marchCfg['defense_line_per_wall_level'] ?? 20000);
 
         $scenarios = [
-            ['Rally 20k vs City 20k (Wall 0, Cap 15k)', 20000, 20000, 0, 0, 0.0],
-            ['Rally 35k vs City 50k (Wall 10, Cap 35k)', 35000, 50000, 10, 0, 0.0],
-            ['Rally 50k vs City 80k (Wall 15, Cap 45k)', 50000, 80000, 15, 0, 0.0],
-            ['Rally 65k vs City 100k (Wall 25, Cap 65k)', 65000, 100000, 25, 0, 0.0],
-            ['Rally 80k vs City 100k + 5k Reinf (Wall 25)', 80000, 100000, 25, 5000, 0.0],
-            ['Rally 80k vs City 150k (Wall 25, Cap 65k)', 80000, 150000, 25, 0, 0.0],
-            ['Rally 35k (20% Siege) vs City 50k (Wall 10)', 35000, 50000, 10, 0, 0.20],
-            ['Rally 50k (20% Siege) vs City 80k (Wall 15)', 50000, 80000, 15, 0, 0.20],
-            ['Rally 65k (20% Siege) vs City 100k (Wall 25)', 65000, 100000, 25, 0, 0.20],
-            ['Rally 80k (20% Siege) vs City 100k + 5k Reinf (Wall 25)', 80000, 100000, 25, 5000, 0.20],
-            ['Rally 80k (20% Siege) vs City 150k (Wall 25)', 80000, 150000, 25, 0, 0.20],
+            ['Rally 200k vs City 200k (Wall 0, Cap 150k)', 200000, 200000, 0, 0, 0.0],
+            ['Rally 350k vs City 500k (Wall 10, Cap 350k)', 350000, 500000, 10, 0, 0.0],
+            ['Rally 500k vs City 800k (Wall 15, Cap 450k)', 500000, 800000, 15, 0, 0.0],
+            ['Rally 650k vs City 1000k (Wall 25, Cap 650k)', 650000, 1000000, 25, 0, 0.0],
+            ['Rally 800k vs City 1000k + 50k Reinf (Wall 25)', 800000, 1000000, 25, 50000, 0.0],
+            ['Rally 800k vs City 1500k (Wall 25, Cap 650k)', 800000, 1500000, 25, 0, 0.0],
+            ['Rally 350k (20% Siege) vs City 500k (Wall 10)', 350000, 500000, 10, 0, 0.20],
+            ['Rally 500k (20% Siege) vs City 800k (Wall 15)', 500000, 800000, 15, 0, 0.20],
+            ['Rally 650k (20% Siege) vs City 1000k (Wall 25)', 650000, 1000000, 25, 0, 0.20],
+            ['Rally 800k (20% Siege) vs City 1000k + 50k Reinf (Wall 25)', 800000, 1000000, 25, 50000, 0.20],
+            ['Rally 800k (20% Siege) vs City 1500k (Wall 25)', 800000, 1500000, 25, 0, 0.20],
         ];
 
         $rows = [];

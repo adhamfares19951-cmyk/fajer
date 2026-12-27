@@ -711,36 +711,36 @@ class Batch20bFixesTest extends TestCase
         $this->placeCityAt($l['city'], 280, 280);
         $this->placeCityAt($p['city'], 281, 280);
         $this->putInAlliance($l['city'], [$p['city']], 'UPK');
-        $this->grantTroops($l['city'], 'infantry', 1, 200);
-        $this->grantTroops($p['city'], 'infantry', 1, 200);
+        $this->grantTroops($l['city'], 'infantry', 1, 2000);
+        $this->grantTroops($p['city'], 'infantry', 1, 2000);
         app(ResourceService::class)->recalculate($l['city']);
         $camp = $this->spawnCamp($l['city'], 285, 280, 1);
 
-        $rateWith200 = (float) CityResource::where('city_id', $l['city']->id)->where('resource', 'wheat')->value('rate_per_hour');
+        $rateBefore = (float) CityResource::where('city_id', $l['city']->id)->where('resource', 'wheat')->value('rate_per_hour');
 
         $open = $this->actingAs($l['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
             'target_type' => 'big_raider_camp',
             'to_x' => $camp->x,
             'to_y' => $camp->y,
             'duration_minutes' => 5,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 2000]],
         ])->assertCreated();
         $rId = (int) $open->json('rally.id');
 
-        // While waiting, wheat upkeep still includes the 200 troops (rate unchanged).
+        // While waiting, wheat upkeep still includes the 2,000 troops (rate unchanged).
         $rateWaiting = (float) CityResource::where('city_id', $l['city']->id)->where('resource', 'wheat')->value('rate_per_hour');
-        $this->assertEqualsWithDelta($rateWith200, $rateWaiting, 0.01);
+        $this->assertEqualsWithDelta($rateBefore, $rateWaiting, 0.01);
 
         $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rId}/join", [
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 2000]],
         ])->assertOk();
 
-        // Launch rally -> march moves to STATUS_MARCHING -> wheat rate_per_hour MUST increase by 200 * 0.2 = 40/h!
+        // Launch rally -> march moves to STATUS_MARCHING -> wheat rate_per_hour MUST increase by 2,000 * 0.02 = 40/h!
         Carbon::setTestNow(Carbon::parse('2026-12-27 10:05:00'));
         app(RallyService::class)->launchAllDueRallies(now());
 
         $wheatRow = CityResource::where('city_id', $l['city']->id)->where('resource', 'wheat')->firstOrFail();
-        $this->assertEqualsWithDelta($rateWith200 + 40.0, (float) $wheatRow->rate_per_hour, 0.01);
+        $this->assertEqualsWithDelta($rateBefore + 40.0, (float) $wheatRow->rate_per_hour, 0.01);
         $this->assertSame('2026-12-27 10:05:00', $wheatRow->settled_at->format('Y-m-d H:i:s'));
 
         Carbon::setTestNow();
@@ -1407,9 +1407,9 @@ class Batch20bFixesTest extends TestCase
         $this->placeCityAt($ally['city'], 471, 470);
         $this->putInAlliance($leader['city'], [$ally['city']], 'CML');
 
-        // Strong T3 troops so they easily defeat a Lv 3 Big Raider Camp (4,500 T2).
-        $this->grantTroops($leader['city'], 'infantry', 3, 4000);
-        $this->grantTroops($ally['city'], 'infantry', 3, 4000);
+        // Strong T3 troops so they easily defeat a Lv 3 Big Raider Camp (45,000 T3).
+        $this->grantTroops($leader['city'], 'infantry', 3, 40000);
+        $this->grantTroops($ally['city'], 'infantry', 3, 40000);
         \App\Models\Building::updateOrCreate(
             ['city_id' => $leader['city']->id, 'type' => 'drill_ground'],
             ['level' => 20, 'plot' => 0],
@@ -1443,11 +1443,11 @@ class Batch20bFixesTest extends TestCase
             'to_x' => 473,
             'to_y' => 470,
             'duration_minutes' => 5,
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 3000]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 30000]],
         ])->assertCreated()->json('rally.id');
 
         $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rId}/join", [
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 3000]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 30000]],
         ])->assertOk();
 
         Carbon::setTestNow(now()->addMinutes(10));

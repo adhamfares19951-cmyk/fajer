@@ -199,23 +199,23 @@ class Batch17MapToolsTest extends TestCase
             'data' => ['enemy_key' => 'bandits'],
         ]);
 
-        // Easy: 50 T1 infantry vs level 1 bandits (12 T1) -> ratio > 1.3
+        // Easy: 500 T1 infantry vs level 1 bandits (120 T1) -> ratio > 1.3
         $easy = $this->postJson('/api/v1/map/march/preview', [
             'to_x' => $enemyTile->x,
             'to_y' => $enemyTile->y,
             'purpose' => 'attack_pve',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 50]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 500]],
         ])->assertOk();
         $easy->assertJsonPath('difficulty', 'easy');
-        $this->assertGreaterThan(0, (int) $easy->json('your_power'));
-        $this->assertGreaterThan(0, (int) $easy->json('recommended_power'));
+        $this->assertSame(50, $easy->json('your_power'));
+        $this->assertSame(12, $easy->json('recommended_power'));
 
-        // Hard: 3 T1 infantry vs level 1 bandits (12 T1) -> ratio < 0.8
+        // Hard: 30 T1 infantry vs level 1 bandits (120 T1) -> ratio < 0.8
         $this->postJson('/api/v1/map/march/preview', [
             'to_x' => $enemyTile->x,
             'to_y' => $enemyTile->y,
             'purpose' => 'attack_pve',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 3]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 30]],
         ])->assertOk()->assertJsonPath('difficulty', 'hard');
 
         // Gather & attack_city must NOT include power or difficulty fields.
@@ -223,7 +223,7 @@ class Batch17MapToolsTest extends TestCase
             'to_x' => 203,
             'to_y' => 200,
             'purpose' => 'gather',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 10]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
         ])->assertOk();
         $gather->assertJsonMissing(['your_power', 'recommended_power', 'difficulty']);
 
@@ -231,7 +231,7 @@ class Batch17MapToolsTest extends TestCase
             'to_x' => 204,
             'to_y' => 200,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 10]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
         ])->assertOk();
         $pvp->assertJsonMissing(['your_power', 'recommended_power', 'difficulty']);
     }

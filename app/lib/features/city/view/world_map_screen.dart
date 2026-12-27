@@ -26,6 +26,7 @@ import 'mail_screen.dart';
 import 'player_profile_dialog.dart';
 import 'requirement_line.dart';
 import 'shield_dialog.dart';
+import 'troop_count_field.dart';
 import 'world_map_iso.dart';
 import 'world_map_view.dart';
 
@@ -544,7 +545,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           b.actionError != null && b.actionError != a.actionError,
       listener: (context, state) {
         final err = state.actionError;
-        if (err != null) {
+        // An open target sheet covers the snack bar, so it shows the error itself.
+        if (err != null && !_tileSheetOpen) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(
@@ -1045,8 +1047,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
             ),
             const SizedBox(height: 6),
             Text('${s.palaceLevel}: ${report['palace_level']}'),
-            Text('${s.power}: ${report['power']}'),
-            Text('${s.totalTroops}: ${report['total_troops']}'),
+            Text('${s.power}: ${formatCount((report['power'] as num?)?.toInt() ?? 0)}'),
+            Text('${s.totalTroops}: ${formatCount((report['total_troops'] as num?)?.toInt() ?? 0)}'),
           ],
         ),
       ),
@@ -1072,12 +1074,15 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
     }
   }
 
+  bool _tileSheetOpen = false;
+
   void _openTileSheet(
     BuildContext context,
     City city,
     Map<String, dynamic> tile,
   ) {
     final cubit = context.read<CityCubit>();
+    _tileSheetOpen = true;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1093,7 +1098,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           },
         ),
       ),
-    );
+    ).whenComplete(() => _tileSheetOpen = false);
   }
 }
 
@@ -1419,6 +1424,9 @@ class _TileActionSheetState extends State<_TileActionSheet> {
   ];
   String? _presetNotice;
 
+  /// Why the server refused the last send; cleared once the army changes.
+  String? _sendError;
+
   String get _purpose => switch (widget.tile['type'] as String) {
         'resource' => 'gather',
         'enemy' => 'attack_pve',
@@ -1458,6 +1466,7 @@ class _TileActionSheetState extends State<_TileActionSheet> {
 
   void _schedulePreview({bool immediate = false}) {
     _previewDebounce?.cancel();
+    if (_sendError != null) setState(() => _sendError = null);
     final troops = _troopPayload();
     if (troops.isEmpty) {
       setState(() => _preview = null);
@@ -1712,7 +1721,7 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                                   size: 15, color: Color(0xFF7BD389)),
                               const SizedBox(width: 4),
                               Text(
-                                '${s.marchLoad}: ${AppStrings.ltr('${_preview!.load}')} · ${s.rallyMarchCapLabel}: ${AppStrings.ltr('${widget.city.army.marchCap}')}',
+                                '${s.marchLoad}: ${AppStrings.ltr(formatCount(_preview!.load))} · ${s.rallyMarchCapLabel}: ${AppStrings.ltr(formatCount(widget.city.army.marchCap))}',
                                 style: const TextStyle(
                                     fontSize: 12.5,
                                     color: AppTheme.ivory,
@@ -1756,7 +1765,7 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                                   border: Border.all(color: badgeColor),
                                 ),
                                 child: Text(
-                                  '${s.difficultyLabel(diff)} · ${s.marchYourPower} ${AppStrings.ltr('${_preview!.yourPower}')} / ${s.marchRecommendedPower} ${AppStrings.ltr('${_preview!.recommendedPower}')}',
+                                  '${s.difficultyLabel(diff)} · ${s.marchYourPower} ${AppStrings.ltr(formatCount(_preview!.yourPower!))} / ${s.marchRecommendedPower} ${AppStrings.ltr(formatCount(_preview!.recommendedPower!))}',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
@@ -1774,9 +1783,21 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${s.troop(t.type)} T${t.tier} (${_selected['${t.type}:${t.tier}'] ?? 0}/${t.count})',
+                          '${s.troop(t.type)} T${t.tier}',
                           style: const TextStyle(fontSize: 13),
                         ),
+                      ),
+                      TroopCountField(
+                        key: ValueKey('march_count_${t.type}:${t.tier}'),
+                        value: _selected['${t.type}:${t.tier}'] ?? 0,
+                        max: t.count,
+                        onChanged: (v) {
+                          setState(() {
+                            _selected['${t.type}:${t.tier}'] = v;
+                            _presetNotice = null;
+                          });
+                          _schedulePreview();
+                        },
                       ),
                     ],
                   ),
@@ -1904,6 +1925,31 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                   ],
                 ],
                 SizedBox(height: guided ? 34 : 14),
+                BlocListener<CityCubit, CityState>(
+                  listenWhen: (a, b) =>
+                      b.actionError != null && b.actionError != a.actionError,
+                  listener: (context, state) {
+                    final err = state.actionError!;
+                    setState(() => _sendError =
+                        s.error(err.code, network: err.isNetwork));
+                    context.read<CityCubit>().clearActionError();
+                  },
+                  child: _sendError == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            _sendError!,
+                            key: const ValueKey('march_send_error'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFFFF9A90),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                ),
                 GuideSpotlight(
                   active: guided,
                   circular: false,

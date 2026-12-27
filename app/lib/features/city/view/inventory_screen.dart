@@ -10,6 +10,7 @@ import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/reward.dart';
 import 'reward_dialog.dart';
+import 'troop_count_field.dart';
 
 Future<void> showInventoryScreen(BuildContext context) {
   final cubit = context.read<CityCubit>()..clearActionError();
@@ -89,7 +90,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       out.add(_RunningTimerOption(
         actionId: a.id,
         type: a.type,
-        label: '${s.troop(a.troopType)} T${a.tier} ×${a.count}',
+        label: '${s.troop(a.troopType)} T${a.tier} ×${formatCount(a.count)}',
         finishesAt: a.finishesAt,
       ));
     }
@@ -97,7 +98,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       out.add(_RunningTimerOption(
         actionId: a.id,
         type: a.type,
-        label: '${s.troop(a.troopType)} T${a.tier} ×${a.count}',
+        label: '${s.troop(a.troopType)} T${a.tier} ×${formatCount(a.count)}',
         finishesAt: a.finishesAt,
       ));
     }

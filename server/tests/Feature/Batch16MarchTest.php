@@ -258,7 +258,7 @@ class Batch16MarchTest extends TestCase
     public function test_attack_pve_loot_does_not_depend_on_army_load(): void
     {
         [, $city] = $this->createPlayer('pve_load@andalus.test', 220, 220);
-        Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 1)->update(['count' => 500]);
+        Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 1)->update(['count' => 5000]);
 
         $runForCount = function (int $count, int $dx) use ($city): array {
             $tile = MapTile::create([
@@ -292,8 +292,8 @@ class Batch16MarchTest extends TestCase
             return $result;
         };
 
-        $smallArmy = $runForCount(40, 1);
-        $largeArmy = $runForCount(200, 2);
+        $smallArmy = $runForCount(400, 1);
+        $largeArmy = $runForCount(2000, 2);
 
         $this->assertGreaterThan(0, $smallArmy['dinar']);
         $this->assertSame($smallArmy['dinar'], $largeArmy['dinar']);

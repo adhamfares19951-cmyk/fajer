@@ -5,7 +5,7 @@ namespace App\Game\Domain;
 /**
  * Pure, deterministic city defense-line selector (Batch 20b).
  *
- * In any attack on a city (solo or rally), at most `cap` (15,000 + 2,000 * wall_level)
+ * In any attack on a city (solo or rally), at most `cap` (150,000 + 20,000 * wall_level)
  * of the city's own non-siege troops enter battle:
  *   1. Defender siege engines neither fight nor consume defense-line slots.
  *   2. Highest tier enters first (T5 -> T1).

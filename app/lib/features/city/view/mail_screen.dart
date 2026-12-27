@@ -17,6 +17,7 @@ import 'count_badge.dart';
 import 'guide_spotlight.dart';
 import 'reward_dialog.dart';
 import 'slot_sheet.dart';
+import 'troop_count_field.dart';
 import 'world_map_screen.dart';
 
 /// Opens the player's Mailbox (Battle reports, Scout reports, System letters).
@@ -999,7 +1000,7 @@ class _ArmySummaryBox extends StatelessWidget {
               children: [
                 for (final st in stacks)
                   Text(
-                    '${s.troop((st['type'] as String?) ?? 'infantry')} T${st['tier'] ?? 1}: ${st['remaining'] ?? 0}/${st['initial'] ?? 0}',
+                    '${s.troop((st['type'] as String?) ?? 'infantry')} T${st['tier'] ?? 1}: ${formatCount((st['remaining'] as num?)?.toInt() ?? 0)}/${formatCount((st['initial'] as num?)?.toInt() ?? 0)}',
                     style: const TextStyle(color: AppTheme.sand, fontSize: 11),
                   ),
               ],
@@ -1230,7 +1231,7 @@ String _mailSubtitle(AppStrings s, MailItem mail) {
         .map((e) => s.battleReasonText(Map<String, dynamic>.from(e), mySide))
         .toList();
     final losses =
-        '${s.woundedLabel}: ${view.myWounded} · ${s.deadLabel}: ${view.myDead}';
+        '${s.woundedLabel}: ${formatAmount(view.myWounded)} · ${s.deadLabel}: ${formatAmount(view.myDead)}';
     return reasons.isNotEmpty ? '${reasons.first}\n$losses' : losses;
   }
   if (mail.category == MailCategory.scout) {

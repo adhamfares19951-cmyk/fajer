@@ -8,6 +8,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../city/view/troop_count_field.dart';
 import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
 import '../data/rally_models.dart';
@@ -447,15 +448,12 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
                               ),
                             ),
                           ),
-                          Text(
-                            AppStrings.ltr(
-                              '${fmt.format(current)} / ${fmt.format(maxForRow)}',
-                            ),
-                            style: const TextStyle(
-                              color: AppTheme.gold,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                            ),
+                          TroopCountField(
+                            key: ValueKey('open_rally_count_$key'),
+                            value: current,
+                            max: maxForRow,
+                            onChanged: (v) =>
+                                setState(() => _selected[key] = v),
                           ),
                         ],
                       ),

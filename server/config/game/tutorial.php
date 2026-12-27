@@ -45,6 +45,7 @@ return [
         ],
         'train_first_troops' => [
             'order' => 3,
+            'target' => 100,
             'target_hint' => 'army',
             'reward' => ['wheat' => 500, 'wood' => 400, 'dinar' => 150],
         ],
@@ -103,9 +104,9 @@ return [
                 'target_hint' => 'palace',
                 'reward' => ['wheat' => 1200, 'wood' => 1200, 'stone' => 600],
             ],
-            'd1_train_30' => [
+            'd1_train_30' => [ // key kept from before Batch 21 (troops ×10) so claimed quests stay claimed
                 'day' => 1,
-                'target' => 30,
+                'target' => 300,
                 'target_hint' => 'army',
                 'reward' => ['wheat' => 1000, 'wood' => 800, 'dinar' => 250],
             ],

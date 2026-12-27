@@ -50,7 +50,7 @@ class MarchService
 
     public function embassyCapacity(City $city): int
     {
-        $perLevel = (int) (GameConfig::allianceConfig()['reinforcement_capacity_per_embassy_level'] ?? 200);
+        $perLevel = (int) (GameConfig::allianceConfig()['reinforcement_capacity_per_embassy_level'] ?? 2000);
 
         return $this->embassyLevel($city) * $perLevel;
     }
@@ -60,22 +60,22 @@ class MarchService
         return (int) ($city->buildings()->where('type', 'drill_ground')->value('level') ?? 0);
     }
 
-    /** Max troops per single march: 500 + 300 * drill_ground_level (level 0 => 500). */
+    /** Max troops per single march: 5,000 + 3,000 * drill_ground_level (level 0 => 5,000). */
     public function marchCap(City $city): int
     {
         $cfg = GameConfig::map()['march'];
-        $base = (int) ($cfg['march_cap_base'] ?? 500);
-        $perLevel = (int) ($cfg['march_cap_per_drill_ground_level'] ?? 300);
+        $base = (int) ($cfg['march_cap_base'] ?? 5000);
+        $perLevel = (int) ($cfg['march_cap_per_drill_ground_level'] ?? 3000);
 
         return $base + max(0, $this->drillGroundLevel($city)) * $perLevel;
     }
 
-    /** Max defending city troops per battle: 15,000 + 2,000 * wall_level (65,000 at wall 25). */
+    /** Max defending city troops per battle: 150,000 + 20,000 * wall_level (650,000 at wall 25). */
     public function defenseLineCap(City $city): int
     {
         $cfg = GameConfig::map()['march'];
-        $base = (int) ($cfg['defense_line_base'] ?? 15000);
-        $perLevel = (int) ($cfg['defense_line_per_wall_level'] ?? 2000);
+        $base = (int) ($cfg['defense_line_base'] ?? 150000);
+        $perLevel = (int) ($cfg['defense_line_per_wall_level'] ?? 20000);
         $wallLevel = (int) ($city->buildings()->where('type', 'wall')->value('level') ?? 0);
 
         return $base + max(0, $wallLevel) * $perLevel;
@@ -413,10 +413,7 @@ class MarchService
 
         // Read-only power & difficulty estimate for attack_pve ONLY (never expose PvP target power without scout).
         if ($purpose === 'attack_pve') {
-            $yourPower = 0;
-            foreach ($normalized as $stack) {
-                $yourPower += $stack['count'] * (int) GameConfig::troopTier($stack['tier'])['power'];
-            }
+            $yourPower = $this->troops->stacksPower($normalized);
             if ($heroId !== null) {
                 $hero = PlayerHero::query()
                     ->where('city_id', $city->id)
@@ -445,7 +442,7 @@ class MarchService
             $lvl = max(1, (int) ($tile?->level ?? 1));
             $enemyCount = (int) $enemyDef['troops_per_level'] * $lvl;
             $enemyTier = min(5, max(1, intdiv($lvl + 1, 2)));
-            $recommendedPower = max(1, $enemyCount * (int) GameConfig::troopTier($enemyTier)['power']);
+            $recommendedPower = max(1, $this->troops->stacksPower([['tier' => $enemyTier, 'count' => $enemyCount]]));
 
             $diffCfg = GameConfig::map()['preview_difficulty'] ?? ['easy_min_ratio' => 1.3, 'even_min_ratio' => 0.8];
             $ratio = $yourPower / $recommendedPower;
@@ -1956,7 +1953,7 @@ class MarchService
     /** @param list<array{type: string, tier?: int, count: int}> $troops */
     public function armyLoad(array $troops): int
     {
-        $basePerTroop = (int) GameConfig::map()['march']['load_per_troop'];
+        $basePerTroop = (float) GameConfig::map()['march']['load_per_troop'];
         $total = 0.0;
         foreach ($troops as $stack) {
             $count = max(0, (int) ($stack['count'] ?? 0));
@@ -1968,7 +1965,8 @@ class MarchService
             $total += $count * $basePerTroop * $mult;
         }
 
-        return (int) round($total);
+        // Rounded down once on the whole army, so splitting it into small marches never carries more.
+        return (int) floor(round($total, 6));
     }
 
     /**

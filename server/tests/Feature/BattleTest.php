@@ -34,22 +34,22 @@ class BattleTest extends TestCase
     public function test_free_simulate_and_practice_battle_wounds_troops_and_saves_report(): void
     {
         $city = $this->createPlayer();
-        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 80, 'wounded' => 0]);
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 800, 'wounded' => 0]);
 
         // 1. Free simulation does not touch troops.
         $sim = $this->postJson('/api/v1/city/battle/simulate', [
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 80]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 800]],
             'formation' => 'shield_wall',
             'preset_key' => 'bandits_1',
             'seed' => 55,
         ])->assertOk();
 
         $this->assertSame('attacker', $sim->json('simulation.winner'));
-        $this->assertSame(80, Troop::where('city_id', $city->id)->value('count'));
+        $this->assertSame(800, Troop::where('city_id', $city->id)->value('count'));
 
         // 2. Practice PvE battle applies wounded (0% dead), grants Emir XP, and saves a BattleReport.
         $battle = $this->postJson('/api/v1/city/battle/practice', [
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 80]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 800]],
             'formation' => 'shield_wall',
             'preset_key' => 'bandits_1',
         ])->assertOk();
@@ -59,7 +59,7 @@ class BattleTest extends TestCase
         $this->assertGreaterThan(0, $battle->json('report.xp_gained'));
 
         $troop = Troop::where('city_id', $city->id)->firstOrFail();
-        $this->assertSame(80, $troop->count + $troop->wounded);
+        $this->assertSame(800, $troop->count + $troop->wounded);
 
         // 3. Saved report appears in GET /api/v1/city/battle/reports.
         $reports = $this->getJson('/api/v1/city/battle/reports')->assertOk();

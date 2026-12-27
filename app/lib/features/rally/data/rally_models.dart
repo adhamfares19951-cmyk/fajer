@@ -312,7 +312,7 @@ class RallyJoinPreview extends Equatable {
         tooFar: json['too_far'] == true,
         palaceGapBlocked: json['palace_gap_blocked'] == true,
         blockReason: json['block_reason'] as String?,
-        marchCap: (json['march_cap'] as num?)?.toInt() ?? 500,
+        marchCap: (json['march_cap'] as num?)?.toInt() ?? 5000,
         rallyMaxTroops: (json['rally_max_troops'] as num?)?.toInt() ?? 0,
         rallyCurrentTroops: (json['rally_current_troops'] as num?)?.toInt() ?? 0,
         rallyRemainingCapacity:

@@ -16,6 +16,7 @@ import 'battle_screen.dart';
 import 'guide_spotlight.dart';
 import 'requirement_line.dart';
 import 'slot_sheet.dart';
+import 'troop_count_field.dart';
 
 enum ArmyTab { overview, train, siege, heal }
 
@@ -108,7 +109,7 @@ class _ArmySheetState extends State<ArmySheet> {
   late ArmyTab _tab = widget.initialTab;
   String _selectedType = 'infantry';
   int _selectedTier = 1;
-  int _trainCount = 10;
+  int _trainCount = 100;
 
   String? _healType;
   int? _healTier;
@@ -222,7 +223,7 @@ class _ArmySheetState extends State<ArmySheet> {
           child: _StatCard(
             icon: Icons.grass,
             label: s.upkeep,
-            value: '${AppStrings.ltr('-${city.army.upkeepPerHour.toStringAsFixed(1)}')}${s.perHour}',
+            value: '${AppStrings.ltr('-${_upkeepText(city.army.upkeepPerHour)}')}${s.perHour}',
           ),
         ),
       ],
@@ -527,14 +528,24 @@ class _ArmySheetState extends State<ArmySheet> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      '${s.count}: $count / $batchCap',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ivory,
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: TroopCountField(
+                            key: const Key('train_count_field'),
+                            label: s.count,
+                            value: count,
+                            min: 1,
+                            max: batchCap,
+                            color: AppTheme.ivory,
+                            fontSize: 14,
+                            onChanged: (v) => setState(() => _trainCount = v),
+                          ),
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     GameButton(
                       label: s.max,
                       height: 36,
@@ -566,6 +577,12 @@ class _ArmySheetState extends State<ArmySheet> {
           const SizedBox(height: 12),
           _ResourceCostWrap(cost: cost, state: state),
           const SizedBox(height: 10),
+          _UnitCostRow(
+            type: _selectedType,
+            tier: _selectedTier,
+            army: army,
+            speedBonus: city.bonuses['training_speed'] ?? 0,
+          ),
           _RowFact(
             icon: Icons.schedule,
             label: s.duration,
@@ -584,13 +601,13 @@ class _ArmySheetState extends State<ArmySheet> {
             _RowFact(
               icon: Icons.shield,
               label: s.powerGain,
-              value: AppStrings.ltr('+${formatAmount(selectedTierInfo.power * count)}'),
+              value: AppStrings.ltr('+${formatAmount(army.troopPower(_selectedTier, count))}'),
             ),
             _RowFact(
               icon: Icons.grass,
               label: s.upkeep,
               value:
-                  '${AppStrings.ltr('-${(selectedTierInfo.upkeep * count).toStringAsFixed(1)}')}${s.perHour}',
+                  '${AppStrings.ltr('-${formatFraction(selectedTierInfo.upkeep * count)}')}${s.perHour}',
             ),
           ],
           if (!afford) MissingResources(cost: cost, state: state),
@@ -623,14 +640,18 @@ class _ArmySheetState extends State<ArmySheet> {
     int tier,
     int cap,
   ) {
-    final unit = army.trainingCost(type, tier, 1);
-    var best = cap;
-    for (final entry in unit.entries) {
-      if (entry.value <= 0) continue;
-      final canBuy = (state.amountOfType(entry.key) / entry.value).floor();
-      best = math.min(best, canBuy);
+    // The cost is rounded up on the whole batch, so ask for whole batches.
+    var low = 0;
+    var high = cap;
+    while (low < high) {
+      final mid = (low + high + 1) ~/ 2;
+      if (state.canAfford(army.trainingCost(type, tier, mid))) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
     }
-    return best.clamp(0, cap);
+    return low;
   }
 
   // ---------------------------------------------------------------- Siege
@@ -766,14 +787,24 @@ class _ArmySheetState extends State<ArmySheet> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      '${s.count}: $count / $batchCap',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ivory,
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: TroopCountField(
+                            key: const Key('train_count_field'),
+                            label: s.count,
+                            value: count,
+                            min: 1,
+                            max: batchCap,
+                            color: AppTheme.ivory,
+                            fontSize: 14,
+                            onChanged: (v) => setState(() => _trainCount = v),
+                          ),
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     GameButton(
                       label: s.max,
                       height: 36,
@@ -805,6 +836,12 @@ class _ArmySheetState extends State<ArmySheet> {
           const SizedBox(height: 12),
           _ResourceCostWrap(cost: cost, state: state),
           const SizedBox(height: 10),
+          _UnitCostRow(
+            type: 'siege',
+            tier: _selectedTier,
+            army: army,
+            speedBonus: city.bonuses['training_speed'] ?? 0,
+          ),
           _RowFact(
             icon: Icons.schedule,
             label: s.duration,
@@ -936,14 +973,25 @@ class _ArmySheetState extends State<ArmySheet> {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              '${s.count}: $count / $maxW',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.ivory,
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: TroopCountField(
+                                    key: const Key('heal_count_field'),
+                                    label: s.count,
+                                    value: count,
+                                    min: 1,
+                                    max: maxW,
+                                    color: AppTheme.ivory,
+                                    fontSize: 14,
+                                    onChanged: (v) =>
+                                        setState(() => _healCount = v),
+                                  ),
+                                ),
                               ),
                             ),
-                            const Spacer(),
                             GameButton(
                               label: s.max,
                               height: 36,
@@ -1009,6 +1057,10 @@ class _ArmySheetState extends State<ArmySheet> {
   }
 }
 
+/// Fractions only matter for small armies, and long numbers overflow the card.
+String _upkeepText(double perHour) =>
+    perHour < 1000 ? formatFraction(perHour) : formatAmount(perHour);
+
 // ---------------------------------------------------------------- UI pieces
 
 class _TabSwitcher extends StatelessWidget {
@@ -1031,7 +1083,7 @@ class _TabSwitcher extends StatelessWidget {
       (ArmyTab.siege, s.siegeTab, Icons.precision_manufacturing),
       (
         ArmyTab.heal,
-        woundedCount > 0 ? '${s.healTroops} ($woundedCount)' : s.healTroops,
+        woundedCount > 0 ? '${s.healTroops} (${formatCount(woundedCount)})' : s.healTroops,
         Icons.local_hospital,
       ),
     ];
@@ -1309,6 +1361,71 @@ class _ResourceCostWrap extends StatelessWidget {
             },
           ),
       ],
+    );
+  }
+}
+
+/// What a single soldier costs and how long he trains, fractions included.
+class _UnitCostRow extends StatelessWidget {
+  const _UnitCostRow({
+    required this.type,
+    required this.tier,
+    required this.army,
+    required this.speedBonus,
+  });
+
+  final String type;
+  final int tier;
+  final ArmyInfo army;
+  final double speedBonus;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final typeInfo = army.typeInfo(type);
+    final tierInfo = army.tierInfo(tier);
+    if (typeInfo == null || tierInfo == null) return const SizedBox.shrink();
+    final seconds = tierInfo.seconds / (1 + math.max(0, speedBonus));
+    const style = TextStyle(
+      color: AppTheme.sand,
+      fontSize: 12.5,
+      fontWeight: FontWeight.w700,
+    );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(vertical: 3),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${typeInfo.isMachine ? s.perMachine : s.perSoldier}:',
+            style: style,
+          ),
+          for (final cost in typeInfo.baseCost.entries)
+            if (cost.value > 0)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ResourceIcon(cost.key, size: 16),
+                  const SizedBox(width: 3),
+                  Text(
+                    formatFraction(cost.value * tierInfo.costMult),
+                    style: style,
+                  ),
+                ],
+              ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.schedule, size: 15, color: AppTheme.sand),
+              const SizedBox(width: 3),
+              Text(s.secondsShort(formatFraction(seconds)), style: style),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

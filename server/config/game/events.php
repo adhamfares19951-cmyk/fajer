@@ -59,7 +59,7 @@ return [
         ],
         'lord_of_hosts' => [
             'metric' => 'total_troops',
-            'target' => 100,
+            'target' => 1000,
             'title' => 'sword_of_andalus',
             'reward' => ['resources' => ['wheat' => 3000]],
         ],

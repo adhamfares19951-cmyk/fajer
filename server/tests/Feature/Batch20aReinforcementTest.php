@@ -170,11 +170,11 @@ class Batch20aReinforcementTest extends TestCase
 
     public function test_item2_embassy_capacity_includes_incoming_and_blocks_without_embassy_or_non_ally(): void
     {
-        [, $noEmbassyHost] = $this->createPlayer('noemb@andalus.test', 100, embassyLevel: 0);
-        [, $host] = $this->createPlayer('host2@andalus.test', 100, embassyLevel: 1); // 1 * 200 = 200
-        [$uAlly1, $ally1] = $this->createPlayer('ally2a@andalus.test', 300);
-        [$uAlly2, $ally2] = $this->createPlayer('ally2b@andalus.test', 300);
-        [$uOutsider, $outsider] = $this->createPlayer('out2@andalus.test', 300);
+        [, $noEmbassyHost] = $this->createPlayer('noemb@andalus.test', 1000, embassyLevel: 0);
+        [, $host] = $this->createPlayer('host2@andalus.test', 1000, embassyLevel: 1); // 1 * 2,000 = 2,000
+        [$uAlly1, $ally1] = $this->createPlayer('ally2a@andalus.test', 3000);
+        [$uAlly2, $ally2] = $this->createPlayer('ally2b@andalus.test', 3000);
+        [$uOutsider, $outsider] = $this->createPlayer('out2@andalus.test', 3000);
 
         $this->createAllianceWith($host, [$noEmbassyHost, $ally1, $ally2]);
 
@@ -182,36 +182,36 @@ class Batch20aReinforcementTest extends TestCase
         Sanctum::actingAs($uOutsider);
         $this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 50]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 500]],
         ])->assertStatus(422)->assertJsonPath('code', 'not_same_alliance');
 
         // Target without Embassy cannot receive.
         Sanctum::actingAs($uAlly1);
         $this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $noEmbassyHost->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 50]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 500]],
         ])->assertStatus(422)->assertJsonPath('code', 'no_embassy');
 
-        // Ally 1 sends 150 (marching) -> ok (150 / 200).
+        // Ally 1 sends 1,500 (marching) -> ok (1,500 / 2,000).
         $this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 150]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 1500]],
         ])->assertOk();
 
-        // Ally 2 tries to send 60 while Ally 1's 150 is still marching -> 150 + 60 = 210 > 200 -> rejected!
+        // Ally 2 tries to send 600 while Ally 1's 1,500 is still marching -> 1,500 + 600 = 2,100 > 2,000 -> rejected!
         Sanctum::actingAs($uAlly2);
         $this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 60]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 600]],
         ])->assertStatus(422)->assertJsonPath('code', 'reinforce_capacity_exceeded');
 
-        // Ally 2 sends 50 -> exact fit 150 + 50 = 200 -> ok!
+        // Ally 2 sends 500 -> exact fit 1,500 + 500 = 2,000 -> ok!
         $this->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $host->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 50]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 500]],
         ])->assertOk();
 
-        $this->assertSame(200, app(MarchService::class)->reinforcementUsedCapacity($host));
+        $this->assertSame(2000, app(MarchService::class)->reinforcementUsedCapacity($host));
     }
 
     public function test_item3_arrival_rechecks_alliance_and_capacity_and_returns_intact_on_failure(): void

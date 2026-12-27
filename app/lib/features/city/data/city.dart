@@ -397,8 +397,8 @@ class TroopTypeInfo extends Equatable {
       beats: json['beats'] as String?,
       weakTo: json['weak_to'] as String?,
       isMachine: (json['is_machine'] as bool?) ?? false,
-      baseCost: _costFrom(json['base_cost']),
-      repairCostBase: _costFrom(json['repair_cost_base']),
+      baseCost: _doubleMapFrom(json['base_cost']),
+      repairCostBase: _doubleMapFrom(json['repair_cost_base']),
       requiresResearch: _costFrom(json['requires_research']),
       tierNames: tierNames,
     );
@@ -408,8 +408,10 @@ class TroopTypeInfo extends Equatable {
   final String? beats;
   final String? weakTo;
   final bool isMachine;
-  final Map<String, int> baseCost;
-  final Map<String, int> repairCostBase;
+
+  /// Cost of one tier-1 soldier; may be a fraction (3.5 wood).
+  final Map<String, double> baseCost;
+  final Map<String, double> repairCostBase;
   final Map<String, int> requiresResearch;
   final Map<int, String> tierNames;
 
@@ -440,32 +442,37 @@ class TroopTierInfo extends Equatable {
         tier: (json['tier'] as num).toInt(),
         barracks: (json['barracks'] as num).toInt(),
         costMult: (json['cost_mult'] as num).toDouble(),
-        seconds: (json['seconds'] as num).toInt(),
-        power: (json['power'] as num).toInt(),
+        seconds: (json['seconds'] as num).toDouble(),
+        power: (json['power'] as num).toDouble(),
         upkeep: (json['upkeep'] as num).toDouble(),
       );
 
   final int tier;
   final int barracks;
   final double costMult;
-  final int seconds;
-  final int power;
+
+  /// Per soldier; fractions are allowed (1.2 s, 0.1 power).
+  final double seconds;
+  final double power;
   final double upkeep;
 
   @override
   List<Object?> get props => [tier, barracks, costMult, seconds, power, upkeep];
 }
 
+/// Same rounding as server TroopService::ceilTotal: float noise first, then up.
+int _ceilTotal(double total) => double.parse(total.toStringAsFixed(6)).ceil();
+
 class ArmyInfo extends Equatable {
   const ArmyInfo({
     this.upkeepPerHour = 0,
-    this.batchCap = 100,
+    this.batchCap = 1000,
     this.hospitalCap = 0,
     this.hospitalLevel = 0,
     this.barracksLevel = 0,
     this.drillGroundLevel = 0,
-    this.marchCap = 500,
-    this.defenseLineCap = 15000,
+    this.marchCap = 5000,
+    this.defenseLineCap = 150000,
     this.trainActions = const [],
     this.healActions = const [],
     this.types = const [],
@@ -484,13 +491,13 @@ class ArmyInfo extends Equatable {
 
     return ArmyInfo(
       upkeepPerHour: (json['upkeep_per_hour'] as num?)?.toDouble() ?? 0,
-      batchCap: (json['batch_cap'] as num?)?.toInt() ?? 100,
+      batchCap: (json['batch_cap'] as num?)?.toInt() ?? 1000,
       hospitalCap: (json['hospital_cap'] as num?)?.toInt() ?? 0,
       hospitalLevel: (json['hospital_level'] as num?)?.toInt() ?? 0,
       barracksLevel: (json['barracks_level'] as num?)?.toInt() ?? 0,
       drillGroundLevel: (json['drill_ground_level'] as num?)?.toInt() ?? 0,
-      marchCap: (json['march_cap'] as num?)?.toInt() ?? 500,
-      defenseLineCap: (json['defense_line_cap'] as num?)?.toInt() ?? 15000,
+      marchCap: (json['march_cap'] as num?)?.toInt() ?? 5000,
+      defenseLineCap: (json['defense_line_cap'] as num?)?.toInt() ?? 150000,
       trainActions: list('train_actions', TroopAction.fromJson),
       healActions: list('heal_actions', TroopAction.fromJson),
       types: list('types', TroopTypeInfo.fromJson),
@@ -536,7 +543,10 @@ class ArmyInfo extends Equatable {
     if (typeDef == null || tierDef == null || count <= 0) return const {};
     return typeDef.baseCost.map(
       (res, unit) =>
-          MapEntry(res, unit > 0 ? (unit * tierDef.costMult * count).ceil() : 0),
+          MapEntry(
+        res,
+        unit > 0 ? _ceilTotal(unit * tierDef.costMult * count) : 0,
+      ),
     );
   }
 
@@ -544,7 +554,14 @@ class ArmyInfo extends Equatable {
   int trainingSeconds(int tier, int count) {
     final tierDef = tierInfo(tier);
     if (tierDef == null || count <= 0) return 0;
-    return math.max(1, (tierDef.seconds * count).ceil());
+    return math.max(1, _ceilTotal(tierDef.seconds * count));
+  }
+
+  /// Same formula as server TroopService::stacksPower, for one stack.
+  int troopPower(int tier, int count) {
+    final tierDef = tierInfo(tier);
+    if (tierDef == null || count <= 0) return 0;
+    return double.parse((tierDef.power * count).toStringAsFixed(6)).floor();
   }
 
   /// Same formula as server TroopService::healingCost (siege uses repairCostBase: wood & stone only).
@@ -558,7 +575,9 @@ class ArmyInfo extends Equatable {
       (res, unit) => MapEntry(
         res,
         unit > 0
-            ? ((unit * tierDef.costMult * count).ceil() * healCostFactor).ceil()
+            ? _ceilTotal(
+                _ceilTotal(unit * tierDef.costMult * count) * healCostFactor,
+              )
             : 0,
       ),
     );
@@ -567,7 +586,7 @@ class ArmyInfo extends Equatable {
   /// Same formula as server TroopService::healingSeconds.
   int healingSeconds(int tier, int count) {
     if (count <= 0) return 0;
-    return math.max(1, (trainingSeconds(tier, count) * healTimeFactor).ceil());
+    return math.max(1, _ceilTotal(trainingSeconds(tier, count) * healTimeFactor));
   }
 
   @override

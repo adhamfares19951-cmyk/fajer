@@ -12,7 +12,7 @@ class SimulateBattles extends Command
     protected $signature = 'game:simulate
         {--battles=500 : Battles per matchup}
         {--tier=1 : Troop tier 1..5}
-        {--size=300 : Total troops per side}';
+        {--size=3000 : Total troops per side}';
 
     protected $description = 'Run simulated battles across formations, troop mixes, and counter triangles';
 

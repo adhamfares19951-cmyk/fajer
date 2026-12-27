@@ -30,6 +30,33 @@ class TroopService
         private readonly BonusResolver $bonuses,
     ) {}
 
+    /**
+     * Round a whole-batch total up. Per-soldier values are fractions (Batch 21), so binary float
+     * noise (e.g. 88.00000000000001) is removed first or a batch would cost one unit too many.
+     */
+    public static function ceilTotal(float $total): int
+    {
+        return (int) ceil(round($total, 6));
+    }
+
+    /**
+     * Displayed power of an army: summed as fractions, rounded down once at the end (10 T1 = 1 point).
+     *
+     * @param  iterable<array{tier?: int, count?: int}>  $stacks
+     */
+    public function stacksPower(iterable $stacks): int
+    {
+        $total = 0.0;
+        foreach ($stacks as $stack) {
+            $count = (int) ($stack['count'] ?? 0);
+            if ($count > 0) {
+                $total += $count * (float) GameConfig::troopTier((int) ($stack['tier'] ?? 1))['power'];
+            }
+        }
+
+        return (int) floor(round($total, 6));
+    }
+
     /** @return array<string, int> resource => amount for $count troops of ($type, $tier) */
     public function trainingCost(string $type, int $tier, int $count): array
     {
@@ -37,14 +64,14 @@ class TroopService
         $mult = (float) GameConfig::troopTier($tier)['cost_mult'];
 
         return array_map(
-            fn ($unit) => $unit > 0 ? (int) ceil($unit * $mult * $count) : 0,
+            fn ($unit) => $unit > 0 ? self::ceilTotal($unit * $mult * $count) : 0,
             $base,
         );
     }
 
     public function trainingSeconds(int $tier, int $count, ?City $city = null): int
     {
-        $base = max(1, (int) ceil((int) GameConfig::troopTier($tier)['seconds'] * $count));
+        $base = max(1, self::ceilTotal((float) GameConfig::troopTier($tier)['seconds'] * $count));
 
         if ($city === null) {
             return $base;
@@ -62,14 +89,14 @@ class TroopService
         $factor = GameConfig::healCostFactor();
 
         return array_map(
-            fn ($unit) => $unit > 0 ? (int) ceil(ceil($unit * $mult * $count) * $factor) : 0,
+            fn ($unit) => $unit > 0 ? self::ceilTotal(self::ceilTotal($unit * $mult * $count) * $factor) : 0,
             $base,
         );
     }
 
     public function healingSeconds(int $tier, int $count, ?City $city = null): int
     {
-        $base = max(1, (int) ceil($this->trainingSeconds($tier, $count) * GameConfig::healTimeFactor()));
+        $base = max(1, self::ceilTotal($this->trainingSeconds($tier, $count) * GameConfig::healTimeFactor()));
 
         if ($city === null) {
             return $base;
@@ -115,23 +142,18 @@ class TroopService
 
     public function troopPower(City $city): int
     {
-        $total = 0;
+        $stacks = [];
         foreach ($city->troops()->get() as $troop) {
-            $total += $troop->count * (int) GameConfig::troopTier($troop->tier)['power'];
+            $stacks[] = ['tier' => (int) $troop->tier, 'count' => (int) $troop->count];
         }
 
         foreach ($this->garrisonedMarches($city) as $march) {
             foreach ($march->troops ?? [] as $stack) {
-                $count = (int) ($stack['count'] ?? 0);
-                if ($count <= 0) {
-                    continue;
-                }
-                $tier = (int) ($stack['tier'] ?? 1);
-                $total += $count * (int) GameConfig::troopTier($tier)['power'];
+                $stacks[] = $stack;
             }
         }
 
-        return $total;
+        return $this->stacksPower($stacks);
     }
 
     /** Wounded soldiers currently carried by this city's garrisoned reinforcements at allies. */

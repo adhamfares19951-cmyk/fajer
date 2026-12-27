@@ -41,7 +41,7 @@ class MapMarchTest extends TestCase
 
         Troop::updateOrCreate(
             ['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1],
-            ['count' => 200, 'wounded' => 0],
+            ['count' => 2000, 'wounded' => 0],
         );
 
         return [$user, $city];
@@ -110,7 +110,7 @@ class MapMarchTest extends TestCase
             'to_x' => $enemyTile->x,
             'to_y' => $enemyTile->y,
             'purpose' => 'attack_pve',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 120]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 1200]],
         ])->assertOk();
 
         // 53 - 10 = 43
@@ -154,11 +154,11 @@ class MapMarchTest extends TestCase
             'to_x' => $node->x,
             'to_y' => $node->y,
             'purpose' => 'gather',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 40]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 400]],
         ])->assertOk();
 
         // Troops left city.
-        $this->assertSame(160, (int) $city->troops()->where('type', 'infantry')->value('count'));
+        $this->assertSame(1600, (int) $city->troops()->where('type', 'infantry')->value('count'));
 
         $march = March::firstOrFail();
         Carbon::setTestNow($march->arrives_at->copy()->addSecond());
@@ -166,13 +166,13 @@ class MapMarchTest extends TestCase
 
         $march->refresh();
         $this->assertSame(March::STATUS_RETURNING, $march->status);
-        // 40 troops * 25 load = 1000 stone gathered.
+        // 400 troops * 2.5 load = 1000 stone gathered.
         $this->assertSame(1000, $march->loot['resources']['stone']);
 
         Carbon::setTestNow($march->returns_at->copy()->addSecond());
         $this->getJson('/api/v1/city')->assertOk();
 
-        $this->assertSame(200, (int) $city->troops()->where('type', 'infantry')->value('count'));
+        $this->assertSame(2000, (int) $city->troops()->where('type', 'infantry')->value('count'));
         $stoneAfter = (int) $city->resources()->where('resource', 'stone')->value('amount');
         $this->assertGreaterThanOrEqual($stoneBefore + 1000, $stoneAfter);
 
@@ -291,7 +291,7 @@ class MapMarchTest extends TestCase
             'to_x' => $def->x,
             'to_y' => $def->y,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 1000]],
         ])->assertOk();
 
         Sanctum::actingAs($u2);
@@ -299,7 +299,7 @@ class MapMarchTest extends TestCase
             'to_x' => $def->x,
             'to_y' => $def->y,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 1000]],
         ])->assertOk();
 
         $sameMoment = now()->addSeconds(30);

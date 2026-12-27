@@ -41,19 +41,19 @@ class TroopTest extends TestCase
         $res = $this->postJson('/api/v1/city/troops/train', [
             'type' => 'infantry',
             'tier' => 1,
-            'count' => 10,
+            'count' => 100,
         ])->assertOk();
 
         $this->assertCount(1, $res->json('army.train_actions'));
         $this->assertSame(4500, collect($res->json('resources'))->firstWhere('type', 'wheat')['amount']);
         $this->assertSame(4600, collect($res->json('resources'))->firstWhere('type', 'wood')['amount']);
 
-        // Fast-forward past training duration (10 * 12s = 120s).
+        // Fast-forward past training duration (100 * 1.2s = 120s).
         Carbon::setTestNow(now()->addSeconds(130));
         $after = $this->getJson('/api/v1/city')->assertOk();
 
         $this->assertCount(0, $after->json('army.train_actions'));
-        $this->assertSame(10, collect($after->json('troops'))->firstWhere('type', 'infantry')['count']);
+        $this->assertSame(100, collect($after->json('troops'))->firstWhere('type', 'infantry')['count']);
         $this->assertEquals(2.0, $after->json('army.upkeep_per_hour'));
         Carbon::setTestNow();
     }
@@ -73,11 +73,11 @@ class TroopTest extends TestCase
     {
         $this->createPlayer();
 
-        // Barracks level 1 => batch cap 100 + 40 = 140
+        // Barracks level 1 => batch cap 1,000 + 400 = 1,400
         $this->postJson('/api/v1/city/troops/train', [
             'type' => 'infantry',
             'tier' => 1,
-            'count' => 141,
+            'count' => 1401,
         ])->assertStatus(422)->assertJsonPath('code', 'batch_too_large');
     }
 
@@ -102,23 +102,23 @@ class TroopTest extends TestCase
         $city = $user->currentCity();
 
         Building::create(['city_id' => $city->id, 'type' => 'hospital', 'plot' => Building::INSIDE_WALL, 'level' => 1]);
-        Troop::create(['city_id' => $city->id, 'type' => 'archer', 'tier' => 1, 'count' => 5, 'wounded' => 10]);
+        Troop::create(['city_id' => $city->id, 'type' => 'archer', 'tier' => 1, 'count' => 50, 'wounded' => 100]);
 
         $res = $this->postJson('/api/v1/city/troops/heal', [
             'type' => 'archer',
             'tier' => 1,
-            'count' => 10,
+            'count' => 100,
         ])->assertOk();
 
         $this->assertCount(1, $res->json('army.heal_actions'));
         $this->assertSame(0, collect($res->json('troops'))->firstWhere('type', 'archer')['wounded']);
 
-        // 10 * 12s * 0.2 = 24s
+        // 100 * 1.2s * 0.2 = 24s
         Carbon::setTestNow(now()->addSeconds(30));
         $after = $this->getJson('/api/v1/city')->assertOk();
 
         $this->assertCount(0, $after->json('army.heal_actions'));
-        $this->assertSame(15, collect($after->json('troops'))->firstWhere('type', 'archer')['count']);
+        $this->assertSame(150, collect($after->json('troops'))->firstWhere('type', 'archer')['count']);
         Carbon::setTestNow();
     }
 
@@ -130,14 +130,14 @@ class TroopTest extends TestCase
         $this->postJson('/api/v1/city/troops/train', [
             'type' => 'infantry',
             'tier' => 1,
-            'count' => 5,
+            'count' => 50,
         ])->assertOk();
 
         Carbon::setTestNow(now()->addSeconds(70));
         $this->artisan('game:finish-actions')->assertSuccessful();
 
         $this->assertSame(
-            5,
+            50,
             Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 1)->value('count'),
         );
         Carbon::setTestNow();
@@ -147,11 +147,11 @@ class TroopTest extends TestCase
     {
         $this->createPlayer();
 
-        // 10 * 12s = 120s <= 180s free finish window.
+        // 100 * 1.2s = 120s <= 180s free finish window.
         $res = $this->postJson('/api/v1/city/troops/train', [
             'type' => 'infantry',
             'tier' => 1,
-            'count' => 10,
+            'count' => 100,
         ])->assertOk();
 
         $actionId = $res->json('army.train_actions.0.id');
@@ -161,6 +161,6 @@ class TroopTest extends TestCase
         ])->assertOk();
 
         $this->assertCount(0, $after->json('army.train_actions'));
-        $this->assertSame(10, collect($after->json('troops'))->firstWhere('type', 'infantry')['count']);
+        $this->assertSame(100, collect($after->json('troops'))->firstWhere('type', 'infantry')['count']);
     }
 }

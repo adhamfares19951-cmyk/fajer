@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Game\Config\GameConfig;
 use App\Game\Domain\Formulas;
+use App\Game\Services\TroopService;
 use Illuminate\Console\Command;
 
 /**
@@ -374,7 +375,7 @@ class CheckProgression extends Command
     }
 
     /**
-     * Verify Batch 11 3-day starter quest targets (Palace 5, Power 1,500, 30 troops, 2 heroes)
+     * Verify Batch 11 3-day starter quest targets (Palace 5, Power 1,500, 300 troops, 2 heroes)
      * are genuinely achievable for a free player within 72 hours using live config numbers.
      *
      * @return array{errors: list<string>, rows: list<list<string>>}
@@ -424,7 +425,7 @@ class CheckProgression extends Command
             $income[$res] += (int) round($prod * 48);
         }
 
-        // Day-3 F2P power estimate: Palace Lv5 + starting buildings + Warehouse/HeroHall/Wisdom/Hospital Lv1 + 30 T1 troops + 2 heroes (Rare Lv5 + Common Lv1).
+        // Day-3 F2P power estimate: Palace Lv5 + starting buildings + Warehouse/HeroHall/Wisdom/Hospital Lv1 + 300 T1 troops + 2 heroes (Rare Lv5 + Common Lv1).
         $heroService = app(\App\Game\Services\HeroService::class);
         $rareHeroKey = (string) collect(GameConfig::heroRoster())
             ->filter(fn (array $d) => ($d['rarity'] ?? '') === 'rare' && ($d['scope'] ?? 'march') === 'march')
@@ -443,7 +444,7 @@ class CheckProgression extends Command
             + Formulas::power(GameConfig::building('hero_hall')['base_power'], 1)
             + Formulas::power(GameConfig::building('house_of_wisdom')['base_power'], 1)
             + Formulas::power(GameConfig::building('hospital')['base_power'], 1)
-            + (30 * (int) (GameConfig::troopTiers()[1]['power'] ?? 10))
+            + app(TroopService::class)->stacksPower([['tier' => 1, 'count' => 300]])
             + $heroPower;
 
         $palaceMinutes = round($palaceSeconds / 60, 1);

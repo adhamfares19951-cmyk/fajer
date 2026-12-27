@@ -102,8 +102,8 @@ class EventsTest extends TestCase
     {
         [$user, $city] = $this->createPlayer('title@andalus.test');
 
-        // Meet lord_of_hosts requirement (100 troops)
-        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 120, 'wounded' => 0]);
+        // Meet lord_of_hosts requirement (1,000 troops)
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 1200, 'wounded' => 0]);
 
         // Cannot equip locked title before claiming achievement
         $this->postJson('/api/v1/events/titles/equip', ['title_key' => 'sword_of_andalus'])

@@ -165,6 +165,10 @@ class AppStrings {
       'tier': 'رتبة',
       'count': 'العدد',
       'max': 'أقصى',
+      'enter_count': 'اكتب العدد',
+      'per_soldier': 'الجندي الواحد',
+      'per_machine': 'الآلة الواحدة',
+      'seconds_short': '{n} ث',
       'training_in_progress': 'جارٍ التدريب',
       'healing_in_progress': 'جارٍ العلاج',
       'no_troops_yet': 'لا يوجد جنود بعد. ابدأ التدريب من الثكنة.',
@@ -673,7 +677,7 @@ class AppStrings {
       'dq_alliance_action': 'مساعدة أو تبرع للتحالف',
       'dq_map_march': 'إرسال حملة على الخريطة',
       'ach_palace_builder': 'باني القصر (مستوى 5)',
-      'ach_lord_of_hosts': 'قائد الجيوش (100 جندي)',
+      'ach_lord_of_hosts': 'قائد الجيوش (1,000 جندي)',
       'ach_wisdom_seeker': 'طالب الحكمة (3 مستويات بحث)',
       'ach_hero_commander': 'جامع الأبطال (بطلان)',
       'ach_forge_master': 'شيخ الصناعة (قطعة عتاد)',
@@ -1174,7 +1178,7 @@ class AppStrings {
       // Batch 11 — New-player onboarding & 3-day starter quests
       'tut_upgrade_palace_2': 'طوّر القصر للمستوى 2 لفتح مبانٍ جديدة.',
       'tut_build_warehouse': 'ابنِ المخزن لحفظ مواردك من النهب.',
-      'tut_train_first_troops': 'درّب 10 جنود من الثكنة لتشكيل جيشك.',
+      'tut_train_first_troops': 'درّب 100 جندي من الثكنة لتشكيل جيشك.',
       'tut_build_hero_hall': 'ابنِ ديوان الأبطال لاستدعاء القادة.',
       'tut_recruit_first_hero':
           'استدعِ أول بطل قتالي مجاناً (بطل نادر مضمون).',
@@ -1204,7 +1208,7 @@ class AppStrings {
       'starter_day_n': 'اليوم {n}',
       'starter_locked_day': 'يفتح في اليوم {n}',
       'sq_d1_palace_3': 'ارفع القصر إلى المستوى 3',
-      'sq_d1_train_30': 'درّب 30 جندياً',
+      'sq_d1_train_30': 'درّب 300 جندي',
       'sq_d1_gather_once': 'أرسل حملة جمع موارد على الخريطة',
       'sq_d1_heroes_2': 'جنّد بطلين في ديوان الأبطال',
       'sq_d2_palace_4': 'ارفع القصر إلى المستوى 4',
@@ -1365,6 +1369,10 @@ class AppStrings {
       'tier': 'Tier',
       'count': 'Count',
       'max': 'Max',
+      'enter_count': 'Enter count',
+      'per_soldier': 'Per soldier',
+      'per_machine': 'Per machine',
+      'seconds_short': '{n} s',
       'training_in_progress': 'Training',
       'healing_in_progress': 'Healing',
       'no_troops_yet': 'No troops yet. Train some at the barracks.',
@@ -1875,7 +1883,7 @@ class AppStrings {
       'dq_alliance_action': 'Alliance Help or Donate',
       'dq_map_march': 'Dispatch a World March',
       'ach_palace_builder': 'Palace Builder (Lv 5)',
-      'ach_lord_of_hosts': 'Lord of Hosts (100 Troops)',
+      'ach_lord_of_hosts': 'Lord of Hosts (1,000 Troops)',
       'ach_wisdom_seeker': 'Wisdom Seeker (3 Research Lvls)',
       'ach_hero_commander': 'Hero Commander (2 Heroes)',
       'ach_forge_master': 'Forge Master (1 Gear Piece)',
@@ -2381,7 +2389,7 @@ class AppStrings {
           'Upgrade the Palace to Lv 2 to unlock new buildings.',
       'tut_build_warehouse': 'Build the Warehouse to protect your resources.',
       'tut_train_first_troops':
-          'Train 10 troops at the Barracks to form your army.',
+          'Train 100 troops at the Barracks to form your army.',
       'tut_build_hero_hall': 'Build the Hero Hall to summon commanders.',
       'tut_recruit_first_hero':
           'Summon your first free combat hero (guaranteed Rare).',
@@ -2415,7 +2423,7 @@ class AppStrings {
       'starter_day_n': 'Day {n}',
       'starter_locked_day': 'Unlocks on Day {n}',
       'sq_d1_palace_3': 'Upgrade Palace to Lv 3',
-      'sq_d1_train_30': 'Train 30 troops',
+      'sq_d1_train_30': 'Train 300 troops',
       'sq_d1_gather_once': 'Send a gather march on the map',
       'sq_d1_heroes_2': 'Recruit 2 heroes',
       'sq_d2_palace_4': 'Upgrade Palace to Lv 4',
@@ -2479,6 +2487,10 @@ class AppStrings {
   String get tier => get('tier');
   String get count => get('count');
   String get max => get('max');
+  String get enterCount => get('enter_count');
+  String get perSoldier => get('per_soldier');
+  String get perMachine => get('per_machine');
+  String secondsShort(String value) => fill('seconds_short', value);
   String get trainingInProgress => get('training_in_progress');
   String get healingInProgress => get('healing_in_progress');
   String get noTroopsYet => get('no_troops_yet');

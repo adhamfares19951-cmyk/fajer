@@ -30,7 +30,7 @@ return [
     'big_raider_camp' => [
         'min_level' => 1,
         'max_level' => 5,
-        'troops_per_level' => 1500,
+        'troops_per_level' => 15000,
         'energy_cost' => 10,
         'daily_reward_cap' => 5,
         'spawn_base' => 20,

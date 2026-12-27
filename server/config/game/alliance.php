@@ -12,7 +12,7 @@ return [
     'max_members' => 50,
     'leader_inactive_days' => 7,
     'rejoin_cooldown_hours' => 24,
-    'reinforcement_capacity_per_embassy_level' => 200,
+    'reinforcement_capacity_per_embassy_level' => 2000,
 
     'emblems' => [
         'crescent',

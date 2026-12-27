@@ -197,18 +197,24 @@ Inventory resource boxes can't be looted.
 ### 6.2 Tiers
 | Tier | Barracks lvl | Cost × | Time/unit | Power |
 | --- | --- | --- | --- | --- |
-| T1 | 1 | 1 | 12 s | 1 |
-| T2 | 5 | 2.2 | 22 s | 2 |
-| T3 | 10 | 4.8 | 40 s | 4 |
-| T4 | 16 | 10.6 | 72 s | 8 |
-| T5 | 22 | 23.3 | 130 s | 16 |
-T1 infantry: 50 wheat, 40 wood. Each tier also needs its military research.
+| T1 | 1 | 1 | 1.2 s | 0.1 |
+| T2 | 5 | 2.2 | 2.2 s | 0.2 |
+| T3 | 10 | 4.8 | 4 s | 0.4 |
+| T4 | 16 | 10.6 | 7.2 s | 0.8 |
+| T5 | 22 | 23.3 | 13 s | 1.6 |
+
+T1 infantry: 5 wheat, 4 wood. Each tier also needs its military research.
+Batch 21 made armies ×10 and each soldier ten times cheaper (cost, time, upkeep, load), so 10 T1 = 1 power.
+Fractions are allowed per soldier. Cost and time are computed on the whole batch and rounded **up** once
+(minimum 1 second), so splitting a batch never saves anything; power is summed and rounded down once.
 
 ### 6.3 Training, upkeep, hospital
-- Batch cap = 100 + 40 × barracks level (+ research %). One training queue (+1 with subscription).
-- Upkeep (wheat/h per troop): T1 0.2, T2 0.4, T3 0.6, T4 0.8, T5 1.0.
+- Batch cap = 1,000 + 400 × barracks level (+ research %). One training queue (+1 with subscription).
+- Upkeep (wheat/h per troop): T1 0.02, T2 0.04, T3 0.06, T4 0.08, T5 0.1.
 - Wheat at 0 → "Hungry": troops don't die; −20% attack **when attacking and when defending**; no new training.
-- Hospital capacity = 2,000 + 1,500 × level. Healing = 30% of training cost, 20% of its time.
+- Hospital capacity = 20,000 + 15,000 × level. Healing = 30% of training cost, 20% of its time.
+- March cap = 5,000 + 3,000 × drill ground level. City defense line = 150,000 + 20,000 × wall level.
+  Embassy reinforcements = 2,000 × level. Load = 2.5 per soldier (siege ×1.8).
 
 ---
 

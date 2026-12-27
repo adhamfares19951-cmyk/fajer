@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../city/view/troop_count_field.dart';
 import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
 import '../bloc/reinforcement_cubit.dart';
@@ -58,6 +59,15 @@ class SendReinforcementSheet extends StatefulWidget {
 
 class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
   final Map<String, int> _selected = {};
+
+  /// Why the server refused the last send; cleared once the army changes.
+  /// Shown inside the sheet, which would cover a snack bar.
+  String? _sendError;
+
+  void _select(String key, int count) => setState(() {
+        _selected[key] = count;
+        _sendError = null;
+      });
 
   int get _selectedTotal =>
       _selected.values.fold(0, (sum, value) => sum + value);
@@ -123,12 +133,8 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
             listener: (context, state) {
               final err = state.actionError;
               if (err != null) {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(
-                    content: Text(s.error(err.code, network: err.isNetwork)),
-                    backgroundColor: const Color(0xFFB33A2E),
-                  ));
+                setState(() =>
+                    _sendError = s.error(err.code, network: err.isNetwork));
                 context.read<SendReinforcementCubit>().clearActionError();
               }
             },
@@ -297,15 +303,12 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
                                             fontSize: 13,
                                           ),
                                         ),
-                                        Text(
-                                          AppStrings.ltr(
-                                            '${fmt.format(cur)} / ${fmt.format(stack.count)}',
-                                          ),
-                                          style: const TextStyle(
-                                            color: AppTheme.gold,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12.5,
-                                          ),
+                                        TroopCountField(
+                                          key: ValueKey('reinforce_count_$key'),
+                                          value: cur,
+                                          max: maxForStack,
+                                          total: stack.count,
+                                          onChanged: (v) => _select(key, v),
                                         ),
                                       ],
                                     ),
@@ -319,9 +322,7 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
                                       inactiveColor: const Color(0xFF24384D),
                                       onChanged: maxForStack == 0
                                           ? null
-                                          : (v) => setState(() {
-                                                _selected[key] = v.round();
-                                              }),
+                                          : (v) => _select(key, v.round()),
                                     ),
                                   ],
                                 ),
@@ -329,6 +330,20 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
                             },
                           ),
                         const SizedBox(height: 8),
+                        if (_sendError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              _sendError!,
+                              key: const ValueKey('reinforce_send_error'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFFFF9A90),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
                         GameButton(
                           key: const ValueKey('send_reinforce_submit_btn'),
                           label:

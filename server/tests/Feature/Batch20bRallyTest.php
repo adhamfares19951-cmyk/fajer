@@ -144,36 +144,36 @@ class Batch20bRallyTest extends TestCase
         $p2 = $this->registerPlayer('cap2@example.com', 'Cap2', 6);
         $this->placeCityAt($p1['city'], 100, 100);
         $this->placeCityAt($p2['city'], 102, 100);
-        $this->grantTroops($p1['city'], 'infantry', 1, 3000);
+        $this->grantTroops($p1['city'], 'infantry', 1, 30000);
 
-        // Without drill_ground => level 0 => cap 500.
+        // Without drill_ground => level 0 => cap 5,000.
         $cityPayload = $this->actingAs($p1['user'], 'sanctum')->getJson('/api/v1/city')->assertOk();
         $this->assertSame(0, $cityPayload->json('army.drill_ground_level'));
-        $this->assertSame(500, $cityPayload->json('army.march_cap'));
+        $this->assertSame(5000, $cityPayload->json('army.march_cap'));
 
         $preview = $this->actingAs($p1['user'], 'sanctum')->postJson('/api/v1/map/march/preview', [
             'to_x' => 102,
             'to_y' => 100,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 500]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 5000]],
         ])->assertOk();
-        $this->assertSame(500, $preview->json('march_cap'));
+        $this->assertSame(5000, $preview->json('march_cap'));
 
-        // Sending 501 fails with march_cap_exceeded.
+        // Sending 5,001 fails with march_cap_exceeded.
         $this->actingAs($p1['user'], 'sanctum')->postJson('/api/v1/map/march', [
             'to_x' => 102,
             'to_y' => 100,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 501]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 5001]],
         ])->assertStatus(422)->assertJsonPath('code', 'march_cap_exceeded');
 
-        // Build drill_ground level 5 => cap = 500 + 300*5 = 2000.
+        // Build drill_ground level 5 => cap = 5,000 + 3,000*5 = 20,000.
         $this->setBuilding($p1['city'], 'drill_ground', 5);
         $this->actingAs($p1['user'], 'sanctum')->postJson('/api/v1/map/march', [
             'to_x' => 102,
             'to_y' => 100,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 2000]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 20000]],
         ])->assertOk();
     }
 
@@ -267,63 +267,63 @@ class Batch20bRallyTest extends TestCase
         $this->placeCityAt($atk2['city'], 130, 131);
         $this->placeCityAt($def['city'], 131, 130);
 
-        // Wall level 0 => defense line cap = 15,000.
-        // Give defender 15,000 T2 infantry + 10,000 T1 infantry (reserve) + 5,000 T2 siege (parked, no slots).
+        // Wall level 0 => defense line cap = 150,000.
+        // Give defender 150,000 T2 infantry + 100,000 T1 infantry (reserve) + 50,000 T2 siege (parked, no slots).
         $this->setBuilding($def['city'], 'hospital', 25);
-        $this->grantTroops($def['city'], 'infantry', 2, 15000);
-        $this->grantTroops($def['city'], 'infantry', 1, 10000);
-        $this->grantTroops($def['city'], 'siege', 2, 5000);
-        $defInitialTotal = $this->totalOwnedTroops($def['city']); // 30,000
+        $this->grantTroops($def['city'], 'infantry', 2, 150000);
+        $this->grantTroops($def['city'], 'infantry', 1, 100000);
+        $this->grantTroops($def['city'], 'siege', 2, 50000);
+        $defInitialTotal = $this->totalOwnedTroops($def['city']); // 300,000
 
-        // Give both attackers drill_ground 25 (cap 8000).
+        // Give both attackers drill_ground 25 (cap 80,000).
         $this->setBuilding($atk1['city'], 'drill_ground', 25);
         $this->setBuilding($atk2['city'], 'drill_ground', 25);
-        $this->grantTroops($atk1['city'], 'archer', 3, 5000);
-        $this->grantTroops($atk2['city'], 'archer', 3, 5000);
+        $this->grantTroops($atk1['city'], 'archer', 3, 50000);
+        $this->grantTroops($atk2['city'], 'archer', 3, 50000);
 
         // Attack 1
         $m1 = $this->actingAs($atk1['user'], 'sanctum')->postJson('/api/v1/map/march', [
             'to_x' => 131,
             'to_y' => 130,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 5000]],
+            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 50000]],
         ])->assertOk();
 
         Carbon::setTestNow(Carbon::parse($m1->json('march.arrives_at'))->addSeconds(2));
         app(MarchService::class)->finishDue($def['city']);
 
-        // Defender's T1 reserve (10,000) and siege (5,000) MUST be completely untouched!
-        $this->assertSame(10000, (int) Troop::where('city_id', $def['city']->id)->where('type', 'infantry')->where('tier', 1)->value('count'));
+        // Defender's T1 reserve (100,000) and siege (50,000) MUST be completely untouched!
+        $this->assertSame(100000, (int) Troop::where('city_id', $def['city']->id)->where('type', 'infantry')->where('tier', 1)->value('count'));
         $this->assertSame(0, (int) Troop::where('city_id', $def['city']->id)->where('type', 'infantry')->where('tier', 1)->value('wounded'));
-        $this->assertSame(5000, (int) Troop::where('city_id', $def['city']->id)->where('type', 'siege')->where('tier', 2)->value('count'));
+        $this->assertSame(50000, (int) Troop::where('city_id', $def['city']->id)->where('type', 'siege')->where('tier', 2)->value('count'));
 
-        // Check report privacy: defender mail has defense_line {fighting_total: 15000, reserve_total: 10000};
+        // Check report privacy: defender mail has defense_line {fighting_total: 150000, reserve_total: 100000};
         // attacker mail MUST NOT contain defense_line or reserve_total!
         $defMail = Mail::where('city_id', $def['city']->id)->where('category', Mail::CATEGORY_BATTLE)->latest('id')->firstOrFail();
         $atkMail = Mail::where('city_id', $atk1['city']->id)->where('category', Mail::CATEGORY_BATTLE)->latest('id')->firstOrFail();
-        $this->assertSame(15000, $defMail->data['defense_line']['fighting_total']);
-        $this->assertSame(10000, $defMail->data['defense_line']['reserve_total']);
+        $this->assertSame(150000, $defMail->data['defense_line']['fighting_total']);
+        $this->assertSame(100000, $defMail->data['defense_line']['reserve_total']);
         $this->assertArrayNotHasKey('defense_line', $atkMail->data);
 
         // Clear any auto-shield before 2nd consecutive attack.
         $def['city']->shield_until = null;
         $def['city']->save();
 
-        // Attack 2: now T2 infantry < 15,000, so reserve T1 infantry MUST enter the defense line!
+        // Attack 2: now T2 infantry < 150,000, so reserve T1 infantry MUST enter the defense line!
         $m2 = $this->actingAs($atk2['user'], 'sanctum')->postJson('/api/v1/map/march', [
             'to_x' => 131,
             'to_y' => 130,
             'purpose' => 'attack_city',
-            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 5000]],
+            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 50000]],
         ])->assertOk();
 
         Carbon::setTestNow(Carbon::parse($m2->json('march.arrives_at'))->addSeconds(2));
         app(MarchService::class)->finishDue($def['city']);
 
         $t1After2 = Troop::where('city_id', $def['city']->id)->where('type', 'infantry')->where('tier', 1)->firstOrFail();
-        $this->assertLessThan(10000, (int) $t1After2->count, 'Reserve troops must enter the second battle.');
+        $this->assertLessThan(100000, (int) $t1After2->count, 'Reserve troops must enter the second battle.');
 
-        // Conservation check: remaining + wounded + dead across both battles === initial 30,000.
+        // Conservation check: remaining + wounded + dead across both battles === initial 300,000.
         $defMails = Mail::where('city_id', $def['city']->id)->where('category', Mail::CATEGORY_BATTLE)->get();
         $totalDefDead = 0;
         foreach ($defMails as $dm) {
@@ -400,8 +400,8 @@ class Batch20bRallyTest extends TestCase
         $this->putInAlliance($l['city'], [$p['city']], 'BRC');
         $this->setBuilding($l['city'], 'drill_ground', 10);
         $this->setBuilding($p['city'], 'drill_ground', 10);
-        $this->grantTroops($l['city'], 'infantry', 3, 2500);
-        $this->grantTroops($p['city'], 'archer', 3, 2500);
+        $this->grantTroops($l['city'], 'infantry', 3, 25000);
+        $this->grantTroops($p['city'], 'archer', 3, 25000);
 
         $camp = $this->spawnBigRaiderCamp($l['city'], 203, 200, 1);
 
@@ -410,7 +410,7 @@ class Batch20bRallyTest extends TestCase
             'to_x' => $camp->x,
             'to_y' => $camp->y,
             'purpose' => 'attack_pve',
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 200]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 2000]],
         ])->assertStatus(422)->assertJsonPath('code', 'rally_only_target');
 
         // Open rally -> deducts 10 energy (100 -> 90).
@@ -419,7 +419,7 @@ class Batch20bRallyTest extends TestCase
             'to_x' => $camp->x,
             'to_y' => $camp->y,
             'duration_minutes' => 5,
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 1500]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 15000]],
         ])->assertCreated();
         $rallyId = (int) $open->json('rally.id');
 
@@ -429,7 +429,7 @@ class Batch20bRallyTest extends TestCase
 
         // Join -> deducts 10 energy (100 -> 90).
         $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rallyId}/join", [
-            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 1500]],
+            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 15000]],
         ])->assertOk();
         $this->assertSame(90, (int) Emir::where('city_id', $p['city']->id)->value('energy'));
 
@@ -456,12 +456,12 @@ class Batch20bRallyTest extends TestCase
             'to_x' => $camp->x,
             'to_y' => $camp->y,
             'duration_minutes' => 5,
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 2000]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 20000]],
         ])->assertCreated();
         $rallyId2 = (int) $open2->json('rally.id');
 
         $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rallyId2}/join", [
-            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 2000]],
+            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 20000]],
         ])->assertOk();
 
         // Advance past launch + arrival.
@@ -487,20 +487,20 @@ class Batch20bRallyTest extends TestCase
         app(MarchService::class)->finishAllDue();
 
         $camp2 = $this->spawnBigRaiderCamp($l['city'], 204, 200, 1);
-        $this->grantTroops($l['city'], 'infantry', 3, 2500);
-        $this->grantTroops($p['city'], 'archer', 3, 2500);
+        $this->grantTroops($l['city'], 'infantry', 3, 25000);
+        $this->grantTroops($p['city'], 'archer', 3, 25000);
 
         $open3 = $this->actingAs($l['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
             'target_type' => 'big_raider_camp',
             'to_x' => $camp2->x,
             'to_y' => $camp2->y,
             'duration_minutes' => 5,
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 2000]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 20000]],
         ])->assertCreated();
         $rallyId3 = (int) $open3->json('rally.id');
 
         $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rallyId3}/join", [
-            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 2000]],
+            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 20000]],
         ])->assertOk();
 
         // Delete camp2 before arrival -> test energy refund on disappeared camp!
@@ -525,11 +525,11 @@ class Batch20bRallyTest extends TestCase
             'to_x' => $camp3->x,
             'to_y' => $camp3->y,
             'duration_minutes' => 5,
-            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 2000]],
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 20000]],
         ])->assertCreated();
         $rallyId4 = (int) $open4->json('rally.id');
         $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rallyId4}/join", [
-            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 2000]],
+            'troops' => [['type' => 'archer', 'tier' => 3, 'count' => 20000]],
         ])->assertOk();
 
         Carbon::setTestNow(now()->addMinutes(12));
@@ -560,14 +560,14 @@ class Batch20bRallyTest extends TestCase
         $this->putInAlliance($l['city'], [$p['city']], 'ATK');
         $this->putInAlliance($def['city'], [$defAlly['city']], 'DEF');
 
-        $this->setBuilding($l['city'], 'drill_ground', 10); // cap 3500
-        $this->setBuilding($p['city'], 'drill_ground', 10); // cap 3500
-        $this->setBuilding($def['city'], 'embassy', 5); // 1000 cap
-        $this->grantTroops($l['city'], 'infantry', 3, 2000);
-        $this->grantTroops($l['city'], 'siege', 3, 500); // siege allowed in rally!
-        $this->grantTroops($p['city'], 'cavalry', 3, 1500);
-        $this->grantTroops($def['city'], 'infantry', 1, 200);
-        $this->grantTroops($defAlly['city'], 'infantry', 1, 200);
+        $this->setBuilding($l['city'], 'drill_ground', 10); // cap 35,000
+        $this->setBuilding($p['city'], 'drill_ground', 10); // cap 35,000
+        $this->setBuilding($def['city'], 'embassy', 5); // 10,000 cap
+        $this->grantTroops($l['city'], 'infantry', 3, 20000);
+        $this->grantTroops($l['city'], 'siege', 3, 5000); // siege allowed in rally!
+        $this->grantTroops($p['city'], 'cavalry', 3, 15000);
+        $this->grantTroops($def['city'], 'infantry', 1, 2000);
+        $this->grantTroops($defAlly['city'], 'infantry', 1, 2000);
 
         // Give defender huge resources so 50,000 cap is hit cleanly.
         CityResource::where('city_id', $def['city']->id)->update(['amount' => 300000, 'capacity' => 500000]);
@@ -584,8 +584,8 @@ class Batch20bRallyTest extends TestCase
             'to_y' => $def['city']->y,
             'duration_minutes' => 5,
             'troops' => [
-                ['type' => 'infantry', 'tier' => 3, 'count' => 2000],
-                ['type' => 'siege', 'tier' => 3, 'count' => 500],
+                ['type' => 'infantry', 'tier' => 3, 'count' => 20000],
+                ['type' => 'siege', 'tier' => 3, 'count' => 5000],
             ],
         ])->assertCreated();
         $rallyId = (int) $open->json('rally.id');
@@ -597,7 +597,7 @@ class Batch20bRallyTest extends TestCase
 
         // Participant joins -> shield broken.
         $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rallyId}/join", [
-            'troops' => [['type' => 'cavalry', 'tier' => 3, 'count' => 1500]],
+            'troops' => [['type' => 'cavalry', 'tier' => 3, 'count' => 15000]],
         ])->assertOk();
         $this->assertFalse($p['city']->fresh()->hasShield());
 
@@ -614,11 +614,11 @@ class Batch20bRallyTest extends TestCase
             ->assertStatus(422)->assertJsonPath('code', 'rally_already_launched');
 
         // Simultaneous arrival: send ally reinforcement arriving at the EXACT same second as the rally!
-        $reinfTravel = app(MarchService::class)->travelSeconds($defAlly['city']->x, $defAlly['city']->y, $def['city']->x, $def['city']->y, [['type' => 'infantry', 'tier' => 1, 'count' => 200]]);
+        $reinfTravel = app(MarchService::class)->travelSeconds($defAlly['city']->x, $defAlly['city']->y, $def['city']->x, $def['city']->y, [['type' => 'infantry', 'tier' => 1, 'count' => 2000]]);
         Carbon::setTestNow($rally->arrives_at->copy()->subSeconds($reinfTravel));
         $reinfRes = $this->actingAs($defAlly['user'], 'sanctum')->postJson('/api/v1/alliance/reinforcements/send', [
             'target_city_id' => $def['city']->id,
-            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 2000]],
         ])->assertOk();
         $this->assertSame($rally->arrives_at->toIso8601String(), $reinfRes->json('march.arrives_at'));
 

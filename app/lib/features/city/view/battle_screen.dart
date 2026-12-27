@@ -219,7 +219,7 @@ class _BattleScreenState extends State<BattleScreen> {
                               child: Text(
                                 troopsPayload.isEmpty
                                     ? s.noTroopsYet
-                                    : '${s.totalTroops}: ${city.totalTroops}',
+                                    : '${s.totalTroops}: ${formatAmount(city.totalTroops)}',
                                 style: const TextStyle(
                                   color: AppTheme.ivory,
                                   fontWeight: FontWeight.w800,
@@ -320,7 +320,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                         ),
                                       ),
                                       subtitle: Text(
-                                        '${report.isDefender ? s.reportDefended : s.reportAttacked}\n${s.woundedLabel}: ${report.myWounded} · ${s.deadLabel}: ${report.myDead}',
+                                        '${report.isDefender ? s.reportDefended : s.reportAttacked}\n${s.woundedLabel}: ${formatAmount(report.myWounded)} · ${s.deadLabel}: ${formatAmount(report.myDead)}',
                                         style: const TextStyle(
                                             color: AppTheme.sand),
                                       ),
@@ -443,7 +443,7 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
           if (done) ...[
             const SizedBox(height: 14),
             Text(
-              '${s.woundedLabel}: ${_report.myWounded}  ·  ${s.deadLabel}: ${_report.myDead}',
+              '${s.woundedLabel}: ${formatAmount(_report.myWounded)}  ·  ${s.deadLabel}: ${formatAmount(_report.myDead)}',
               style: const TextStyle(
                 color: AppTheme.ivory,
                 fontWeight: FontWeight.w800,

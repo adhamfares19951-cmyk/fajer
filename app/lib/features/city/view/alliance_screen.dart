@@ -14,6 +14,7 @@ import '../bloc/city_cubit.dart';
 import 'alliance_chat_screen.dart';
 import 'block_player.dart';
 import 'player_profile_dialog.dart';
+import 'troop_count_field.dart';
 
 /// [replace] takes the place of the screen it is opened from.
 Future<void> showAllianceScreen(BuildContext context, {bool replace = false}) {
@@ -292,7 +293,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                 ),
                               ),
                               subtitle: Text(
-                                '${s.power}: ${a['power']} · ${a['members_count']}/${a['max_members']} · ${open ? s.joinOpen : s.joinApproval}',
+                                '${s.power}: ${formatCount((a['power'] as num?)?.toInt() ?? 0)} · ${a['members_count']}/${a['max_members']} · ${open ? s.joinOpen : s.joinApproval}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppTheme.sand,
@@ -457,7 +458,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                       height: 44,
                     ),
                     Text(
-                      'R$myRank · ${s.honorPoints}: $myHonor',
+                      'R$myRank · ${s.honorPoints}: ${formatCount(myHonor)}',
                       style:
                           const TextStyle(fontSize: 11, color: AppTheme.sand),
                     ),
@@ -600,7 +601,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
           ),
         ],
         child: Text(
-          'R$rank · ${s.power}: ${member['power'] ?? 0} · ${s.honorPoints}: ${member['honor_points'] ?? 0}',
+          'R$rank · ${s.power}: ${formatCount((member['power'] as num?)?.toInt() ?? 0)} · ${s.honorPoints}: ${formatCount((member['honor_points'] as num?)?.toInt() ?? 0)}',
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppTheme.sand, fontSize: 13),
         ),
@@ -688,7 +689,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                 },
               ),
               title: Text('${r['city_name']}'),
-              subtitle: Text('${s.power}: ${r['power']}'),
+              subtitle: Text('${s.power}: ${formatCount((r['power'] as num?)?.toInt() ?? 0)}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -762,7 +763,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
-              '${s.power}: ${m['power']} · ${s.honorPoints}: ${m['honor_points']}',
+              '${s.power}: ${formatCount((m['power'] as num?)?.toInt() ?? 0)} · ${s.honorPoints}: ${formatCount((m['honor_points'] as num?)?.toInt() ?? 0)}',
               style: const TextStyle(fontSize: 12, color: AppTheme.sand),
             ),
             trailing: m['is_me'] == true
@@ -983,7 +984,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Text(
-            '${s.honorPoints}: $myHonor',
+            '${s.honorPoints}: ${formatCount(myHonor)}',
             style: const TextStyle(
               color: AppTheme.gold,
               fontSize: 16,

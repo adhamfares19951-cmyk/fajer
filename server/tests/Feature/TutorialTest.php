@@ -72,7 +72,7 @@ class TutorialTest extends TestCase
         $city->update(['palace_level' => 3]);
         $city->buildings()->where('type', 'palace')->update(['level' => 3]);
         Building::create(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0, 'level' => 1]);
-        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 15, 'wounded' => 0]);
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 150, 'wounded' => 0]);
         Building::create(['city_id' => $city->id, 'type' => 'hero_hall', 'plot' => 0, 'level' => 1]);
         PlayerHero::create([
             'city_id' => $city->id,
