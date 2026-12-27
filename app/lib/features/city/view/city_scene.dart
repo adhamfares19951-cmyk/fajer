@@ -106,6 +106,8 @@ class CityLayout {
     CitySlot.plot(6, _ground(1155, 795, 150), 150 * 2),
     CitySlot.plot(7, _ground(1013, 922, 160), 160 * 2),
     CitySlot.plot(8, _ground(1195, 885, 160), 160 * 2),
+    // Dedicated iron mine plot (opens at Palace 15).
+    CitySlot.plot(9, _ground(1240, 1010, 130), 130 * 2),
   ];
 
   /// Drawing order: what stands lower on the screen is in front.
@@ -769,13 +771,15 @@ class _OverlayLayer extends StatelessWidget {
             locked = false;
             level = building.level;
           } else if (slot.isPlot) {
-            final opensAt = city.plots
-                    .where((p) => p.plot == slot.plot)
-                    .firstOrNull
-                    ?.opensAtPalace ??
-                99;
+            final plotInfo =
+                city.plots.where((p) => p.plot == slot.plot).firstOrNull;
+            final opensAt = plotInfo?.opensAtPalace ?? 99;
             locked = city.palaceLevel < opensAt;
-            label = locked ? s.opensAtPalace(opensAt) : s.emptyPlot;
+            label = locked
+                ? s.opensAtPalace(opensAt)
+                : plotInfo?.onlyType != null
+                    ? s.building(plotInfo!.onlyType!)
+                    : s.emptyPlot;
             level = null;
           } else {
             final unlock = city.entry(slot.type!)?.unlockPalace ?? 99;

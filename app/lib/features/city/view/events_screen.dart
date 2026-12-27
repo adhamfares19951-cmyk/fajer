@@ -239,7 +239,7 @@ class _EventsScreenState extends State<EventsScreen> {
     final reward = (q['reward'] as Map<String, dynamic>?) ?? const {};
 
     final rewardParts = <String>[];
-    for (final res in const ['wheat', 'wood', 'stone', 'dinar']) {
+    for (final res in const ['wheat', 'wood', 'stone', 'dinar', 'iron']) {
       final v = (reward[res] as num?)?.toInt() ?? 0;
       if (v > 0) {
         rewardParts.add('${AppStrings.ltr('+$v')} ${s.resource(res)}');

@@ -83,6 +83,7 @@ class GameAssetImage extends StatelessWidget {
 
   static const String goldCoin = 'assets/icons/gold_coin.webp';
   static const String dinar = 'assets/icons/dinar.webp';
+  static const String iron = 'assets/icons/iron.webp';
 
   static const String emir = 'assets/city/emir_avatar.webp';
 

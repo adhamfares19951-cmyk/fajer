@@ -581,21 +581,31 @@ class _ResourceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final city = state.city!;
+    final s = AppStrings.of(context);
+    final compact = city.resources.length >= 5;
 
     return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: compact ? 4 : 8),
       child: Row(
         children: [
           for (final stock in city.resources)
             Expanded(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 2),
-                child: GameResourceBar(
-                  icon: ResourceIcon(stock.type, size: 13),
-                  text: formatAmount(state.amountOf(stock)),
-                  numericValue: state.amountOf(stock).floor(),
-                  formatter: formatAmount,
-                  full: state.amountOf(stock) >= stock.capacity,
+                padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: compact ? 1.5 : 2),
+                child: Builder(
+                  builder: (_) {
+                    final live = state.amountOf(stock);
+                    return GameResourceBar(
+                      icon: ResourceIcon(stock.type, size: compact ? 12 : 13),
+                      text: s.compactAmount(live),
+                      numericValue: live.floor(),
+                      formatter: s.compactAmount,
+                      full: live >= stock.capacity,
+                      overCapacity: live > stock.capacity,
+                      height: compact ? 26 : 28,
+                    );
+                  },
                 ),
               ),
             ),

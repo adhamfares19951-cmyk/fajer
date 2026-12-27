@@ -274,7 +274,13 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                   selected: _searchResource == null,
                   onTap: () => setState(() => _searchResource = null),
                 ),
-                for (final res in const ['wheat', 'wood', 'stone', 'dinar'])
+                for (final res in const [
+                  'wheat',
+                  'wood',
+                  'stone',
+                  'dinar',
+                  'iron',
+                ])
                   GameChip(
                     label: s.resource(res),
                     selected: _searchResource == res,

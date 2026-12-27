@@ -47,7 +47,7 @@ class Reward extends Equatable {
     final lines = <RewardLine>[];
 
     void addResources(Map map) {
-      for (final type in const ['wheat', 'wood', 'stone', 'dinar']) {
+      for (final type in const ['wheat', 'wood', 'stone', 'dinar', 'iron']) {
         final amount = _int(map[type]);
         if (amount > 0) {
           lines.add(RewardLine(RewardKind.resource, amount, key: type));

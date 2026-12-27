@@ -53,10 +53,12 @@ class AppStrings {
       'res_wood': 'خشب',
       'res_stone': 'حجر',
       'res_dinar': 'دينار',
+      'res_iron': 'حديد',
       'b_palace': 'القصر',
       'b_farm': 'المزرعة',
       'b_sawmill': 'المنشرة',
       'b_quarry': 'المحجر',
+      'b_iron_mine': 'منجم الحديد',
       'b_market': 'السوق',
       'b_warehouse': 'المخزن',
       'b_barracks': 'الثكنة',
@@ -79,6 +81,12 @@ class AppStrings {
       'production': 'الإنتاج',
       'max_level': 'وصل هذا المبنى لأعلى مستوى',
       'needs_palace': 'يحتاج القصر مستوى {n}',
+      'needs_building': 'يحتاج {b} مستوى {n}',
+      'warehouse_capacity': 'سعة المخزن',
+      'warehouse_protected': 'الحماية من النهب',
+      'warehouse_after_upgrade': 'بعد الترقية',
+      'million_short': 'مليون',
+      'billion_short': 'مليار',
       'builders_busy': 'البنّاؤون مشغولون بمبنى آخر',
       'builders_idle': 'البنّاؤون جاهزون',
       'builders': 'البنّاؤون',
@@ -98,6 +106,7 @@ class AppStrings {
       'desc_farm': 'تنتج القمح لإطعام الجيش.',
       'desc_sawmill': 'تنتج الخشب للبناء.',
       'desc_quarry': 'ينتج الحجر للأسوار والمباني الكبيرة.',
+      'desc_iron_mine': 'ينتج الحديد للمباني العالية والأبحاث العميقة.',
       'desc_market': 'ينتج الدينار ويفتح التجارة.',
       'desc_warehouse': 'يرفع سعة تخزين الموارد.',
       'desc_barracks': 'تدريب الجنود.',
@@ -118,6 +127,9 @@ class AppStrings {
       'err_locked': 'هذا المبنى يُفتح مع مستوى قصر أعلى.',
       'err_plot_locked': 'هذه القطعة تُفتح مع مستوى قصر أعلى.',
       'err_plot_taken': 'هذه القطعة مستخدمة.',
+      'err_plot_reserved': 'هذه القطعة مخصّصة لمنجم الحديد فقط.',
+      'err_wrong_plot': 'لا يمكن بناء هذا المبنى إلا في قطعته المخصّصة.',
+      'err_missing_prerequisite_building': 'يجب ترقية المباني المطلوبة أولاً.',
       'err_plot_required': 'اختر قطعة فارغة خارج السور.',
       'err_already_built': 'هذا المبنى موجود في المدينة.',
       'err_not_free_yet': 'الإنهاء المجاني متاح في آخر 3 دقائق.',
@@ -1256,10 +1268,12 @@ class AppStrings {
       'res_wood': 'Wood',
       'res_stone': 'Stone',
       'res_dinar': 'Dinar',
+      'res_iron': 'Iron',
       'b_palace': 'Palace',
       'b_farm': 'Farm',
       'b_sawmill': 'Sawmill',
       'b_quarry': 'Quarry',
+      'b_iron_mine': 'Iron mine',
       'b_market': 'Market',
       'b_warehouse': 'Warehouse',
       'b_barracks': 'Barracks',
@@ -1282,6 +1296,12 @@ class AppStrings {
       'production': 'Production',
       'max_level': 'This building is at its highest level',
       'needs_palace': 'Needs palace level {n}',
+      'needs_building': 'Needs {b} level {n}',
+      'warehouse_capacity': 'Storage capacity',
+      'warehouse_protected': 'Loot protection',
+      'warehouse_after_upgrade': 'After upgrade',
+      'million_short': 'M',
+      'billion_short': 'B',
       'builders_busy': 'The builders are busy',
       'builders_idle': 'Builders ready',
       'builders': 'Builders',
@@ -1301,6 +1321,7 @@ class AppStrings {
       'desc_farm': 'Grows wheat to feed the army.',
       'desc_sawmill': 'Produces wood for building.',
       'desc_quarry': 'Produces stone for walls and great buildings.',
+      'desc_iron_mine': 'Produces iron for high-level buildings and deep research.',
       'desc_market': 'Produces dinars and opens trade.',
       'desc_warehouse': 'Raises resource storage.',
       'desc_barracks': 'Trains soldiers.',
@@ -1321,6 +1342,9 @@ class AppStrings {
       'err_locked': 'Opens at a higher palace level.',
       'err_plot_locked': 'This plot opens at a higher palace level.',
       'err_plot_taken': 'This plot is in use.',
+      'err_plot_reserved': 'This plot is reserved for the Iron Mine.',
+      'err_wrong_plot': 'This building can only be built on its dedicated plot.',
+      'err_missing_prerequisite_building': 'Upgrade the required buildings first.',
       'err_plot_required': 'Choose a free plot outside the wall.',
       'err_already_built': 'Already built.',
       'err_not_free_yet': 'Free finish opens in the last 3 minutes.',
@@ -2740,6 +2764,52 @@ class AppStrings {
   String upgradeTo(int level) => fill('upgrade_to', level);
   String buildTitle(String type) => fill('build_title', building(type));
   String needsPalace(int level) => fill('needs_palace', level);
+
+  String needsBuilding(String buildingType, int level) =>
+      get('needs_building')
+          .replaceAll('{b}', building(buildingType))
+          .replaceAll('{n}', '$level');
+
+  String get warehouseCapacity => get('warehouse_capacity');
+  String get warehouseProtected => get('warehouse_protected');
+  String get warehouseAfterUpgrade => get('warehouse_after_upgrade');
+
+  /// Compact localized resource/power display:
+  /// - >= 1B: `1.2 مليار` (AR) / `1.2B` (EN)
+  /// - >= 1M: `3.9 مليون` (AR) / `3.9M` (EN)
+  /// - >= 100K: `710K`
+  /// - < 100K: `5,000`
+  String compactAmount(num value) {
+    final abs = value.abs();
+    final sign = value < 0 ? '-' : '';
+    String trimDec(double v) {
+      final s = v.toStringAsFixed(1);
+      return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+    }
+
+    if (abs >= 1000000000) {
+      final numStr = '$sign${trimDec(abs / 1000000000)}';
+      return locale.languageCode == 'ar'
+          ? '$numStr ${get('billion_short')}'
+          : '$numStr${get('billion_short')}';
+    }
+    if (abs >= 1000000) {
+      final numStr = '$sign${trimDec(abs / 1000000)}';
+      return locale.languageCode == 'ar'
+          ? '$numStr ${get('million_short')}'
+          : '$numStr${get('million_short')}';
+    }
+    if (abs >= 100000) {
+      return '$sign${(abs / 1000).floor()}K';
+    }
+    final digits = abs.floor().toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buf.write(',');
+      buf.write(digits[i]);
+    }
+    return '$sign$buf';
+  }
   String needsBarracks(int level) => fill('needs_barracks', level);
   String needsHouse(int level) => fill('needs_house', level);
   String opensAtPalace(int level) => fill('opens_at_palace', level);

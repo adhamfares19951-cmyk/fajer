@@ -17,8 +17,10 @@ void main() {
       GameAssetImage.battleReport(k),
     for (final k in ['cordoba', 'mountains', 'coasts', 'plains'])
       GameAssetImage.mapRegion(k),
-    for (final k in ['wheat', 'wood', 'stone', 'dinar', 'city_castle'])
+    for (final k in ['wheat', 'wood', 'stone', 'dinar', 'iron', 'city_castle'])
       GameAssetImage.mapTile(k),
+    GameAssetImage.iron,
+    'assets/buildings/iron_mine.webp',
     for (final k in [
       'bandits',
       'mountain_raiders',

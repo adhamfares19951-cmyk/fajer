@@ -50,7 +50,7 @@ class _TutorialBannerState extends State<TutorialBanner> {
 
   List<Widget> _rewardChips(AppStrings s, Map<String, dynamic> reward) {
     final chips = <Widget>[];
-    for (final res in const ['wheat', 'wood', 'stone', 'dinar']) {
+    for (final res in const ['wheat', 'wood', 'stone', 'dinar', 'iron']) {
       final qty = (reward[res] as num?)?.toInt() ?? 0;
       if (qty > 0) {
         chips.add(_RewardMiniChip(

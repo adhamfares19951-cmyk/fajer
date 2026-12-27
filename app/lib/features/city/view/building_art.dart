@@ -62,6 +62,8 @@ class BuildingPainter extends CustomPainter {
         _sawmill(canvas, w, h);
       case 'quarry':
         _quarry(canvas, w, h);
+      case 'iron_mine':
+        _ironMine(canvas, w, h);
       case 'market':
         _market(canvas, w, h);
       case 'warehouse':
@@ -565,6 +567,32 @@ class BuildingPainter extends CustomPainter {
         const Color(0xFFC9C6BA), stoneDark, Colors.white70);
     _block(c, Rect.fromLTWH(w * .66, h * .76, w * .12, h * .1), w * .03,
         const Color(0xFFC9C6BA), stoneDark, Colors.white70);
+  }
+
+  void _ironMine(Canvas c, double w, double h) {
+    final rocks = [
+      [
+        Offset(w * .08, h * .88),
+        Offset(w * .22, h * .46),
+        Offset(w * .5, h * .34),
+        Offset(w * .78, h * .46),
+        Offset(w * .92, h * .88),
+      ],
+    ];
+    for (final points in rocks) {
+      final path = Path()..addPolygon(points, true);
+      c.drawPath(path, Paint()..color = const Color(0xFF5D646E));
+      c.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF3E444D)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    _arch(c, Rect.fromLTWH(w * .36, h * .56, w * .28, h * .32), color: door);
+    _block(c, Rect.fromLTWH(w * .18, h * .76, w * .14, h * .1), w * .03,
+        const Color(0xFF8C97A4), const Color(0xFF4F5761), const Color(0xFFB5C0CD));
   }
 
   @override

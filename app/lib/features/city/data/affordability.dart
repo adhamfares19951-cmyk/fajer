@@ -36,6 +36,7 @@ class Shortage extends Equatable {
         'wheat' => 'farm',
         'wood' => 'sawmill',
         'stone' => 'quarry',
+        'iron' => 'iron_mine',
         _ => 'market',
       };
 

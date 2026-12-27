@@ -171,7 +171,24 @@ class _BuildingDetails extends StatelessWidget {
           icon: Icons.trending_up,
           label: s.production,
           value:
-              '${AppStrings.ltr('+${formatAmount(building.productionPerHour)}')}${s.perHour}',
+              '${AppStrings.ltr('+${s.compactAmount(building.productionPerHour)}')}${s.perHour}',
+        ),
+      ],
+      if (building.type == 'warehouse' && city.warehouse != null) ...[
+        const SizedBox(height: 8),
+        _InfoRow(
+          icon: Icons.inventory_2_outlined,
+          label: s.warehouseCapacity,
+          value: city.warehouse!.nextCapacity != null
+              ? '${s.compactAmount(city.warehouse!.capacity)} ${s.arrow} ${s.compactAmount(city.warehouse!.nextCapacity!)}'
+              : s.compactAmount(city.warehouse!.capacity),
+        ),
+        _InfoRow(
+          icon: Icons.verified_user_outlined,
+          label: s.warehouseProtected,
+          value: city.warehouse!.nextProtectedPerResource != null
+              ? '${s.compactAmount(city.warehouse!.protectedPerResource)} ${s.arrow} ${s.compactAmount(city.warehouse!.nextProtectedPerResource!)}'
+              : s.compactAmount(city.warehouse!.protectedPerResource),
         ),
       ],
       if (building.type == 'barracks' && building.level > 0) ...[
@@ -361,8 +378,18 @@ class _BuildingDetails extends StatelessWidget {
     } else {
       final palaceOk = next.requiresPalace == null ||
           city.palaceLevel >= next.requiresPalace!;
+      final missingBuildings = <MapEntry<String, int>>[];
+      for (final req in next.requiresBuildings.entries) {
+        final have = city.buildings
+            .where((b) => b.type == req.key)
+            .fold<int>(0, (best, b) => b.level > best ? b.level : best);
+        if (have < req.value) {
+          missingBuildings.add(req);
+        }
+      }
+      final prereqsOk = palaceOk && missingBuildings.isEmpty;
       final afford = state.canAfford(next.cost);
-      final enabled = palaceOk && afford && !city.builderBusy && !state.busy;
+      final enabled = prereqsOk && afford && !city.builderBusy && !state.busy;
 
       children.addAll([
         Text(s.upgradeTo(next.level),
@@ -387,13 +414,18 @@ class _BuildingDetails extends StatelessWidget {
             text: s.needsPalace(next.requiresPalace!),
             to: const CityDestination.building('palace'),
           ),
-        if (palaceOk && city.builderBusy)
+        for (final req in missingBuildings)
+          RequirementLine(
+            text: s.needsBuilding(req.key, req.value),
+            to: CityDestination.building(req.key),
+          ),
+        if (prereqsOk && city.builderBusy)
           RequirementLine(
             icon: Icons.construction,
             text: s.buildersBusy,
             to: CityDestination.builder,
           ),
-        if (palaceOk && !afford)
+        if (prereqsOk && !afford)
           MissingResources(cost: next.cost, state: state),
         const SizedBox(height: 14),
         GuideSpotlight(
@@ -479,6 +511,16 @@ class _PlotChoices extends StatelessWidget {
       );
     }
 
+    final reservedTypes = city.plots
+        .map((p) => p.onlyType)
+        .whereType<String>()
+        .toSet();
+    final choices = city.catalog.where((e) {
+      if (!e.onPlot) return false;
+      if (info?.onlyType != null) return e.type == info!.onlyType;
+      return !reservedTypes.contains(e.type) && e.type != 'iron_mine';
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -488,7 +530,7 @@ class _PlotChoices extends StatelessWidget {
         const SizedBox(height: 4),
         Text(s.chooseBuilding, style: const TextStyle(color: AppTheme.sand)),
         const SizedBox(height: 12),
-        for (final entry in city.catalog.where((e) => e.onPlot))
+        for (final entry in choices)
           Padding(
             padding: const EdgeInsetsDirectional.only(bottom: 10),
             child: _BuildOption(
@@ -731,7 +773,7 @@ class _CostRow extends StatelessWidget {
                     ResourceIcon(item.key),
                     const SizedBox(width: 6),
                     Text(
-                      formatAmount(item.value),
+                      AppStrings.of(context).compactAmount(item.value),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color:

@@ -10,7 +10,7 @@ void main() {
     expect(CityLayout.world, const Size(2896, 4344));
     expect(CityLayout.groundTopWorld, 1086.0);
     expect(CityLayout.groundHeightWorld, 2172.0);
-    expect(CityLayout.slots.length, 22); // 13 buildings + 1 reserved + 8 plots
+    expect(CityLayout.slots.length, 23); // 13 buildings + 1 reserved + 9 plots
 
     final palace = CityLayout.slots.firstWhere((s) => s.type == 'palace');
     expect(palace.center, const Offset(725 * 2, (143 + oy + 270 * .25) * 2));
@@ -30,11 +30,14 @@ void main() {
     expect(reserved.first.badgeOnly, isTrue);
 
     final plots = CityLayout.slots.where((s) => s.isPlot).toList();
-    expect(plots.length, 8);
+    expect(plots.length, 9);
     expect(plots.firstWhere((p) => p.plot == 1).center,
         const Offset(288 * 2, (796 + oy + 150 * .25) * 2));
     expect(plots.firstWhere((p) => p.plot == 8).center,
         const Offset(1195 * 2, (885 + oy + 160 * .25) * 2));
+    final plot9 = plots.firstWhere((p) => p.plot == 9);
+    expect(plot9.center, const Offset(1240 * 2, (1010 + oy + 130 * .25) * 2));
+    expect(plot9.width, 260);
 
     // Back-to-front ordering by (y + w*.25) == center.dy.
     for (var i = 1; i < CityLayout.byDepth.length; i++) {

@@ -61,7 +61,7 @@ typedef CitySpot = ({String type, int? plot});
 
 /// Finds the spot for [type]: an existing building, else an empty open plot for farms and the like.
 CitySpot spotFor(City city, String type) {
-  final onPlot = const ['farm', 'sawmill', 'quarry'].contains(type);
+  final onPlot = const ['farm', 'sawmill', 'quarry', 'iron_mine'].contains(type);
   if (!onPlot) return (type: type, plot: null);
 
   final standing =
@@ -70,7 +70,12 @@ CitySpot spotFor(City city, String type) {
   if (standing.isNotEmpty) return (type: type, plot: standing.first.plot);
 
   for (final plot in city.plots) {
-    if (plot.buildingId == null && plot.opensAtPalace <= city.palaceLevel) {
+    final allowed = type == 'iron_mine'
+        ? plot.onlyType == 'iron_mine'
+        : plot.onlyType == null;
+    if (allowed &&
+        plot.buildingId == null &&
+        plot.opensAtPalace <= city.palaceLevel) {
       return (type: type, plot: plot.plot);
     }
   }

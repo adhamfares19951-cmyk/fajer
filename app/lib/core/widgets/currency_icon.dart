@@ -49,6 +49,14 @@ class ResourceIcon extends StatelessWidget {
         'wheat' => Icon(Icons.grass, size: size, color: color),
         'wood' => Icon(Icons.forest, size: size, color: color),
         'stone' => Icon(Icons.landscape, size: size, color: color),
+        'iron' => size >= 24
+            ? GameAssetImage(
+                assetPath: GameAssetImage.iron,
+                width: size,
+                height: size,
+                fallback: Icon(Icons.hardware, size: size, color: color),
+              )
+            : Icon(Icons.hardware, size: size, color: color),
         _ => Icon(Icons.circle, size: size, color: color),
       };
 }

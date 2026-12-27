@@ -871,7 +871,8 @@ class GameTitleRibbon extends StatelessWidget {
 }
 
 /// One resource on the wooden bar (`resource_bar.webp`): icon over the leading ornament,
-/// amount on the wood. [full] warns that the warehouse is full.
+/// amount on the wood. [full] warns that the warehouse is full; [overCapacity] highlights
+/// amounts above warehouse storage (e.g. from chests or loot) in a distinct color.
 class GameResourceBar extends StatelessWidget {
   const GameResourceBar({
     super.key,
@@ -880,6 +881,7 @@ class GameResourceBar extends StatelessWidget {
     this.numericValue,
     this.formatter,
     this.full = false,
+    this.overCapacity = false,
     this.height = 28,
   });
 
@@ -889,12 +891,26 @@ class GameResourceBar extends StatelessWidget {
   final int? numericValue;
   final String Function(int value)? formatter;
   final bool full;
+  final bool overCapacity;
   final double height;
+
+  static const Color overCapacityTextColor = Color(0xFF7CE8FF);
+  static const Color overCapacityBorderColor = Color(0xFF3CC8E8);
 
   @override
   Widget build(BuildContext context) {
     const slice = KitSlice.resourceBar;
     final cap = slice.cap * slice.scaleFor(height);
+    final borderColor = overCapacity
+        ? overCapacityBorderColor
+        : full
+            ? const Color(0xFFE05A52)
+            : const Color(0xFFD9A441);
+    final textColor = overCapacity
+        ? overCapacityTextColor
+        : full
+            ? const Color(0xFFFF9A90)
+            : AppTheme.ivory;
 
     return SizedBox(
       height: height,
@@ -925,11 +941,7 @@ class GameResourceBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: const Color(0xF20E1824),
-                  border: Border.all(
-                    color: full
-                        ? const Color(0xFFE05A52)
-                        : const Color(0xFFD9A441),
-                  ),
+                  border: Border.all(color: borderColor),
                 ),
                 child: Center(child: icon),
               ),
@@ -937,7 +949,7 @@ class GameResourceBar extends StatelessWidget {
           ),
           PositionedDirectional(
             start: cap,
-            end: cap * 0.8,
+            end: cap * 0.65,
             top: 0,
             bottom: 0,
             child: Center(
@@ -948,8 +960,7 @@ class GameResourceBar extends StatelessWidget {
                         value: numericValue!,
                         formatter: formatter!,
                         style: TextStyle(
-                          color:
-                              full ? const Color(0xFFFF9A90) : AppTheme.ivory,
+                          color: textColor,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           shadows: const [
@@ -961,8 +972,7 @@ class GameResourceBar extends StatelessWidget {
                         text,
                         maxLines: 1,
                         style: TextStyle(
-                          color:
-                              full ? const Color(0xFFFF9A90) : AppTheme.ivory,
+                          color: textColor,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           shadows: const [

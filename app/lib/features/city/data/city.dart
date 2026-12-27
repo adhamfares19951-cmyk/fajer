@@ -60,6 +60,7 @@ class NextLevel extends Equatable {
     this.baseSeconds,
     required this.powerGain,
     required this.requiresPalace,
+    this.requiresBuildings = const {},
   });
 
   factory NextLevel.fromJson(Map<String, dynamic> json) => NextLevel(
@@ -69,6 +70,7 @@ class NextLevel extends Equatable {
         baseSeconds: (json['base_seconds'] as num?)?.toInt(),
         powerGain: (json['power_gain'] as num).toInt(),
         requiresPalace: json['requires_palace'] as int?,
+        requiresBuildings: _costFrom(json['requires_buildings']),
       );
 
   final int level;
@@ -80,9 +82,66 @@ class NextLevel extends Equatable {
   /// Palace level needed first, or null.
   final int? requiresPalace;
 
+  /// Other buildings required before upgrading (e.g. palace 8 -> wall 7, barracks 7).
+  final Map<String, int> requiresBuildings;
+
   @override
-  List<Object?> get props =>
-      [level, cost, seconds, baseSeconds, powerGain, requiresPalace];
+  List<Object?> get props => [
+        level,
+        cost,
+        seconds,
+        baseSeconds,
+        powerGain,
+        requiresPalace,
+        requiresBuildings,
+      ];
+}
+
+/// Server-computed Warehouse storage capacity and loot protection (current & after upgrade).
+class WarehouseInfo extends Equatable {
+  const WarehouseInfo({
+    required this.level,
+    required this.capacity,
+    required this.protectedPerResource,
+    required this.protectedRatio,
+    this.nextLevel,
+    this.nextCapacity,
+    this.nextProtectedPerResource,
+    this.nextProtectedRatio,
+  });
+
+  factory WarehouseInfo.fromJson(Map<String, dynamic> json) => WarehouseInfo(
+        level: (json['level'] as num).toInt(),
+        capacity: (json['capacity'] as num).toInt(),
+        protectedPerResource: (json['protected_per_resource'] as num).toInt(),
+        protectedRatio: (json['protected_ratio'] as num).toDouble(),
+        nextLevel: (json['next_level'] as num?)?.toInt(),
+        nextCapacity: (json['next_capacity'] as num?)?.toInt(),
+        nextProtectedPerResource:
+            (json['next_protected_per_resource'] as num?)?.toInt(),
+        nextProtectedRatio: (json['next_protected_ratio'] as num?)?.toDouble(),
+      );
+
+  final int level;
+  final int capacity;
+  final int protectedPerResource;
+  final double protectedRatio;
+  final int? nextLevel;
+  final int? nextCapacity;
+  final int? nextProtectedPerResource;
+  final double? nextProtectedRatio;
+
+  @override
+  List<Object?> get props => [
+        level,
+        capacity,
+        protectedPerResource,
+        protectedRatio,
+        nextLevel,
+        nextCapacity,
+        nextProtectedPerResource,
+        nextProtectedRatio,
+      ];
 }
 
 class BuildingInfo extends Equatable {
@@ -172,21 +231,27 @@ class BuildAction extends Equatable {
 }
 
 class PlotInfo extends Equatable {
-  const PlotInfo(
-      {required this.plot, required this.opensAtPalace, this.buildingId});
+  const PlotInfo({
+    required this.plot,
+    required this.opensAtPalace,
+    this.onlyType,
+    this.buildingId,
+  });
 
   factory PlotInfo.fromJson(Map<String, dynamic> json) => PlotInfo(
         plot: json['plot'] as int,
         opensAtPalace: json['opens_at_palace'] as int,
+        onlyType: json['only_type'] as String?,
         buildingId: json['building_id'] as int?,
       );
 
   final int plot;
   final int opensAtPalace;
+  final String? onlyType;
   final int? buildingId;
 
   @override
-  List<Object?> get props => [plot, opensAtPalace, buildingId];
+  List<Object?> get props => [plot, opensAtPalace, onlyType, buildingId];
 }
 
 /// One building type and what it takes to build it.
@@ -2159,6 +2224,7 @@ class City extends Equatable {
     this.maxMarches = 1,
     this.alliance,
     this.tutorial,
+    this.warehouse,
     this.badges = const {},
     this.rules = const GameRules(),
   });
@@ -2183,6 +2249,9 @@ class City extends Equatable {
       shield: ShieldInfo.fromJson(json['shield'] as Map<String, dynamic>?),
       kingdomName: (json['kingdom'] as Map<String, dynamic>)['name'] as String,
       resources: list('resources', ResourceStock.fromJson),
+      warehouse: json['warehouse'] is Map<String, dynamic>
+          ? WarehouseInfo.fromJson(json['warehouse'] as Map<String, dynamic>)
+          : null,
       buildings: list('buildings', BuildingInfo.fromJson),
       actions: list('actions', BuildAction.fromJson),
       plots: list('plots', PlotInfo.fromJson),
@@ -2220,6 +2289,7 @@ class City extends Equatable {
   final ShieldInfo shield;
   final String kingdomName;
   final List<ResourceStock> resources;
+  final WarehouseInfo? warehouse;
   final List<BuildingInfo> buildings;
   final List<BuildAction> actions;
   final List<PlotInfo> plots;
@@ -2323,6 +2393,7 @@ class City extends Equatable {
         hungry,
         kingdomName,
         resources,
+        warehouse,
         buildings,
         actions,
         plots,
