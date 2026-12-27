@@ -47,7 +47,7 @@ class ShieldService
 
         $attacking = March::query()
             ->where('city_id', $city->id)
-            ->where('status', March::STATUS_MARCHING)
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RALLY_WAITING])
             ->whereIn('purpose', GameConfig::map()['shield_broken_by'])
             ->exists();
         if ($attacking) {

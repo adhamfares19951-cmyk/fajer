@@ -428,4 +428,10 @@ final class GameConfig
     {
         return config('game.rankings');
     }
+
+    /** @return array<string, mixed> */
+    public static function rallyConfig(): array
+    {
+        return config('game.rally');
+    }
 }

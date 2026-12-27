@@ -263,6 +263,23 @@ class AllianceChatService
             ->delete();
     }
 
+    /** Post a rally-opened announcement to alliance chat without consuming the leader's chat rate limit. */
+    public function postRallyNotice(City $leader, int $allianceId, int $senderRank, int $rallyId, string $targetLabel, int $targetX, int $targetY, int $durationMinutes): AllianceMessage
+    {
+        $body = "حشد جديد ضد {$targetLabel} ({$targetX}, {$targetY}) — الانطلاق خلال {$durationMinutes} د";
+
+        return AllianceMessage::query()->create([
+            'alliance_id' => $allianceId,
+            'sender_user_id' => $leader->user_id,
+            'sender_city_id' => $leader->id,
+            'client_message_id' => "rally_open_{$rallyId}",
+            'sender_name' => $leader->name,
+            'sender_rank' => $senderRank,
+            'body' => $body,
+            'created_at' => now(),
+        ]);
+    }
+
     /** @return array<string, mixed> */
     public function presentMessage(AllianceMessage $message, City $viewerCity): array
     {

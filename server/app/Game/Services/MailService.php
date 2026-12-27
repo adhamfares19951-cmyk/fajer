@@ -155,6 +155,15 @@ class MailService
         if (isset($meta['ally_reinforcement'])) {
             $payload['ally_reinforcement'] = $meta['ally_reinforcement'];
         }
+        if ($side === 'defender' && isset($meta['defense_line'])) {
+            $payload['defense_line'] = $meta['defense_line'];
+        }
+        if (isset($meta['rally_participant'])) {
+            $payload['rally_participant'] = $meta['rally_participant'];
+        }
+        if (isset($meta['rally_id'])) {
+            $payload['rally_id'] = $meta['rally_id'];
+        }
 
         $mail = Mail::create([
             'city_id' => $recipient->id,

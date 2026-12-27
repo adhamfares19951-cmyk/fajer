@@ -11,16 +11,21 @@ class March extends Model
 
     public const STATUS_GARRISONED = 'garrisoned';
 
+    public const STATUS_RALLY_WAITING = 'rally_waiting';
+
     public const STATUS_RETURNING = 'returning';
 
     public const STATUS_DONE = 'done';
 
     public const PURPOSE_REINFORCE = 'reinforce';
 
+    public const PURPOSE_RALLY = 'rally';
+
     /** All statuses that occupy one of the sender's active march slots. */
     public const ACTIVE_STATUSES = [
         self::STATUS_MARCHING,
         self::STATUS_GARRISONED,
+        self::STATUS_RALLY_WAITING,
         self::STATUS_RETURNING,
     ];
 
@@ -29,6 +34,7 @@ class March extends Model
         'hero_id',
         'target_tile_id',
         'target_city_id',
+        'rally_id',
         'purpose',
         'formation',
         'from_x',

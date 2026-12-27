@@ -164,7 +164,7 @@ class TroopService
     {
         return March::query()
             ->where('city_id', $city->id)
-            ->where('status', March::STATUS_GARRISONED)
+            ->whereIn('status', [March::STATUS_GARRISONED, March::STATUS_RALLY_WAITING])
             ->get();
     }
 

@@ -5,6 +5,7 @@ namespace App\Game\Services;
 use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSimulator;
 use App\Game\Domain\BattleSummary;
+use App\Game\Domain\DefenseLineSelector;
 use App\Game\Domain\ReinforcementSplitter;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\AllianceMember;
@@ -51,6 +52,44 @@ class MarchService
         $perLevel = (int) (GameConfig::allianceConfig()['reinforcement_capacity_per_embassy_level'] ?? 200);
 
         return $this->embassyLevel($city) * $perLevel;
+    }
+
+    public function drillGroundLevel(City $city): int
+    {
+        return (int) ($city->buildings()->where('type', 'drill_ground')->value('level') ?? 0);
+    }
+
+    /** Max troops per single march: 500 + 300 * drill_ground_level (level 0 => 500). */
+    public function marchCap(City $city): int
+    {
+        $cfg = GameConfig::map()['march'];
+        $base = (int) ($cfg['march_cap_base'] ?? 500);
+        $perLevel = (int) ($cfg['march_cap_per_drill_ground_level'] ?? 300);
+
+        return $base + max(0, $this->drillGroundLevel($city)) * $perLevel;
+    }
+
+    /** Max defending city troops per battle: 15,000 + 2,000 * wall_level (65,000 at wall 25). */
+    public function defenseLineCap(City $city): int
+    {
+        $cfg = GameConfig::map()['march'];
+        $base = (int) ($cfg['defense_line_base'] ?? 15000);
+        $perLevel = (int) ($cfg['defense_line_per_wall_level'] ?? 2000);
+        $wallLevel = (int) ($city->buildings()->where('type', 'wall')->value('level') ?? 0);
+
+        return $base + max(0, $wallLevel) * $perLevel;
+    }
+
+    /** Reject PvP attacks or rallies against cities whose Palace is 5+ levels lower. */
+    public function assertPalaceGapAllowed(City $attacker, City $defender): void
+    {
+        $maxGap = (int) (GameConfig::map()['march']['pvp_max_palace_gap'] ?? 5);
+        if ((int) $attacker->palace_level - (int) $defender->palace_level >= $maxGap) {
+            throw new GameRuleViolation(
+                'target_palace_too_low',
+                "Cannot attack a city whose Palace is {$maxGap} or more levels lower than yours.",
+            );
+        }
     }
 
     /**
@@ -184,6 +223,12 @@ class MarchService
                 throw new GameRuleViolation('march_slots_full', 'All march slots are currently busy.');
             }
 
+            $sendingTotal = $this->totalTroopCount($normalized);
+            $marchCap = $this->marchCap($city);
+            if ($sendingTotal > $marchCap) {
+                throw new GameRuleViolation('march_cap_exceeded', "Cannot send more than {$marchCap} troops in a single march.");
+            }
+
             $tile = MapTile::query()
                 ->where('kingdom_id', $city->kingdom_id)
                 ->where('x', $toX)
@@ -200,6 +245,9 @@ class MarchService
                     throw new GameRuleViolation('invalid_target', 'Target is not an active resource node.');
                 }
             } elseif ($purpose === 'attack_pve') {
+                if ($tile->type === MapTile::TYPE_BIG_RAIDER_CAMP) {
+                    throw new GameRuleViolation('rally_only_target', 'Big Raider Camps can only be attacked via an alliance rally.');
+                }
                 if ($tile->type !== 'enemy') {
                     throw new GameRuleViolation('invalid_target', 'Target is not an enemy.');
                 }
@@ -233,6 +281,7 @@ class MarchService
                 if ($this->sameAlliance($city->id, $defenderCity->id)) {
                     throw new GameRuleViolation('cannot_attack_ally', 'Cannot attack a member of your own alliance.');
                 }
+                $this->assertPalaceGapAllowed($city, $defenderCity);
                 if ($defenderCity->hasShield()) {
                     throw new GameRuleViolation('target_shielded', 'Target city is shielded.');
                 }
@@ -354,6 +403,7 @@ class MarchService
         $result = [
             'travel_seconds' => $this->travelSeconds($city->x, $city->y, $toX, $toY, $normalized),
             'load' => $this->armyLoad($normalized),
+            'march_cap' => $this->marchCap($city),
             'slots' => [
                 'used' => $used,
                 'max' => $this->maxMarches($city),
@@ -427,6 +477,9 @@ class MarchService
             City::query()->lockForUpdate()->findOrFail($city->id);
 
             $now = now();
+            if ($march->purpose === March::PURPOSE_RALLY) {
+                throw new GameRuleViolation('rally_march_cannot_recall', 'Rally marches must be withdrawn or cancelled via the rally.');
+            }
             if ($march->status !== March::STATUS_MARCHING || ! $now->lt($march->arrives_at)) {
                 throw new GameRuleViolation('already_arrived', 'This march has already arrived or is already returning.');
             }
@@ -440,20 +493,22 @@ class MarchService
         });
     }
 
-    /** Process every arrived or returned march for $city (and incoming arrived reinforcements). */
+    /** Process every arrived or returned march for $city (including incoming reinforcements, attacks, and rallies). */
     public function finishDue(City $city, ?Carbon $now = null): int
     {
         $now ??= now();
         $done = 0;
 
+        // Rule 3: settle due incoming reinforcements AND incoming attacks on $city, plus $city's own outgoing marches.
         $arrived = March::query()
             ->where(function ($q) use ($city) {
                 $q->where('city_id', $city->id)
                     ->orWhere(function ($q2) use ($city) {
                         $q2->where('target_city_id', $city->id)
-                            ->where('purpose', March::PURPOSE_REINFORCE);
+                            ->whereIn('purpose', [March::PURPOSE_REINFORCE, 'attack_city']);
                     });
             })
+            ->where('purpose', '!=', March::PURPOSE_RALLY)
             ->where('status', March::STATUS_MARCHING)
             ->where('arrives_at', '<=', $now)
             ->orderBy('arrives_at')
@@ -463,6 +518,9 @@ class MarchService
         foreach ($arrived as $march) {
             $done += $this->resolveArrival($march, $now) ? 1 : 0;
         }
+
+        // Settle due rallies involving $city (as participant, leader, or defender).
+        $done += app(RallyService::class)->finishDueForCity($city, $now);
 
         $returned = March::query()
             ->where('city_id', $city->id)
@@ -492,6 +550,7 @@ class MarchService
         $done = 0;
 
         $arrived = March::query()
+            ->where('purpose', '!=', March::PURPOSE_RALLY)
             ->where('status', March::STATUS_MARCHING)
             ->where('arrives_at', '<=', $now)
             ->orderBy('arrives_at')
@@ -502,6 +561,8 @@ class MarchService
             $done += $this->resolveArrival($march, $now) ? 1 : 0;
         }
 
+        $done += app(RallyService::class)->finishAllDue($now);
+
         $returned = March::query()
             ->where('status', March::STATUS_RETURNING)
             ->where('returns_at', '<=', $now)
@@ -511,6 +572,28 @@ class MarchService
 
         foreach ($returned as $march) {
             $done += $this->resolveReturn($march) ? 1 : 0;
+        }
+
+        return $done;
+    }
+
+    /**
+     * Settle all incoming reinforcements targeting $targetCityId whose arrives_at <= $cutoff.
+     */
+    public function resolveDueReinforcementsBefore(int $targetCityId, Carbon $cutoff): int
+    {
+        $dueReinforcements = March::query()
+            ->where('target_city_id', $targetCityId)
+            ->where('purpose', March::PURPOSE_REINFORCE)
+            ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '<=', $cutoff)
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->get();
+
+        $done = 0;
+        foreach ($dueReinforcements as $reinf) {
+            $done += $this->resolveArrival($reinf, $cutoff) ? 1 : 0;
         }
 
         return $done;
@@ -552,6 +635,8 @@ class MarchService
         foreach ($dueAttacks as $attack) {
             $done += $this->resolveArrival($attack, $now) ? 1 : 0;
         }
+
+        $done += app(RallyService::class)->resolveDueRalliesOnCities($ids, $now);
 
         return $done;
     }
@@ -1179,9 +1264,19 @@ class MarchService
         $defCityFreeBeds = $this->troops->freeHospitalBeds($defenderCity);
 
         $battleCfg = GameConfig::battleConfig();
+        $excludeDefSiege = (bool) ($battleCfg['siege']['defender_excludes_siege'] ?? true);
+
+        // Rules 4 & 5: Defense line caps fighting city troops at 15,000 + 2,000 * wall_level.
+        // Defender siege neither fights nor takes defense-line slots; reserve stays untouched for next attack.
+        $defenseCap = $this->defenseLineCap($defenderCity);
+        $defenseLine = DefenseLineSelector::select($defTroops, $defenseCap, $excludeDefSiege);
+        $fightingCityTroops = $defenseLine['fighting'];
+        // When no reserve was split off (total non-siege <= cap), pass original $defTroops for 100% parity
+        // with pre-20b battles (BattleSimulator handles parked siege identically).
+        $soloDefTroops = $defenseLine['reserve_total'] > 0 ? $fightingCityTroops : $defTroops;
 
         if ($participating === []) {
-            // Unreinforced city: identical inputs & seed path as before.
+            // Unreinforced city: identical inputs & seed path when under defense line cap.
             $res = BattleSimulator::run(
                 [
                     'troops' => $march->troops,
@@ -1191,7 +1286,7 @@ class MarchService
                     'hospital_free' => $atkHospFree,
                 ],
                 [
-                    'troops' => $defTroops,
+                    'troops' => $soloDefTroops,
                     'formation' => 'shield_wall',
                     'bonuses' => $this->bonuses->all($defenderCity),
                     'hungry' => (bool) $defenderCity->hungry,
@@ -1203,7 +1298,7 @@ class MarchService
                 seed: $this->battleSeed,
             );
 
-            // Apply defender losses.
+            // Apply defender losses (only fighting troops can be lost; reserve stays untouched).
             foreach ($res['defender']['stacks'] as $stack) {
                 $lost = (int) $stack['wounded'] + (int) $stack['dead'];
                 if ($lost <= 0) {
@@ -1224,16 +1319,16 @@ class MarchService
 
             $allySummaries = [];
         } else {
-            // Combined defense: defender city + participating allied reinforcements.
+            // Combined defense: city defense line + participating allied reinforcements ON TOP of the line.
             // Item 9: Defender city's buffs and formation apply; BattleSimulator is untouched.
             $freeBedsByCityId = [$defenderCity->id => $defCityFreeBeds];
             $ownerContributions = [
                 'city' => [
                     'city_id' => $defenderCity->id,
-                    'stacks' => $this->stackCountMap($defTroops),
+                    'stacks' => $this->stackCountMap($soloDefTroops),
                 ],
             ];
-            $combinedDefTroops = $defTroops;
+            $combinedDefTroops = $soloDefTroops;
 
             foreach ($participating as $reinf) {
                 $allyCityId = (int) $reinf->city_id;
@@ -1549,6 +1644,11 @@ class MarchService
         ]));
         $mailService->sendBattleMail($defenderCity, $report, 'defender', array_merge($mailMeta, [
             'opponent' => $attackerCity->name,
+            'defense_line' => [
+                'cap' => $defenseLine['cap'],
+                'fighting_total' => $defenseLine['fighting_total'],
+                'reserve_total' => $defenseLine['reserve_total'],
+            ],
         ]));
 
         // Item 13: Send battle report mail to each participating ally with battle outcome and their own losses.
@@ -1680,7 +1780,7 @@ class MarchService
      * @param  list<array{type: string, tier: int, count: int}>  $troops
      * @return list<array{type: string, tier: int, count: int}>
      */
-    private function normalizeTroops(array $troops): array
+    public function normalizeTroops(array $troops): array
     {
         $merged = [];
         foreach ($troops as $row) {
@@ -1701,7 +1801,7 @@ class MarchService
     }
 
     /** @param list<array<string, mixed>> $troops */
-    private function totalTroopCount(array $troops): int
+    public function totalTroopCount(array $troops): int
     {
         $sum = 0;
         foreach ($troops as $stack) {
@@ -1712,7 +1812,7 @@ class MarchService
     }
 
     /** @param list<array<string, mixed>> $troops */
-    private function totalWoundedCount(array $troops): int
+    public function totalWoundedCount(array $troops): int
     {
         $sum = 0;
         foreach ($troops as $stack) {
@@ -1726,7 +1826,7 @@ class MarchService
      * @param  list<array{type: string, tier: int, count: int}>  $troops
      * @return array<string, int>
      */
-    private function stackCountMap(array $troops): array
+    public function stackCountMap(array $troops): array
     {
         $map = [];
         foreach ($troops as $stack) {

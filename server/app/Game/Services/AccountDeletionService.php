@@ -46,8 +46,11 @@ class AccountDeletionService
 
         // Item 16: Return allied troops garrisoned/marching to any of this user's cities BEFORE deleting cities
         // (target_city_id becomes null on delete, so allied troops must already be returning).
+        // Batch 20b Rule 17: Cancel pre-launch rallies & withdraw from gathering rallies; post-launch rallies continue.
+        $rallyService = app(RallyService::class);
         foreach ($userCityIds as $cityId) {
             $marchService->returnIncomingReinforcementsForHost($cityId);
+            $rallyService->handleCityDeleting($cityId);
         }
 
         DB::transaction(function () use ($user) {

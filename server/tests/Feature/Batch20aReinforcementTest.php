@@ -569,6 +569,7 @@ class Batch20aReinforcementTest extends TestCase
         $this->createAllianceWith($host, [$ally]);
 
         // 1 T1 archer vs 1,000,000 T1 cavalry (balanced) guarantees 0 healthy remaining even with frontage_exponent=0.10.
+        config(['game.map.march.march_cap_base' => 2000000]);
         Troop::updateOrCreate(['city_id' => $ally->id, 'type' => 'archer', 'tier' => 1], ['count' => 10, 'wounded' => 0]);
         Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'cavalry', 'tier' => 1], ['count' => 1000000, 'wounded' => 0]);
         CityResource::query()->where('city_id', $attacker->id)->update(['amount' => 5000000]);
@@ -1073,8 +1074,9 @@ class Batch20aReinforcementTest extends TestCase
         Troop::where('city_id', $ally->id)->where('type', 'infantry')->update(['wounded' => $allyCap]);
         $this->assertSame(0, $troopService->freeHospitalBeds($ally));
 
-        // Attacker uses 670 T1 archers vs 500 defending T1 infantry (250 host + 250 ally)
+        // Attacker uses 670 T1 archers (drill_ground lv1 => cap 800) vs 500 defending T1 infantry (250 host + 250 ally)
         // so combined losses (~158) clearly exceed 110 while Host's share (~79) stays under 110.
+        Building::updateOrCreate(['city_id' => $attacker->id, 'type' => 'drill_ground', 'plot' => 0], ['level' => 1]);
         Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'archer', 'tier' => 1], ['count' => 670, 'wounded' => 0]);
 
         Sanctum::actingAs($uAlly);
@@ -1219,6 +1221,7 @@ class Batch20aReinforcementTest extends TestCase
         [$uAtk, $attacker] = $this->createPlayer('rev5atk@andalus.test', 0, embassyLevel: 0, hospitalLevel: 5);
         $this->createAllianceWith($host, [$ally]);
 
+        config(['game.map.march.march_cap_base' => 2000000]);
         Troop::updateOrCreate(['city_id' => $ally->id, 'type' => 'archer', 'tier' => 1], ['count' => 10, 'wounded' => 0]);
         Troop::updateOrCreate(['city_id' => $attacker->id, 'type' => 'cavalry', 'tier' => 1], ['count' => 1000000, 'wounded' => 0]);
         CityResource::query()->where('city_id', $attacker->id)->update(['amount' => 5000000]);

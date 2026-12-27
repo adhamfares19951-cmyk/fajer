@@ -10,6 +10,8 @@ class MapTile extends Model
 {
     public const TYPE_CITY = 'city';
 
+    public const TYPE_BIG_RAIDER_CAMP = 'big_raider_camp';
+
     protected $fillable = ['kingdom_id', 'x', 'y', 'type', 'level', 'owner_city_id', 'remaining', 'data'];
 
     protected function casts(): array

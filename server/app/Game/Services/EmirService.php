@@ -78,6 +78,42 @@ class EmirService
         });
     }
 
+    /** Refund $amount energy (capped at max), preserving partial regen progress. */
+    public function refundEnergy(City $city, int $amount, ?Carbon $now = null): Emir
+    {
+        if ($amount <= 0) {
+            return $this->ensureEmir($city);
+        }
+
+        $now ??= now();
+        $cfg = GameConfig::map()['energy'];
+        $max = (int) $cfg['max'];
+        $regenSeconds = max(1, (int) $cfg['regen_seconds']);
+
+        return DB::transaction(function () use ($city, $amount, $now, $max, $regenSeconds) {
+            $emir = Emir::query()->lockForUpdate()->firstOrCreate(
+                ['city_id' => $city->id],
+                ['level' => 1, 'xp' => 0, 'energy' => $max, 'energy_at' => $now, 'stamina' => 100],
+            );
+
+            $live = $this->liveEnergy($emir, $now);
+            $newEnergy = min($max, $live + $amount);
+
+            if ($newEnergy < $max && $emir->energy < $max && $emir->energy_at !== null) {
+                $elapsed = max(0, (int) $emir->energy_at->diffInSeconds($now, false));
+                $remainder = $elapsed % $regenSeconds;
+                $emir->energy_at = $now->copy()->subSeconds($remainder);
+            } else {
+                $emir->energy_at = $now->copy();
+            }
+
+            $emir->energy = $newEnergy;
+            $emir->save();
+
+            return $emir;
+        });
+    }
+
     /** XP needed to advance from $level to $level + 1. */
     public function xpForNextLevel(int $level): int
     {

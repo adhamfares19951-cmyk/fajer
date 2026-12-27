@@ -361,6 +361,7 @@ class AllianceService
         // Items 15 & 17: Return reinforcements in both directions in a separate lock-ordered transaction.
         if ($kickedCityId !== null) {
             app(MarchService::class)->returnReinforcementsForCity($kickedCityId);
+            app(RallyService::class)->handleMemberLeftAlliance($kickedCityId);
         }
     }
 
@@ -449,6 +450,7 @@ class AllianceService
 
         // Items 15 & 17: Return reinforcements in both directions in a separate lock-ordered transaction.
         app(MarchService::class)->returnReinforcementsForCity($city->id);
+        app(RallyService::class)->handleMemberLeftAlliance($city->id);
     }
 
     /**
