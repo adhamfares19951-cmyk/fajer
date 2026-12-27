@@ -578,17 +578,94 @@ class _ResourceRow extends StatelessWidget {
 
   final CityState state;
 
+  void _showResourceDetail(
+    BuildContext context,
+    ResourceStock stock,
+    double live,
+  ) {
+    final s = AppStrings.of(context);
+    final over = live > stock.capacity;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => GameDialog(
+        title: s.resource(stock.type),
+        actions: [
+          GameButton(
+            label: s.ok,
+            onTap: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ResourceIcon(stock.type, size: 28),
+                const SizedBox(width: 10),
+                Text(
+                  s.exactAmount(live.floor()),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: over
+                        ? GameResourceBar.overCapacityTextColor
+                        : AppTheme.ivory,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${s.warehouseCapacity}: ${AppStrings.ltr(s.exactAmount(stock.capacity))}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.sand, fontSize: 13),
+            ),
+            if (over) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0x333CC8E8),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: GameResourceBar.overCapacityBorderColor),
+                ),
+                child: Text(
+                  s.productionPausedOverCapacity,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: GameResourceBar.overCapacityTextColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final city = state.city!;
     final s = AppStrings.of(context);
-    final compact = city.resources.length >= 5;
+    final visibleResources = city.resources.where((stock) {
+      if (stock.type != 'iron') return true;
+      return city.palaceLevel >= 15 || state.amountOf(stock) > 0;
+    }).toList();
+    final compact = visibleResources.length >= 5;
 
     return Padding(
       padding: EdgeInsetsDirectional.symmetric(horizontal: compact ? 4 : 8),
       child: Row(
         children: [
-          for (final stock in city.resources)
+          for (final stock in visibleResources)
             Expanded(
               child: Padding(
                 padding: EdgeInsetsDirectional.symmetric(
@@ -596,14 +673,19 @@ class _ResourceRow extends StatelessWidget {
                 child: Builder(
                   builder: (_) {
                     final live = state.amountOf(stock);
-                    return GameResourceBar(
-                      icon: ResourceIcon(stock.type, size: compact ? 12 : 13),
-                      text: s.compactAmount(live),
-                      numericValue: live.floor(),
-                      formatter: s.compactAmount,
-                      full: live >= stock.capacity,
-                      overCapacity: live > stock.capacity,
-                      height: compact ? 26 : 28,
+                    return GestureDetector(
+                      onTap: () => _showResourceDetail(context, stock, live),
+                      child: GameResourceBar(
+                        icon: ResourceIcon(stock.type, size: compact ? 12 : 13),
+                        text: s.compactAmount(live,
+                            rounding: CompactRounding.floor),
+                        numericValue: live.floor(),
+                        formatter: (v) =>
+                            s.compactAmount(v, rounding: CompactRounding.floor),
+                        full: live >= stock.capacity,
+                        overCapacity: live > stock.capacity,
+                        height: compact ? 26 : 28,
+                      ),
                     );
                   },
                 ),
@@ -876,10 +958,11 @@ class _ForgePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final left = action.leftAt(now);
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 16),
         padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 14, 5),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -909,13 +992,19 @@ class _ForgePill extends StatelessWidget {
             ),
             if (freeSpeedup) const _FreeSpeedupMark(),
             const SizedBox(width: 8),
-            Text(
-              AppStrings.clock(action.leftAt(now)),
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                color: Color(0xFFF3CF7A),
-                fontWeight: FontWeight.w900,
-                fontSize: 12.5,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  s.formatClock(left),
+                  textDirection: left.inHours < 24 ? TextDirection.ltr : null,
+                  style: const TextStyle(
+                    color: Color(0xFFF3CF7A),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                  ),
+                ),
               ),
             ),
           ],
@@ -943,10 +1032,11 @@ class _ResearchPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final left = action.leftAt(now);
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 16),
         padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 14, 5),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -976,13 +1066,19 @@ class _ResearchPill extends StatelessWidget {
             ),
             if (freeSpeedup) const _FreeSpeedupMark(),
             const SizedBox(width: 8),
-            Text(
-              AppStrings.clock(action.leftAt(now)),
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                color: Color(0xFF7CB9E8),
-                fontWeight: FontWeight.w900,
-                fontSize: 12.5,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  s.formatClock(left),
+                  textDirection: left.inHours < 24 ? TextDirection.ltr : null,
+                  style: const TextStyle(
+                    color: Color(0xFF7CB9E8),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                  ),
+                ),
               ),
             ),
           ],
@@ -1012,10 +1108,11 @@ class _TroopPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final left = action.leftAt(now);
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 16),
         padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 14, 5),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -1045,13 +1142,19 @@ class _TroopPill extends StatelessWidget {
             ),
             if (freeSpeedup) const _FreeSpeedupMark(),
             const SizedBox(width: 8),
-            Text(
-              AppStrings.clock(action.leftAt(now)),
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                color: Color(0xFFF3CF7A),
-                fontWeight: FontWeight.w900,
-                fontSize: 12.5,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  s.formatClock(left),
+                  textDirection: left.inHours < 24 ? TextDirection.ltr : null,
+                  style: const TextStyle(
+                    color: Color(0xFFF3CF7A),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                  ),
+                ),
               ),
             ),
           ],
@@ -1073,11 +1176,12 @@ class _BuilderPill extends StatelessWidget {
     final city = state.city!;
     final action = city.actions.isEmpty ? null : city.actions.first;
     final now = state.now ?? DateTime.now().toUtc();
+    final left = action?.leftAt(now);
 
     return GestureDetector(
       onTap: action == null ? null : () => onTap(action),
       child: Container(
-        margin: const EdgeInsetsDirectional.symmetric(horizontal: 52),
+        margin: const EdgeInsetsDirectional.symmetric(horizontal: 16),
         padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 14, 6),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -1129,15 +1233,20 @@ class _BuilderPill extends StatelessWidget {
                     fontSize: 13),
               ),
             ),
-            if (action != null) ...[
-              if (city.starterSpeedupsFor(action.leftAt(now)) > 0)
-                const _FreeSpeedupMark(),
+            if (action != null && left != null) ...[
+              if (city.starterSpeedupsFor(left) > 0) const _FreeSpeedupMark(),
               const SizedBox(width: 8),
-              Text(
-                AppStrings.clock(action.leftAt(now)),
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(
-                    color: Color(0xFFF3CF7A), fontWeight: FontWeight.w900),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    s.formatClock(left),
+                    textDirection: left.inHours < 24 ? TextDirection.ltr : null,
+                    style: const TextStyle(
+                        color: Color(0xFFF3CF7A), fontWeight: FontWeight.w900),
+                  ),
+                ),
               ),
             ],
           ],

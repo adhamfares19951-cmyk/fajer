@@ -521,9 +521,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                             ),
                             Text(
                               isActive
-                                  ? '${s.activeNow} · ${AppStrings.clock(act.activeUntil!.difference(now))}'
+                                  ? '${s.activeNow} · ${s.formatClock(act.activeUntil!.difference(now))}'
                                   : cdLeft > Duration.zero
-                                      ? AppStrings.clock(cdLeft)
+                                      ? s.formatClock(cdLeft)
                                       : s.stageLabel(act.stage),
                               style: TextStyle(
                                 fontSize: 11.5,
@@ -942,8 +942,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                           size: 15, color: AppTheme.sand),
                       const SizedBox(width: 4),
                       Text(
-                        AppStrings.clock(Duration(seconds: qInfo.craftSeconds)),
-                        textDirection: TextDirection.ltr,
+                        s.formatClock(Duration(seconds: qInfo.craftSeconds)),
+                        textDirection:
+                            qInfo.craftSeconds < 86400 ? TextDirection.ltr : null,
                         style: const TextStyle(
                           color: Color(0xFFF3CF7A),
                           fontWeight: FontWeight.w800,
@@ -1028,8 +1029,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 child: _ChestColumn(
                   preview: emir.chestPreviews['daily'],
                   button: GameButton(
-                    label:
-                        dailyReady ? s.dailyChest : AppStrings.clock(dailyLeft),
+                    label: dailyReady
+                        ? s.dailyChest
+                        : s.formatClock(dailyLeft),
                     icon: Icons.inventory_2,
                     variant: GameButtonVariant.green,
                     enabled: dailyReady && !state.busy,
@@ -1881,8 +1883,8 @@ class _ForgeTimerBanner extends StatelessWidget {
                 ),
               ),
               Text(
-                AppStrings.clock(left),
-                textDirection: TextDirection.ltr,
+                s.formatClock(left),
+                textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   color: Color(0xFFF3CF7A),

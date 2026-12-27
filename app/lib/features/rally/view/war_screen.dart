@@ -405,7 +405,9 @@ class _WarScreenState extends State<WarScreen>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    AppStrings.ltr(s.formatDuration(left)),
+                    left.inHours < 24
+                        ? AppStrings.ltr(s.formatDuration(left))
+                        : s.formatDuration(left),
                     style: const TextStyle(
                       color: AppTheme.ivory,
                       fontWeight: FontWeight.w800,
@@ -574,7 +576,9 @@ class _WarScreenState extends State<WarScreen>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    AppStrings.ltr(s.formatDuration(left)),
+                    left.inHours < 24
+                        ? AppStrings.ltr(s.formatDuration(left))
+                        : s.formatDuration(left),
                     style: const TextStyle(
                       color: AppTheme.ivory,
                       fontWeight: FontWeight.w800,

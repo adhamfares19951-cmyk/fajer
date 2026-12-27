@@ -1167,7 +1167,7 @@ class _ActiveMarchesBar extends StatelessWidget {
                   final statusText = m.isGarrisoned ||
                           (m.isRallyWaiting && left == Duration.zero)
                       ? s.marchStatus(m.status)
-                      : '${s.marchStatus(m.status)} ${AppStrings.clock(left)}';
+                      : '${s.marchStatus(m.status)} ${s.formatClock(left)}';
                   return Container(
                     margin: const EdgeInsetsDirectional.only(end: 8),
                     padding:
@@ -1711,7 +1711,7 @@ class _TileActionSheetState extends State<_TileActionSheet> {
                                 size: 15, color: AppTheme.gold),
                             const SizedBox(width: 4),
                             Text(
-                              '${s.marchTravelTime}: ${AppStrings.clock(Duration(seconds: _preview!.travelSeconds))}',
+                              '${s.marchTravelTime}: ${s.formatClock(Duration(seconds: _preview!.travelSeconds))}',
                               style: const TextStyle(
                                   fontSize: 12.5,
                                   color: AppTheme.ivory,

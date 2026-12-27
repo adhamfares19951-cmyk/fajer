@@ -609,4 +609,78 @@ class Batch22aEconomyTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_review2b_legacy_cancel_with_three_rapid_upgrades_refunds_only_target_upgrade(): void
+    {
+        $baseTime = Carbon::parse('2026-12-28 15:00:00', 'UTC');
+        Carbon::setTestNow($baseTime);
+        [, $city] = $this->registerCity('cancel3rapid@andalus.test');
+        $buildings = app(BuildingService::class);
+        $farm = Building::where('city_id', $city->id)->where('type', 'farm')->firstOrFail();
+
+        // Simulate 3 legacy upgrades on the SAME building within 4 seconds (no paid_cost in payload).
+        // Upgrade 1 at t+0s: wheat 100, wood 100
+        Carbon::setTestNow($baseTime);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wheat', 'delta' => -100, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wood', 'delta' => -100, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+
+        // Upgrade 2 at t+2s: wheat 250, wood 250 (target upgrade)
+        Carbon::setTestNow($baseTime->copy()->addSeconds(2));
+        $targetStart = now()->copy();
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wheat', 'delta' => -250, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wood', 'delta' => -250, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+
+        // Upgrade 3 at t+4s: wheat 600, wood 600
+        Carbon::setTestNow($baseTime->copy()->addSeconds(4));
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wheat', 'delta' => -600, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wood', 'delta' => -600, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+
+        $targetAction = TimedAction::create([
+            'city_id' => $city->id,
+            'type' => BuildingService::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $farm->id,
+                'building_type' => 'farm',
+                'to_level' => 3,
+            ],
+            'bonus_snapshot' => ['construction_speed' => 0.0],
+            'started_at' => $targetStart,
+            'finishes_at' => $targetStart->copy()->addHours(1),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+
+        // Cancelling upgrade 2 must refund ONLY upgrade 2 (250 each), NOT all three (950 each)!
+        $refunded = $buildings->cancel($city, $targetAction);
+        $this->assertSame(['wheat' => 250, 'wood' => 250], $refunded);
+
+        // Also test when 3 upgrades happen within the EXACT SAME second (same created_at, repeated resource keys).
+        $sameSec = $baseTime->copy()->addMinutes(5);
+        Carbon::setTestNow($sameSec);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wheat', 'delta' => -120, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wood', 'delta' => -120, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wheat', 'delta' => -310, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wood', 'delta' => -310, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wheat', 'delta' => -740, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+        ResourceLedger::create(['city_id' => $city->id, 'resource' => 'wood', 'delta' => -740, 'reason' => 'building_upgrade', 'ref_type' => Building::class, 'ref_id' => $farm->id]);
+
+        $sameSecAction = TimedAction::create([
+            'city_id' => $city->id,
+            'type' => BuildingService::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $farm->id,
+                'building_type' => 'farm',
+                'to_level' => 5,
+            ],
+            'bonus_snapshot' => ['construction_speed' => 0.0],
+            'started_at' => $sameSec,
+            'finishes_at' => $sameSec->copy()->addHours(1),
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+
+        // Latest upgrade batch in that second (740 each), NOT sum (1170 each).
+        $refundedSameSec = $buildings->cancel($city, $sameSecAction);
+        $this->assertSame(['wheat' => 740, 'wood' => 740], $refundedSameSec);
+
+        Carbon::setTestNow();
+    }
 }

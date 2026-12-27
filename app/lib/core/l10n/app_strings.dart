@@ -1,5 +1,9 @@
 import 'package:flutter/widgets.dart';
 
+/// Rounding mode for compact resource/cost display:
+/// balances round down ([floor]), costs round up ([ceil]).
+enum CompactRounding { floor, ceil }
+
 /// App texts, Arabic first. Use: `AppStrings.of(context).login`.
 ///
 /// Kept as plain Dart maps for milestone 1 so the project builds with no
@@ -85,6 +89,9 @@ class AppStrings {
       'warehouse_capacity': 'سعة المخزن',
       'warehouse_protected': 'الحماية من النهب',
       'warehouse_after_upgrade': 'بعد الترقية',
+      'production_paused_over_capacity': 'الإنتاج متوقف حتى تصرف',
+      'exact_balance': 'الرصيد الحالي',
+      'exact_cost': 'التكلفة المطلوبة',
       'million_short': 'مليون',
       'billion_short': 'مليار',
       'builders_busy': 'البنّاؤون مشغولون بمبنى آخر',
@@ -575,6 +582,30 @@ class AppStrings {
       'shield_8h': 'درع 8 ساعات',
       'shield_24h': 'درع 24 ساعة',
       'shield_3d': 'درع 3 أيام',
+      'chest_wheat_small': 'صندوق قمح صغير',
+      'chest_wood_small': 'صندوق خشب صغير',
+      'chest_stone_small': 'صندوق حجر صغير',
+      'chest_dinar_small': 'صندوق دينار صغير',
+      'chest_resources_small': 'صندوق موارد صغير',
+      'chest_resources_medium': 'صندوق موارد متوسط',
+      'chest_wheat_50k': 'صندوق قمح (50 ألف)',
+      'chest_wood_50k': 'صندوق خشب (50 ألف)',
+      'chest_stone_50k': 'صندوق حجر (50 ألف)',
+      'chest_dinar_50k': 'صندوق دينار (50 ألف)',
+      'chest_iron_50k': 'صندوق حديد (50 ألف)',
+      'chest_resources_50k': 'صندوق موارد (50 ألف)',
+      'chest_wheat_500k': 'صندوق قمح (500 ألف)',
+      'chest_wood_500k': 'صندوق خشب (500 ألف)',
+      'chest_stone_500k': 'صندوق حجر (500 ألف)',
+      'chest_dinar_500k': 'صندوق دينار (500 ألف)',
+      'chest_iron_500k': 'صندوق حديد (500 ألف)',
+      'chest_resources_500k': 'صندوق موارد (500 ألف)',
+      'chest_wheat_5m': 'صندوق قمح (5 مليون)',
+      'chest_wood_5m': 'صندوق خشب (5 مليون)',
+      'chest_stone_5m': 'صندوق حجر (5 مليون)',
+      'chest_dinar_5m': 'صندوق دينار (5 مليون)',
+      'chest_iron_5m': 'صندوق حديد (5 مليون)',
+      'chest_resources_5m': 'صندوق موارد (5 مليون)',
       'map_gather': 'جمع',
       'map_attack': 'هجوم',
       'map_enter': 'دخول',
@@ -1300,6 +1331,9 @@ class AppStrings {
       'warehouse_capacity': 'Storage capacity',
       'warehouse_protected': 'Loot protection',
       'warehouse_after_upgrade': 'After upgrade',
+      'production_paused_over_capacity': 'Production paused until you spend',
+      'exact_balance': 'Current balance',
+      'exact_cost': 'Required cost',
       'million_short': 'M',
       'billion_short': 'B',
       'builders_busy': 'The builders are busy',
@@ -1790,6 +1824,30 @@ class AppStrings {
       'shield_8h': '8h Shield',
       'shield_24h': '24h Shield',
       'shield_3d': '3d Shield',
+      'chest_wheat_small': 'Small Wheat Chest',
+      'chest_wood_small': 'Small Wood Chest',
+      'chest_stone_small': 'Small Stone Chest',
+      'chest_dinar_small': 'Small Dinar Chest',
+      'chest_resources_small': 'Small Resource Chest',
+      'chest_resources_medium': 'Medium Resource Chest',
+      'chest_wheat_50k': 'Wheat Chest (50K)',
+      'chest_wood_50k': 'Wood Chest (50K)',
+      'chest_stone_50k': 'Stone Chest (50K)',
+      'chest_dinar_50k': 'Dinar Chest (50K)',
+      'chest_iron_50k': 'Iron Chest (50K)',
+      'chest_resources_50k': 'Resource Chest (50K)',
+      'chest_wheat_500k': 'Wheat Chest (500K)',
+      'chest_wood_500k': 'Wood Chest (500K)',
+      'chest_stone_500k': 'Stone Chest (500K)',
+      'chest_dinar_500k': 'Dinar Chest (500K)',
+      'chest_iron_500k': 'Iron Chest (500K)',
+      'chest_resources_500k': 'Resource Chest (500K)',
+      'chest_wheat_5m': 'Wheat Chest (5M)',
+      'chest_wood_5m': 'Wood Chest (5M)',
+      'chest_stone_5m': 'Stone Chest (5M)',
+      'chest_dinar_5m': 'Dinar Chest (5M)',
+      'chest_iron_5m': 'Iron Chest (5M)',
+      'chest_resources_5m': 'Resource Chest (5M)',
       'map_gather': 'Gather',
       'map_attack': 'Attack',
       'map_enter': 'Enter',
@@ -2773,42 +2831,76 @@ class AppStrings {
   String get warehouseCapacity => get('warehouse_capacity');
   String get warehouseProtected => get('warehouse_protected');
   String get warehouseAfterUpgrade => get('warehouse_after_upgrade');
+  String get productionPausedOverCapacity =>
+      get('production_paused_over_capacity');
+  String get exactBalance => get('exact_balance');
+  String get exactCost => get('exact_cost');
 
-  /// Compact localized resource/power display:
-  /// - >= 1B: `1.2 مليار` (AR) / `1.2B` (EN)
-  /// - >= 1M: `3.9 مليون` (AR) / `3.9M` (EN)
-  /// - >= 100K: `710K`
-  /// - < 100K: `5,000`
-  String compactAmount(num value) {
-    final abs = value.abs();
+  /// Exact integer with thousands commas (e.g. `3,480,000`).
+  String exactAmount(num value) {
     final sign = value < 0 ? '-' : '';
-    String trimDec(double v) {
-      final s = v.toStringAsFixed(1);
-      return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
-    }
-
-    if (abs >= 1000000000) {
-      final numStr = '$sign${trimDec(abs / 1000000000)}';
-      return locale.languageCode == 'ar'
-          ? '$numStr ${get('billion_short')}'
-          : '$numStr${get('billion_short')}';
-    }
-    if (abs >= 1000000) {
-      final numStr = '$sign${trimDec(abs / 1000000)}';
-      return locale.languageCode == 'ar'
-          ? '$numStr ${get('million_short')}'
-          : '$numStr${get('million_short')}';
-    }
-    if (abs >= 100000) {
-      return '$sign${(abs / 1000).floor()}K';
-    }
-    final digits = abs.floor().toString();
+    final digits = value.abs().floor().toString();
     final buf = StringBuffer();
     for (var i = 0; i < digits.length; i++) {
       if (i > 0 && (digits.length - i) % 3 == 0) buf.write(',');
       buf.write(digits[i]);
     }
     return '$sign$buf';
+  }
+
+  /// Compact localized resource/power display with directional rounding:
+  /// - [CompactRounding.floor] for balances (e.g. `3,480,000` → `3.4 مليون` / `3.4M`).
+  /// - [CompactRounding.ceil] for costs (e.g. `3,520,000` → `3.6 مليون` / `3.6M`).
+  /// Ensures a short balance never displays equal to a higher cost.
+  String compactAmount(
+    num value, {
+    CompactRounding rounding = CompactRounding.floor,
+  }) {
+    final abs = value.abs().toDouble();
+    final sign = value < 0 ? '-' : '';
+
+    String fmtTenths(int tenths) {
+      final whole = tenths ~/ 10;
+      final dec = tenths % 10;
+      return dec == 0 ? '$whole' : '$whole.$dec';
+    }
+
+    String fmtUnit(int tenths, String key) {
+      final numStr = '$sign${fmtTenths(tenths)}';
+      return locale.languageCode == 'ar'
+          ? '$numStr ${get(key)}'
+          : '$numStr${get(key)}';
+    }
+
+    if (abs >= 1000000000) {
+      final tenths = rounding == CompactRounding.ceil
+          ? (abs / 100000000.0).ceil()
+          : (abs / 100000000.0).floor();
+      return fmtUnit(tenths, 'billion_short');
+    }
+    if (abs >= 1000000) {
+      final tenths = rounding == CompactRounding.ceil
+          ? (abs / 100000.0).ceil()
+          : (abs / 100000.0).floor();
+      if (tenths >= 10000) {
+        return fmtUnit(10, 'billion_short');
+      }
+      return fmtUnit(tenths, 'million_short');
+    }
+    if (abs >= 100000) {
+      final k = rounding == CompactRounding.ceil
+          ? (abs / 1000.0).ceil()
+          : (abs / 1000.0).floor();
+      if (k >= 1000) {
+        return fmtUnit(10, 'million_short');
+      }
+      return '$sign${k}K';
+    }
+    final exact = rounding == CompactRounding.ceil ? abs.ceil() : abs.floor();
+    if (exact >= 100000) {
+      return '${sign}100K';
+    }
+    return exactAmount(value < 0 ? -exact : exact);
   }
   String needsBarracks(int level) => fill('needs_barracks', level);
   String needsHouse(int level) => fill('needs_house', level);
@@ -2846,12 +2938,34 @@ class AppStrings {
   String roundLabel(int round) => fill('round_n', round);
   String summonSealsBalance(int count) => fill('summon_seals_balance', count);
 
-  /// 1:05:09 or 4:07 — digits read the same in Arabic and English.
+  /// 1:05:09 or 4:07 under 24h; `119d 18h` from 24h up (use [formatClock] for localized AR/EN).
   static String clock(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final sec = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return h > 0 ? '$h:$m:$sec' : '${d.inMinutes}:$sec';
+    final total = d.isNegative ? 0 : d.inSeconds;
+    if (total >= 86400) {
+      final days = total ~/ 86400;
+      final hours = (total % 86400) ~/ 3600;
+      return hours > 0 ? '${days}d ${hours}h' : '${days}d';
+    }
+    final h = total ~/ 3600;
+    final m = ((total % 3600) ~/ 60).toString().padLeft(2, '0');
+    final sec = (total % 60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$sec' : '${total ~/ 60}:$sec';
+  }
+
+  String _daysAndHours(int totalSeconds) {
+    final days = totalSeconds ~/ 86400;
+    final hours = (totalSeconds % 86400) ~/ 3600;
+    if (locale.languageCode == 'ar') {
+      return hours > 0 ? '$days يوم $hours ساعة' : '$days يوم';
+    }
+    return hours > 0 ? '${days}d ${hours}h' : '${days}d';
+  }
+
+  /// Localized duration: `119 يوم 18 ساعة` / `119d 18h` from 24h up; `H:MM:SS` / `M:SS` below.
+  String formatClock(Duration d) {
+    final total = d.isNegative ? 0 : d.inSeconds;
+    if (total >= 86400) return _daysAndHours(total);
+    return clock(Duration(seconds: total));
   }
 
   String menu(String key) => get('menu_$key');
@@ -3065,6 +3179,9 @@ class AppStrings {
 
   String formatDuration(Duration d) {
     final total = d.isNegative ? 0 : d.inSeconds;
+    if (total >= 86400) {
+      return _daysAndHours(total);
+    }
     final h = total ~/ 3600;
     final m = (total % 3600) ~/ 60;
     final sec = total % 60;

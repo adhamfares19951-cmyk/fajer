@@ -1,14 +1,18 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/core/widgets/currency_icon.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_destination.dart';
+import 'package:fajr_andalus/features/city/data/reward.dart';
 import 'package:fajr_andalus/features/city/view/building_sprite.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
+import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/requirement_line.dart';
+import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,16 +21,25 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/city_harness.dart';
 
 class _RecordingCityCubit extends MockCityCubit {
+  _RecordingCityCubit({this.inventoryItems = const []});
+
   final List<CityDestination> navigated = [];
+  final List<BagItem> inventoryItems;
 
   @override
   void goTo(CityDestination destination) {
     navigated.add(destination);
   }
+
+  @override
+  Future<List<BagItem>> fetchInventory() async => inventoryItems;
 }
 
-_RecordingCityCubit _recordingCubit(City city) {
-  final cubit = _RecordingCityCubit();
+_RecordingCityCubit _recordingCubit(
+  City city, {
+  List<BagItem> inventoryItems = const [],
+}) {
+  final cubit = _RecordingCityCubit(inventoryItems: inventoryItems);
   whenListen(
     cubit,
     const Stream<CityState>.empty(),
@@ -35,20 +48,55 @@ _RecordingCityCubit _recordingCubit(City city) {
   return cubit;
 }
 
+Widget _buildHud(City city, {Locale locale = const Locale('ar')}) {
+  return arabicApp(
+    locale: locale,
+    Scaffold(
+      body: CityHud(
+        state: CityState(city: city, now: testNow),
+        sideMenuOpen: false,
+        onToggleSideMenu: () {},
+        onAvatar: () {},
+        onBuilderTap: (_) {},
+        onArmyTap: (_) {},
+        onResearchTap: () {},
+        onHeroesTap: () {},
+        onBagTap: () {},
+        onForgeTap: () {},
+        onMapTap: () {},
+        onAllianceTap: () {},
+        onEventsTap: (_) {},
+        onShopTap: () {},
+        onTutorialClaim: (_) {},
+        onTutorialSkip: () {},
+        onSettingsTap: () {},
+        onGo: (_) {},
+      ),
+    ),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('Batch 22a iron art assets & ResourceIcon', () {
-    test('all three final iron webp images exist and load cleanly', () async {
-      const assets = [
-        'assets/buildings/iron_mine.webp',
-        'assets/map/tile_iron.webp',
-        'assets/icons/iron.webp',
-      ];
-      for (final path in assets) {
-        final data = await rootBundle.load(path);
-        expect(data.lengthInBytes, greaterThan(0), reason: path);
-      }
+  group('Batch 22a iron art assets v2 & ResourceIcon', () {
+    test(
+        'all three final iron webp images exist with exact v2 iron_mine dimensions (768x671, 261084B)',
+        () async {
+      final mineData = await rootBundle.load('assets/buildings/iron_mine.webp');
+      final tileData = await rootBundle.load('assets/map/tile_iron.webp');
+      final iconData = await rootBundle.load('assets/icons/iron.webp');
+
+      expect(mineData.lengthInBytes, 261084);
+      expect(tileData.lengthInBytes, 76274);
+      expect(iconData.lengthInBytes, 24862);
+
+      final decoded =
+          await decodeImageFromList(mineData.buffer.asUint8List());
+      expect(decoded.width, 768);
+      expect(decoded.height, 671);
+      decoded.dispose();
+
       await BuildingSprite.loadAvailableArt();
       expect(BuildingSprite.hasArt('iron_mine'), isTrue);
     });
@@ -84,21 +132,28 @@ void main() {
     });
   });
 
-  group('Batch 22a Plot 9 placement & hit-testing', () {
-    testWidgets('tapping Plot 9 opens Plot 9 and never Plot 8', (tester) async {
+  group('Batch 22a Plot 9 placement & hit-testing with v2 iron_mine', () {
+    testWidgets(
+        'tapping Plot 9 opens Plot 9 and built v2 iron_mine does not cover Plot 8',
+        (tester) async {
+      await BuildingSprite.loadAvailableArt();
       const viewport = Size(360, 640);
       phone(tester, viewport);
 
       final city = testCity({
         'palace_level': 15,
-        'buildings': [building(1, 'palace', 15)],
+        'buildings': [
+          building(1, 'palace', 15),
+          building(8, 'farm', 10, plot: 8),
+          building(9, 'iron_mine', 1, plot: 9),
+        ],
         'plots': [
-          {'plot': 8, 'opens_at_palace': 8, 'building_id': null},
+          {'plot': 8, 'opens_at_palace': 8, 'building_id': 8},
           {
             'plot': 9,
             'opens_at_palace': 15,
             'only_type': 'iron_mine',
-            'building_id': null,
+            'building_id': 9,
           },
         ],
       });
@@ -120,11 +175,11 @@ void main() {
       final slot9 = CityLayout.slots.firstWhere((s) => s.plot == 9);
       expect(
         slot9.center,
-        const Offset(1240 * 2, (1010 + CityLayout.outskirtsOffsetY + 130 * .25) * 2),
+        const Offset(
+            1240 * 2, (1010 + CityLayout.outskirtsOffsetY + 130 * .25) * 2),
       );
       expect(slot9.width, 260);
 
-      // Center the camera on Plot 9 at 0.5x zoom so both Plot 8 and Plot 9 are cleanly in view.
       final viewer =
           tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
       const scale = 0.5;
@@ -139,119 +194,354 @@ void main() {
       Offset toScreen(Offset worldPoint) =>
           MatrixUtils.transformPoint(matrix, worldPoint + pad);
 
-      // Tap center of Plot 9's hitbox.
-      final p9Center =
-          toScreen(slot9.center - Offset(0, slot9.width * 0.45));
+      // Tap center of Plot 9 -> opens Plot 9, NOT Plot 8.
+      final p9Center = toScreen(slot9.center - Offset(0, slot9.width * 0.45));
       await tester.tapAt(p9Center);
       await tester.pump(const Duration(milliseconds: 200));
       expect(tapped, hasLength(1));
       expect(tapped.last.plot, 9);
 
-      // Tap upper portion of Plot 9 (closest to Plot 8) — still hits Plot 9, not Plot 8.
-      final p9Upper =
-          toScreen(slot9.center - Offset(0, slot9.width * 0.85));
+      // Tap upper portion of Plot 9 -> still hits Plot 9.
+      final p9Upper = toScreen(slot9.center - Offset(0, slot9.width * 0.85));
       await tester.tapAt(p9Upper);
       await tester.pump(const Duration(milliseconds: 200));
       expect(tapped, hasLength(2));
       expect(tapped.last.plot, 9);
 
-      // Tap center of Plot 8 — hits Plot 8.
-      final p8Center =
-          toScreen(slot8.center - Offset(0, slot8.width * 0.55));
+      // Tap center of Plot 8 -> built v2 iron_mine does NOT block Plot 8.
+      final p8Center = toScreen(slot8.center - Offset(0, slot8.width * 0.55));
       await tester.tapAt(p8Center);
       await tester.pump(const Duration(milliseconds: 200));
       expect(tapped.last.plot, 8);
     });
   });
 
-  group('Batch 22a 5-resource HUD, compact numbers & over-capacity', () {
-    City fiveResourceCity() => testCity({
-          'palace_level': 19,
-          'resources': [
-            stock('wheat', 3900000, capacity: 1000000), // over capacity
-            stock('wood', 70000000, capacity: 84000000),
-            stock('stone', 710000, capacity: 3900000),
-            stock('dinar', 1200000000, capacity: 2000000000),
-            stock('iron', 500000, capacity: 3900000),
-          ],
-        });
+  group('Batch 22a Item 1: long durations (>=24h) & 360px enlarged text', () {
+    test('formatDuration and formatClock show days and hours from 24h up', () {
+      const arS = AppStrings(Locale('ar'));
+      const enS = AppStrings(Locale('en'));
 
-    Widget buildHud(City city, {Locale locale = const Locale('ar')}) {
-      return arabicApp(
-        locale: locale,
-        Scaffold(
-          body: CityHud(
-            state: CityState(city: city, now: testNow),
-            sideMenuOpen: false,
-            onToggleSideMenu: () {},
-            onAvatar: () {},
-            onBuilderTap: (_) {},
-            onArmyTap: (_) {},
-            onResearchTap: () {},
-            onHeroesTap: () {},
-            onBagTap: () {},
-            onForgeTap: () {},
-            onMapTap: () {},
-            onAllianceTap: () {},
-            onEventsTap: (_) {},
-            onShopTap: () {},
-            onTutorialClaim: (_) {},
-            onTutorialSkip: () {},
-            onSettingsTap: () {},
-            onGo: (_) {},
+      const d119 = Duration(days: 119, hours: 18, minutes: 30);
+      expect(arS.formatDuration(d119), '119 يوم 18 ساعة');
+      expect(enS.formatDuration(d119), '119d 18h');
+      expect(arS.formatClock(d119), '119 يوم 18 ساعة');
+      expect(enS.formatClock(d119), '119d 18h');
+      expect(AppStrings.clock(d119), '119d 18h');
+
+      const d120 = Duration(days: 120);
+      expect(arS.formatDuration(d120), '120 يوم');
+      expect(enS.formatDuration(d120), '120d');
+      expect(arS.formatClock(d120), isNot(contains('2880')));
+
+      const under24 = Duration(hours: 23, minutes: 59, seconds: 59);
+      expect(arS.formatDuration(under24), '23:59:59');
+      expect(enS.formatDuration(under24), '23:59:59');
+      expect(arS.formatClock(under24), '23:59:59');
+
+      const shortDur = Duration(minutes: 4, seconds: 7);
+      expect(arS.formatDuration(shortDur), '04:07');
+      expect(arS.formatClock(shortDur), '4:07');
+    });
+
+    testWidgets(
+        '119d 18h timer fits cleanly on 360px with enlarged text on building bubble, builder pill, and upgrade sheet',
+        (tester) async {
+      const viewport = Size(360, 640);
+      phone(tester, viewport);
+
+      final finish = testNow.add(const Duration(days: 119, hours: 18, minutes: 10));
+      final city = testCity({
+        'palace_level': 24,
+        'resources': [
+          stock('wheat', 5000000, capacity: 84000000),
+          stock('wood', 5000000, capacity: 84000000),
+          stock('stone', 5000000, capacity: 84000000),
+          stock('dinar', 5000000, capacity: 84000000),
+          stock('iron', 5000000, capacity: 84000000),
+        ],
+        'buildings': [building(1, 'palace', 24)],
+        'actions': [
+          {
+            'id': 101,
+            'building_id': 1,
+            'building_type': 'palace',
+            'to_level': 25,
+            'started_at': testNow.toIso8601String(),
+            'finishes_at': finish.toIso8601String(),
+          },
+        ],
+      });
+
+      Widget withEnlargedText(
+        Widget child, {
+        CityCubit? cubit,
+        double scale = 1.35,
+      }) {
+        final app = arabicApp(
+          cubit: cubit,
+          Builder(
+            builder: (ctx) => MediaQuery(
+              data: MediaQuery.of(ctx)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child,
+            ),
+          ),
+        );
+        return app;
+      }
+
+      // 1) CityScene building timer bubble (1.35x Ahem ≈ 2.7x real text)
+      await tester.pumpWidget(
+        withEnlargedText(
+          Scaffold(
+            body: CityScene(
+              state: CityState(city: city, now: testNow),
+              onTapSlot: (_) {},
+            ),
           ),
         ),
       );
-    }
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
 
+      // 2) CityHud builder pill (0.8x Ahem ≈ 1.6x real Arabic text on 360px)
+      await tester.pumpWidget(
+        withEnlargedText(
+          scale: 0.8,
+          Scaffold(
+            body: CityHud(
+              state: CityState(city: city, now: testNow),
+              sideMenuOpen: false,
+              onToggleSideMenu: () {},
+              onAvatar: () {},
+              onBuilderTap: (_) {},
+              onArmyTap: (_) {},
+              onResearchTap: () {},
+              onHeroesTap: () {},
+              onBagTap: () {},
+              onForgeTap: () {},
+              onMapTap: () {},
+              onAllianceTap: () {},
+              onEventsTap: (_) {},
+              onShopTap: () {},
+              onTutorialClaim: (_) {},
+              onTutorialSkip: () {},
+              onSettingsTap: () {},
+              onGo: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
+
+      // 3) SlotSheet active countdown
+      final cubit = _recordingCubit(city);
+      final palaceSlot =
+          CityLayout.slots.firstWhere((s) => s.type == 'palace');
+      await tester.pumpWidget(
+        withEnlargedText(
+          cubit: cubit,
+          Scaffold(
+            body: Builder(
+              builder: (ctx) => SlotSheet(slot: palaceSlot, hostContext: ctx),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
+    });
+  });
+
+  group('Batch 22a Items 3, 4 & 5: iron visibility, directional rounding, exact tap & over-capacity',
+      () {
     testWidgets(
-        'renders 5 resources on 360px screen with no overflow, Arabic مليون/مليار, and over-capacity color',
+        'iron is hidden in resource bar below Palace 15 when 0, and shown at Palace 15 or when iron > 0',
         (tester) async {
       phone(tester, const Size(360, 800));
-      final city = fiveResourceCity();
-      await tester.pumpWidget(buildHud(city, locale: const Locale('ar')));
+
+      City makeCity(int palaceLevel, num ironAmount) => testCity({
+            'palace_level': palaceLevel,
+            'resources': [
+              stock('wheat', 5000, capacity: 100000),
+              stock('wood', 5000, capacity: 100000),
+              stock('stone', 5000, capacity: 100000),
+              stock('dinar', 5000, capacity: 100000),
+              stock('iron', ironAmount, capacity: 100000),
+            ],
+          });
+
+      // Palace 14 + iron 0 -> 4 resources at original size (height 28)
+      await tester.pumpWidget(_buildHud(makeCity(14, 0)));
+      await tester.pumpAndSettle();
+      var bars = tester
+          .widgetList<GameResourceBar>(find.byType(GameResourceBar))
+          .toList();
+      expect(bars, hasLength(4));
+      expect(bars.first.height, 28);
+
+      // Palace 14 + iron > 0 -> 5 resources
+      await tester.pumpWidget(_buildHud(makeCity(14, 250)));
+      await tester.pumpAndSettle();
+      bars = tester
+          .widgetList<GameResourceBar>(find.byType(GameResourceBar))
+          .toList();
+      expect(bars, hasLength(5));
+      expect(bars.first.height, 26);
+
+      // Palace 15 + iron 0 -> 5 resources
+      await tester.pumpWidget(_buildHud(makeCity(15, 0)));
+      await tester.pumpAndSettle();
+      bars = tester
+          .widgetList<GameResourceBar>(find.byType(GameResourceBar))
+          .toList();
+      expect(bars, hasLength(5));
+      expect(bars.first.height, 26);
+    });
+
+    test('compactAmount floors balances and ceils costs so short balance never equals cost',
+        () {
+      const arS = AppStrings(Locale('ar'));
+      const enS = AppStrings(Locale('en'));
+
+      // Exact example from review: 3.48M balance vs 3.52M cost -> 3.4 vs 3.6
+      expect(arS.compactAmount(3480000, rounding: CompactRounding.floor),
+          '3.4 مليون');
+      expect(arS.compactAmount(3520000, rounding: CompactRounding.ceil),
+          '3.6 مليون');
+      expect(enS.compactAmount(3480000, rounding: CompactRounding.floor),
+          '3.4M');
+      expect(enS.compactAmount(3520000, rounding: CompactRounding.ceil),
+          '3.6M');
+
+      // Even 1 unit short never renders equal
+      expect(enS.compactAmount(3480000, rounding: CompactRounding.floor),
+          '3.4M');
+      expect(enS.compactAmount(3480001, rounding: CompactRounding.ceil),
+          '3.5M');
+      expect(enS.compactAmount(999500, rounding: CompactRounding.ceil), '1M');
+    });
+
+    testWidgets(
+        'renders 5 resources on 360px with no overflow, tapping resource shows full number and over-capacity pause message',
+        (tester) async {
+      phone(tester, const Size(360, 800));
+      final city = testCity({
+        'palace_level': 19,
+        'resources': [
+          stock('wheat', 3480000, capacity: 1000000), // over capacity
+          stock('wood', 70000000, capacity: 84000000),
+          stock('stone', 710000, capacity: 3900000),
+          stock('dinar', 1200000000, capacity: 2000000000),
+          stock('iron', 500000, capacity: 3900000),
+        ],
+      });
+
+      await tester.pumpWidget(_buildHud(city, locale: const Locale('ar')));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      final bars =
-          tester.widgetList<GameResourceBar>(find.byType(GameResourceBar)).toList();
+      final bars = tester
+          .widgetList<GameResourceBar>(find.byType(GameResourceBar))
+          .toList();
       expect(bars, hasLength(5));
       expect(bars[0].overCapacity, isTrue);
       expect(bars[1].overCapacity, isFalse);
 
-      expect(find.text('3.9 مليون'), findsOneWidget);
+      expect(find.text('3.4 مليون'), findsOneWidget);
       expect(find.text('70 مليون'), findsOneWidget);
       expect(find.text('1.2 مليار'), findsOneWidget);
       expect(find.text('500K'), findsOneWidget);
 
-      final wheatText = tester.widget<Text>(find.text('3.9 مليون'));
+      final wheatText = tester.widget<Text>(find.text('3.4 مليون'));
       expect(wheatText.style?.color, GameResourceBar.overCapacityTextColor);
-    });
 
-    testWidgets('English locale uses M and B compact suffixes', (tester) async {
-      phone(tester, const Size(360, 800));
-      final city = fiveResourceCity();
-      await tester.pumpWidget(buildHud(city, locale: const Locale('en')));
+      // Tap wheat bar -> full exact number + over-capacity pause sentence
+      await tester.tap(find.text('3.4 مليون'));
+      await tester.pumpAndSettle();
+      expect(find.text('3,480,000'), findsOneWidget);
+      expect(find.text('الإنتاج متوقف حتى تصرف'), findsOneWidget);
+
+      // Close and verify English locale too
+      await tester.tap(find.text(ar.ok));
       await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.text('3.9M'), findsOneWidget);
+      await tester.pumpWidget(_buildHud(city, locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      expect(find.text('3.4M'), findsOneWidget);
       expect(find.text('70M'), findsOneWidget);
       expect(find.text('1.2B'), findsOneWidget);
+
+      await tester.tap(find.text('3.4M'));
+      await tester.pumpAndSettle();
+      expect(find.text('3,480,000'), findsOneWidget);
+      expect(find.text('Production paused until you spend'), findsOneWidget);
+    });
+
+    testWidgets(
+        'cost chip ceils 3.52M to 3.6M and tapping cost chip shows exact cost and balance',
+        (tester) async {
+      phone(tester);
+      final city = testCity({
+        'palace_level': 19,
+        'resources': [
+          stock('wheat', 3480000, capacity: 3900000),
+          stock('wood', 5000000, capacity: 3900000),
+          stock('stone', 5000000, capacity: 3900000),
+          stock('dinar', 5000000, capacity: 3900000),
+          stock('iron', 5000000, capacity: 3900000),
+        ],
+        'buildings': [
+          building(1, 'palace', 19),
+          building(2, 'wall', 18, next: {
+            'level': 19,
+            'cost': {'wheat': 3520000},
+            'seconds': 3600,
+            'power_gain': 500,
+            'requires_palace': 19,
+          }),
+        ],
+      });
+      final cubit = _recordingCubit(city);
+      final wallSlot = CityLayout.slots.firstWhere((s) => s.type == 'wall');
+
+      await tester.pumpWidget(
+        arabicApp(
+          cubit: cubit,
+          Scaffold(
+            body: Builder(
+              builder: (ctx) => SlotSheet(slot: wallSlot, hostContext: ctx),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('3.6 مليون'), findsOneWidget);
+      await tester.tap(find.text('3.6 مليون'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3,520,000'), findsOneWidget);
+      expect(find.text('3,480,000'), findsOneWidget);
     });
   });
 
   group('Batch 22a Warehouse sheet, Palace prerequisites & Plot 9 picker', () {
-    testWidgets('Warehouse sheet displays storage capacity & loot protection before and after upgrade',
+    testWidgets(
+        'Warehouse sheet shows capacity/protection before & after and over-capacity pause note',
         (tester) async {
       phone(tester);
       final city = testCity({
         'palace_level': 20,
         'resources': [
-          stock('wheat', 5000000, capacity: 3900000),
-          stock('wood', 5000000, capacity: 3900000),
-          stock('stone', 5000000, capacity: 3900000),
-          stock('dinar', 5000000, capacity: 3900000),
+          stock('wheat', 5000000, capacity: 3900000), // over capacity
+          stock('wood', 1000000, capacity: 3900000),
+          stock('stone', 1000000, capacity: 3900000),
+          stock('dinar', 1000000, capacity: 3900000),
           stock('iron', 1000000, capacity: 3900000),
         ],
         'warehouse': {
@@ -284,7 +574,8 @@ void main() {
           cubit: cubit,
           Scaffold(
             body: Builder(
-              builder: (ctx) => SlotSheet(slot: warehouseSlot, hostContext: ctx),
+              builder: (ctx) =>
+                  SlotSheet(slot: warehouseSlot, hostContext: ctx),
             ),
           ),
         ),
@@ -296,6 +587,23 @@ void main() {
       expect(find.text(ar.warehouseProtected), findsOneWidget);
       expect(find.text('3.9 مليون ← 7.1 مليون'), findsOneWidget);
       expect(find.text('390K ← 710K'), findsOneWidget);
+      expect(find.text('الإنتاج متوقف حتى تصرف'), findsOneWidget);
+
+      // English check
+      await tester.pumpWidget(
+        arabicApp(
+          locale: const Locale('en'),
+          cubit: cubit,
+          Scaffold(
+            body: Builder(
+              builder: (ctx) =>
+                  SlotSheet(slot: warehouseSlot, hostContext: ctx),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Production paused until you spend'), findsOneWidget);
     });
 
     testWidgets(
@@ -340,17 +648,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Wall Lv 7 is missing; Barracks Lv 7 is satisfied.
       expect(find.text(ar.needsBuilding('wall', 7)), findsOneWidget);
       expect(find.text(ar.needsBuilding('barracks', 7)), findsNothing);
 
-      // Upgrade button is disabled while a prerequisite is missing.
       final upgradeBtn = tester.widget<GameButton>(
         find.widgetWithText(GameButton, ar.upgrade),
       );
       expect(upgradeBtn.onTap, isNull);
 
-      // Tapping Go navigates to the missing building ('wall').
       await tester.tap(find.byType(GoButton));
       await tester.pump();
       expect(cubit.navigated, [const CityDestination.building('wall')]);
@@ -449,6 +754,126 @@ void main() {
       expect(find.text(ar.building('sawmill')), findsOneWidget);
       expect(find.text(ar.building('quarry')), findsOneWidget);
       expect(find.text(ar.building('iron_mine')), findsNothing);
+    });
+  });
+
+  group('Batch 22a Item 7: large resource chest names (50k/500k/5m)', () {
+    const allLargeKeys = [
+      'chest_wheat_50k',
+      'chest_wood_50k',
+      'chest_stone_50k',
+      'chest_dinar_50k',
+      'chest_iron_50k',
+      'chest_resources_50k',
+      'chest_wheat_500k',
+      'chest_wood_500k',
+      'chest_stone_500k',
+      'chest_dinar_500k',
+      'chest_iron_500k',
+      'chest_resources_500k',
+      'chest_wheat_5m',
+      'chest_wood_5m',
+      'chest_stone_5m',
+      'chest_dinar_5m',
+      'chest_iron_5m',
+      'chest_resources_5m',
+    ];
+
+    test('every 50k/500k/5m chest key has localized AR and EN names', () {
+      const arS = AppStrings(Locale('ar'));
+      const enS = AppStrings(Locale('en'));
+      for (final key in allLargeKeys) {
+        expect(arS.itemName(key), isNot(key), reason: 'AR missing $key');
+        expect(enS.itemName(key), isNot(key), reason: 'EN missing $key');
+      }
+    });
+
+    testWidgets(
+        'InventoryScreen and RewardLines show localized AR and EN chest names, never raw keys',
+        (tester) async {
+      phone(tester);
+      final items = [
+        // Test both server-provided names and key-fallback lookup
+        const BagItem(
+          itemKey: 'chest_wood_50k',
+          category: 'resource_chest',
+          nameAr: 'chest_wood_50k',
+          nameEn: 'chest_wood_50k',
+          quantity: 2,
+          resources: {'wood': 50000},
+        ),
+        const BagItem(
+          itemKey: 'chest_iron_500k',
+          category: 'resource_chest',
+          nameAr: 'صندوق حديد (500 ألف)',
+          nameEn: 'Iron Chest (500K)',
+          quantity: 1,
+          resources: {'iron': 500000},
+        ),
+        const BagItem(
+          itemKey: 'chest_resources_5m',
+          category: 'resource_chest',
+          nameAr: 'صندوق موارد (5 مليون)',
+          nameEn: 'Resource Chest (5M)',
+          quantity: 1,
+          resources: {'wheat': 5000000, 'wood': 5000000},
+        ),
+      ];
+      final cubit = _recordingCubit(testCity(), inventoryItems: items);
+
+      // Bag in Arabic
+      await tester.pumpWidget(
+        arabicApp(cubit: cubit, const InventoryScreen()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('صندوق خشب (50 ألف)'), findsOneWidget);
+      expect(find.text('صندوق حديد (500 ألف)'), findsOneWidget);
+      expect(find.text('صندوق موارد (5 مليون)'), findsOneWidget);
+      expect(find.text('chest_wood_50k'), findsNothing);
+      expect(find.text('chest_iron_500k'), findsNothing);
+      expect(find.text('chest_resources_5m'), findsNothing);
+
+      // Bag in English
+      await tester.pumpWidget(
+        arabicApp(
+          locale: const Locale('en'),
+          cubit: cubit,
+          const InventoryScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Wood Chest (50K)'), findsOneWidget);
+      expect(find.text('Iron Chest (500K)'), findsOneWidget);
+      expect(find.text('Resource Chest (5M)'), findsOneWidget);
+      expect(find.text('chest_wood_50k'), findsNothing);
+
+      // RewardDialog lines in Arabic & English
+      const reward = Reward([
+        RewardLine(RewardKind.item, 2, key: 'chest_wood_50k'),
+        RewardLine(RewardKind.item, 1, key: 'chest_iron_500k'),
+        RewardLine(RewardKind.item, 1, key: 'chest_resources_5m'),
+      ]);
+
+      await tester.pumpWidget(
+        arabicApp(const Scaffold(body: RewardLines(reward: reward))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('صندوق خشب (50 ألف)'), findsOneWidget);
+      expect(find.text('صندوق حديد (500 ألف)'), findsOneWidget);
+      expect(find.text('صندوق موارد (5 مليون)'), findsOneWidget);
+      expect(find.text('chest_wood_50k'), findsNothing);
+
+      await tester.pumpWidget(
+        arabicApp(
+          locale: const Locale('en'),
+          const Scaffold(body: RewardLines(reward: reward)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Wood Chest (50K)'), findsOneWidget);
+      expect(find.text('Iron Chest (500K)'), findsOneWidget);
+      expect(find.text('Resource Chest (5M)'), findsOneWidget);
+      expect(find.text('chest_wood_50k'), findsNothing);
     });
   });
 }

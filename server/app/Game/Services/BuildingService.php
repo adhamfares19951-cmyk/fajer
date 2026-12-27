@@ -427,16 +427,45 @@ class BuildingService
                     $action->started_at->copy()->subSeconds(5),
                     $action->started_at->copy()->addSeconds(5),
                 ])
+                ->orderBy('id')
                 ->get();
 
             if ($ledgerRows->isNotEmpty()) {
-                $fromLedger = [];
+                // Group consecutive ledger rows into single upgrade transactions:
+                // each pay() call writes at most one row per resource at the same second.
+                // Split into a new batch whenever timestamp changes OR a resource key repeats.
+                $batches = [];
+                $currentBatch = [];
+                $currentTs = null;
+
                 foreach ($ledgerRows as $row) {
+                    $ts = $row->created_at?->getTimestamp() ?? 0;
                     $res = (string) $row->resource;
-                    $fromLedger[$res] = ($fromLedger[$res] ?? 0) + (int) round(abs((float) $row->delta));
+                    if ($currentBatch !== [] && ($ts !== $currentTs || array_key_exists($res, $currentBatch))) {
+                        $batches[] = ['ts' => $currentTs, 'max_id' => $lastId ?? 0, 'cost' => $currentBatch];
+                        $currentBatch = [];
+                    }
+                    $currentTs = $ts;
+                    $lastId = (int) $row->id;
+                    $currentBatch[$res] = (int) round(abs((float) $row->delta));
+                }
+                if ($currentBatch !== []) {
+                    $batches[] = ['ts' => $currentTs, 'max_id' => $lastId ?? 0, 'cost' => $currentBatch];
                 }
 
-                return $fromLedger;
+                // Pick the single batch closest to action->started_at (latest id wins ties).
+                $targetTs = $action->started_at->getTimestamp();
+                usort($batches, static function (array $a, array $b) use ($targetTs): int {
+                    $diffA = abs($a['ts'] - $targetTs);
+                    $diffB = abs($b['ts'] - $targetTs);
+                    if ($diffA !== $diffB) {
+                        return $diffA <=> $diffB;
+                    }
+
+                    return $b['max_id'] <=> $a['max_id'];
+                });
+
+                return $batches[0]['cost'];
             }
         }
 

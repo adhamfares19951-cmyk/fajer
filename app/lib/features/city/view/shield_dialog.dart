@@ -44,7 +44,7 @@ class ShieldDialog extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                '${s.shieldActive}: ${AppStrings.clock(city.shieldUntil!.difference(now))}',
+                '${s.shieldActive}: ${s.formatClock(city.shieldUntil!.difference(now))}',
                 style: const TextStyle(
                   color: Color(0xFF5CE1E6),
                   fontWeight: FontWeight.w700,
@@ -84,7 +84,7 @@ class ShieldDialog extends StatelessWidget {
             ),
           if (!canBuy)
             Text(
-              s.shieldNextPurchase(AppStrings.clock(readyAt.difference(now))),
+              s.shieldNextPurchase(s.formatClock(readyAt.difference(now))),
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppTheme.sand, fontSize: 12),
             ),

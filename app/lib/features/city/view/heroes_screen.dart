@@ -1163,7 +1163,7 @@ class _BannerCard extends StatelessWidget {
                   active: guided && freeReady,
                   circular: false,
                   child: GameButton(
-                    label: freeReady ? s.freePull : AppStrings.clock(left),
+                    label: freeReady ? s.freePull : s.formatClock(left),
                     icon: Icons.card_giftcard,
                     variant: GameButtonVariant.green,
                     enabled: freeReady && !busy,

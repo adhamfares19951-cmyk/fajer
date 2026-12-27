@@ -884,10 +884,11 @@ class _OverlayLayer extends StatelessWidget {
                 timerPos.dx >= -20 &&
                 timerPos.dx <= viewport.width + 20;
 
-            const timerWidth = 104.0;
+            const timerWidth = 116.0;
             timers.add(Rect.fromLTWH(timerPos.dx - timerWidth / 2,
                 timerPos.dy - 12, timerWidth, 22));
             if (timerVisible) {
+              final left = action.leftAt(now);
               children.add(
                 Positioned(
                   left: timerPos.dx - timerWidth / 2,
@@ -897,7 +898,8 @@ class _OverlayLayer extends StatelessWidget {
                     onTap: () => onTapSlot(slot),
                     child: _TimerBubble(
                       progress: action.progressAt(now),
-                      text: AppStrings.clock(action.leftAt(now)),
+                      text: s.formatClock(left),
+                      ltr: left.inHours < 24,
                     ),
                   ),
                 ),
@@ -1068,15 +1070,20 @@ class _SlotLabel extends StatelessWidget {
 }
 
 class _TimerBubble extends StatelessWidget {
-  const _TimerBubble({required this.progress, required this.text});
+  const _TimerBubble({
+    required this.progress,
+    required this.text,
+    this.ltr = true,
+  });
 
   final double progress;
   final String text;
+  final bool ltr;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 104,
+      width: 116,
       height: 22,
       decoration: BoxDecoration(
         color: const Color(0xE60E1824),
@@ -1099,26 +1106,33 @@ class _TimerBubble extends StatelessWidget {
             ),
           ),
           Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.hourglass_bottom,
-                  size: 13,
-                  color: AppTheme.gold,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.hourglass_bottom,
+                      size: 13,
+                      color: AppTheme.gold,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      text,
+                      textDirection: ltr ? TextDirection.ltr : null,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1.0,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 3),
-                Text(
-                  text,
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    height: 1.0,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],

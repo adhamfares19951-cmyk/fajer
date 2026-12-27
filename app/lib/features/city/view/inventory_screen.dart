@@ -105,6 +105,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return out;
   }
 
+  String _itemDisplayName(AppStrings s, BagItem item, String lang) {
+    final raw = item.localizedName(lang);
+    return raw == item.itemKey ? s.itemName(item.itemKey) : raw;
+  }
+
   Future<void> _onUseTap(BuildContext context, BagItem item) async {
     if (_using) return;
     final s = AppStrings.of(context);
@@ -140,7 +145,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: GameButton(
                     label:
-                        '${t.label} (${AppStrings.clock(t.finishesAt.difference(now).isNegative ? Duration.zero : t.finishesAt.difference(now))})',
+                        '${t.label} (${s.formatClock(t.finishesAt.difference(now).isNegative ? Duration.zero : t.finishesAt.difference(now))})',
                     variant: GameButtonVariant.green,
                     height: 40,
                     onTap: () => Navigator.of(dialogContext).pop(t),
@@ -155,7 +160,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     } else if (item.category == 'resource_chest') {
       final ok = await confirmAction(
         context,
-        title: item.localizedName(lang),
+        title: _itemDisplayName(s, item, lang),
         message: s.bagConfirmChest,
         confirmLabel: s.bagUse,
       );
@@ -163,7 +168,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     } else if (item.category == 'shield') {
       final ok = await confirmAction(
         context,
-        title: item.localizedName(lang),
+        title: _itemDisplayName(s, item, lang),
         message: s.bagConfirmShield,
         confirmLabel: s.bagUse,
       );
@@ -292,7 +297,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                item.localizedName(lang),
+                                                _itemDisplayName(s, item, lang),
                                                 style: const TextStyle(
                                                   color: AppTheme.ivory,
                                                   fontWeight: FontWeight.w800,

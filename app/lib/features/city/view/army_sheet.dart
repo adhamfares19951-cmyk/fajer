@@ -592,10 +592,10 @@ class _ArmySheetState extends State<ArmySheet> {
                   ? math.max(1, (seconds / (1.0 + bonus)).ceil())
                   : seconds;
               return boosted < seconds
-                  ? '${AppStrings.clock(Duration(seconds: seconds))} → ${AppStrings.clock(Duration(seconds: boosted))}'
-                  : AppStrings.clock(Duration(seconds: seconds));
+                  ? '${s.formatClock(Duration(seconds: seconds))} ${s.arrow} ${s.formatClock(Duration(seconds: boosted))}'
+                  : s.formatClock(Duration(seconds: seconds));
             }(),
-            ltr: true,
+            ltr: seconds < 86400,
           ),
           if (selectedTierInfo != null) ...[
             _RowFact(
@@ -851,10 +851,10 @@ class _ArmySheetState extends State<ArmySheet> {
                   ? math.max(1, (seconds / (1.0 + bonus)).ceil())
                   : seconds;
               return boosted < seconds
-                  ? '${AppStrings.clock(Duration(seconds: seconds))} → ${AppStrings.clock(Duration(seconds: boosted))}'
-                  : AppStrings.clock(Duration(seconds: seconds));
+                  ? '${s.formatClock(Duration(seconds: seconds))} ${s.arrow} ${s.formatClock(Duration(seconds: boosted))}'
+                  : s.formatClock(Duration(seconds: seconds));
             }(),
-            ltr: true,
+            ltr: seconds < 86400,
           ),
           if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 14),
@@ -1025,10 +1025,10 @@ class _ArmySheetState extends State<ArmySheet> {
                           ? math.max(1, (seconds / (1.0 + bonus)).ceil())
                           : seconds;
                       return boosted < seconds
-                          ? '${AppStrings.clock(Duration(seconds: seconds))} → ${AppStrings.clock(Duration(seconds: boosted))}'
-                          : AppStrings.clock(Duration(seconds: seconds));
+                          ? '${s.formatClock(Duration(seconds: seconds))} ${s.arrow} ${s.formatClock(Duration(seconds: boosted))}'
+                          : s.formatClock(Duration(seconds: seconds));
                     }(),
-                    ltr: true,
+                    ltr: seconds < 86400,
                   ),
                   if (!afford) MissingResources(cost: cost, state: state),
                   const SizedBox(height: 14),
@@ -1184,8 +1184,8 @@ class _TroopTimerCard extends StatelessWidget {
                 ),
               ),
               Text(
-                AppStrings.clock(left),
-                textDirection: TextDirection.ltr,
+                s.formatClock(left),
+                textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   color: Color(0xFFF3CF7A),
@@ -1295,8 +1295,8 @@ class _HealAllCard extends StatelessWidget {
           _RowFact(
             icon: Icons.schedule,
             label: s.duration,
-            value: AppStrings.clock(Duration(seconds: boosted)),
-            ltr: true,
+            value: s.formatClock(Duration(seconds: boosted)),
+            ltr: boosted < 86400,
           ),
           if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 10),

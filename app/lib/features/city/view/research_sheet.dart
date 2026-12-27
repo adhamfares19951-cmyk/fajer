@@ -904,8 +904,9 @@ class _ActiveResearchBanner extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          AppStrings.clock(left),
-                          textDirection: TextDirection.ltr,
+                          s.formatClock(left),
+                          textDirection:
+                              left.inHours < 24 ? TextDirection.ltr : null,
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 13,
@@ -1139,9 +1140,9 @@ class _TechDetailModal extends StatelessWidget {
                       label: s.duration,
                       value: (next.baseSeconds != null &&
                               next.baseSeconds! > next.seconds)
-                          ? '${AppStrings.clock(Duration(seconds: next.baseSeconds!))} → ${AppStrings.clock(Duration(seconds: next.seconds))}'
-                          : AppStrings.clock(Duration(seconds: next.seconds)),
-                      ltr: true,
+                          ? '${s.formatClock(Duration(seconds: next.baseSeconds!))} ${s.arrow} ${s.formatClock(Duration(seconds: next.seconds))}'
+                          : s.formatClock(Duration(seconds: next.seconds)),
+                      ltr: (next.baseSeconds ?? next.seconds) < 86400,
                     ),
                     _MetaRow(
                       icon: Icons.shield,

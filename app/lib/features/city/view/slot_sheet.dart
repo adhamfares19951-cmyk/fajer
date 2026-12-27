@@ -190,6 +190,38 @@ class _BuildingDetails extends StatelessWidget {
               ? '${s.compactAmount(city.warehouse!.protectedPerResource)} ${s.arrow} ${s.compactAmount(city.warehouse!.nextProtectedPerResource!)}'
               : s.compactAmount(city.warehouse!.protectedPerResource),
         ),
+        if (city.resources.any((r) => state.amountOf(r) > r.capacity)) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0x333CC8E8),
+              borderRadius: BorderRadius.circular(10),
+              border:
+                  Border.all(color: GameResourceBar.overCapacityBorderColor),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.pause_circle_outline,
+                  size: 18,
+                  color: GameResourceBar.overCapacityTextColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.productionPausedOverCapacity,
+                    style: const TextStyle(
+                      color: GameResourceBar.overCapacityTextColor,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
       if (building.type == 'barracks' && building.level > 0) ...[
         const SizedBox(height: 12),
@@ -317,9 +349,9 @@ class _BuildingDetails extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          AppStrings.clock(left),
+          s.formatClock(left),
           textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
+          textDirection: left.inHours < 24 ? TextDirection.ltr : null,
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w900,
@@ -402,9 +434,9 @@ class _BuildingDetails extends StatelessWidget {
             label: s.duration,
             value: (next.baseSeconds != null &&
                     next.baseSeconds! > next.seconds)
-                ? '${AppStrings.clock(Duration(seconds: next.baseSeconds!))} → ${AppStrings.clock(Duration(seconds: next.seconds))}'
-                : AppStrings.clock(Duration(seconds: next.seconds)),
-            ltr: true),
+                ? '${s.formatClock(Duration(seconds: next.baseSeconds!))} ${s.arrow} ${s.formatClock(Duration(seconds: next.seconds))}'
+                : s.formatClock(Duration(seconds: next.seconds)),
+            ltr: (next.baseSeconds ?? next.seconds) < 86400),
         _InfoRow(
             icon: Icons.shield,
             label: s.powerGain,
@@ -602,9 +634,9 @@ class _BuildOption extends StatelessWidget {
             label: s.duration,
             value: (entry.buildBaseSeconds != null &&
                     entry.buildBaseSeconds! > entry.buildSeconds)
-                ? '${AppStrings.clock(Duration(seconds: entry.buildBaseSeconds!))} → ${AppStrings.clock(Duration(seconds: entry.buildSeconds))}'
-                : AppStrings.clock(Duration(seconds: entry.buildSeconds)),
-            ltr: true,
+                ? '${s.formatClock(Duration(seconds: entry.buildBaseSeconds!))} ${s.arrow} ${s.formatClock(Duration(seconds: entry.buildSeconds))}'
+                : s.formatClock(Duration(seconds: entry.buildSeconds)),
+            ltr: (entry.buildBaseSeconds ?? entry.buildSeconds) < 86400,
           ),
           if (city.builderBusy)
             RequirementLine(
@@ -746,8 +778,68 @@ class _CostRow extends StatelessWidget {
   final Map<String, int> cost;
   final CityState state;
 
+  void _showCostDetail(
+    BuildContext context,
+    String resource,
+    int requiredAmount,
+    double availableAmount,
+  ) {
+    final s = AppStrings.of(context);
+    final enough = availableAmount >= requiredAmount;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => GameDialog(
+        title: s.resource(resource),
+        actions: [
+          GameButton(
+            label: s.ok,
+            onTap: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(s.exactCost,
+                    style: const TextStyle(color: AppTheme.sand)),
+                Text(
+                  s.exactAmount(requiredAmount),
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.ivory,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(s.exactBalance,
+                    style: const TextStyle(color: AppTheme.sand)),
+                Text(
+                  s.exactAmount(availableAmount.floor()),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: enough ? AppTheme.ivory : const Color(0xFFFF7A70),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final items = cost.entries.where((e) => e.value > 0).toList();
 
     return Wrap(
@@ -757,30 +849,37 @@ class _CostRow extends StatelessWidget {
         for (final item in items)
           Builder(
             builder: (context) {
-              final enough = state.amountOfType(item.key) >= item.value;
-              return Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.ink,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                      color: enough ? AppTheme.line : const Color(0xFFD9534F)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ResourceIcon(item.key),
-                    const SizedBox(width: 6),
-                    Text(
-                      AppStrings.of(context).compactAmount(item.value),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
+              final available = state.amountOfType(item.key);
+              final enough = available >= item.value;
+              return GestureDetector(
+                onTap: () =>
+                    _showCostDetail(context, item.key, item.value, available),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.ink,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
                         color:
-                            enough ? AppTheme.ivory : const Color(0xFFFF7A70),
+                            enough ? AppTheme.line : const Color(0xFFD9534F)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ResourceIcon(item.key),
+                      const SizedBox(width: 6),
+                      Text(
+                        s.compactAmount(item.value,
+                            rounding: CompactRounding.ceil),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color:
+                              enough ? AppTheme.ivory : const Color(0xFFFF7A70),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             },
