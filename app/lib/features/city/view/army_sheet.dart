@@ -258,7 +258,6 @@ class _ArmySheetState extends State<ArmySheet> {
         ],
         const SizedBox(height: 12),
         GamePanel.card(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
           child: Wrap(
             spacing: 16,
             runSpacing: 6,

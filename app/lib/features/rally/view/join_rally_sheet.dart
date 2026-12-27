@@ -14,6 +14,7 @@ import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
 import '../data/rally_models.dart';
 import '../data/rally_repository.dart';
+import 'troop_selection.dart';
 
 /// Opens a bottom sheet to join an existing alliance rally with live server preview.
 Future<bool> showJoinRallySheet(
@@ -79,7 +80,19 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
         }
       }
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchPreview());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchPreview();
+      _refreshTroops();
+    });
+  }
+
+  /// The army may have changed since the city was last loaded (an attack, a march home).
+  Future<void> _refreshTroops() async {
+    final cubit = context.read<CityCubit>();
+    await cubit.load();
+    final city = cubit.state.city;
+    if (!mounted || city == null) return;
+    if (clampTroopSelection(_selected, city)) await _fetchPreview();
   }
 
   @override
@@ -232,6 +245,7 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
         _submitting = false;
         _errorText = s.error(e.code, network: e.isNetwork);
       });
+      if (!e.isNetwork) await _refreshTroops();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -293,8 +307,6 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
                       ),
                       const SizedBox(height: 8),
                       GamePanel.card(
-                        padding:
-                            const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
                         child: Wrap(
                           spacing: 12,
                           runSpacing: 6,
@@ -419,7 +431,6 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: GamePanel.card(
-                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

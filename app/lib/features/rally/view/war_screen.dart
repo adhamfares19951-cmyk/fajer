@@ -387,7 +387,6 @@ class _WarScreenState extends State<WarScreen>
         return GamePanel.card(
           key: ValueKey('war_rally_card_${r.id}'),
           highlight: _isFocused(r),
-          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -395,7 +394,7 @@ class _WarScreenState extends State<WarScreen>
                 children: [
                   Expanded(
                     child: Text(
-                      '${r.leaderName} → ${_targetDisplay(r, s)}',
+                      '${r.leaderName} ${s.arrow} ${_targetDisplay(r, s)}',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppTheme.gold,
@@ -453,6 +452,18 @@ class _WarScreenState extends State<WarScreen>
                 ),
               ),
               const SizedBox(height: 8),
+              if (r.needsMorePlayers)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    s.rallyMinParticipants(r.minParticipants),
+                    key: ValueKey('war_min_participants_${r.id}'),
+                    style: const TextStyle(
+                      color: Color(0xFFFFB59E),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               for (final p in r.participants)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -545,7 +556,6 @@ class _WarScreenState extends State<WarScreen>
                 : targetTime.difference(now);
 
         return GamePanel.card(
-          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -628,7 +638,6 @@ class _WarScreenState extends State<WarScreen>
         return GamePanel.card(
           key: ValueKey('war_rally_card_${r.id}'),
           highlight: _isFocused(r),
-          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -636,7 +645,7 @@ class _WarScreenState extends State<WarScreen>
                 children: [
                   Expanded(
                     child: Text(
-                      '${r.leaderName} → ${_targetDisplay(r, s)}',
+                      '${r.leaderName} ${s.arrow} ${_targetDisplay(r, s)}',
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppTheme.gold,

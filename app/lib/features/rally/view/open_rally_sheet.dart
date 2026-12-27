@@ -12,6 +12,7 @@ import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
 import '../data/rally_models.dart';
 import '../data/rally_repository.dart';
+import 'troop_selection.dart';
 
 /// Opens a bottom sheet to start a new alliance rally against a player city or Big Raider Camp.
 Future<RallyInfo?> showOpenRallySheet(
@@ -91,6 +92,16 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
             .rallyDurationsMinutes ??
         const [5, 10, 15];
     _durationMinutes = durations.isNotEmpty ? durations.first : 5;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshTroops());
+  }
+
+  /// The army may have changed since the city was last loaded (an attack, a march home).
+  Future<void> _refreshTroops() async {
+    final cubit = context.read<CityCubit>();
+    await cubit.load();
+    final city = cubit.state.city;
+    if (!mounted || city == null) return;
+    if (clampTroopSelection(_selected, city)) setState(() {});
   }
 
   int get _selectedTotal =>
@@ -164,6 +175,7 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
         _submitting = false;
         _errorText = s.error(e.code, network: e.isNetwork);
       });
+      if (!e.isNetwork) await _refreshTroops();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -325,6 +337,19 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
                           ),
                         ),
                       ],
+                      if (city.rules.rallyMinParticipants > 1) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          s.rallyMinParticipants(
+                              city.rules.rallyMinParticipants),
+                          key: const ValueKey('open_rally_min_participants'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppTheme.sand,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       GameButton(
                         key: const ValueKey('open_rally_submit_btn'),
@@ -405,7 +430,6 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: GamePanel.card(
-                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

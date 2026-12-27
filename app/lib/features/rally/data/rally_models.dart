@@ -71,6 +71,7 @@ class RallyInfo extends Equatable {
     required this.currentTroops,
     required this.participantsCount,
     required this.maxParticipants,
+    this.minParticipants = 0,
     required this.launchesAt,
     this.launchedAt,
     this.arrivesAt,
@@ -108,6 +109,7 @@ class RallyInfo extends Equatable {
         currentTroops: (json['current_troops'] as num?)?.toInt() ?? 0,
         participantsCount: (json['participants_count'] as num?)?.toInt() ?? 0,
         maxParticipants: (json['max_participants'] as num?)?.toInt() ?? 10,
+        minParticipants: (json['min_participants'] as num?)?.toInt() ?? 0,
         launchesAt: DateTime.parse(json['launches_at'] as String).toUtc(),
         launchedAt: json['launched_at'] == null
             ? null
@@ -152,6 +154,7 @@ class RallyInfo extends Equatable {
   final int currentTroops;
   final int participantsCount;
   final int maxParticipants;
+  final int minParticipants;
   final DateTime launchesAt;
   final DateTime? launchedAt;
   final DateTime? arrivesAt;
@@ -166,6 +169,9 @@ class RallyInfo extends Equatable {
 
   bool get isBigRaiderCamp => targetType == 'big_raider_camp';
   bool get isGathering => status == 'gathering';
+  /// The server cancels it at launch if nobody else joins in time.
+  bool get needsMorePlayers =>
+      isGathering && participantsCount < minParticipants;
   bool get isMarching => status == 'marching';
   int get remainingCapacity => (maxTroops - currentTroops).clamp(0, maxTroops);
 
@@ -175,6 +181,7 @@ class RallyInfo extends Equatable {
         status,
         currentTroops,
         participantsCount,
+        canJoin,
         winner,
         hasReportMail,
         cancelReason,

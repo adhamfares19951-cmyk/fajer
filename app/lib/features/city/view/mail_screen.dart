@@ -772,7 +772,6 @@ class _BattleMailBody extends StatelessWidget {
         if (mail.data['defense_line'] case final Map defLine) ...[
           const SizedBox(height: 8),
           GamePanel.card(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
             child: Wrap(
               spacing: 14,
               runSpacing: 4,

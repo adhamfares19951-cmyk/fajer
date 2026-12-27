@@ -18,6 +18,7 @@ import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:fajr_andalus/features/rally/data/rally_models.dart';
 import 'package:fajr_andalus/features/rally/data/rally_repository.dart';
 import 'package:fajr_andalus/features/rally/view/join_rally_sheet.dart';
+import 'package:fajr_andalus/features/rally/view/open_rally_sheet.dart';
 import 'package:fajr_andalus/features/rally/view/war_screen.dart';
 import 'package:fajr_andalus/features/reinforcement/data/reinforcement_repository.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,7 @@ class _Rallies extends RallyRepository {
   bool overviewFails = false;
   bool cancelFails = false;
   final previews = <Completer<RallyJoinPreview>>[];
+  final joined = <int>[];
 
   @override
   Future<WarOverview> getWarOverview() async {
@@ -60,6 +62,15 @@ class _Rallies extends RallyRepository {
       throw const ApiException(message: 'no', code: 'not_rally_participant');
     }
     return _rally(rallyId, status: 'cancelled');
+  }
+
+  @override
+  Future<RallyInfo> joinRally({
+    required int rallyId,
+    required List<Map<String, dynamic>> troops,
+  }) async {
+    joined.add(troops.single['count'] as int);
+    throw const ApiException(message: 'no', code: 'not_enough_troops');
   }
 
   @override
@@ -78,6 +89,7 @@ RallyInfo _rally(
   String status = 'gathering',
   int? reportId,
   bool canCancel = false,
+  Map<String, dynamic> extra = const {},
 }) =>
     RallyInfo.fromJson({
       'id': id,
@@ -93,6 +105,7 @@ RallyInfo _rally(
       'participants_count': 1,
       'can_cancel': canCancel,
       'launches_at': testNow.add(const Duration(minutes: 5)).toIso8601String(),
+      ...extra,
     });
 
 WarOverview _overview({
@@ -128,6 +141,28 @@ MailboxData _box(List<MailItem> mails) => MailboxData(
       mails: mails,
       unread: const MailUnreadCounts(),
       unclaimedCount: 0,
+    );
+
+CityCubit _loadable(City city) {
+  final cubit = mockCity(city);
+  when(cubit.load).thenAnswer((_) async {});
+  return cubit;
+}
+
+RallyJoinPreview _okPreview() => RallyJoinPreview(
+      rallyId: 1,
+      travelSeconds: 60,
+      arrivesAt: testNow,
+      launchesAt: testNow,
+      tooFar: false,
+      palaceGapBlocked: false,
+      marchCap: 800,
+      rallyMaxTroops: 2000,
+      rallyCurrentTroops: 500,
+      rallyRemainingCapacity: 1500,
+      participantsCount: 1,
+      maxParticipants: 10,
+      energyCost: 0,
     );
 
 Future<void> _settle(WidgetTester tester) async {
@@ -445,7 +480,7 @@ void main() {
     testWidgets('an older answer arriving last is ignored', (tester) async {
       phone(tester);
       final rallies = _Rallies();
-      await _pumpApp(tester, mockCity(_city()), rallies,
+      await _pumpApp(tester, _loadable(_city()), rallies,
           (c) => showJoinRallySheet(c, rally: _rally(1)));
       expect(rallies.previews, hasLength(1));
       expect(canJoin(tester), isFalse);
@@ -472,7 +507,7 @@ void main() {
         (tester) async {
       phone(tester);
       final rallies = _Rallies();
-      await _pumpApp(tester, mockCity(_city()), rallies,
+      await _pumpApp(tester, _loadable(_city()), rallies,
           (c) => showJoinRallySheet(c, rally: _rally(1)));
       rallies.previews.last.completeError(const ApiException(message: 'off'));
       await _settle(tester);
@@ -487,6 +522,158 @@ void main() {
       expect(find.byKey(const ValueKey('join_rally_preview_error')),
           findsNothing);
       expect(canJoin(tester), isTrue);
+    });
+  });
+
+  group('emulator findings', () {
+    testWidgets('a refused join brings the real troop count', (tester) async {
+      phone(tester);
+      City withTroops(int count) => testCity({
+            'troops': [
+              {'type': 'infantry', 'tier': 1, 'count': count, 'wounded': 0},
+            ],
+            'army': {'march_cap': 800},
+            'max_marches': 2,
+          });
+      final cubit = mockCity(withTroops(400));
+      var city = withTroops(400);
+      when(cubit.load).thenAnswer((_) async {
+        when(() => cubit.state).thenReturn(CityState(city: city, now: testNow));
+      });
+      final rallies = _Rallies();
+      await _pumpApp(tester, cubit, rallies,
+          (c) => showJoinRallySheet(c, rally: _rally(1)));
+      rallies.previews.last.complete(_okPreview());
+      await _settle(tester);
+
+      city = withTroops(390); // attacked meanwhile
+      await tester.tap(find.byKey(const ValueKey('join_rally_submit_btn')));
+      await _settle(tester);
+      expect(rallies.joined, [400]);
+      expect(find.text(ar.error('not_enough_troops')), findsOneWidget);
+      rallies.previews.last.complete(_okPreview());
+      await _settle(tester);
+
+      await tester.tap(find.byKey(const ValueKey('join_rally_submit_btn')));
+      await _settle(tester);
+      expect(rallies.joined, [400, 390]);
+    });
+
+    testWidgets('a lone leader is told the rally needs more players',
+        (tester) async {
+      phone(tester);
+      await _pumpApp(
+        tester,
+        mockCity(_city()),
+        _Rallies(
+          overview: _overview(rallies: [
+            _rally(1, extra: {'min_participants': 2}),
+            _rally(2, extra: {'min_participants': 2, 'participants_count': 2}),
+          ]),
+        ),
+        showWarScreen,
+      );
+      expect(find.byKey(const ValueKey('war_min_participants_1')),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('war_min_participants_2')), findsNothing);
+      // The arrow points from the leader to the target in Arabic too.
+      expect(find.text('قائد 1 ← طليطلة'), findsOneWidget);
+    });
+
+    testWidgets('the text of a rally card stays inside its frame',
+        (tester) async {
+      phone(tester);
+      await _pumpApp(tester, mockCity(_city()),
+          _Rallies(overview: _overview(rallies: [_rally(1)])), showWarScreen);
+      final card =
+          tester.getRect(find.byKey(const ValueKey('war_rally_card_1')));
+      final title = tester.getRect(find.text('قائد 1 ← طليطلة'));
+      expect(card.right - title.right, greaterThanOrEqualTo(18));
+      expect(title.top - card.top, greaterThanOrEqualTo(18));
+    });
+
+    testWidgets('the open sheet has no raw words', (tester) async {
+      phone(tester);
+      await _pumpApp(
+        tester,
+        _loadable(_city()),
+        _Rallies(),
+        (c) => showOpenRallySheet(
+          c,
+          targetType: 'big_raider_camp',
+          toX: 1,
+          toY: 2,
+          targetTitle: 'معسكر',
+        ),
+      );
+      expect(find.text('التشكيلة'), findsOneWidget);
+      expect(find.textContaining('الهمة: '), findsOneWidget);
+      expect(find.textContaining('formation'), findsNothing);
+      expect(find.textContaining('energy'), findsNothing);
+    });
+
+    testWidgets('all five buttons of an enemy city fit a narrow phone',
+        (tester) async {
+      phone(tester, const Size(360, 640));
+      final cubit = mockCity(_city());
+      when(() => cubit.fetchMapChunk(x: any(named: 'x'), y: any(named: 'y')))
+          .thenAnswer((_) async => {
+                'map_size': 500,
+                'radius': 6,
+                'region': 'plains',
+                'tiles': [
+                  {
+                    'id': 1,
+                    'x': 200,
+                    'y': 200,
+                    'type': 'city',
+                    'level': 1,
+                    'city': {
+                      'id': 6,
+                      'name': 'طليطلة',
+                      'palace_level': 1,
+                      'power': 10,
+                    },
+                  },
+                ],
+              });
+      await _pumpApp(
+        tester,
+        cubit,
+        _Rallies(),
+        (c) => Navigator.of(c).push(MaterialPageRoute<void>(
+          builder: (_) => BlocProvider<CityCubit>.value(
+            value: cubit,
+            child: const WorldMapScreen(initialX: 200, initialY: 200),
+          ),
+        )),
+      );
+      await tester.tap(find.byKey(const Key('world_map_canvas')));
+      await _settle(tester);
+      for (final label in [
+        ar.scout,
+        ar.get('map_attack'),
+        ar.mapActionRally,
+        ar.get('player_profile'),
+        ar.blockPlayer,
+      ]) {
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is Column),
+        );
+        final rect = tester.getRect(button.first);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+        expect(rect.right, lessThanOrEqualTo(360), reason: label);
+      }
+    });
+
+    test('the big camp has a name in reports', () {
+      const en = AppStrings(Locale('en'));
+      expect(ar.battleTarget('big_raider_camp'), 'معسكر غزاة كبير');
+      expect(en.battleTarget('big_raider_camp'), 'Big Raider Camp');
+      expect(ar.error('kicked_from_rally'),
+          isNot(ar.error('no_such_code')));
     });
   });
 

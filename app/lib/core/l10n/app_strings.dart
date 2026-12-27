@@ -954,6 +954,9 @@ class AppStrings {
       'err_rally_capacity_exceeded': 'السعة المتبقية للحشد لا تكفي لهذا العدد.',
       'err_rally_already_launched': 'لا يمكن تنفيذ هذا الإجراء بعد انطلاق الحشد.',
       'err_rally_not_gathering': 'هذا الحشد لم يعد يقبل مشاركين جدد.',
+      'err_kicked_from_rally': 'أخرجك القائد من هذا الحشد، ولا يمكنك العودة إليه.',
+      'formation': 'التشكيلة',
+      'rally_min_participants': 'إذا قلّ عدد المشاركين عن {n} عند الانطلاق، يُلغى الحشد.',
       'err_already_joined': 'لقد انضممت إلى هذا الحشد مسبقاً.',
       'err_not_same_alliance': 'هذا الإجراء متاح لأعضاء نفس التحالف فقط.',
       'err_not_rally_leader': 'فقط قائد الحشد يمكنه تنفيذ هذا الإجراء.',
@@ -2154,6 +2157,11 @@ class AppStrings {
       'err_rally_capacity_exceeded': 'Remaining rally capacity is not enough.',
       'err_rally_already_launched': 'Cannot do this after the rally has launched.',
       'err_rally_not_gathering': 'This rally is no longer accepting participants.',
+      'err_kicked_from_rally':
+          'The leader removed you from this rally. You cannot rejoin it.',
+      'formation': 'Formation',
+      'rally_min_participants':
+          'At least {n} players must be in at launch, or the rally is cancelled.',
       'err_already_joined': 'You have already joined this rally.',
       'err_not_same_alliance': 'Only members of the same alliance can do this.',
       'err_not_rally_leader': 'Only the rally leader can perform this action.',
@@ -2915,7 +2923,9 @@ class AppStrings {
   String get reinforceSendButton => get('reinforce_send');
   String get noHero => get('no_hero_selected');
   String get noTroopsAvailable => get('no_troops_yet');
-  String get energy => get('energy');
+  String get energy => get('emir_energy');
+  String rallyMinParticipants(int n) =>
+      get('rally_min_participants').replaceAll('{n}', ltr('$n'));
   String get formation => get('formation');
 
   String rallyMinutes(int minutes) =>
@@ -3074,6 +3084,7 @@ class AppStrings {
 
   /// Who the battle was against: practice preset or map enemy.
   String battleTarget(String key) {
+    if (key == 'big_raider_camp') return bigRaiderCampName;
     for (final name in ['preset_$key', 'enemy_$key']) {
       if (_values['ar']!.containsKey(name)) return get(name);
     }

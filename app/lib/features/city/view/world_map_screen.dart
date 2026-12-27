@@ -966,7 +966,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
       ],
     ];
 
-    const width = 74.0;
+    // Five buttons must still fit a narrow phone.
+    final width = math.min(74.0, (_viewport.width - 12) / actions.length);
     const height = 82.0;
     final target = _screenOf(_selected!.$1, _selected!.$2);
     final size = MapSceneItem.targetSize * _scale;

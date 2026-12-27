@@ -240,6 +240,7 @@ class GameRules extends Equatable {
     this.rallyDurationsMinutes = const [5, 10, 15],
     this.rallyMaxParticipants = 10,
     this.rallyCampEnergyCost = 10,
+    this.rallyMinParticipants = 0,
     this.pvpMaxPalaceGap = 5,
   });
 
@@ -258,6 +259,8 @@ class GameRules extends Equatable {
               (json['rally_max_participants'] as num?)?.toInt() ?? 10,
           rallyCampEnergyCost:
               (json['rally_camp_energy_cost'] as num?)?.toInt() ?? 10,
+          rallyMinParticipants:
+              (json['rally_min_participants'] as num?)?.toInt() ?? 0,
           pvpMaxPalaceGap:
               (json['pvp_max_palace_gap'] as num?)?.toInt() ?? 5,
         );
@@ -269,6 +272,7 @@ class GameRules extends Equatable {
   final List<int> rallyDurationsMinutes;
   final int rallyMaxParticipants;
   final int rallyCampEnergyCost;
+  final int rallyMinParticipants;
   final int pvpMaxPalaceGap;
 
   /// Same rule as the server (BuildingService::speedupPrice).
@@ -287,6 +291,7 @@ class GameRules extends Equatable {
         rallyDurationsMinutes,
         rallyMaxParticipants,
         rallyCampEnergyCost,
+        rallyMinParticipants,
         pvpMaxPalaceGap,
       ];
 }
