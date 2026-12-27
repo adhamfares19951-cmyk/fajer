@@ -291,7 +291,8 @@ class Batch21TroopScaleTest extends TestCase
         $this->runMigration();
 
         $this->assertSame(209, app(TroopService::class)->troopPower($city));
-        $this->assertEqualsWithDelta(34.6, app(TroopService::class)->upkeepPerHour($city), 0.0001);
+        // Batch 22a: T4 upkeep lowered from 0.08 to 0.07 -> 1370 * 0.02 + 90 * 0.07 = 33.7.
+        $this->assertEqualsWithDelta(33.7, app(TroopService::class)->upkeepPerHour($city), 0.0001);
         app(ResourceService::class)->recalculate($city);
         $this->assertGreaterThan(0, (float) $city->resources()->where('resource', 'wheat')->value('rate_per_hour'));
     }

@@ -96,6 +96,7 @@ class BuildingService
             'seconds' => $this->secondsFor($building->type, $next, $city),
             'power_gain' => Formulas::power($definition['base_power'], $next) - $currentPower,
             'requires_palace' => $this->palaceNeededFor($building->type, $next),
+            'requires_buildings' => $this->requiredBuildingsFor($building->type, $next),
         ];
     }
 
@@ -128,9 +129,19 @@ class BuildingService
                 throw new GameRuleViolation('palace_too_low', "Upgrade the palace to level {$next['requires_palace']} first.");
             }
 
+            foreach ($next['requires_buildings'] as $reqType => $reqLevel) {
+                $haveLevel = (int) ($city->buildings()->where('type', $reqType)->max('level') ?? 0);
+                if ($haveLevel < $reqLevel) {
+                    throw new GameRuleViolation(
+                        'missing_prerequisite_building',
+                        "Upgrade {$reqType} to level {$reqLevel} first.",
+                    );
+                }
+            }
+
             $this->pay($city, $next['cost'], $building);
 
-            $action = $this->startTimer($city, $building, $next['level'], $this->secondsFor($building->type, $next['level']));
+            $action = $this->startTimer($city, $building, $next['level'], $this->secondsFor($building->type, $next['level']), $next['cost']);
             app(EventService::class)->recordProgress($city, 'upgrade_building', 1, 60);
 
             return $action;
@@ -161,7 +172,7 @@ class BuildingService
             $building = Building::create(['city_id' => $city->id, 'type' => $type, 'plot' => $plotValue, 'level' => 0]);
             $this->pay($city, $cost, $building);
 
-            $action = $this->startTimer($city, $building, 1, $this->secondsFor($type, 1));
+            $action = $this->startTimer($city, $building, 1, $this->secondsFor($type, 1), $cost);
             app(EventService::class)->recordProgress($city, 'upgrade_building', 1, 60);
 
             return $action;
@@ -319,10 +330,60 @@ class BuildingService
         );
     }
 
+    /**
+     * Cancel a pending building upgrade and refund the exact cost that was actually paid
+     * (never the current config cost if prices changed mid-upgrade).
+     *
+     * @return array<string, int> refunded resources
+     */
+    public function cancel(City $city, TimedAction $action): array
+    {
+        abort_if((int) $action->city_id !== (int) $city->id, 404);
+
+        return DB::transaction(function () use ($city, $action) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
+
+            if ($action->type !== self::ACTION_TYPE || $action->status !== TimedAction::STATUS_PENDING) {
+                throw new GameRuleViolation('action_done', 'This timer has already finished.');
+            }
+
+            $action->status = TimedAction::STATUS_CANCELLED;
+            $action->save();
+
+            $building = Building::query()->find($action->payload['building_id'] ?? 0);
+            if ($building !== null && (int) $building->level === 0) {
+                $building->delete();
+            }
+
+            $paid = is_array($action->payload['paid_cost'] ?? null) ? $action->payload['paid_cost'] : [];
+            $refunded = [];
+            foreach ($paid as $resource => $amount) {
+                $amt = (int) $amount;
+                if ($amt > 0) {
+                    $this->resources->change($city, (string) $resource, $amt, 'building_upgrade_cancel', $action);
+                    $refunded[(string) $resource] = $amt;
+                }
+            }
+
+            return $refunded;
+        });
+    }
+
     /** A building other than the palace can't go above the palace level. */
     private function palaceNeededFor(string $type, int $level): ?int
     {
         return $type === 'palace' || $level <= 1 ? null : $level;
+    }
+
+    /** @return array<string, int> */
+    private function requiredBuildingsFor(string $type, int $level): array
+    {
+        if ($type !== 'palace') {
+            return [];
+        }
+
+        return GameConfig::palaceRequiredBuildings($level);
     }
 
     private function assertBuilderFree(City $city, ?Building $building = null): void
@@ -396,7 +457,8 @@ class BuildingService
         }
     }
 
-    private function startTimer(City $city, Building $building, int $toLevel, int $baseSeconds): TimedAction
+    /** @param array<string, int> $paidCost */
+    private function startTimer(City $city, Building $building, int $toLevel, int $baseSeconds, array $paidCost = []): TimedAction
     {
         $now = now();
         $snapshot = $this->bonuses->snapshot($city, ['construction_speed']);
@@ -409,6 +471,7 @@ class BuildingService
                 'building_id' => $building->id,
                 'building_type' => $building->type,
                 'to_level' => $toLevel,
+                'paid_cost' => array_filter($paidCost, fn ($v) => (int) $v > 0),
             ],
             'bonus_snapshot' => $snapshot,
             'started_at' => $now,

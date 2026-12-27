@@ -5,12 +5,16 @@ namespace Tests\Feature;
 use App\Game\Config\GameConfig;
 use App\Game\Domain\Formulas;
 use App\Game\Services\BuildingService;
+use App\Game\Services\InventoryService;
 use App\Game\Services\MarchService;
 use App\Game\Services\ResourceService;
+use App\Game\Services\TroopService;
 use App\Models\Building;
 use App\Models\City;
 use App\Models\CityResource;
+use App\Models\InventoryItem;
 use App\Models\MapTile;
+use App\Models\TimedAction;
 use App\Models\Troop;
 use Database\Seeders\KingdomSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -279,5 +283,177 @@ class Batch22aEconomyTest extends TestCase
         $ironAfter = (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount');
         $this->assertGreaterThan(0, $ironAfter);
         Carbon::setTestNow();
+    }
+
+    public function test_item8_palace_prerequisites_from_level_8_and_16(): void
+    {
+        [$token, $city] = $this->registerCity('palacereq@andalus.test');
+        $palace = Building::where('city_id', $city->id)->where('type', 'palace')->firstOrFail();
+
+        // Give abundant resources so only prerequisite rules are tested.
+        CityResource::where('city_id', $city->id)->update(['amount' => 100_000_000, 'capacity' => 100_000_000]);
+
+        // Palace 6 -> 7: no building prerequisites.
+        $palace->update(['level' => 6]);
+        $city->update(['palace_level' => 6]);
+        $this->assertSame([], app(BuildingService::class)->nextLevel($palace)['requires_buildings']);
+
+        // Palace 7 -> 8: requires wall Lv7 and barracks Lv7.
+        $palace->update(['level' => 7]);
+        $city->update(['palace_level' => 7]);
+        $this->assertSame(
+            ['wall' => 7, 'barracks' => 7],
+            app(BuildingService::class)->nextLevel($palace)['requires_buildings'],
+        );
+
+        // Missing wall -> rejected.
+        Building::where('city_id', $city->id)->where('type', 'barracks')->update(['level' => 7]);
+        $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")
+            ->assertStatus(422)->assertJsonPath('code', 'missing_prerequisite_building');
+
+        // Wall Lv7 + Barracks Lv7 -> allowed.
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'wall', 'plot' => 0], ['level' => 7]);
+        $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")->assertOk();
+        TimedAction::where('city_id', $city->id)->update(['status' => TimedAction::STATUS_DONE]);
+
+        // Palace 15 -> 16: requires wall Lv15, barracks Lv15, AND warehouse Lv15.
+        $palace->update(['level' => 15]);
+        $city->update(['palace_level' => 15]);
+        $this->assertSame(
+            ['wall' => 15, 'barracks' => 15, 'warehouse' => 15],
+            app(BuildingService::class)->nextLevel($palace)['requires_buildings'],
+        );
+
+        Building::where('city_id', $city->id)->where('type', 'wall')->update(['level' => 15]);
+        Building::where('city_id', $city->id)->where('type', 'barracks')->update(['level' => 15]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0], ['level' => 14]);
+        $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")
+            ->assertStatus(422)->assertJsonPath('code', 'missing_prerequisite_building');
+
+        Building::where('city_id', $city->id)->where('type', 'warehouse')->update(['level' => 15]);
+        $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")->assertOk();
+    }
+
+    public function test_item9_wheat_upkeep_t4_007_and_t5_008(): void
+    {
+        [, $city] = $this->registerCity('upkeep22a@andalus.test');
+        $troops = app(TroopService::class);
+
+        $this->assertSame(0.07, (float) GameConfig::troopTier(4)['upkeep']);
+        $this->assertSame(0.08, (float) GameConfig::troopTier(5)['upkeep']);
+
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 4, 'count' => 1000, 'wounded' => 0]);
+        Troop::create(['city_id' => $city->id, 'type' => 'cavalry', 'tier' => 5, 'count' => 1000, 'wounded' => 0]);
+        $this->assertEqualsWithDelta(150.0, $troops->upkeepPerHour($city), 0.0001);
+    }
+
+    public function test_item7_and_14_large_chests_and_over_capacity_persistence_and_loot(): void
+    {
+        [$token, $city] = $this->registerCity('overcap@andalus.test');
+        $inventory = app(InventoryService::class);
+        $resources = app(ResourceService::class);
+
+        // 50k, 500k, and 5M chests exist in items catalog and are NOT sold in shop.
+        $catalog = GameConfig::itemsConfig()['catalog'];
+        foreach (['chest_wheat_50k', 'chest_wheat_500k', 'chest_wheat_5m', 'chest_iron_50k', 'chest_iron_500k', 'chest_iron_5m', 'chest_resources_50k', 'chest_resources_500k', 'chest_resources_5m'] as $key) {
+            $this->assertArrayHasKey($key, $catalog);
+        }
+        $shopJson = (string) json_encode(GameConfig::shopConfig());
+        $this->assertStringNotContainsString('chest_wheat_5m', $shopJson);
+        $this->assertStringNotContainsString('chest_resources_5m', $shopJson);
+
+        // Fill warehouse to exact capacity (100,000 at WH Lv0), then open a 5M wheat chest.
+        $cap = GameConfig::capacity(0);
+        CityResource::where('city_id', $city->id)->where('resource', 'wheat')->update([
+            'amount' => $cap,
+            'capacity' => $cap,
+            'rate_per_hour' => 500,
+            'settled_at' => now(),
+        ]);
+
+        InventoryItem::create(['city_id' => $city->id, 'item_key' => 'chest_wheat_5m', 'quantity' => 1]);
+        $inventory->use($city, 'chest_wheat_5m');
+
+        $expected = $cap + 5_000_000;
+        $this->assertSame($expected, (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount'));
+
+        // Advance 1 hour and settle: amount MUST NOT shrink and auto-production stops above capacity.
+        $this->travel(1)->hours();
+        $resources->settle($city);
+        $afterOneHour = (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount');
+        $this->assertSame($expected, $afterOneHour);
+
+        // Everything above protectedPerResource (Item 6) is lootable, NOT capped at warehouse capacity.
+        $protected = $resources->protectedPerResource($city);
+        $this->assertSame(10_000, $protected);
+        $this->assertGreaterThan($cap, $afterOneHour - $protected);
+
+        // Verify 50k and 500k chests work via API too.
+        InventoryItem::create(['city_id' => $city->id, 'item_key' => 'chest_iron_50k', 'quantity' => 1]);
+        InventoryItem::create(['city_id' => $city->id, 'item_key' => 'chest_iron_500k', 'quantity' => 1]);
+        $this->withToken($token)->postJson('/api/v1/inventory/use', ['item_key' => 'chest_iron_50k'])->assertOk();
+        $this->withToken($token)->postJson('/api/v1/inventory/use', ['item_key' => 'chest_iron_500k'])->assertOk();
+        $this->assertSame(550_000, (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount'));
+    }
+
+    public function test_item10_existing_in_progress_upgrade_finishes_unchanged_and_cancel_refunds_paid_cost(): void
+    {
+        [, $city] = $this->registerCity('inprogress@andalus.test');
+        $buildings = app(BuildingService::class);
+        $palace = Building::where('city_id', $city->id)->where('type', 'palace')->firstOrFail();
+
+        // Existing player already at Palace 18 with an in-progress upgrade to Lv19 started under legacy cost/time.
+        $palace->update(['level' => 18]);
+        $city->update(['palace_level' => 18]);
+        CityResource::where('city_id', $city->id)->update(['amount' => 1000]); // 0 iron, almost no resources!
+
+        $legacyFinish = now()->addMinutes(30);
+        $legacyPaid = ['wheat' => 120_000, 'wood' => 120_000, 'stone' => 60_000]; // much smaller than new Lv19 cost, no iron
+        $action = TimedAction::create([
+            'city_id' => $city->id,
+            'type' => BuildingService::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $palace->id,
+                'building_type' => 'palace',
+                'to_level' => 19,
+                'paid_cost' => $legacyPaid,
+            ],
+            'bonus_snapshot' => ['construction_speed' => 0.0],
+            'started_at' => now(),
+            'finishes_at' => $legacyFinish,
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+
+        // Cancel refunds ONLY the actual paid_cost (120k wheat/wood, 60k stone, 0 iron), NOT the new Lv19 cost (~1.7M+).
+        $refunded = $buildings->cancel($city, $action);
+        $this->assertSame($legacyPaid, $refunded);
+        $this->assertSame(121_000, (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount'));
+        $this->assertSame(1000, (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount'));
+        $this->assertSame(18, $city->fresh()->palace_level);
+
+        // And a running upgrade started under legacy rules finishes on its stored finishes_at with zero extra cost or iron.
+        $action2 = TimedAction::create([
+            'city_id' => $city->id,
+            'type' => BuildingService::ACTION_TYPE,
+            'payload' => [
+                'building_id' => $palace->id,
+                'building_type' => 'palace',
+                'to_level' => 19,
+                'paid_cost' => $legacyPaid,
+            ],
+            'bonus_snapshot' => ['construction_speed' => 0.0],
+            'started_at' => now(),
+            'finishes_at' => $legacyFinish,
+            'status' => TimedAction::STATUS_PENDING,
+        ]);
+        CityResource::where('city_id', $city->id)->where('resource', 'iron')->update(['amount' => 0]);
+
+        $this->travel(31)->minutes();
+        $buildings->finishDue($city);
+
+        $this->assertSame(19, $city->fresh()->palace_level);
+        $this->assertSame(19, $palace->fresh()->level);
+        $this->assertSame(TimedAction::STATUS_DONE, $action2->fresh()->status);
+        $this->assertSame(0, (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount'));
     }
 }

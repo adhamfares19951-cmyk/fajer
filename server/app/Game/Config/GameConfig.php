@@ -190,6 +190,31 @@ final class GameConfig
         return (float) config('game.buildings.iron_cost_wood_ratio', 0.10);
     }
 
+    /**
+     * Building prerequisites for upgrading the palace to $targetLevel.
+     *
+     * @return array<string, int> building_type => minimum_level
+     */
+    public static function palaceRequiredBuildings(int $targetLevel): array
+    {
+        $rules = config('game.buildings.palace_requires_previous_level', []);
+        $requiredTypes = [];
+
+        foreach ($rules as $fromLevel => $types) {
+            if ($targetLevel >= (int) $fromLevel) {
+                $requiredTypes = $types;
+            }
+        }
+
+        $prev = max(1, $targetLevel - 1);
+        $out = [];
+        foreach ($requiredTypes as $type) {
+            $out[(string) $type] = $prev;
+        }
+
+        return $out;
+    }
+
     /** @return list<string> */
     public static function troopTypes(): array
     {

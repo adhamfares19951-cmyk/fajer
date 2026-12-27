@@ -52,8 +52,8 @@ return [
         1 => ['barracks' => 1, 'cost_mult' => 1.0, 'seconds' => 1.2, 'power' => 0.1, 'upkeep' => 0.02],
         2 => ['barracks' => 5, 'cost_mult' => 2.2, 'seconds' => 2.2, 'power' => 0.2, 'upkeep' => 0.04],
         3 => ['barracks' => 10, 'cost_mult' => 4.8, 'seconds' => 4.0, 'power' => 0.4, 'upkeep' => 0.06],
-        4 => ['barracks' => 16, 'cost_mult' => 10.6, 'seconds' => 7.2, 'power' => 0.8, 'upkeep' => 0.08],
-        5 => ['barracks' => 22, 'cost_mult' => 23.3, 'seconds' => 13.0, 'power' => 1.6, 'upkeep' => 0.1],
+        4 => ['barracks' => 16, 'cost_mult' => 10.6, 'seconds' => 7.2, 'power' => 0.8, 'upkeep' => 0.07],
+        5 => ['barracks' => 22, 'cost_mult' => 23.3, 'seconds' => 13.0, 'power' => 1.6, 'upkeep' => 0.08],
     ],
 
     // Batch cap = batch_base + batch_per_barracks_level * barracks_level.

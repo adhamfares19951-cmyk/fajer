@@ -49,6 +49,13 @@ return [
         9 => 'iron_mine',
     ],
 
+    // Batch 22a: Palace upgrade prerequisites. Each threshold applies from that level onward,
+    // requiring every listed building to be at (target_palace_level - 1).
+    'palace_requires_previous_level' => [
+        8 => ['wall', 'barracks'],
+        16 => ['wall', 'barracks', 'warehouse'],
+    ],
+
     'types' => [
         'palace' => ['max' => 25, 'unlock' => 0, 'base_time' => 120, 'base_power' => 50,
             'base_cost' => ['wheat' => 600, 'wood' => 600, 'stone' => 300, 'dinar' => 0]],
