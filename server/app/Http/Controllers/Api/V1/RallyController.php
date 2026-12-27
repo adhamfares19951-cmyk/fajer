@@ -25,7 +25,7 @@ class RallyController extends Controller
         $city = CityController::cityOf($request);
         $rallies->finishDueForCity($city);
 
-        $model = Rally::query()->with(['participants.city'])->findOrFail($rally);
+        $model = Rally::query()->with(['participants.city', 'battleReport:id,winner'])->findOrFail($rally);
         $member = AllianceMember::query()->where('city_id', $city->id)->first();
         abort_if($member === null || (int) $member->alliance_id !== (int) $model->alliance_id, 404);
 
@@ -96,7 +96,7 @@ class RallyController extends Controller
         $city = CityController::cityOf($request);
         $rallies->join($city, $rally, $data['troops']);
 
-        $model = Rally::query()->with(['participants.city'])->findOrFail($rally);
+        $model = Rally::query()->with(['participants.city', 'battleReport:id,winner'])->findOrFail($rally);
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),
@@ -110,7 +110,7 @@ class RallyController extends Controller
         $city = CityController::cityOf($request);
         $rallies->withdraw($city, $rally);
 
-        $model = Rally::query()->with(['participants.city'])->findOrFail($rally);
+        $model = Rally::query()->with(['participants.city', 'battleReport:id,winner'])->findOrFail($rally);
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),
@@ -124,7 +124,7 @@ class RallyController extends Controller
         $city = CityController::cityOf($request);
         $rallies->kick($city, $rally, $participant);
 
-        $model = Rally::query()->with(['participants.city'])->findOrFail($rally);
+        $model = Rally::query()->with(['participants.city', 'battleReport:id,winner'])->findOrFail($rally);
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),
@@ -138,7 +138,7 @@ class RallyController extends Controller
         $city = CityController::cityOf($request);
         $rallies->cancel($city, $rally);
 
-        $model = Rally::query()->with(['participants.city'])->findOrFail($rally);
+        $model = Rally::query()->with(['participants.city', 'battleReport:id,winner'])->findOrFail($rally);
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),

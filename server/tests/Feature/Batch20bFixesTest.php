@@ -1091,4 +1091,153 @@ class Batch20bFixesTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_stage1_war_overview_preserves_chronological_order_and_hides_expired_incoming_attacks(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+
+        $leader = $this->registerPlayer('s1_l@example.com', 'S1L', 10);
+        $ally = $this->registerPlayer('s1_a@example.com', 'S1A', 10);
+        $bystander = $this->registerPlayer('s1_b@example.com', 'S1B', 10); // non-participating alliance member
+        $solo = $this->registerPlayer('s1_s@example.com', 'S1S', 10);
+        $def = $this->registerPlayer('s1_d@example.com', 'S1D', 10);
+
+        $this->placeCityAt($leader['city'], 430, 430);
+        $this->placeCityAt($ally['city'], 431, 430);
+        $this->placeCityAt($bystander['city'], 432, 430);
+        $this->placeCityAt($def['city'], 434, 430); // dist from leader = 4 => 16s
+        $this->placeCityAt($solo['city'], 436, 430); // dist from def = 2 => 8s
+        $this->putInAlliance($leader['city'], [$ally['city'], $bystander['city']], 'S1W');
+
+        foreach ([$leader['city'], $ally['city'], $solo['city']] as $c) {
+            $this->grantTroops($c, 'infantry', 1, 300);
+        }
+        $this->grantTroops($def['city'], 'infantry', 3, 5000);
+
+        // Open rally (launches 10:05:00, arrives 10:05:16).
+        $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rId}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk();
+
+        // Solo arrives 8s BEFORE rally (10:05:08 vs 10:05:16).
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:05:00'));
+        $this->actingAs($solo['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk();
+
+        // Also send an incoming solo attack from $def on $bystander that expires before war is opened.
+        $this->actingAs($def['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => $bystander['city']->x,
+            'to_y' => $bystander['city']->y,
+            'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 100]],
+        ])->assertOk(); // dist 2 => 8s => arrives 10:05:08
+
+        // Non-participating alliance member opens GET /api/v1/alliance/war!
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:06:00'));
+        $war = $this->actingAs($bystander['user'], 'sanctum')->getJson('/api/v1/alliance/war')->assertOk();
+
+        // Expired incoming attack on $bystander MUST be settled and NOT shown in incoming_attacks!
+        $this->assertSame([], $war->json('incoming_attacks'));
+
+        // Solo attack on $def MUST have been resolved BEFORE the rally on $def!
+        $defReports = BattleReport::where('defender_city_id', $def['city']->id)->orderBy('id')->get();
+        $this->assertCount(2, $defReports);
+        $this->assertArrayNotHasKey('rally_id', $defReports[0]->input);
+        $this->assertSame($rId, $defReports[1]->input['rally_id'] ?? null);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_stage1_present_rally_winner_has_report_mail_and_city_rules(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+
+        $leader = $this->registerPlayer('s1r_l@example.com', 'S1RL', 10);
+        $ally = $this->registerPlayer('s1r_a@example.com', 'S1RA', 10);
+        $bystander = $this->registerPlayer('s1r_b@example.com', 'S1RB', 10);
+        $weakDef = $this->registerPlayer('s1r_wd@example.com', 'S1RWD', 10);
+        $strongDef = $this->registerPlayer('s1r_sd@example.com', 'S1RSD', 10);
+
+        $this->placeCityAt($leader['city'], 450, 450);
+        $this->placeCityAt($ally['city'], 451, 450);
+        $this->placeCityAt($bystander['city'], 452, 450);
+        $this->placeCityAt($weakDef['city'], 454, 450);
+        $this->placeCityAt($strongDef['city'], 455, 450);
+        $this->putInAlliance($leader['city'], [$ally['city'], $bystander['city']], 'S1R');
+
+        $this->grantTroops($leader['city'], 'infantry', 3, 500);
+        $this->grantTroops($ally['city'], 'infantry', 3, 500);
+        $this->grantTroops($weakDef['city'], 'infantry', 1, 20);
+        $this->grantTroops($strongDef['city'], 'infantry', 5, 10000);
+
+        // CityResource exposes rally rules from config.
+        $cityJson = $this->actingAs($leader['user'], 'sanctum')->getJson('/api/v1/city')->assertOk();
+        $this->assertSame([5, 10, 15], $cityJson->json('rules.rally_durations_minutes'));
+        $this->assertSame(10, $cityJson->json('rules.rally_max_participants'));
+        $this->assertSame(10, $cityJson->json('rules.rally_camp_energy_cost'));
+        $this->assertSame(5, $cityJson->json('rules.pvp_max_palace_gap'));
+
+        // 1. Victory rally (winner = attacker)
+        $rWin = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $weakDef['city']->x,
+            'to_y' => $weakDef['city']->y,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 200]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rWin}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 200]],
+        ])->assertOk();
+
+        // 2. Defeat rally (winner = defender)
+        $rLose = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $strongDef['city']->x,
+            'to_y' => $strongDef['city']->y,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 50]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rLose}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 50]],
+        ])->assertOk();
+
+        // 3. Cancelled rally (winner = null)
+        $rCancel = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $weakDef['city']->x,
+            'to_y' => $weakDef['city']->y,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 50]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($leader['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rCancel}/cancel")->assertOk();
+
+        Carbon::setTestNow(now()->addMinutes(10));
+        app(MarchService::class)->finishAllDue();
+
+        $leaderWar = $this->actingAs($leader['user'], 'sanctum')->getJson('/api/v1/alliance/war')->assertOk();
+        $bystanderWar = $this->actingAs($bystander['user'], 'sanctum')->getJson('/api/v1/alliance/war')->assertOk();
+
+        $lHist = collect($leaderWar->json('history'))->keyBy('id');
+        $bHist = collect($bystanderWar->json('history'))->keyBy('id');
+
+        $this->assertSame('attacker', $lHist[$rWin]['winner']);
+        $this->assertSame('defender', $lHist[$rLose]['winner']);
+        $this->assertNull($lHist[$rCancel]['winner']);
+        $this->assertTrue($lHist[$rWin]['has_report_mail']);
+        $this->assertFalse($bHist[$rWin]['has_report_mail']);
+        $this->assertArrayNotHasKey('reserve_total', $lHist[$rWin]);
+
+        Carbon::setTestNow();
+    }
 }

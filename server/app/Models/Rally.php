@@ -103,4 +103,10 @@ class Rally extends Model
     {
         return $this->hasMany(RallyParticipant::class);
     }
+
+    /** @return BelongsTo<BattleReport, $this> */
+    public function battleReport(): BelongsTo
+    {
+        return $this->belongsTo(BattleReport::class, 'battle_report_id');
+    }
 }

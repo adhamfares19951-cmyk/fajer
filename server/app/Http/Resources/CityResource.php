@@ -423,6 +423,10 @@ class CityResource extends JsonResource
                 'speedup_gold_per_minute' => GameConfig::speedupGoldPerMinute(),
                 'shields' => GameConfig::map()['shields'],
                 'pve_energy_cost' => (int) GameConfig::map()['energy']['pve_attack_cost'],
+                'rally_durations_minutes' => array_values(GameConfig::rallyConfig()['durations_minutes']),
+                'rally_max_participants' => (int) (GameConfig::rallyConfig()['max_participants'] ?? 10),
+                'rally_camp_energy_cost' => (int) (GameConfig::rallyConfig()['big_raider_camp']['energy_cost'] ?? 10),
+                'pvp_max_palace_gap' => (int) (GameConfig::map()['march']['pvp_max_palace_gap'] ?? 5),
             ],
             'server_time' => $now->toIso8601String(),
         ];

@@ -891,24 +891,53 @@ class RallyService
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        // Settle all active rallies for this alliance and incoming rallies targeting alliance members.
+        // Settle all active rallies for this alliance and incoming attacks/rallies targeting alliance members
+        // in strict unified chronological order so expired incoming attacks never appear in incoming_attacks.
+        $now = now();
+        $this->marches->resolveDueAttacksOnCities($memberCityIds, $now);
+
         $activeIds = Rally::query()
             ->whereIn('status', Rally::ACTIVE_STATUSES)
             ->where(function ($q) use ($allianceId, $memberCityIds) {
                 $q->where('alliance_id', $allianceId)
                     ->orWhereIn('target_city_id', $memberCityIds);
             })
+            ->orderBy('launches_at')
+            ->orderBy('id')
             ->pluck('id')
             ->all();
-        $this->settleRalliesByIds($activeIds, now());
+        $this->settleRalliesByIds($activeIds, $now);
 
-        $activeRallies = Rally::query()
+        $activeRalliesModels = Rally::query()
             ->where('alliance_id', $allianceId)
             ->whereIn('status', Rally::ACTIVE_STATUSES)
-            ->with(['participants.city'])
+            ->with(['participants.city', 'battleReport:id,winner'])
             ->orderBy('launches_at')
-            ->get()
-            ->map(fn (Rally $r) => $this->presentRally($r, $city))
+            ->get();
+
+        $historyModels = Rally::query()
+            ->where('alliance_id', $allianceId)
+            ->whereIn('status', [Rally::STATUS_RESOLVED, Rally::STATUS_CANCELLED])
+            ->with(['participants.city', 'battleReport:id,winner'])
+            ->orderByDesc('resolved_at')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get();
+
+        $reportIds = $historyModels->pluck('battle_report_id')->filter()->unique()->values()->all();
+        $mailReportIdMap = $reportIds === []
+            ? []
+            : array_flip(
+                \App\Models\Mail::query()
+                    ->where('city_id', $city->id)
+                    ->whereIn('battle_report_id', $reportIds)
+                    ->pluck('battle_report_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all(),
+            );
+
+        $activeRallies = $activeRalliesModels
+            ->map(fn (Rally $r) => $this->presentRally($r, $city, $mailReportIdMap))
             ->values()
             ->all();
 
@@ -959,15 +988,8 @@ class RallyService
             ->values()
             ->all();
 
-        $history = Rally::query()
-            ->where('alliance_id', $allianceId)
-            ->whereIn('status', [Rally::STATUS_RESOLVED, Rally::STATUS_CANCELLED])
-            ->with(['participants.city'])
-            ->orderByDesc('resolved_at')
-            ->orderByDesc('id')
-            ->limit(25)
-            ->get()
-            ->map(fn (Rally $r) => $this->presentRally($r, $city))
+        $history = $historyModels
+            ->map(fn (Rally $r) => $this->presentRally($r, $city, $mailReportIdMap))
             ->values()
             ->all();
 
@@ -978,8 +1000,11 @@ class RallyService
         ];
     }
 
-    /** @return array<string, mixed> */
-    public function presentRally(Rally $rally, City $viewer): array
+    /**
+     * @param  array<int, int>|null  $mailReportIdMap  flipped map of battle_report_id => index for viewer's mailbox (prevents N+1)
+     * @return array<string, mixed>
+     */
+    public function presentRally(Rally $rally, City $viewer, ?array $mailReportIdMap = null): array
     {
         $rallyCfg = GameConfig::rallyConfig();
         $activeStatuses = array_merge(
@@ -995,6 +1020,15 @@ class RallyService
         $currentTroops = (int) $participants->sum('troops_count');
         $isLeader = (int) $rally->leader_city_id === (int) $viewer->id;
         $myParticipant = $participants->firstWhere('city_id', $viewer->id);
+        $winner = $rally->battle_report_id !== null ? ($rally->battleReport?->winner ?? null) : null;
+        $hasReportMail = $rally->battle_report_id !== null
+            ? ($mailReportIdMap !== null
+                ? isset($mailReportIdMap[(int) $rally->battle_report_id])
+                : \App\Models\Mail::query()
+                    ->where('city_id', $viewer->id)
+                    ->where('battle_report_id', $rally->battle_report_id)
+                    ->exists())
+            : false;
 
         return [
             'id' => $rally->id,
@@ -1014,6 +1048,8 @@ class RallyService
             'duration_minutes' => $rally->duration_minutes,
             'status' => $rally->status,
             'cancel_reason' => $rally->cancel_reason,
+            'winner' => $winner,
+            'has_report_mail' => $hasReportMail,
             'max_troops' => $rally->max_troops,
             'current_troops' => $currentTroops,
             'participants_count' => $participants->count(),
@@ -1074,7 +1110,11 @@ class RallyService
 
         $rally->refresh();
         if ($rally->status === Rally::STATUS_MARCHING && $rally->arrives_at !== null && $rally->arrives_at->lte($now)) {
-            $done += $this->resolveRallyArrival($rallyId, $now) ? 1 : 0;
+            if ($rally->target_type === Rally::TARGET_CITY && $rally->target_city_id !== null) {
+                $done += $this->marches->resolveDueAttacksOnCities([(int) $rally->target_city_id], $now);
+            } else {
+                $done += $this->resolveRallyArrival($rallyId, $now) ? 1 : 0;
+            }
         }
 
         return $done;
