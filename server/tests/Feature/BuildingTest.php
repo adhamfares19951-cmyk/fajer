@@ -62,9 +62,10 @@ class BuildingTest extends TestCase
         $this->assertSame(['level' => 2, 'cost' => ['wheat' => 810, 'wood' => 810, 'stone' => 405, 'dinar' => 0],
             'base_seconds' => 174, 'seconds' => 174, 'power_gain' => 150, 'requires_palace' => null], $palace['next']);
         $this->assertSame(2, collect($city['buildings'])->firstWhere('type', 'farm')['next']['requires_palace']);
-        $this->assertCount(8, $city['plots']);
+        $this->assertCount(9, $city['plots']);
         $this->assertNull($city['plots'][2]['building_id']);
-        $this->assertCount(16, $city['catalog']);
+        $this->assertSame('iron_mine', $city['plots'][8]['only_type']);
+        $this->assertCount(17, $city['catalog']);
         $this->assertSame(500, $city['gold']);
         $this->assertSame([], $city['actions']);
     }

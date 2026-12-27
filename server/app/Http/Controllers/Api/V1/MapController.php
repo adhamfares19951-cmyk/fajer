@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Game\Config\GameConfig;
 use App\Game\Services\ArmyPresetService;
 use App\Game\Services\MapFavoriteService;
 use App\Game\Services\MapService;
@@ -33,7 +34,7 @@ class MapController extends Controller
         $data = $request->validate([
             'type' => ['required', 'string', 'in:resource,enemy,big_raider_camp'],
             'level' => ['required', 'integer', 'min:1', 'max:50'],
-            'resource' => ['nullable', 'string', 'in:wheat,wood,stone,dinar'],
+            'resource' => ['nullable', 'string', 'in:'.implode(',', GameConfig::resourceTypes())],
         ]);
 
         $city = CityController::cityOf($request);

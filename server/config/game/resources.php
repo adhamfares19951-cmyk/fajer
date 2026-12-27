@@ -7,7 +7,7 @@
 return [
 
     // City resources. Gold is premium and lives in the account wallet, not here.
-    'types' => ['wheat', 'wood', 'stone', 'dinar'],
+    'types' => ['wheat', 'wood', 'stone', 'dinar', 'iron'],
 
     // What a brand-new city starts with.
     'starting_amounts' => [
@@ -15,6 +15,7 @@ return [
         'wood' => 5000,
         'stone' => 2000,
         'dinar' => 1000,
+        'iron' => 0,
     ],
 
     // Storage capacity per resource before any warehouse level (and lower-bound formula).
@@ -69,6 +70,7 @@ return [
         'sawmill' => 'wood',
         'quarry' => 'stone',
         'market' => 'dinar',
+        'iron_mine' => 'iron',
     ],
 
     // Gold a new account starts with.

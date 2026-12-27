@@ -5,10 +5,17 @@ namespace Tests\Feature;
 use App\Game\Config\GameConfig;
 use App\Game\Domain\Formulas;
 use App\Game\Services\BuildingService;
+use App\Game\Services\MarchService;
 use App\Game\Services\ResourceService;
+use App\Models\Building;
 use App\Models\City;
+use App\Models\CityResource;
+use App\Models\MapTile;
+use App\Models\Troop;
 use Database\Seeders\KingdomSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -171,5 +178,106 @@ class Batch22aEconomyTest extends TestCase
         $this->assertSame(11, $payload['next_level']);
         $this->assertSame(650_000, $payload['next_capacity']);
         $this->assertSame($resources->protectedForLevel($city, 11), $payload['next_protected_per_resource']);
+    }
+
+    public function test_item3_and_4_iron_resource_cost_from_lv16_mine_half_quarry_and_plot9_exclusive(): void
+    {
+        [$token, $city] = $this->registerCity('iron@andalus.test');
+        $buildings = app(BuildingService::class);
+        $resources = app(ResourceService::class);
+
+        // New city starts with iron = 0.
+        $this->assertSame(0, (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount'));
+
+        // Levels 1..15 have no iron cost; Lv16..25 have iron = 10% of wood (Palace 25 ≈ 7M).
+        $this->assertArrayNotHasKey('iron', $buildings->costFor('palace', 15));
+        $p16 = $buildings->costFor('palace', 16);
+        $this->assertSame((int) round($p16['wood'] * 0.10), $p16['iron']);
+        $p25 = $buildings->costFor('palace', 25);
+        $this->assertSame((int) round($p25['wood'] * 0.10), $p25['iron']);
+        $this->assertGreaterThanOrEqual(6_900_000, $p25['iron']);
+        $this->assertLessThanOrEqual(7_100_000, $p25['iron']);
+
+        // Iron mine locked before palace 15.
+        $city->update(['palace_level' => 14]);
+        $this->withToken($token)->postJson('/api/v1/city/buildings', ['type' => 'iron_mine', 'plot' => 9])
+            ->assertStatus(422)->assertJsonPath('code', 'locked');
+
+        // At palace 15: plot 9 rejects farm/quarry, iron_mine rejects plot 3, iron_mine succeeds on plot 9.
+        $city->update(['palace_level' => 15]);
+        $this->withToken($token)->postJson('/api/v1/city/buildings', ['type' => 'farm', 'plot' => 9])
+            ->assertStatus(422)->assertJsonPath('code', 'plot_reserved');
+        $this->withToken($token)->postJson('/api/v1/city/buildings', ['type' => 'iron_mine', 'plot' => 3])
+            ->assertStatus(422)->assertJsonPath('code', 'wrong_plot');
+
+        $res = $this->withToken($token)->postJson('/api/v1/city/buildings', ['type' => 'iron_mine', 'plot' => 9])
+            ->assertOk();
+        $actionId = $res->json('actions.0.id');
+        $this->withToken($token)->postJson("/api/v1/city/actions/{$actionId}/speedup", ['mode' => 'free'])->assertOk();
+
+        // Iron mine production is exactly half of a quarry at the same level.
+        $ironMine = Building::where('city_id', $city->id)->where('type', 'iron_mine')->firstOrFail();
+        $quarry = Building::create(['city_id' => $city->id, 'type' => 'quarry', 'plot' => 3, 'level' => 1]);
+        $this->assertEqualsWithDelta(
+            $resources->productionOf($quarry, $city) * 0.5,
+            $resources->productionOf($ironMine, $city),
+            0.001,
+        );
+
+        // Migration backfills iron=0 for any pre-existing city missing the iron row.
+        DB::table('city_resources')->where('city_id', $city->id)->where('resource', 'iron')->delete();
+        $migration = require database_path('migrations/2026_12_27_140000_add_iron_resource_to_existing_cities.php');
+        $migration->up();
+        $this->assertDatabaseHas('city_resources', ['city_id' => $city->id, 'resource' => 'iron', 'amount' => 0]);
+
+        // Iron is never sold in shop or VIP, and existing donations/tutorial/chests do not grant iron.
+        $shopJson = json_encode(GameConfig::shopConfig());
+        $this->assertStringNotContainsString('"iron"', (string) $shopJson);
+        $this->assertArrayNotHasKey('iron', GameConfig::allianceConfig()['donations'] ?? []);
+    }
+
+    public function test_item3_iron_map_nodes_searchable_and_gatherable(): void
+    {
+        [$token, $city] = $this->registerCity('irongather@andalus.test');
+        $city->update(['palace_level' => 15]);
+        Troop::updateOrCreate(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1], ['count' => 1000, 'wounded' => 0]);
+
+        $tile = MapTile::create([
+            'kingdom_id' => $city->kingdom_id,
+            'x' => min(490, $city->x + 2),
+            'y' => $city->y,
+            'type' => 'resource',
+            'level' => 3,
+            'remaining' => 1200,
+            'data' => ['resource' => 'iron'],
+        ]);
+
+        // Map search supports resource=iron.
+        $search = $this->withToken($token)->getJson('/api/v1/map/search?type=resource&level=3&resource=iron')
+            ->assertOk()->json('results');
+        $this->assertNotEmpty($search);
+        $this->assertSame($tile->x, $search[0]['x']);
+        $this->assertSame('iron', $search[0]['subtype']);
+
+        // Gathering iron adds to city's iron stock.
+        $marchRes = $this->withToken($token)->postJson('/api/v1/map/march', [
+            'to_x' => $tile->x,
+            'to_y' => $tile->y,
+            'purpose' => 'gather',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 1000]],
+        ])->assertOk();
+        $arrivesAt = Carbon::parse($marchRes->json('march.arrives_at'));
+        Carbon::setTestNow($arrivesAt->copy()->addSeconds(60));
+        app(MarchService::class)->finishDue($city);
+        $city->refresh();
+        $returnsAt = $city->marches()->first()?->returns_at;
+        if ($returnsAt !== null) {
+            Carbon::setTestNow($returnsAt->copy()->addSecond());
+            app(MarchService::class)->finishDue($city);
+        }
+
+        $ironAfter = (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount');
+        $this->assertGreaterThan(0, $ironAfter);
+        Carbon::setTestNow();
     }
 }

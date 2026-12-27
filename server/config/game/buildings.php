@@ -34,11 +34,20 @@ return [
     // Gold to finish a timer now, per started minute left (money buys time, never power).
     'speedup_gold_per_minute' => 1,
 
+    'iron_cost_from_level' => 16,
+    'iron_cost_wood_ratio' => 0.10,
+
     // Resource plots (outside the wall). Index = plot number, value = palace level that opens it.
-    'plots' => [1 => 1, 2 => 1, 3 => 1, 4 => 1, 5 => 5, 6 => 10, 7 => 15, 8 => 20],
+    // Plot 9 is dedicated exclusively to the Iron Mine (Batch 22a).
+    'plots' => [1 => 1, 2 => 1, 3 => 1, 4 => 1, 5 => 5, 6 => 10, 7 => 15, 8 => 20, 9 => 15],
 
     // Buildings that must stand on a plot. Every other building is unique per city.
-    'plot_types' => ['farm', 'sawmill', 'quarry'],
+    'plot_types' => ['farm', 'sawmill', 'quarry', 'iron_mine'],
+
+    // Plots restricted to a single building type.
+    'plot_reserved_for' => [
+        9 => 'iron_mine',
+    ],
 
     'types' => [
         'palace' => ['max' => 25, 'unlock' => 0, 'base_time' => 120, 'base_power' => 50,
@@ -48,6 +57,9 @@ return [
         'sawmill' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 5,
             'base_cost' => ['wheat' => 120, 'wood' => 50, 'stone' => 0, 'dinar' => 0]],
         'quarry' => ['max' => 25, 'unlock' => 3, 'base_time' => 30, 'base_power' => 5,
+            'base_cost' => ['wheat' => 120, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
+        'iron_mine' => ['max' => 25, 'unlock' => 15, 'base_time' => 30, 'base_power' => 5,
+            'production_multiplier' => 0.5, 'only_plot' => 9,
             'base_cost' => ['wheat' => 120, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
         'market' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 8,
             'base_cost' => ['wheat' => 200, 'wood' => 200, 'stone' => 100, 'dinar' => 0]],

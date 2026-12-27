@@ -88,6 +88,7 @@ return [
         'wood' => ['base_stock' => 1000],
         'stone' => ['base_stock' => 800],
         'dinar' => ['base_stock' => 600],
+        'iron' => ['base_stock' => 400],
     ],
 
     // Map enemies: generic bandits + the 7 themed enemies linked to the 7 Forge sets.

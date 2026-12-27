@@ -121,6 +121,7 @@ class CityResource extends JsonResource
             'plots' => collect(GameConfig::plots())->map(fn (int $opensAt, int $plot) => [
                 'plot' => $plot,
                 'opens_at_palace' => $opensAt,
+                'only_type' => GameConfig::plotReservedFor($plot),
                 'building_id' => $this->buildings->firstWhere('plot', $plot)?->id,
             ])->values(),
             'catalog' => collect(GameConfig::buildingTypes())->map(fn (string $type) => [

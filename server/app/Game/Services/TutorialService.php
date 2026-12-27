@@ -414,7 +414,7 @@ class TutorialService
     private function grantReward(City $city, array $bundle, string $reason): array
     {
         $granted = [];
-        foreach (['wheat', 'wood', 'stone', 'dinar'] as $res) {
+        foreach (GameConfig::resourceTypes() as $res) {
             if (! empty($bundle[$res])) {
                 $qty = (int) $bundle[$res];
                 $this->resources->change($city, $res, $qty, $reason);

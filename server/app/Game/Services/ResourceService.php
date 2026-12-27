@@ -78,11 +78,12 @@ class ResourceService
             $resource = GameConfig::producers()[$building->type] ?? null;
 
             if ($resource !== null) {
+                $mult = (float) (GameConfig::building($building->type)['production_multiplier'] ?? 1.0);
                 $base = Formulas::productionPerHour(
                     $building->level,
                     GameConfig::productionBase(),
                     GameConfig::productionGrowth(),
-                );
+                ) * $mult;
                 $rates[$resource] += $this->bonuses->applyMultiplier(
                     $base,
                     $activeBonuses["{$resource}_production"] ?? 0.0,
@@ -218,7 +219,8 @@ class ResourceService
             return 0.0;
         }
 
-        $base = Formulas::productionPerHour($building->level, GameConfig::productionBase(), GameConfig::productionGrowth());
+        $mult = (float) (GameConfig::building($building->type)['production_multiplier'] ?? 1.0);
+        $base = Formulas::productionPerHour($building->level, GameConfig::productionBase(), GameConfig::productionGrowth()) * $mult;
 
         if ($city === null) {
             return $base;

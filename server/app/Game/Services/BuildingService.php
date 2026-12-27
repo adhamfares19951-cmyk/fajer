@@ -49,6 +49,10 @@ class BuildingService
                 : 0;
         }
 
+        if ($level >= GameConfig::ironCostFromLevel() && ($out['wood'] ?? 0) > 0) {
+            $out['iron'] = (int) round($out['wood'] * GameConfig::ironCostWoodRatio());
+        }
+
         return $out;
     }
 
@@ -351,6 +355,16 @@ class BuildingService
 
         if ($plot === null || ! isset($plots[$plot])) {
             throw new GameRuleViolation('plot_required', 'Choose a free plot outside the wall.');
+        }
+
+        $onlyPlot = GameConfig::building($type)['only_plot'] ?? null;
+        if ($onlyPlot !== null && $plot !== (int) $onlyPlot) {
+            throw new GameRuleViolation('wrong_plot', "This building can only be built on plot {$onlyPlot}.");
+        }
+
+        $reservedFor = GameConfig::plotReservedFor($plot);
+        if ($reservedFor !== null && $reservedFor !== $type) {
+            throw new GameRuleViolation('plot_reserved', "Plot {$plot} is reserved for {$reservedFor}.");
         }
 
         if ($city->palace_level < $plots[$plot]) {

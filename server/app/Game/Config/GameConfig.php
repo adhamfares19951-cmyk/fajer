@@ -173,6 +173,23 @@ final class GameConfig
         return config('game.buildings.plot_types');
     }
 
+    public static function plotReservedFor(int $plot): ?string
+    {
+        $val = config("game.buildings.plot_reserved_for.{$plot}");
+
+        return is_string($val) ? $val : null;
+    }
+
+    public static function ironCostFromLevel(): int
+    {
+        return (int) config('game.buildings.iron_cost_from_level', 16);
+    }
+
+    public static function ironCostWoodRatio(): float
+    {
+        return (float) config('game.buildings.iron_cost_wood_ratio', 0.10);
+    }
+
     /** @return list<string> */
     public static function troopTypes(): array
     {

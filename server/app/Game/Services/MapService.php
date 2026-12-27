@@ -292,7 +292,7 @@ class MapService
     {
         if (random_int(1, 100) <= 50) {
             return match ($region) {
-                'mountains' => 'stone',
+                'mountains' => random_int(0, 2) === 0 ? 'iron' : 'stone',
                 'coasts' => 'dinar',
                 default => random_int(0, 1) === 0 ? 'wheat' : 'wood',
             };
