@@ -886,7 +886,7 @@ class _RoundButton extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                   colors: [Color(0xDE162536), Color(0xDE0C1520)]),
@@ -896,12 +896,16 @@ class _RoundButton extends StatelessWidget {
                 BoxShadow(color: Color(0x66000000), blurRadius: 3)
               ],
             ),
-            child: Text(
-              label,
-              style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ivory),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ivory),
+              ),
             ),
           ),
         ],
@@ -1299,19 +1303,22 @@ class _BottomMenu extends StatelessWidget {
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           for (final (key, icon, color) in items)
-            GuideSpotlight(
-              active: spotlightHint == key,
-              arrowOnTop: true,
-              child: _RoundButton(
-                  icon: icon,
-                  label: s.menu(key),
-                  color: color,
-                  badge: _count(key),
-                  onTap: () => onTap(key),
-                  size: 52),
+            Expanded(
+              child: Center(
+                child: GuideSpotlight(
+                  active: spotlightHint == key,
+                  arrowOnTop: true,
+                  child: _RoundButton(
+                      icon: icon,
+                      label: s.menu(key),
+                      color: color,
+                      badge: _count(key),
+                      onTap: () => onTap(key),
+                      size: 52),
+                ),
+              ),
             ),
         ],
       ),
