@@ -46,10 +46,11 @@ class AuthTest extends TestCase
 
         $city = City::firstOrFail();
         $this->assertSame(4, $city->buildings()->count());
-        $this->assertSame(4, $city->resources()->count());
+        $this->assertSame(5, $city->resources()->count());
         $this->assertDatabaseHas('buildings', ['city_id' => $city->id, 'type' => 'farm', 'plot' => 1, 'level' => 1]);
         $this->assertDatabaseHas('city_resources', ['city_id' => $city->id, 'resource' => 'wheat', 'rate_per_hour' => 100]);
         $this->assertDatabaseHas('city_resources', ['city_id' => $city->id, 'resource' => 'stone', 'rate_per_hour' => 0]);
+        $this->assertDatabaseHas('city_resources', ['city_id' => $city->id, 'resource' => 'iron', 'amount' => 0, 'rate_per_hour' => 0]);
         $this->assertDatabaseHas('resource_ledger', ['city_id' => $city->id, 'reason' => 'starting_grant']);
         $this->assertTrue(MapTile::where('owner_city_id', $city->id)->where('type', 'city')->exists());
         $this->assertSame(1, $city->kingdom->fresh()->player_count);
