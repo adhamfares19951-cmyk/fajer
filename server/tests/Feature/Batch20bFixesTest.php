@@ -12,6 +12,7 @@ use App\Models\Alliance;
 use App\Models\AllianceMessage;
 use App\Models\BattleReport;
 use App\Models\Building;
+use App\Models\RallyParticipant;
 use App\Models\City;
 use App\Models\CityResource;
 use App\Models\Emir;
@@ -1517,6 +1518,103 @@ class Batch20bFixesTest extends TestCase
         $this->assertSame('rally_waiting', $march['status']);
         $this->assertTrue(Carbon::parse($march['arrives_at'])->lt(now()));
         $this->assertSame('2026-12-27 10:05:00', Carbon::parse($march['rally_launches_at'])->utc()->format('Y-m-d H:i:s'));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_a_player_who_withdrew_can_join_the_same_rally_again_but_a_kicked_one_cannot(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        $leader = $this->registerPlayer('re_l@example.com', 'ReL', 10);
+        $ally = $this->registerPlayer('re_a@example.com', 'ReA', 10);
+        $this->placeCityAt($leader['city'], 460, 460);
+        $this->placeCityAt($ally['city'], 461, 460);
+        $this->putInAlliance($leader['city'], [$ally['city']], 'REJ');
+        $this->grantTroops($leader['city'], 'infantry', 3, 500);
+        $this->grantTroops($ally['city'], 'infantry', 3, 500);
+        $this->spawnCamp($leader['city'], 462, 461);
+        $energy = fn (): int => (int) $this->actingAs($ally['user'], 'sanctum')->getJson('/api/v1/city')->json('emir.energy');
+        $energyBefore = $energy();
+
+        $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'big_raider_camp',
+            'to_x' => 462,
+            'to_y' => 461,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 300]],
+        ])->assertCreated()->json('rally.id');
+
+        $join = fn (int $count) => $this->actingAs($ally['user'], 'sanctum')
+            ->postJson("/api/v1/alliance/rallies/{$rId}/join", ['troops' => [['type' => 'infantry', 'tier' => 3, 'count' => $count]]]);
+        $show = fn () => $this->actingAs($ally['user'], 'sanctum')->getJson("/api/v1/alliance/rallies/{$rId}")->assertOk();
+
+        $join(200)->assertOk();
+        $firstMarch = RallyParticipant::where('rally_id', $rId)->where('city_id', $ally['city']->id)->value('march_id');
+        $join(50)->assertStatus(422)->assertJsonPath('code', 'already_joined');
+        $this->postJson("/api/v1/alliance/rallies/{$rId}/withdraw")->assertOk();
+        $this->assertSame($energyBefore, $energy());
+        $show()->assertJsonPath('rally.can_join', true)->assertJsonPath('rally.min_participants', 2);
+
+        // Back in while the first army is still on its way home: a new march, paid once more.
+        $join(150)->assertOk();
+        $this->assertSame($energyBefore - 10, $energy());
+        $row = RallyParticipant::where('rally_id', $rId)->where('city_id', $ally['city']->id)->sole();
+        $this->assertNotSame((int) $firstMarch, (int) $row->march_id);
+        $this->assertSame(150, $row->troops_count);
+        $this->assertNull($row->energy_refunded_at);
+        $show()->assertJsonPath('rally.participants_count', 2)->assertJsonPath('rally.current_troops', 450);
+
+        // The second withdrawal refunds the second payment, and only that one.
+        $this->postJson("/api/v1/alliance/rallies/{$rId}/withdraw")->assertOk();
+        $this->assertSame($energyBefore, $energy());
+        $join(100)->assertOk();
+
+        $this->actingAs($leader['user'], 'sanctum')
+            ->postJson("/api/v1/alliance/rallies/{$rId}/kick/{$row->id}")->assertOk();
+        $show()->assertJsonPath('rally.can_join', false);
+        $join(100)->assertStatus(422)->assertJsonPath('code', 'kicked_from_rally');
+
+        // Every soldier is home in the end: nothing lost, nothing doubled.
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:30:00'));
+        $energy();
+        $this->assertSame(500, (int) Troop::where('city_id', $ally['city']->id)->where('type', 'infantry')->where('tier', 3)->value('count'));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_a_player_who_rejoined_fights_with_the_second_army_only(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        $leader = $this->registerPlayer('rf_l@example.com', 'RfL', 10);
+        $ally = $this->registerPlayer('rf_a@example.com', 'RfA', 10);
+        $this->placeCityAt($leader['city'], 470, 470);
+        $this->placeCityAt($ally['city'], 471, 470);
+        $this->putInAlliance($leader['city'], [$ally['city']], 'RFT');
+        $this->grantTroops($leader['city'], 'infantry', 3, 2000);
+        $this->grantTroops($ally['city'], 'infantry', 3, 500);
+        $this->setBuilding($leader['city'], 'drill_ground', 5);
+        $this->spawnCamp($leader['city'], 472, 471);
+
+        $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'big_raider_camp',
+            'to_x' => 472,
+            'to_y' => 471,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 2000]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum');
+        $this->postJson("/api/v1/alliance/rallies/{$rId}/join", ['troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 200]]])->assertOk();
+        $this->postJson("/api/v1/alliance/rallies/{$rId}/withdraw")->assertOk();
+        $this->postJson("/api/v1/alliance/rallies/{$rId}/join", ['troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 300]]])->assertOk();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:30:00'));
+        $this->getJson('/api/v1/city')->assertOk();
+
+        $this->assertSame('resolved', Rally::find($rId)->status);
+        $input = BattleReport::find(Rally::find($rId)->battle_report_id)->input;
+        $this->assertSame(2300, array_sum(array_column($input['troops'], 'count')));
+        $troop = Troop::where('city_id', $ally['city']->id)->where('type', 'infantry')->where('tier', 3)->sole();
+        $this->assertSame(500, $troop->count + $troop->wounded);
 
         Carbon::setTestNow();
     }

@@ -372,12 +372,17 @@ class RallyService
                     throw new GameRuleViolation('not_same_alliance', 'You can only join rallies of your own alliance.');
                 }
 
-                // Prevent duplicate join (double-tap / re-join).
+                // One row per city and rally: a double-tap is refused, a kicked player stays out,
+                // and a player who withdrew may come back (the row is reused below).
                 $existing = RallyParticipant::query()
                     ->where('rally_id', $rally->id)
                     ->where('city_id', $city->id)
+                    ->lockForUpdate()
                     ->first();
-                if ($existing !== null) {
+                if ($existing?->status === RallyParticipant::STATUS_KICKED) {
+                    throw new GameRuleViolation('kicked_from_rally', 'The leader removed you from this rally.');
+                }
+                if ($existing !== null && $existing->status !== RallyParticipant::STATUS_WITHDRAWN) {
                     throw new GameRuleViolation('already_joined', 'You have already joined this rally.');
                 }
 
@@ -458,7 +463,8 @@ class RallyService
                     'status' => March::STATUS_MARCHING,
                 ]);
 
-                return RallyParticipant::query()->create([
+                $participant = $existing ?? new RallyParticipant;
+                $participant->fill([
                     'rally_id' => $rally->id,
                     'city_id' => $city->id,
                     'march_id' => $march->id,
@@ -470,7 +476,9 @@ class RallyService
                     'energy_refunded_at' => null,
                     'joined_at' => $now,
                     'arrives_at_leader' => $arrivesAtLeader,
-                ]);
+                ])->save();
+
+                return $participant;
             });
         } catch (QueryException $e) {
             if (str_contains(strtolower($e->getMessage()), 'unique') || str_contains(strtolower($e->getMessage()), 'duplicate')) {
@@ -1020,6 +1028,9 @@ class RallyService
         $currentTroops = (int) $participants->sum('troops_count');
         $isLeader = (int) $rally->leader_city_id === (int) $viewer->id;
         $myParticipant = $participants->firstWhere('city_id', $viewer->id);
+        $wasKicked = $rally->participants->contains(
+            fn (RallyParticipant $p) => (int) $p->city_id === (int) $viewer->id && $p->status === RallyParticipant::STATUS_KICKED,
+        );
         $winner = $rally->battle_report_id !== null ? ($rally->battleReport?->winner ?? null) : null;
         $hasReportMail = $rally->battle_report_id !== null
             ? ($mailReportIdMap !== null
@@ -1054,6 +1065,7 @@ class RallyService
             'current_troops' => $currentTroops,
             'participants_count' => $participants->count(),
             'max_participants' => (int) ($rallyCfg['max_participants'] ?? 10),
+            'min_participants' => (int) ($rallyCfg['min_participants'] ?? 2),
             'launches_at' => $rally->launches_at->toIso8601String(),
             'launched_at' => $rally->launched_at?->toIso8601String(),
             'arrives_at' => $rally->arrives_at?->toIso8601String(),
@@ -1061,7 +1073,7 @@ class RallyService
             'battle_report_id' => $rally->battle_report_id,
             'is_leader' => $isLeader,
             'is_participant' => $myParticipant !== null,
-            'can_join' => $rally->status === Rally::STATUS_GATHERING && $myParticipant === null && now()->lt($rally->launches_at),
+            'can_join' => $rally->status === Rally::STATUS_GATHERING && $myParticipant === null && ! $wasKicked && now()->lt($rally->launches_at),
             'can_withdraw' => $rally->status === Rally::STATUS_GATHERING && $myParticipant !== null && ! $isLeader && now()->lt($rally->launches_at),
             'can_cancel' => $rally->status === Rally::STATUS_GATHERING && $isLeader && now()->lt($rally->launches_at),
             'participants' => $participants->map(fn (RallyParticipant $p) => [
