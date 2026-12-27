@@ -10,15 +10,18 @@ use Illuminate\Http\Request;
 
 class MailController extends Controller
 {
-    /** GET /api/v1/mail?category=battle|scout|system */
+    /** GET /api/v1/mail?category=battle|scout|system&battle_report_id=12 */
     public function index(Request $request, MailService $mail): JsonResponse
     {
         $city = CityController::cityOf($request);
         $category = $request->query('category');
+        $request->validate(['battle_report_id' => ['nullable', 'integer', 'min:1']]);
 
-        return response()->json(
-            $mail->listFor($city, is_string($category) && $category !== '' ? $category : null),
-        );
+        return response()->json($mail->listFor(
+            $city,
+            is_string($category) && $category !== '' ? $category : null,
+            battleReportId: $request->filled('battle_report_id') ? $request->integer('battle_report_id') : null,
+        ));
     }
 
     /** POST /api/v1/mail/{mail}/read */

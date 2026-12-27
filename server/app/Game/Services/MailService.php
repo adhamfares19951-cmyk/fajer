@@ -68,10 +68,12 @@ class MailService
 
     /**
      * List unexpired mails for $city, pruning expired entries first.
+     * With $battleReportId only this city's mail of that battle is returned, even when it is
+     * older than the newest `list_limit` mails.
      *
      * @return array<string, mixed>
      */
-    public function listFor(City $city, ?string $category = null, ?Carbon $now = null): array
+    public function listFor(City $city, ?string $category = null, ?Carbon $now = null, ?int $battleReportId = null): array
     {
         $now ??= now();
         $cfg = GameConfig::mailConfig();
@@ -89,6 +91,10 @@ class MailService
 
         if ($category !== null && in_array($category, $cfg['categories'], true)) {
             $query->where('category', $category);
+        }
+
+        if ($battleReportId !== null) {
+            $query->where('battle_report_id', $battleReportId);
         }
 
         $mails = $query->limit((int) ($cfg['list_limit'] ?? 50))->get();

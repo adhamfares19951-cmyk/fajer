@@ -21,6 +21,7 @@ use App\Game\Services\TroopService;
 use App\Game\Services\TutorialService;
 use App\Models\City;
 use App\Models\March;
+use App\Models\Rally;
 use App\Models\TimedAction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -45,6 +46,15 @@ class CityResource extends JsonResource
         $emirSkillService = app(EmirSkillService::class);
         $forgeService = app(ForgeService::class);
         $marchService = app(MarchService::class);
+        // An army waiting at the leader's city keeps its own arrival time; the app counts down to the launch.
+        $waitingRallyIds = $this->marches
+            ->where('status', March::STATUS_RALLY_WAITING)
+            ->pluck('rally_id')
+            ->filter()
+            ->unique();
+        $rallyLaunches = $waitingRallyIds->isEmpty()
+            ? collect()
+            : Rally::query()->whereIn('id', $waitingRallyIds)->get(['id', 'launches_at'])->pluck('launches_at', 'id');
         $petHuntService = app(PetHuntService::class);
         $tutorialService = app(TutorialService::class);
         $gemsCfg = GameConfig::gemsConfig();
@@ -395,6 +405,9 @@ class CityResource extends JsonResource
                     'returns_at' => $m->returns_at?->toIso8601String(),
                     'battle_report_id' => $m->battle_report_id,
                     'rally_id' => $m->rally_id,
+                    'rally_launches_at' => $m->status === March::STATUS_RALLY_WAITING
+                        ? ($rallyLaunches[$m->rally_id] ?? null)?->toIso8601String()
+                        : null,
                     'can_recall' => $m->purpose !== March::PURPOSE_RALLY && $m->status === March::STATUS_MARCHING && $now->lt($m->arrives_at),
                     'can_withdraw' => $m->purpose === March::PURPOSE_REINFORCE && $m->status === March::STATUS_GARRISONED,
                 ]),

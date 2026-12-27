@@ -6,6 +6,7 @@ use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSummary;
 use App\Game\Services\MailService;
 use App\Game\Services\MarchService;
+use App\Models\BattleReport;
 use App\Models\City;
 use App\Models\Kingdom;
 use App\Models\Mail;
@@ -278,5 +279,43 @@ class MailTest extends TestCase
         $this->assertContains('type_counter', $codes);
         $this->assertContains('formation', $codes);
         $this->assertContains('heroes', $codes);
+    }
+
+    public function test_a_battle_report_is_found_by_id_even_when_older_than_the_list_and_only_in_own_mailbox(): void
+    {
+        [$owner, $city] = $this->createPlayer('طارق', 'report-owner@andalus.test');
+        [$other] = $this->createPlayer('زياد', 'report-other@andalus.test');
+
+        $report = BattleReport::create([
+            'attacker_city_id' => $city->id,
+            'mode' => 'pve',
+            'target_label' => 'bandits',
+            'seed' => 1,
+            'winner' => 'attacker',
+            'input' => [],
+            'result' => [],
+            'round_log' => [],
+        ]);
+        app(MailService::class)->sendBattleMail($city, $report, 'attacker');
+        $limit = (int) GameConfig::mailConfig()['list_limit'];
+        for ($i = 0; $i < $limit; $i++) {
+            Mail::create([
+                'city_id' => $city->id,
+                'category' => 'system',
+                'title' => "رسالة {$i}",
+                'expires_at' => now()->addDay(),
+            ]);
+        }
+
+        Sanctum::actingAs($owner);
+        $this->assertNotContains($report->id, $this->getJson('/api/v1/mail')->assertOk()->json('mails.*.battle_report_id'));
+        $this->getJson("/api/v1/mail?battle_report_id={$report->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'mails')
+            ->assertJsonPath('mails.0.battle_report_id', $report->id);
+        $this->getJson('/api/v1/mail?battle_report_id=abc')->assertStatus(422);
+
+        Sanctum::actingAs($other);
+        $this->getJson("/api/v1/mail?battle_report_id={$report->id}")->assertOk()->assertJsonCount(0, 'mails');
     }
 }

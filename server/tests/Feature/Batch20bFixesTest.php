@@ -1483,4 +1483,41 @@ class Batch20bFixesTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_city_tells_a_waiting_ally_when_the_rally_sets_off(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        $leader = $this->registerPlayer('wait_l@example.com', 'WaitL', 10);
+        $ally = $this->registerPlayer('wait_a@example.com', 'WaitA', 10);
+        $def = $this->registerPlayer('wait_d@example.com', 'WaitD', 10);
+        $this->placeCityAt($leader['city'], 450, 450);
+        $this->placeCityAt($ally['city'], 451, 450);
+        $this->placeCityAt($def['city'], 454, 450);
+        $this->putInAlliance($leader['city'], [$ally['city']], 'WAT');
+        $this->grantTroops($leader['city'], 'infantry', 1, 200);
+        $this->grantTroops($ally['city'], 'infantry', 1, 200);
+        $troops = [['type' => 'infantry', 'tier' => 1, 'count' => 100]];
+
+        $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => 454,
+            'to_y' => 450,
+            'duration_minutes' => 5,
+            'troops' => $troops,
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($ally['user'], 'sanctum')
+            ->postJson("/api/v1/alliance/rallies/{$rId}/join", ['troops' => $troops])
+            ->assertOk();
+
+        // The ally's army is already there, one minute before the launch.
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:04:00'));
+        $march = $this->actingAs($ally['user'], 'sanctum')->getJson('/api/v1/city')->assertOk()->json('data.marches.0')
+            ?? $this->getJson('/api/v1/city')->json('marches.0');
+
+        $this->assertSame('rally_waiting', $march['status']);
+        $this->assertTrue(Carbon::parse($march['arrives_at'])->lt(now()));
+        $this->assertSame('2026-12-27 10:05:00', Carbon::parse($march['rally_launches_at'])->utc()->format('Y-m-d H:i:s'));
+
+        Carbon::setTestNow();
+    }
 }
