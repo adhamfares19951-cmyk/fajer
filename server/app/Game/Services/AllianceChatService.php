@@ -263,10 +263,32 @@ class AllianceChatService
             ->delete();
     }
 
-    /** Post a rally-opened announcement to alliance chat without consuming the leader's chat rate limit. */
-    public function postRallyNotice(City $leader, int $allianceId, int $senderRank, int $rallyId, string $targetLabel, int $targetX, int $targetY, int $durationMinutes): AllianceMessage
-    {
-        $body = "حشد جديد ضد {$targetLabel} ({$targetX}, {$targetY}) — الانطلاق خلال {$durationMinutes} د";
+    /**
+     * Post a structured rally-opened announcement to alliance chat without consuming the leader's rate limit.
+     * Stores `type = 'rally_open'` + `meta` for localized client rendering, plus a clean human-readable fallback `body`.
+     */
+    public function postRallyNotice(
+        City $leader,
+        int $allianceId,
+        int $senderRank,
+        int $rallyId,
+        string $targetType,
+        ?string $targetCityName,
+        ?int $targetLevel,
+        int $targetX,
+        int $targetY,
+        int $durationMinutes,
+    ): AllianceMessage {
+        if ($targetType === 'big_raider_camp') {
+            $lvl = max(1, (int) ($targetLevel ?? 1));
+            $fallbackTarget = "معسكر غزاة كبير (مستوى {$lvl})";
+        } else {
+            $fallbackTarget = $targetCityName !== null && trim($targetCityName) !== ''
+                ? trim($targetCityName)
+                : 'مدينة';
+        }
+
+        $body = "حشد جديد ضد {$fallbackTarget} ({$targetX}, {$targetY}) — الانطلاق خلال {$durationMinutes} د";
 
         return AllianceMessage::query()->create([
             'alliance_id' => $allianceId,
@@ -275,7 +297,17 @@ class AllianceChatService
             'client_message_id' => "rally_open_{$rallyId}",
             'sender_name' => $leader->name,
             'sender_rank' => $senderRank,
+            'type' => 'rally_open',
             'body' => $body,
+            'meta' => [
+                'rally_id' => $rallyId,
+                'target_type' => $targetType,
+                'target_level' => $targetLevel,
+                'target_city_name' => $targetCityName,
+                'target_x' => $targetX,
+                'target_y' => $targetY,
+                'duration_minutes' => $durationMinutes,
+            ],
             'created_at' => now(),
         ]);
     }
@@ -290,7 +322,9 @@ class AllianceChatService
             'sender_city_id' => (int) $message->sender_city_id,
             'sender_name' => $message->sender_name,
             'sender_rank' => (int) $message->sender_rank,
+            'type' => $message->type ?: 'text',
             'body' => $message->body,
+            'meta' => $message->meta,
             'is_mine' => (int) $message->sender_user_id === (int) $viewerCity->user_id,
             'created_at' => $message->created_at?->toIso8601String(),
         ];

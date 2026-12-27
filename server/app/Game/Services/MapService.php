@@ -336,9 +336,11 @@ class MapService
                     'x' => (int) $t->x,
                     'y' => (int) $t->y,
                     'level' => (int) $t->level,
-                    'subtype' => $type === 'resource'
-                        ? (string) ($t->data['resource'] ?? 'wheat')
-                        : (string) ($t->data['enemy_key'] ?? 'bandits'),
+                    'subtype' => match ($type) {
+                        'resource' => (string) ($t->data['resource'] ?? 'wheat'),
+                        MapTile::TYPE_BIG_RAIDER_CAMP => (string) ($t->data['camp_key'] ?? 'big_raider_camp'),
+                        default => (string) ($t->data['enemy_key'] ?? 'bandits'),
+                    },
                 ];
                 if ($type === 'resource') {
                     $row['remaining'] = (int) $t->remaining;

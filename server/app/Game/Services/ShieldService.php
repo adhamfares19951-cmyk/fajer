@@ -45,12 +45,24 @@ class ShieldService
     {
         $now ??= now();
 
-        $attacking = March::query()
+        $hostileNonRally = array_values(array_diff(GameConfig::map()['shield_broken_by'], [March::PURPOSE_RALLY]));
+        $attackingSolo = $hostileNonRally !== [] && March::query()
             ->where('city_id', $city->id)
-            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RALLY_WAITING])
-            ->whereIn('purpose', GameConfig::map()['shield_broken_by'])
+            ->where('status', March::STATUS_MARCHING)
+            ->whereIn('purpose', $hostileNonRally)
             ->exists();
-        if ($attacking) {
+
+        // Batch 20b Point 6: Only PvP rallies (targeting a player city) block raising a shield;
+        // PvE rallies against Big Raider Camps do not block shields.
+        $inPvpRally = in_array(March::PURPOSE_RALLY, GameConfig::map()['shield_broken_by'], true)
+            && March::query()
+                ->where('city_id', $city->id)
+                ->where('purpose', March::PURPOSE_RALLY)
+                ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RALLY_WAITING])
+                ->whereNotNull('target_city_id')
+                ->exists();
+
+        if ($attackingSolo || $inPvpRally) {
             throw new GameRuleViolation('shield_while_attacking', 'No shield while your army is on its way to attack.');
         }
 

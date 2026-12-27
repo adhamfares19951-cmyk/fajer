@@ -14,6 +14,7 @@ use App\Models\City;
 use App\Models\MapTile;
 use App\Models\March;
 use App\Models\PlayerHero;
+use App\Models\Rally;
 use App\Models\Troop;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
@@ -493,14 +494,20 @@ class MarchService
         });
     }
 
-    /** Process every arrived or returned march for $city (including incoming reinforcements, attacks, and rallies). */
+    /** Process every arrived or returned march for $city in unified chronological order (including incoming reinforcements, attacks, and rallies). */
     public function finishDue(City $city, ?Carbon $now = null): int
     {
         $now ??= now();
         $done = 0;
 
-        // Rule 3: settle due incoming reinforcements AND incoming attacks on $city, plus $city's own outgoing marches.
-        $arrived = March::query()
+        // Point 2 safety net: return any orphaned active rally march whose rally_id became null.
+        $done += $this->recoverOrphanedRallyMarches($city->id, isolateErrors: false);
+
+        // Point 4: Launch due gathering rallies first so their arrives_at enters the unified timeline.
+        $rallyService = app(RallyService::class);
+        $done += $rallyService->launchDueRalliesForCity($city, $now);
+
+        $arrivedMarches = March::query()
             ->where(function ($q) use ($city) {
                 $q->where('city_id', $city->id)
                     ->orWhere(function ($q2) use ($city) {
@@ -515,12 +522,9 @@ class MarchService
             ->orderBy('id')
             ->get();
 
-        foreach ($arrived as $march) {
-            $done += $this->resolveArrival($march, $now) ? 1 : 0;
-        }
+        $arrivedRallies = $rallyService->dueMarchingRalliesForCity($city, $now);
 
-        // Settle due rallies involving $city (as participant, leader, or defender).
-        $done += app(RallyService::class)->finishDueForCity($city, $now);
+        $done += $this->resolveUnifiedArrivals($arrivedMarches, $arrivedRallies, $now, isolateErrors: false);
 
         $returned = March::query()
             ->where('city_id', $city->id)
@@ -543,13 +547,18 @@ class MarchService
         return $done;
     }
 
-    /** For game:finish-actions safety net: resolves marches globally in strict chronological order. */
+    /** For game:finish-actions safety net: resolves marches and rallies globally in unified chronological order with per-item error isolation. */
     public function finishAllDue(?Carbon $now = null): int
     {
         $now ??= now();
         $done = 0;
 
-        $arrived = March::query()
+        $done += $this->recoverOrphanedRallyMarches(null, isolateErrors: true);
+
+        $rallyService = app(RallyService::class);
+        $done += $rallyService->launchAllDueRallies($now, isolateErrors: true);
+
+        $arrivedMarches = March::query()
             ->where('purpose', '!=', March::PURPOSE_RALLY)
             ->where('status', March::STATUS_MARCHING)
             ->where('arrives_at', '<=', $now)
@@ -557,11 +566,15 @@ class MarchService
             ->orderBy('id')
             ->get();
 
-        foreach ($arrived as $march) {
-            $done += $this->resolveArrival($march, $now) ? 1 : 0;
-        }
+        $arrivedRallies = Rally::query()
+            ->where('status', Rally::STATUS_MARCHING)
+            ->whereNotNull('arrives_at')
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->get();
 
-        $done += app(RallyService::class)->finishAllDue($now);
+        $done += $this->resolveUnifiedArrivals($arrivedMarches, $arrivedRallies, $now, isolateErrors: true);
 
         $returned = March::query()
             ->where('status', March::STATUS_RETURNING)
@@ -571,7 +584,149 @@ class MarchService
             ->get();
 
         foreach ($returned as $march) {
-            $done += $this->resolveReturn($march) ? 1 : 0;
+            try {
+                $done += $this->resolveReturn($march) ? 1 : 0;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * Point 2 safety net: any active rally march with rally_id = null returns its troops to the owner city
+     * so no army, march slot, or hero can ever remain stuck.
+     */
+    public function recoverOrphanedRallyMarches(?int $cityId = null, bool $isolateErrors = false): int
+    {
+        $query = March::query()
+            ->where('purpose', March::PURPOSE_RALLY)
+            ->whereNull('rally_id')
+            ->whereIn('status', [March::STATUS_MARCHING, March::STATUS_RALLY_WAITING])
+            ->orderBy('id');
+
+        if ($cityId !== null) {
+            $query->where('city_id', $cityId);
+        }
+
+        $orphans = $query->get();
+        $recovered = 0;
+
+        foreach ($orphans as $orphan) {
+            try {
+                $ok = DB::transaction(function () use ($orphan): bool {
+                    $march = March::query()->lockForUpdate()->find($orphan->id);
+                    if ($march === null || $march->rally_id !== null || ! in_array($march->status, [March::STATUS_MARCHING, March::STATUS_RALLY_WAITING], true)) {
+                        return false;
+                    }
+
+                    $city = City::query()->lockForUpdate()->find($march->city_id);
+                    if ($city === null) {
+                        $march->status = March::STATUS_DONE;
+                        $march->save();
+
+                        return true;
+                    }
+
+                    foreach ($march->troops ?? [] as $stack) {
+                        $count = (int) ($stack['count'] ?? 0);
+                        $wounded = (int) ($stack['wounded'] ?? 0);
+                        if ($count <= 0 && $wounded <= 0) {
+                            continue;
+                        }
+                        $row = Troop::query()->firstOrCreate(
+                            ['city_id' => $city->id, 'type' => $stack['type'], 'tier' => (int) $stack['tier']],
+                            ['count' => 0, 'wounded' => 0],
+                        );
+                        $row->count += $count;
+                        $row->wounded += $wounded;
+                        $row->save();
+                    }
+
+                    $march->status = March::STATUS_DONE;
+                    $march->returns_at = now();
+                    $march->save();
+
+                    $this->emir->syncCityPower($city);
+                    $this->resources->recalculate($city);
+
+                    return true;
+                });
+                $recovered += $ok ? 1 : 0;
+            } catch (\Throwable $e) {
+                if (! $isolateErrors) {
+                    throw $e;
+                }
+                report($e);
+            }
+        }
+
+        return $recovered;
+    }
+
+    /**
+     * Resolve marches and rallies in a single unified chronological timeline by arrives_at.
+     * Tie-breaker at equal timestamps: reinforcements (0) -> solo marches (1) -> rallies (2) -> id ASC.
+     *
+     * @param  Collection<int, March>  $marches
+     * @param  Collection<int, Rally>  $rallies
+     */
+    private function resolveUnifiedArrivals(Collection $marches, Collection $rallies, Carbon $now, bool $isolateErrors): int
+    {
+        /** @var list<array{kind: string, time: int, priority: int, id: int, march?: March, rally_id?: int}> $events */
+        $events = [];
+
+        foreach ($marches as $m) {
+            $events[] = [
+                'kind' => 'march',
+                'time' => $m->arrives_at->getTimestamp(),
+                'priority' => $m->purpose === March::PURPOSE_REINFORCE ? 0 : 1,
+                'id' => (int) $m->id,
+                'march' => $m,
+            ];
+        }
+
+        foreach ($rallies as $r) {
+            if ($r->arrives_at === null) {
+                continue;
+            }
+            $events[] = [
+                'kind' => 'rally',
+                'time' => $r->arrives_at->getTimestamp(),
+                'priority' => 2,
+                'id' => (int) $r->id,
+                'rally_id' => (int) $r->id,
+            ];
+        }
+
+        usort($events, static function (array $a, array $b): int {
+            if ($a['time'] !== $b['time']) {
+                return $a['time'] <=> $b['time'];
+            }
+            if ($a['priority'] !== $b['priority']) {
+                return $a['priority'] <=> $b['priority'];
+            }
+
+            return $a['id'] <=> $b['id'];
+        });
+
+        $rallyService = app(RallyService::class);
+        $done = 0;
+
+        foreach ($events as $event) {
+            try {
+                if ($event['kind'] === 'march') {
+                    $done += $this->resolveArrival($event['march'], $now) ? 1 : 0;
+                } else {
+                    $done += $rallyService->resolveRallyArrivalById($event['rally_id'], $now) ? 1 : 0;
+                }
+            } catch (\Throwable $e) {
+                if (! $isolateErrors) {
+                    throw $e;
+                }
+                report($e);
+            }
         }
 
         return $done;
@@ -622,21 +777,28 @@ class MarchService
         }
 
         $now ??= now();
+        $rallyService = app(RallyService::class);
+        $done = $rallyService->launchDueRalliesOnCities($ids, $now);
+
         $dueAttacks = March::query()
             ->whereIn('target_city_id', $ids)
-            ->where('purpose', 'attack_city')
+            ->whereIn('purpose', ['attack_city', March::PURPOSE_REINFORCE])
             ->where('status', March::STATUS_MARCHING)
             ->where('arrives_at', '<=', $now)
             ->orderBy('arrives_at')
             ->orderBy('id')
             ->get();
 
-        $done = 0;
-        foreach ($dueAttacks as $attack) {
-            $done += $this->resolveArrival($attack, $now) ? 1 : 0;
-        }
+        $dueRallies = Rally::query()
+            ->whereIn('target_city_id', $ids)
+            ->where('status', Rally::STATUS_MARCHING)
+            ->whereNotNull('arrives_at')
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->get();
 
-        $done += app(RallyService::class)->resolveDueRalliesOnCities($ids, $now);
+        $done += $this->resolveUnifiedArrivals($dueAttacks, $dueRallies, $now, isolateErrors: false);
 
         return $done;
     }
@@ -1551,10 +1713,16 @@ class MarchService
             }
         }
 
-        // Auto 8h shield if defender had troops and lost > 40% of troop power (CLAUDE.md §10.6).
-        $defInitPwr = (int) $res['defender']['initial_power'];
+        // Auto 8h shield if defender lost > 40% of total combat troop power (fighting + reserve, excluding defender siege).
+        $reservePower = 0.0;
+        foreach ($defenseLine['reserve'] as $st) {
+            $reservePower += (int) $st['count'] * (float) (2 ** ((int) $st['tier'] - 1));
+        }
+        $reservePowerInt = (int) round($reservePower);
+        $defInitPwr = (int) $res['defender']['initial_power'] + $reservePowerInt;
         if ($defInitPwr > 0) {
-            $defLostRatio = 1.0 - ((int) $res['defender']['remaining_power'] / $defInitPwr);
+            $defRemPwr = (int) $res['defender']['remaining_power'] + $reservePowerInt;
+            $defLostRatio = 1.0 - ($defRemPwr / $defInitPwr);
             if ($defLostRatio > (float) GameConfig::map()['auto_shield_loss_ratio']) {
                 $defenderCity->shield_until = now()->addHours((int) GameConfig::map()['auto_shield_hours']);
                 $defenderCity->newbie_shield = false;

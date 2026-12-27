@@ -254,13 +254,15 @@ class RallyService
             $this->emir->syncCityPower($leader);
             $this->resources->recalculate($leader);
 
-            // Post rally announcement in alliance chat.
+            // Post structured rally announcement in alliance chat (Point 9).
             $this->chat->postRallyNotice(
                 $leader,
                 (int) $member->alliance_id,
                 (int) $member->rank,
                 $rally->id,
-                $targetLabel,
+                $targetType,
+                $targetType === Rally::TARGET_CITY ? $targetLabel : null,
+                $targetLevel,
                 $toX,
                 $toY,
                 $durationMinutes,
@@ -292,6 +294,20 @@ class RallyService
         $arrivesAt = $now->copy()->addSeconds($travelSeconds);
         $tooFar = $arrivesAt->gt($rally->launches_at);
 
+        // Point 7: Check palace level gap for PvP rally preview.
+        $palaceGapBlocked = false;
+        if ($rally->target_type === Rally::TARGET_CITY && $rally->target_city_id !== null) {
+            $targetCity = City::query()->find($rally->target_city_id);
+            if ($targetCity !== null) {
+                $maxGap = (int) (GameConfig::map()['march']['pvp_max_palace_gap'] ?? 5);
+                $palaceGapBlocked = ((int) $city->palace_level - (int) $targetCity->palace_level) >= $maxGap;
+            }
+        }
+
+        $blockReason = $palaceGapBlocked
+            ? 'target_palace_too_low'
+            : ($tooFar ? 'too_far_for_rally' : null);
+
         $activeParticipants = $rally->participants
             ->whereIn('status', RallyParticipant::ACTIVE_GATHERING_STATUSES);
         $currentTroops = (int) $activeParticipants->sum('troops_count');
@@ -303,6 +319,8 @@ class RallyService
             'arrives_at' => $arrivesAt->toIso8601String(),
             'launches_at' => $rally->launches_at->toIso8601String(),
             'too_far' => $tooFar,
+            'palace_gap_blocked' => $palaceGapBlocked,
+            'block_reason' => $blockReason,
             'march_cap' => $this->marches->marchCap($city),
             'rally_max_troops' => (int) $rally->max_troops,
             'rally_current_troops' => $currentTroops,
@@ -390,6 +408,14 @@ class RallyService
                     ->count();
                 if ($activeMarches >= $this->marches->maxMarches($city)) {
                     throw new GameRuleViolation('march_slots_full', 'All march slots are currently busy.');
+                }
+
+                // Point 7: Enforce palace level gap on every PvP rally participant BEFORE shield/energy/troops!
+                if ($rally->target_type === Rally::TARGET_CITY && $rally->target_city_id !== null) {
+                    $targetCity = City::query()->find($rally->target_city_id);
+                    if ($targetCity !== null) {
+                        $this->marches->assertPalaceGapAllowed($city, $targetCity);
+                    }
                 }
 
                 // Rule 1: Reject with too_far_for_rally BEFORE breaking shield, deducting energy, or withdrawing troops!
@@ -558,50 +584,157 @@ class RallyService
     }
 
     /**
-     * Settle due rally transitions (arrivals at leader, launches, target arrivals) for any rally
-     * involving $city (as leader, participant, or defender target).
+     * Point 10: Query ONLY active rallies (gathering & marching) involving $city,
+     * never loading historical completed/cancelled participation rows.
+     *
+     * @return list<int>
+     */
+    private function activeRallyIdsForCity(City $city): array
+    {
+        $activeParticipantStatuses = array_merge(
+            RallyParticipant::ACTIVE_GATHERING_STATUSES,
+            [RallyParticipant::STATUS_MARCHING_TO_TARGET],
+        );
+
+        return Rally::query()
+            ->whereIn('status', Rally::ACTIVE_STATUSES)
+            ->where(function ($q) use ($city, $activeParticipantStatuses) {
+                $q->where('leader_city_id', $city->id)
+                    ->orWhere('target_city_id', $city->id)
+                    ->orWhereHas('participants', function ($pq) use ($city, $activeParticipantStatuses) {
+                        $pq->where('city_id', $city->id)
+                            ->whereIn('status', $activeParticipantStatuses);
+                    });
+            })
+            ->orderBy('launches_at')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /** Launch due gathering rallies (and settle participant arrivals at leader) for $city. */
+    public function launchDueRalliesForCity(City $city, ?Carbon $now = null): int
+    {
+        $now ??= now();
+        $ids = $this->activeRallyIdsForCity($city);
+
+        return $this->launchGatheringRalliesByIds($ids, $now, isolateErrors: false);
+    }
+
+    /** Launch all due gathering rallies globally (with optional error isolation for finishAllDue). */
+    public function launchAllDueRallies(?Carbon $now = null, bool $isolateErrors = false): int
+    {
+        $now ??= now();
+        $ids = Rally::query()
+            ->where('status', Rally::STATUS_GATHERING)
+            ->orderBy('launches_at')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return $this->launchGatheringRalliesByIds($ids, $now, $isolateErrors);
+    }
+
+    /**
+     * Launch any due gathering rallies targeting any of $targetCityIds.
+     *
+     * @param  list<int>  $targetCityIds
+     */
+    public function launchDueRalliesOnCities(array $targetCityIds, ?Carbon $now = null): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $targetCityIds))));
+        if ($ids === []) {
+            return 0;
+        }
+        $now ??= now();
+
+        $rallyIds = Rally::query()
+            ->whereIn('target_city_id', $ids)
+            ->where('status', Rally::STATUS_GATHERING)
+            ->orderBy('launches_at')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return $this->launchGatheringRalliesByIds($rallyIds, $now, isolateErrors: false);
+    }
+
+    /**
+     * Return due marching rallies involving $city (leader, active participant, or defender), ordered by arrives_at.
+     *
+     * @return Collection<int, Rally>
+     */
+    public function dueMarchingRalliesForCity(City $city, ?Carbon $now = null): Collection
+    {
+        $now ??= now();
+        $activeIds = $this->activeRallyIdsForCity($city);
+        if ($activeIds === []) {
+            return collect();
+        }
+
+        return Rally::query()
+            ->whereIn('id', $activeIds)
+            ->where('status', Rally::STATUS_MARCHING)
+            ->whereNotNull('arrives_at')
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /** Public hook for MarchService's unified chronological arrival resolver. */
+    public function resolveRallyArrivalById(int $rallyId, Carbon $now): bool
+    {
+        return $this->resolveRallyArrival($rallyId, $now);
+    }
+
+    /**
+     * Settle due rally transitions (arrivals at leader, launches, target arrivals) for any active rally
+     * involving $city (as leader, active participant, or defender target) in strict chronological order.
      */
     public function finishDueForCity(City $city, ?Carbon $now = null): int
     {
         $now ??= now();
+        $done = $this->launchDueRalliesForCity($city, $now);
 
-        $participantRallyIds = RallyParticipant::query()
-            ->where('city_id', $city->id)
-            ->pluck('rally_id')
-            ->all();
+        foreach ($this->dueMarchingRalliesForCity($city, $now) as $rally) {
+            $done += $this->resolveRallyArrival($rally->id, $now) ? 1 : 0;
+        }
 
-        $rallyIds = Rally::query()
-            ->whereIn('status', Rally::ACTIVE_STATUSES)
-            ->where(function ($q) use ($city, $participantRallyIds) {
-                $q->where('leader_city_id', $city->id)
-                    ->orWhere('target_city_id', $city->id);
-                if ($participantRallyIds !== []) {
-                    $q->orWhereIn('id', $participantRallyIds);
-                }
-            })
-            ->orderBy('id')
-            ->pluck('id')
-            ->all();
-
-        return $this->settleRalliesByIds($rallyIds, $now);
+        return $done;
     }
 
-    /** Safety-net global rally settlement (called by game:finish-actions & MarchService::finishAllDue). */
+    /** Safety-net global rally settlement in strict chronological order with per-rally error isolation. */
     public function finishAllDue(?Carbon $now = null): int
     {
         $now ??= now();
+        $done = $this->launchAllDueRallies($now, isolateErrors: true);
 
-        $rallyIds = Rally::query()
-            ->whereIn('status', Rally::ACTIVE_STATUSES)
+        $marching = Rally::query()
+            ->where('status', Rally::STATUS_MARCHING)
+            ->whereNotNull('arrives_at')
+            ->where('arrives_at', '<=', $now)
+            ->orderBy('arrives_at')
             ->orderBy('id')
             ->pluck('id')
             ->all();
 
-        return $this->settleRalliesByIds($rallyIds, $now);
+        foreach ($marching as $rallyId) {
+            try {
+                $done += $this->resolveRallyArrival((int) $rallyId, $now) ? 1 : 0;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $done;
     }
 
     /**
-     * Resolve all due marching rallies targeting any of $targetCityIds before a state change.
+     * Resolve all due marching rallies targeting any of $targetCityIds in chronological order.
      *
      * @param  list<int>  $targetCityIds
      */
@@ -613,15 +746,56 @@ class RallyService
         }
         $now ??= now();
 
-        $rallyIds = Rally::query()
+        $done = $this->launchDueRalliesOnCities($ids, $now);
+
+        $marching = Rally::query()
             ->whereIn('target_city_id', $ids)
-            ->whereIn('status', Rally::ACTIVE_STATUSES)
+            ->where('status', Rally::STATUS_MARCHING)
+            ->whereNotNull('arrives_at')
+            ->where('arrives_at', '<=', $now)
             ->orderBy('arrives_at')
             ->orderBy('id')
             ->pluck('id')
             ->all();
 
-        return $this->settleRalliesByIds($rallyIds, $now);
+        foreach ($marching as $rallyId) {
+            $done += $this->resolveRallyArrival((int) $rallyId, $now) ? 1 : 0;
+        }
+
+        return $done;
+    }
+
+    /** @param list<int> $rallyIds */
+    private function launchGatheringRalliesByIds(array $rallyIds, Carbon $now, bool $isolateErrors): int
+    {
+        if ($rallyIds === []) {
+            return 0;
+        }
+
+        $gathering = Rally::query()
+            ->whereIn('id', array_values(array_unique($rallyIds)))
+            ->where('status', Rally::STATUS_GATHERING)
+            ->orderBy('launches_at')
+            ->orderBy('id')
+            ->get();
+
+        $done = 0;
+        foreach ($gathering as $rally) {
+            try {
+                $done += $this->settleParticipantArrivalsAtLeader($rally->id, $now);
+                $rally->refresh();
+                if ($rally->status === Rally::STATUS_GATHERING && $rally->launches_at->lte($now)) {
+                    $done += $this->launchRally($rally->id, $now) ? 1 : 0;
+                }
+            } catch (\Throwable $e) {
+                if (! $isolateErrors) {
+                    throw $e;
+                }
+                report($e);
+            }
+        }
+
+        return $done;
     }
 
     /**
@@ -746,7 +920,7 @@ class RallyService
 
         $incomingRallies = Rally::query()
             ->whereIn('target_city_id', $memberCityIds)
-            ->where('alliance_id', '!=', $allianceId)
+            ->where(fn ($q) => $q->whereNull('alliance_id')->orWhere('alliance_id', '!=', $allianceId))
             ->whereIn('status', Rally::ACTIVE_STATUSES)
             ->with(['targetCity', 'alliance'])
             ->orderBy('launches_at')
@@ -1055,6 +1229,13 @@ class RallyService
                     $m->status = March::STATUS_MARCHING;
                     $m->save();
                 }
+
+                // Point 5: Recalculate city power & wheat upkeep after leaving STATUS_RALLY_WAITING,
+                // settling resources cleanly up to launch time.
+                if ($p->city_id !== null && ($pCity = $lockedCities->get($p->city_id)) !== null) {
+                    $this->emir->syncCityPower($pCity);
+                    $this->resources->recalculate($pCity, $launchedAt);
+                }
             }
 
             return true;
@@ -1151,9 +1332,26 @@ class RallyService
         $defenderCity = $rally->target_city_id !== null ? $lockedCities->get($rally->target_city_id) : null;
         $arrivesAt = $rally->arrives_at->copy();
 
+        // Point 3: If no participant has an existing city anymore, finish cleanly with no battle and no report.
+        $hasLivingParticipant = $participants->contains(
+            fn (RallyParticipant $p) => $p->city_id !== null && $lockedCities->has($p->city_id),
+        );
+        if (! $hasLivingParticipant) {
+            foreach ($participants as $p) {
+                $p->status = RallyParticipant::STATUS_DONE;
+                $p->save();
+            }
+            $rally->status = Rally::STATUS_RESOLVED;
+            $rally->cancel_reason = 'no_participants_remaining';
+            $rally->resolved_at = $arrivesAt;
+            $rally->save();
+
+            return;
+        }
+
         // Rule 14: If defender is gone, shielded, or joined the same alliance before arrival -> return all armies with no battle.
         $sameAllianceAsRally = false;
-        if ($defenderCity !== null) {
+        if ($defenderCity !== null && $rally->alliance_id !== null) {
             $defAllianceId = AllianceMember::query()->where('city_id', $defenderCity->id)->value('alliance_id');
             $sameAllianceAsRally = $defAllianceId !== null && (int) $defAllianceId === (int) $rally->alliance_id;
         }
@@ -1426,10 +1624,16 @@ class RallyService
             }
         }
 
-        // Auto 8h shield if defender lost > 40% of fighting troop power.
-        $defInitPwr = (int) $res['defender']['initial_power'];
+        // Point 8: Auto 8h shield includes city reserve power (excluding defender siege) in initial & remaining power.
+        $reservePower = 0.0;
+        foreach ($defenseLine['reserve'] as $st) {
+            $reservePower += (int) $st['count'] * (float) (2 ** ((int) $st['tier'] - 1));
+        }
+        $reservePowerInt = (int) round($reservePower);
+        $defInitPwr = (int) $res['defender']['initial_power'] + $reservePowerInt;
         if ($defInitPwr > 0) {
-            $defLostRatio = 1.0 - ((int) $res['defender']['remaining_power'] / $defInitPwr);
+            $defRemPwr = (int) $res['defender']['remaining_power'] + $reservePowerInt;
+            $defLostRatio = 1.0 - ($defRemPwr / $defInitPwr);
             if ($defLostRatio > (float) GameConfig::map()['auto_shield_loss_ratio']) {
                 $defenderCity->shield_until = now()->addHours((int) GameConfig::map()['auto_shield_hours']);
                 $defenderCity->newbie_shield = false;
@@ -1636,6 +1840,24 @@ class RallyService
         Collection $lockedCities,
     ): void {
         $arrivesAt = $rally->arrives_at->copy();
+
+        // Point 3: If all participants deleted their accounts after launch, finish cleanly with no battle and no report.
+        $hasLivingParticipant = $participants->contains(
+            fn (RallyParticipant $p) => $p->city_id !== null && $lockedCities->has($p->city_id),
+        );
+        if (! $hasLivingParticipant) {
+            foreach ($participants as $p) {
+                $p->status = RallyParticipant::STATUS_DONE;
+                $p->save();
+            }
+            $rally->status = Rally::STATUS_RESOLVED;
+            $rally->cancel_reason = 'no_participants_remaining';
+            $rally->resolved_at = $arrivesAt;
+            $rally->save();
+
+            return;
+        }
+
         $tile = $rally->target_tile_id !== null
             ? MapTile::query()->lockForUpdate()->find($rally->target_tile_id)
             : null;

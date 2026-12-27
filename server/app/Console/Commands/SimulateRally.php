@@ -30,17 +30,22 @@ class SimulateRally extends Command
         $defPerWall = (int) ($marchCfg['defense_line_per_wall_level'] ?? 2000);
 
         $scenarios = [
-            ['Rally 20k vs City 20k (Wall 0, Cap 15k)', 20000, 20000, 0, 0],
-            ['Rally 35k vs City 50k (Wall 10, Cap 35k)', 35000, 50000, 10, 0],
-            ['Rally 50k vs City 80k (Wall 15, Cap 45k)', 50000, 80000, 15, 0],
-            ['Rally 65k vs City 100k (Wall 25, Cap 65k)', 65000, 100000, 25, 0],
-            ['Rally 80k vs City 100k + 5k Reinf (Wall 25)', 80000, 100000, 25, 5000],
-            ['Rally 80k vs City 150k (Wall 25, Cap 65k)', 80000, 150000, 25, 0],
+            ['Rally 20k vs City 20k (Wall 0, Cap 15k)', 20000, 20000, 0, 0, 0.0],
+            ['Rally 35k vs City 50k (Wall 10, Cap 35k)', 35000, 50000, 10, 0, 0.0],
+            ['Rally 50k vs City 80k (Wall 15, Cap 45k)', 50000, 80000, 15, 0, 0.0],
+            ['Rally 65k vs City 100k (Wall 25, Cap 65k)', 65000, 100000, 25, 0, 0.0],
+            ['Rally 80k vs City 100k + 5k Reinf (Wall 25)', 80000, 100000, 25, 5000, 0.0],
+            ['Rally 80k vs City 150k (Wall 25, Cap 65k)', 80000, 150000, 25, 0, 0.0],
+            ['Rally 35k (20% Siege) vs City 50k (Wall 10)', 35000, 50000, 10, 0, 0.20],
+            ['Rally 50k (20% Siege) vs City 80k (Wall 15)', 50000, 80000, 15, 0, 0.20],
+            ['Rally 65k (20% Siege) vs City 100k (Wall 25)', 65000, 100000, 25, 0, 0.20],
+            ['Rally 80k (20% Siege) vs City 100k + 5k Reinf (Wall 25)', 80000, 100000, 25, 5000, 0.20],
+            ['Rally 80k (20% Siege) vs City 150k (Wall 25)', 80000, 150000, 25, 0, 0.20],
         ];
 
         $rows = [];
-        foreach ($scenarios as [$label, $rallySize, $citySize, $wallLevel, $reinfSize]) {
-            $atkArmy = $this->balancedArmy($rallySize, $tier);
+        foreach ($scenarios as [$label, $rallySize, $citySize, $wallLevel, $reinfSize, $siegeShare]) {
+            $atkArmy = $this->balancedArmy($rallySize, $tier, $siegeShare);
             $cityArmy = $this->balancedArmy($citySize, $tier);
             $cap = $defBase + $defPerWall * $wallLevel;
             $selected = DefenseLineSelector::select($cityArmy, $cap, excludeSiege: true);
@@ -87,16 +92,23 @@ class SimulateRally extends Command
     }
 
     /** @return list<array{type: string, tier: int, count: int}> */
-    private function balancedArmy(int $total, int $tier): array
+    private function balancedArmy(int $total, int $tier, float $siegeShare = 0.0): array
     {
-        $inf = intdiv($total, 3);
-        $arc = intdiv($total, 3);
-        $cav = $total - $inf - $arc;
+        $siege = $siegeShare > 0.0 ? (int) round($total * $siegeShare) : 0;
+        $rem = max(0, $total - $siege);
+        $inf = intdiv($rem, 3);
+        $arc = intdiv($rem, 3);
+        $cav = $rem - $inf - $arc;
 
-        return [
+        $stacks = [
             ['type' => 'infantry', 'tier' => $tier, 'count' => $inf],
             ['type' => 'archer', 'tier' => $tier, 'count' => $arc],
             ['type' => 'cavalry', 'tier' => $tier, 'count' => $cav],
         ];
+        if ($siege > 0) {
+            $stacks[] = ['type' => 'siege', 'tier' => $tier, 'count' => $siege];
+        }
+
+        return $stacks;
     }
 }

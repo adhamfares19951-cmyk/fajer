@@ -412,6 +412,10 @@ class AllianceService
         $affectedHostIds[] = (int) $city->id;
         app(MarchService::class)->resolveDueAttacksOnCities($affectedHostIds);
 
+        // Batch 20b Point 2: Cancel pre-launch rallies & withdraw from gathering rallies BEFORE
+        // the alliance can be dissolved; post-launch rallies continue even if the alliance dissolves.
+        app(RallyService::class)->handleMemberLeftAlliance($city->id);
+
         DB::transaction(function () use ($city) {
             $city = City::query()->lockForUpdate()->findOrFail($city->id);
             $member = $this->requireMember($city, lock: true);

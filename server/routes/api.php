@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\ShopVipController;
 use App\Http\Controllers\Api\V1\TimeController;
 use App\Http\Controllers\Api\V1\TroopController;
 use App\Http\Controllers\Api\V1\TutorialController;
+use App\Http\Middleware\TouchUserLastActive;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -44,7 +45,7 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/login', [AuthController::class, 'login']);
     });
 
-    Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
+    Route::middleware(['auth:sanctum', TouchUserLastActive::class, 'throttle:120,1'])->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
         Route::get('city', [CityController::class, 'show']);

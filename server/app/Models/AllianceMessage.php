@@ -16,7 +16,9 @@ class AllianceMessage extends Model
         'client_message_id',
         'sender_name',
         'sender_rank',
+        'type',
         'body',
+        'meta',
         'created_at',
     ];
 
@@ -27,6 +29,7 @@ class AllianceMessage extends Model
             'sender_user_id' => 'integer',
             'sender_city_id' => 'integer',
             'sender_rank' => 'integer',
+            'meta' => 'array',
             'created_at' => 'datetime',
         ];
     }

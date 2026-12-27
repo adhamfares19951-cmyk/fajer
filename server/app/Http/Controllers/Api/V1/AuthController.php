@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -42,6 +43,8 @@ class AuthController extends Controller
                 'last_ip' => $request->ip(),
             ]);
 
+            DB::table('users')->where('id', $user->id)->update(['last_active_at' => now()]);
+
             $founding->found($user, $data['city_name'] ?? $data['name']);
 
             return $user;
@@ -62,6 +65,11 @@ class AuthController extends Controller
         }
 
         $antiCheat->recordAuthActivity($user, $data['device_id'] ?? null, $request->ip());
+        try {
+            DB::table('users')->where('id', $user->id)->update(['last_active_at' => now()]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return $this->tokenResponse($user, $data['device_name']);
     }

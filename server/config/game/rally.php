@@ -20,6 +20,12 @@ return [
     // Maximum total PvP loot for a single rally (split proportionally by surviving load).
     'pvp_max_loot' => 50000,
 
+    // Player activity window for active cities & middleware touch throttling.
+    'activity' => [
+        'active_days' => 7,
+        'touch_interval_minutes' => 10,
+    ],
+
     // Big Raider Camp (معسكر غزاة كبير) — rally-only PvE target.
     'big_raider_camp' => [
         'min_level' => 1,
@@ -27,6 +33,14 @@ return [
         'troops_per_level' => 1500,
         'energy_cost' => 10,
         'daily_reward_cap' => 5,
+        'spawn_base' => 20,
+        'spawn_per_active_cities' => 25,
+        'spawn_max' => 60,
+        'lifetime_hours' => 24,
+        'near_active_ratio' => 0.80,
+        'near_min_distance' => 10,
+        'near_max_distance' => 40,
+        'spawn_attempts_per_camp' => 40,
         // Fixed rewards per participant by camp level (NO legendary hero shards).
         'rewards_by_level' => [
             1 => [

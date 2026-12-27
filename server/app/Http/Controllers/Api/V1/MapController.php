@@ -31,7 +31,7 @@ class MapController extends Controller
     public function search(Request $request, MapService $map): JsonResponse
     {
         $data = $request->validate([
-            'type' => ['required', 'string', 'in:resource,enemy'],
+            'type' => ['required', 'string', 'in:resource,enemy,big_raider_camp'],
             'level' => ['required', 'integer', 'min:1', 'max:50'],
             'resource' => ['nullable', 'string', 'in:wheat,wood,stone,dinar'],
         ]);
