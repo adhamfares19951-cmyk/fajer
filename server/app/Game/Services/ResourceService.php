@@ -50,6 +50,10 @@ class ResourceService
             $rows = CityResource::query()->where('city_id', $city->id)->lockForUpdate()->get();
 
             foreach ($rows as $row) {
+                if ($row->settled_at !== null && $now->lte($row->settled_at)) {
+                    continue;
+                }
+
                 $row->amount = Formulas::accrue($row->amount, $row->rate_per_hour, $row->capacity, $this->elapsed($row, $now));
                 $row->settled_at = $now;
                 $row->save();

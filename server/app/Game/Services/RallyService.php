@@ -2097,6 +2097,9 @@ class RallyService
                     'dead_total' => array_sum(array_column($pStacks, 'dead')),
                     'stacks' => $pStacks,
                     'loot' => $pLoot['resources'],
+                    'materials' => $pLoot['materials'],
+                    'gems' => $pLoot['gems'],
+                    'xp' => (int) $pLoot['xp'],
                     'reward_capped' => $rewardCapped,
                 ],
             ]));

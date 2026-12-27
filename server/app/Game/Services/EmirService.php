@@ -96,15 +96,19 @@ class EmirService
                 ['level' => 1, 'xp' => 0, 'energy' => $max, 'energy_at' => $now, 'stamina' => 100],
             );
 
-            $live = $this->liveEnergy($emir, $now);
+            $effectiveNow = ($emir->energy_at !== null && $now->lt($emir->energy_at))
+                ? $emir->energy_at->copy()
+                : $now->copy();
+
+            $live = $this->liveEnergy($emir, $effectiveNow);
             $newEnergy = min($max, $live + $amount);
 
             if ($newEnergy < $max && $emir->energy < $max && $emir->energy_at !== null) {
-                $elapsed = max(0, (int) $emir->energy_at->diffInSeconds($now, false));
+                $elapsed = max(0, (int) $emir->energy_at->diffInSeconds($effectiveNow, false));
                 $remainder = $elapsed % $regenSeconds;
-                $emir->energy_at = $now->copy()->subSeconds($remainder);
+                $emir->energy_at = $effectiveNow->copy()->subSeconds($remainder);
             } else {
-                $emir->energy_at = $now->copy();
+                $emir->energy_at = $effectiveNow->copy();
             }
 
             $emir->energy = $newEnergy;

@@ -1240,4 +1240,247 @@ class Batch20bFixesTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_late_rally_launch_after_resource_settle_does_not_double_count_production(): void
+    {
+        $resources = app(\App\Game\Services\ResourceService::class);
+
+        foreach ([60, 1800] as $delaySeconds) {
+            Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+
+            $leader = $this->registerPlayer("late_l_{$delaySeconds}@example.com", "LateL{$delaySeconds}", 10);
+            $ally = $this->registerPlayer("late_a_{$delaySeconds}@example.com", "LateA{$delaySeconds}", 10);
+            $def = $this->registerPlayer("late_d_{$delaySeconds}@example.com", "LateD{$delaySeconds}", 10);
+
+            $this->placeCityAt($leader['city'], 450, 450 + ($delaySeconds === 60 ? 0 : 10));
+            $this->placeCityAt($ally['city'], 451, 450 + ($delaySeconds === 60 ? 0 : 10));
+            $this->placeCityAt($def['city'], 454, 450 + ($delaySeconds === 60 ? 0 : 10));
+            $this->putInAlliance($leader['city'], [$ally['city']], $delaySeconds === 60 ? 'LT1' : 'LT2');
+
+            $this->grantTroops($leader['city'], 'infantry', 1, 200);
+            $this->grantTroops($ally['city'], 'infantry', 1, 200);
+
+            // Give high wood rate and plenty of capacity so any double-count is obvious.
+            \App\Models\CityResource::query()
+                ->where('city_id', $leader['city']->id)
+                ->where('resource', 'wood')
+                ->update(['amount' => 10000, 'rate_per_hour' => 36000, 'capacity' => 500000, 'settled_at' => now()]);
+
+            $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+                'target_type' => 'city',
+                'to_x' => $def['city']->x,
+                'to_y' => $def['city']->y,
+                'duration_minutes' => 5, // launches_at = 10:05:00
+                'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+            ])->assertCreated()->json('rally.id');
+
+            $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rId}/join", [
+                'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+            ])->assertOk();
+
+            // Advance to 10:05:00 + delaySeconds and settle resources BEFORE launchRally runs.
+            $lateNow = Carbon::parse('2026-12-27 10:05:00')->addSeconds($delaySeconds);
+            Carbon::setTestNow($lateNow);
+            $resources->settle($leader['city'], $lateNow);
+
+            $woodBeforeLaunch = (float) \App\Models\CityResource::query()
+                ->where('city_id', $leader['city']->id)
+                ->where('resource', 'wood')
+                ->value('amount');
+            $settledAtBefore = \App\Models\CityResource::query()
+                ->where('city_id', $leader['city']->id)
+                ->where('resource', 'wood')
+                ->value('settled_at');
+
+            // Launch rally late (recalculate is called with launches_at = 10:05:00 < lateNow).
+            app(RallyService::class)->launchAllDueRallies($lateNow);
+
+            // Check live resources immediately after late launch: ZERO extra wood, settled_at NOT rewound.
+            $liveAfterLaunch = $resources->current($leader['city'], $lateNow)['wood']['amount'];
+            $settledAtAfter = \App\Models\CityResource::query()
+                ->where('city_id', $leader['city']->id)
+                ->where('resource', 'wood')
+                ->value('settled_at');
+
+            $this->assertEqualsWithDelta($woodBeforeLaunch, $liveAfterLaunch, 0.01, "Delay {$delaySeconds}s double-counted wood");
+            $this->assertSame((string) $settledAtBefore, (string) $settledAtAfter, "Delay {$delaySeconds}s rewound settled_at");
+        }
+
+        Carbon::setTestNow();
+    }
+
+    public function test_late_rally_launch_without_prior_settle_produces_exact_single_period(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 12:00:00'));
+        $resources = app(\App\Game\Services\ResourceService::class);
+
+        $leader = $this->registerPlayer('late_noset_l@example.com', 'LateNoSetL', 10);
+        $ally = $this->registerPlayer('late_noset_a@example.com', 'LateNoSetA', 10);
+        $def = $this->registerPlayer('late_noset_d@example.com', 'LateNoSetD', 10);
+
+        $this->placeCityAt($leader['city'], 460, 460);
+        $this->placeCityAt($ally['city'], 461, 460);
+        $this->placeCityAt($def['city'], 464, 460);
+        $this->putInAlliance($leader['city'], [$ally['city']], 'LNS');
+
+        $this->grantTroops($leader['city'], 'infantry', 1, 200);
+        $this->grantTroops($ally['city'], 'infantry', 1, 200);
+
+        $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city',
+            'to_x' => $def['city']->x,
+            'to_y' => $def['city']->y,
+            'duration_minutes' => 5, // launches_at = 12:05:00
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertCreated()->json('rally.id');
+
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rId}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 100]],
+        ])->assertOk();
+
+        // Set known baseline below warehouse capacity at 12:00:00 without settling at 12:15:00.
+        $resources->recalculate($leader['city'], Carbon::parse('2026-12-27 12:00:00'));
+        \App\Models\CityResource::query()
+            ->where('city_id', $leader['city']->id)
+            ->where('resource', 'wood')
+            ->update(['amount' => 1000, 'settled_at' => Carbon::parse('2026-12-27 12:00:00')]);
+        $rowStart = \App\Models\CityResource::query()
+            ->where('city_id', $leader['city']->id)
+            ->where('resource', 'wood')
+            ->firstOrFail();
+        $startAmount = (float) $rowStart->amount;
+        $woodRate = (float) $rowStart->rate_per_hour;
+
+        // Jump 15 minutes (10 minutes past launches_at) with NO prior settle.
+        $lateNow = Carbon::parse('2026-12-27 12:15:00');
+        Carbon::setTestNow($lateNow);
+
+        app(RallyService::class)->launchAllDueRallies($lateNow);
+
+        // Total elapsed from 12:00:00 to 12:15:00 is 900s (0.25h) — should be counted ONCE!
+        $expectedWood = $startAmount + ($woodRate * (900.0 / 3600.0));
+        $actualWood = $resources->current($leader['city'], $lateNow)['wood']['amount'];
+
+        $this->assertEqualsWithDelta($expectedWood, $actualWood, 0.5);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_refund_energy_with_past_timestamp_does_not_rewind_energy_at_or_duplicate_regen(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 14:00:00'));
+        $emirSvc = app(\App\Game\Services\EmirService::class);
+
+        $player = $this->registerPlayer('energy_rewind@example.com', 'EnergyRewind', 10);
+        $city = $player['city'];
+
+        // Spend 40 energy at 14:00:00 -> 60 energy, energy_at = 14:00:00.
+        $emirSvc->spendEnergy($city, 40, Carbon::parse('2026-12-27 14:00:00'));
+
+        // At 14:18:00 (+18 min = +3 regen ticks at 6 min/tick), spend 10 energy -> 60 + 3 - 10 = 53, energy_at = 14:18:00.
+        $tNow = Carbon::parse('2026-12-27 14:18:00');
+        Carbon::setTestNow($tNow);
+        $emir = $emirSvc->spendEnergy($city, 10, $tNow);
+        $this->assertSame(53, (int) $emir->energy);
+        $this->assertSame('2026-12-27 14:18:00', $emir->energy_at->format('Y-m-d H:i:s'));
+
+        // Refund 15 energy with a PAST timestamp (14:06:00 < 14:18:00).
+        $emirAfter = $emirSvc->refundEnergy($city, 15, Carbon::parse('2026-12-27 14:06:00'));
+
+        // Energy is 53 + 15 = 68, energy_at MUST NOT rewind before 14:18:00, and liveEnergy at 14:18:00 MUST stay 68!
+        $this->assertSame(68, (int) $emirAfter->energy);
+        $this->assertSame('2026-12-27 14:18:00', $emirAfter->energy_at->format('Y-m-d H:i:s'));
+        $this->assertSame(68, $emirSvc->liveEnergy($emirAfter, $tNow));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_big_raider_camp_battle_mail_includes_full_player_rewards_and_empty_when_capped(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 16:00:00'));
+
+        $leader = $this->registerPlayer('camp_mail_l@example.com', 'CampMailL', 15);
+        $ally = $this->registerPlayer('camp_mail_a@example.com', 'CampMailA', 15);
+
+        $this->placeCityAt($leader['city'], 470, 470);
+        $this->placeCityAt($ally['city'], 471, 470);
+        $this->putInAlliance($leader['city'], [$ally['city']], 'CML');
+
+        // Strong T3 troops so they easily defeat a Lv 3 Big Raider Camp (4,500 T2).
+        $this->grantTroops($leader['city'], 'infantry', 3, 4000);
+        $this->grantTroops($ally['city'], 'infantry', 3, 4000);
+        \App\Models\Building::updateOrCreate(
+            ['city_id' => $leader['city']->id, 'type' => 'drill_ground'],
+            ['level' => 20, 'plot' => 0],
+        );
+        \App\Models\Building::updateOrCreate(
+            ['city_id' => $ally['city']->id, 'type' => 'drill_ground'],
+            ['level' => 20, 'plot' => 0],
+        );
+
+        // Pre-cap $ally at daily_reward_cap = 5 for today; $leader has 0.
+        $tz = $ally['city']->kingdom?->timezone ?? \App\Game\Config\GameConfig::map()['timezone'];
+        $day = now()->copy()->timezone($tz)->format('Y-m-d');
+        \App\Models\RallyDailyReward::create([
+            'city_id' => $ally['city']->id,
+            'day' => $day,
+            'count' => (int) config('game.rally.big_raider_camp.daily_reward_cap', 5),
+        ]);
+
+        // Place a Level 3 Big Raider Camp (has resources, materials, gems, and xp).
+        \App\Models\MapTile::updateOrCreate(
+            ['kingdom_id' => $leader['city']->kingdom_id, 'x' => 473, 'y' => 470],
+            [
+                'type' => \App\Models\MapTile::TYPE_BIG_RAIDER_CAMP,
+                'level' => 3,
+                'expires_at' => now()->addHours(24),
+            ],
+        );
+
+        $rId = (int) $this->actingAs($leader['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'big_raider_camp',
+            'to_x' => 473,
+            'to_y' => 470,
+            'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 3000]],
+        ])->assertCreated()->json('rally.id');
+
+        $this->actingAs($ally['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rId}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 3, 'count' => 3000]],
+        ])->assertOk();
+
+        Carbon::setTestNow(now()->addMinutes(10));
+        app(MarchService::class)->finishAllDue();
+
+        $expected = config('game.rally.big_raider_camp.rewards_by_level.3');
+
+        $leaderMail = \App\Models\Mail::query()
+            ->where('city_id', $leader['city']->id)
+            ->where('category', 'battle')
+            ->latest('id')
+            ->firstOrFail();
+        $allyMail = \App\Models\Mail::query()
+            ->where('city_id', $ally['city']->id)
+            ->where('category', 'battle')
+            ->latest('id')
+            ->firstOrFail();
+
+        // Leader (uncapped): receives full resources, materials, gems, xp; reward_capped = false.
+        $lPart = $leaderMail->data['rally_participant'] ?? [];
+        $this->assertFalse($lPart['reward_capped']);
+        $this->assertSame($expected['resources'], $lPart['loot']);
+        $this->assertSame($expected['materials'], $lPart['materials']);
+        $this->assertSame($expected['gems'], $lPart['gems']);
+        $this->assertSame((int) $expected['xp'], $lPart['xp']);
+
+        // Ally (capped): empty resources, materials, gems, 0 xp; reward_capped = true.
+        $aPart = $allyMail->data['rally_participant'] ?? [];
+        $this->assertTrue($aPart['reward_capped']);
+        $this->assertSame([], $aPart['loot']);
+        $this->assertSame([], $aPart['materials']);
+        $this->assertSame([], $aPart['gems']);
+        $this->assertSame(0, $aPart['xp']);
+
+        Carbon::setTestNow();
+    }
 }
