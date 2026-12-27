@@ -1657,6 +1657,7 @@ class MarchInfo extends Equatable {
     this.returnsAt,
     this.battleReportId,
     this.rallyId,
+    this.rallyLaunchesAt,
     this.canRecall = false,
     this.canWithdraw = false,
   });
@@ -1678,6 +1679,9 @@ class MarchInfo extends Equatable {
             : DateTime.parse(json['returns_at'] as String).toUtc(),
         battleReportId: (json['battle_report_id'] as num?)?.toInt(),
         rallyId: (json['rally_id'] as num?)?.toInt(),
+        rallyLaunchesAt: json['rally_launches_at'] == null
+            ? null
+            : DateTime.parse(json['rally_launches_at'] as String).toUtc(),
         canRecall: (json['can_recall'] as bool?) ?? false,
         canWithdraw: (json['can_withdraw'] as bool?) ?? false,
       );
@@ -1696,13 +1700,20 @@ class MarchInfo extends Equatable {
   final DateTime? returnsAt;
   final int? battleReportId;
   final int? rallyId;
+
+  /// When the rally sets off, sent while this march waits at the leader's city.
+  final DateTime? rallyLaunchesAt;
   final bool canRecall;
   final bool canWithdraw;
 
   bool get isGarrisoned => status == 'garrisoned';
+  bool get isRallyWaiting => status == 'rally_waiting';
 
-  DateTime get nextMilestone =>
-      status == 'returning' && returnsAt != null ? returnsAt! : arrivesAt;
+  DateTime get nextMilestone {
+    if (status == 'returning' && returnsAt != null) return returnsAt!;
+    if (isRallyWaiting && rallyLaunchesAt != null) return rallyLaunchesAt!;
+    return arrivesAt;
+  }
 
   Duration leftAt(DateTime now) {
     if (isGarrisoned) return Duration.zero;

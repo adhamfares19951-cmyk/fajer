@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -14,16 +15,19 @@ import 'alliance_chat_screen.dart';
 import 'block_player.dart';
 import 'player_profile_dialog.dart';
 
-Future<void> showAllianceScreen(BuildContext context) {
+/// [replace] takes the place of the screen it is opened from.
+Future<void> showAllianceScreen(BuildContext context, {bool replace = false}) {
   final cubit = context.read<CityCubit>();
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => BlocProvider.value(
-        value: cubit,
-        child: const AllianceScreen(),
-      ),
+  final route = MaterialPageRoute<void>(
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: const AllianceScreen(),
     ),
   );
+  final navigator = Navigator.of(context);
+  return replace
+      ? navigator.pushReplacement<void, void>(route)
+      : navigator.push(route);
 }
 
 IconData _emblemIcon(String emblem) => switch (emblem) {
@@ -47,6 +51,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
   List<Map<String, dynamic>> _directory = [];
   Map<String, dynamic> _rules = const {};
   bool _loading = true;
+
+  /// Whether the server ever told us which alliance (or none) the player is in.
+  bool _known = false;
+  String? _loadError;
 
   // Create form state
   final _searchCtrl = TextEditingController();
@@ -78,6 +86,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
       if (mine != null) {
         setState(() {
           _detail = mine;
+          _known = true;
+          _loadError = null;
           _loading = false;
         });
       } else {
@@ -89,13 +99,67 @@ class _AllianceScreenState extends State<AllianceScreen> {
               .map((e) => e as Map<String, dynamic>)
               .toList();
           _rules = (dir['rules'] as Map<String, dynamic>?) ?? const {};
+          _known = true;
+          _loadError = null;
           _loading = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      final s = AppStrings.of(context);
+      final text = e is ApiException
+          ? s.error(e.code, network: e.isNetwork)
+          : s.error(null, network: true);
+      setState(() {
+        _loading = false;
+        _loadError = text;
+      });
+      // What was already on screen stays; the player is only told it is not fresh.
+      if (_known) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(text),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      }
     }
+  }
+
+  Widget _buildLoadError(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      backgroundColor: const Color(0xFF0E1621),
+      appBar: AppBar(
+        backgroundColor: AppTheme.panel,
+        titleSpacing: 0,
+        centerTitle: true,
+        title: GameTitleRibbon(title: s.allianceTitle),
+      ),
+      body: Center(
+        child: GamePanel.card(
+          margin: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _loadError ?? s.error(null),
+                key: const ValueKey('alliance_load_error'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              GameButton(
+                key: const ValueKey('alliance_retry_btn'),
+                label: s.retry,
+                icon: Icons.refresh,
+                onTap: () => _load(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -130,9 +194,11 @@ class _AllianceScreenState extends State<AllianceScreen> {
                 child: CircularProgressIndicator(color: AppTheme.gold),
               ),
             )
-          : (_detail == null
-              ? _buildNoAlliance(context)
-              : _buildMemberView(context)),
+          : !_known
+              ? _buildLoadError(context)
+              : _detail == null
+                  ? _buildNoAlliance(context)
+                  : _buildMemberView(context),
     );
   }
 
@@ -424,6 +490,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                   allianceTag: '${d['tag'] ?? ''}',
                 );
                 if (kicked == true && mounted) {
+                  _known = false;
                   _load();
                 }
               },
@@ -483,6 +550,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
       confirmLabel: last ? s.get('disband_alliance') : s.leaveAlliance,
     );
     if (!sure || !await cubit.leaveAlliance() || !mounted) return;
+    _known = false;
     _load();
   }
 

@@ -1152,7 +1152,8 @@ class _ActiveMarchesBar extends StatelessWidget {
                   final left = m.leftAt(now);
                   final showRecall = m.canRecall && left > Duration.zero;
                   final showWithdraw = m.canWithdraw;
-                  final statusText = m.isGarrisoned
+                  final statusText = m.isGarrisoned ||
+                          (m.isRallyWaiting && left == Duration.zero)
                       ? s.marchStatus(m.status)
                       : '${s.marchStatus(m.status)} ${AppStrings.clock(left)}';
                   return Container(
@@ -1178,7 +1179,9 @@ class _ActiveMarchesBar extends StatelessWidget {
                               ? Icons.keyboard_return
                               : (m.isGarrisoned
                                   ? Icons.shield
-                                  : Icons.directions_run),
+                                  : (m.isRallyWaiting
+                                      ? Icons.hourglass_bottom
+                                      : Icons.directions_run)),
                           size: 15,
                           color: m.status == 'returning'
                               ? const Color(0xFF6BC47D)

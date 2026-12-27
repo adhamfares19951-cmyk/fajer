@@ -22,6 +22,7 @@ import 'join_rally_sheet.dart';
 
 Future<void> showWarScreen(
   BuildContext context, {
+  int? rallyId,
   RallyRepository? repository,
   ReinforcementRepository? reinforcementRepository,
 }) {
@@ -52,7 +53,7 @@ Future<void> showWarScreen(
               },
             ),
           ],
-          child: const WarScreen(),
+          child: WarScreen(focusRallyId: rallyId),
         ),
       ),
     ),
@@ -61,7 +62,10 @@ Future<void> showWarScreen(
 
 /// Alliance War screen (3 tabs: Active Rallies, Defense / Incoming Attacks, History).
 class WarScreen extends StatefulWidget {
-  const WarScreen({super.key});
+  const WarScreen({super.key, this.focusRallyId});
+
+  /// The rally a chat notice points at: shown first and highlighted, wherever it is now.
+  final int? focusRallyId;
 
   @override
   State<WarScreen> createState() => _WarScreenState();
@@ -72,6 +76,7 @@ class _WarScreenState extends State<WarScreen>
   late final TabController _tabs;
   Timer? _ticker;
   final Set<String> _refreshedDeadlines = <String>{};
+  bool _focusDone = false;
 
   @override
   void initState() {
@@ -83,6 +88,34 @@ class _WarScreenState extends State<WarScreen>
       setState(() {});
     });
   }
+
+  /// Once the list arrives, goes to the tab that holds the rally the player came for.
+  void _applyFocus(WarOverview? overview) {
+    final id = widget.focusRallyId;
+    if (id == null || _focusDone || overview == null) return;
+    _focusDone = true;
+    if (overview.rallies.any((r) => r.id == id)) {
+      _tabs.index = 0;
+    } else if (overview.history.any((r) => r.id == id)) {
+      _tabs.index = 2;
+    } else {
+      _notice(AppStrings.of(context).rallyNoLongerAvailable);
+    }
+  }
+
+  void _notice(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(text),
+      backgroundColor: const Color(0xFFB33A2E),
+    ));
+
+  bool _isFocused(RallyInfo r) => r.id == widget.focusRallyId;
+
+  List<RallyInfo> _focusedFirst(List<RallyInfo> rallies) => [
+        ...rallies.where(_isFocused),
+        ...rallies.where((r) => !_isFocused(r)),
+      ];
 
   @override
   void dispose() {
@@ -217,9 +250,7 @@ class _WarScreenState extends State<WarScreen>
                   key: const ValueKey('war_join_alliance_btn'),
                   label: s.warJoinAllianceButton,
                   variant: GameButtonVariant.gold,
-                  onTap: () => Navigator.of(context).pushReplacement(
-                    gamePageRoute<void>(builder: (_) => const AllianceScreen()),
-                  ),
+                  onTap: () => showAllianceScreen(context, replace: true),
                 ),
               ],
             ),
@@ -230,17 +261,18 @@ class _WarScreenState extends State<WarScreen>
 
     return BlocConsumer<WarCubit, WarState>(
       listenWhen: (a, b) =>
-          b.actionError != null && b.actionError != a.actionError,
+          b.overview != a.overview ||
+          (b.actionError != null && b.actionError != a.actionError) ||
+          (b.error != null && b.error != a.error),
       listener: (context, state) {
+        _applyFocus(state.overview);
         final err = state.actionError;
         if (err != null) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text(s.error(err.code, network: err.isNetwork)),
-              backgroundColor: const Color(0xFFB33A2E),
-            ));
+          _notice(s.error(err.code, network: err.isNetwork));
           context.read<WarCubit>().clearActionError();
+        } else if (state.error != null && state.overview != null) {
+          // The list on screen is still the last good one.
+          _notice(s.warRefreshFailed);
         }
       },
       builder: (context, state) {
@@ -313,10 +345,12 @@ class _WarScreenState extends State<WarScreen>
                   : TabBarView(
                       controller: _tabs,
                       children: [
-                        _buildRalliesTab(overview?.rallies ?? const [], s),
+                        _buildRalliesTab(
+                            _focusedFirst(overview?.rallies ?? const []), s),
                         _buildDefenseTab(
                             overview?.incomingAttacks ?? const [], s),
-                        _buildHistoryTab(overview?.history ?? const [], s),
+                        _buildHistoryTab(
+                            _focusedFirst(overview?.history ?? const []), s),
                       ],
                     ),
         );
@@ -351,6 +385,8 @@ class _WarScreenState extends State<WarScreen>
                 : targetTime.difference(now);
 
         return GamePanel.card(
+          key: ValueKey('war_rally_card_${r.id}'),
+          highlight: _isFocused(r),
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -590,6 +626,8 @@ class _WarScreenState extends State<WarScreen>
                 : s.rallyCancelReasonLabel(r.cancelReason);
 
         return GamePanel.card(
+          key: ValueKey('war_rally_card_${r.id}'),
+          highlight: _isFocused(r),
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -628,10 +666,9 @@ class _WarScreenState extends State<WarScreen>
                     key: ValueKey('war_history_report_btn_${r.id}'),
                     label: s.warViewReportButton,
                     variant: GameButtonVariant.gold,
-                    onTap: () => Navigator.of(context).push(
-                      gamePageRoute<void>(
-                        builder: (_) => const MailScreen(),
-                      ),
+                    onTap: () => showMailScreen(
+                      context,
+                      battleReportId: r.battleReportId,
                     ),
                   ),
                 ),

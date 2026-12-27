@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -22,6 +23,7 @@ import 'world_map_screen.dart';
 Future<void> showMailScreen(
   BuildContext context, {
   MailCategory initialTab = MailCategory.battle,
+  int? battleReportId,
 }) {
   final cubit = context.read<CityCubit>()..clearActionError();
   return Navigator.of(context).push<void>(
@@ -29,16 +31,26 @@ Future<void> showMailScreen(
       fullscreenDialog: true,
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: MailScreen(initialTab: initialTab),
+        child: MailScreen(
+          initialTab: initialTab,
+          battleReportId: battleReportId,
+        ),
       ),
     ),
   );
 }
 
 class MailScreen extends StatefulWidget {
-  const MailScreen({super.key, this.initialTab = MailCategory.battle});
+  const MailScreen({
+    super.key,
+    this.initialTab = MailCategory.battle,
+    this.battleReportId,
+  });
 
   final MailCategory initialTab;
+
+  /// Opens this battle's report straight away.
+  final int? battleReportId;
 
   @override
   State<MailScreen> createState() => _MailScreenState();
@@ -53,7 +65,48 @@ class _MailScreenState extends State<MailScreen> {
   @override
   void initState() {
     super.initState();
-    _reload();
+    _start();
+  }
+
+  Future<void> _start() async {
+    await _reload();
+    final reportId = widget.battleReportId;
+    if (reportId != null && mounted) await _openReport(reportId);
+  }
+
+  /// The mailbox lists only the newest mails, so an older report is asked for by id.
+  Future<void> _openReport(int reportId) async {
+    final s = AppStrings.of(context);
+    void notice(String text) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(text),
+        backgroundColor: const Color(0xFFB33A2E),
+      ));
+
+    MailItem? find(MailboxData? box) =>
+        box?.mails.where((m) => m.battleReportId == reportId).firstOrNull;
+
+    var mail = find(_mailbox);
+    if (mail == null) {
+      try {
+        mail = find(await context
+            .read<CityCubit>()
+            .fetchMail(battleReportId: reportId));
+      } catch (e) {
+        if (!mounted) return;
+        notice(e is ApiException
+            ? s.error(e.code, network: e.isNetwork)
+            : s.error(null, network: true));
+        return;
+      }
+      if (!mounted) return;
+    }
+    if (mail == null) {
+      notice(s.mailReportGone);
+      return;
+    }
+    await _openMail(mail);
   }
 
   Future<void> _reload() async {
@@ -618,9 +671,27 @@ class _BattleMailBody extends StatelessWidget {
     final defRaw = (mail.data['defender_name'] as String?) ?? view.targetLabel;
     final defName =
         mail.data['mode'] == 'pve' ? s.battleTarget(defRaw) : defRaw;
-    final loot = view.loot;
-    final matLoot = ((mail.data['materials_loot'] as List?) ?? const []);
-    final gemLoot = ((mail.data['gems_loot'] as List?) ?? const []);
+    // In a rally the report's own loot is everyone's together; the player gets a share.
+    final share = mail.data['rally_participant'] as Map?;
+    final teamLoot = share == null ? const <String, int>{} : view.loot;
+    final loot =
+        share == null ? view.loot : BattleReportView.lootOf(share['loot']);
+    final matLoot = ((share == null
+            ? mail.data['materials_loot']
+            : share['materials']) as List?) ??
+        const [];
+    final gemLoot =
+        ((share == null ? mail.data['gems_loot'] : share['gems']) as List?) ??
+            const [];
+    final xpGained = share == null
+        ? view.xpGained
+        : (share['xp'] as num?)?.toInt() ?? 0;
+    // A rally share comes as stacks; older reports list one entry per piece.
+    int pieces(List items) => share == null
+        ? items.length
+        : items.whereType<Map>().fold(
+            0, (sum, e) => sum + ((e['quantity'] as num?)?.toInt() ?? 1));
+    final rewardCapped = share?['reward_capped'] == true;
     final atkHero = mail.data['attacker_hero_key'] as String?;
 
     return Column(
@@ -749,7 +820,7 @@ class _BattleMailBody extends StatelessWidget {
         if (loot.isNotEmpty ||
             matLoot.isNotEmpty ||
             gemLoot.isNotEmpty ||
-            view.xpGained > 0) ...[
+            xpGained > 0) ...[
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
@@ -757,7 +828,10 @@ class _BattleMailBody extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                view.isDefender ? s.lootLost : s.lootGained,
+                share != null
+                    ? s.rallyYourShare
+                    : (view.isDefender ? s.lootLost : s.lootGained),
+                key: share != null ? const ValueKey('mail_rally_share') : null,
                 style: const TextStyle(
                   color: AppTheme.sand,
                   fontWeight: FontWeight.w700,
@@ -781,9 +855,9 @@ class _BattleMailBody extends StatelessWidget {
                     ),
                   ],
                 ),
-              if (view.xpGained > 0)
+              if (xpGained > 0)
                 Text(
-                  AppStrings.ltr('+${view.xpGained} XP'),
+                  AppStrings.ltr('+$xpGained XP'),
                   style: const TextStyle(
                     color: Color(0xFF8FCB92),
                     fontWeight: FontWeight.w900,
@@ -791,7 +865,7 @@ class _BattleMailBody extends StatelessWidget {
                 ),
               if (matLoot.isNotEmpty)
                 Text(
-                  '${s.randomMaterials} ×${matLoot.length}',
+                  '${s.randomMaterials} ×${pieces(matLoot)}',
                   style: const TextStyle(
                     color: Color(0xFFF3CF7A),
                     fontWeight: FontWeight.w700,
@@ -799,11 +873,51 @@ class _BattleMailBody extends StatelessWidget {
                 ),
               if (gemLoot.isNotEmpty)
                 Text(
-                  '${s.randomGems} ×${gemLoot.length}',
+                  '${s.randomGems} ×${pieces(gemLoot)}',
                   style: const TextStyle(
                     color: Color(0xFF5CE1E6),
                     fontWeight: FontWeight.w700,
                   ),
+                ),
+            ],
+          ),
+        ],
+        if (rewardCapped) ...[
+          const SizedBox(height: 8),
+          Text(
+            s.rallyRewardCapped,
+            key: const ValueKey('mail_rally_reward_capped'),
+            style: const TextStyle(
+              color: Color(0xFFFFB085),
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+        if (teamLoot.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            key: const ValueKey('mail_rally_total_loot'),
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                s.rallyTotalLoot,
+                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+              ),
+              for (final e in teamLoot.entries)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ResourceIcon(e.key),
+                    const SizedBox(width: 4),
+                    Text(
+                      AppStrings.ltr(formatAmount(e.value)),
+                      style:
+                          const TextStyle(color: AppTheme.sand, fontSize: 12),
+                    ),
+                  ],
                 ),
             ],
           ),

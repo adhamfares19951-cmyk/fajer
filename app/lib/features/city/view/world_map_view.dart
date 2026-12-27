@@ -682,7 +682,8 @@ class WorldMapPainter extends CustomPainter {
   void _paintMarches(Canvas canvas) {
     final current = now ?? DateTime.now().toUtc();
     for (final m in marches) {
-      if (m.isGarrisoned) continue;
+      // Standing armies (garrisoned, or waiting for a rally to set off) do not move.
+      if (m.isGarrisoned || m.isRallyWaiting) continue;
       final isReturning = m.status == 'returning';
       final from = WorldMapIso.gridToIso(m.fromX.toDouble(), m.fromY.toDouble());
       final to = WorldMapIso.gridToIso(m.toX.toDouble(), m.toY.toDouble());

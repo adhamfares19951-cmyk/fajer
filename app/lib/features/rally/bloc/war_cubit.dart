@@ -74,52 +74,29 @@ class WarCubit extends Cubit<WarState> {
     }
   }
 
-  Future<bool> withdraw(int rallyId) async {
-    if (state.busy || isClosed) return false;
-    emit(state.copyWith(busy: true, clearActionError: true));
-    try {
-      await _repo.withdraw(rallyId);
-      final overview = await _repo.getWarOverview();
-      if (isClosed) return true;
-      emit(state.copyWith(busy: false, overview: overview));
-      return true;
-    } catch (e) {
-      if (isClosed) return false;
-      emit(state.copyWith(busy: false, actionError: RallyUiError.from(e)));
-      return false;
-    }
-  }
+  Future<bool> withdraw(int rallyId) => _act(() => _repo.withdraw(rallyId));
 
-  Future<bool> kick(int rallyId, int participantId) async {
-    if (state.busy || isClosed) return false;
-    emit(state.copyWith(busy: true, clearActionError: true));
-    try {
-      await _repo.kick(rallyId, participantId);
-      final overview = await _repo.getWarOverview();
-      if (isClosed) return true;
-      emit(state.copyWith(busy: false, overview: overview));
-      return true;
-    } catch (e) {
-      if (isClosed) return false;
-      emit(state.copyWith(busy: false, actionError: RallyUiError.from(e)));
-      return false;
-    }
-  }
+  Future<bool> kick(int rallyId, int participantId) =>
+      _act(() => _repo.kick(rallyId, participantId));
 
-  Future<bool> cancel(int rallyId) async {
+  Future<bool> cancel(int rallyId) => _act(() => _repo.cancel(rallyId));
+
+  /// True once the server accepted the action. A refresh that fails afterwards is
+  /// reported as [WarState.error], never as a failure of the action itself.
+  Future<bool> _act(Future<Object?> Function() action) async {
     if (state.busy || isClosed) return false;
     emit(state.copyWith(busy: true, clearActionError: true));
     try {
-      await _repo.cancel(rallyId);
-      final overview = await _repo.getWarOverview();
-      if (isClosed) return true;
-      emit(state.copyWith(busy: false, overview: overview));
-      return true;
+      await action();
     } catch (e) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: RallyUiError.from(e)));
       return false;
     }
+    if (isClosed) return true;
+    emit(state.copyWith(busy: false));
+    await load();
+    return true;
   }
 
   void clearActionError() {

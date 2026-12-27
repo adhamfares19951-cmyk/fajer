@@ -566,9 +566,11 @@ class AppStrings {
       'march_attack_pve': 'هجوم على عدو',
       'march_attack_city': 'هجوم على مدينة',
       'march_reinforce': 'تعزيز حليف',
+      'march_rally': 'حشد',
       'status_marching': 'في الطريق',
       'status_garrisoned': 'مرابط',
       'status_returning': 'عائد',
+      'status_rally_waiting': 'بانتظار الانطلاق',
       'scout': 'تجسس',
       'scout_report': 'تقرير التجسس',
       'dispatch_march': 'إرسال الحملة',
@@ -1010,7 +1012,13 @@ class AppStrings {
       'defense_line_cap_label': 'سعة خط الدفاع',
       'defense_line_fighting': 'مقاتلو خط الدفاع',
       'defense_line_reserve': 'الاحتياط المحفوظ',
-      'rally_participant_report_title': 'حصتك في الحشد',
+      'rally_participant_report_title': 'جيشك في الحشد',
+      'rally_your_share': 'حصتك',
+      'rally_total_loot': 'إجمالي غنائم الحشد',
+      'rally_reward_capped': 'وصلت للحد اليومي لمكافآت المعسكرات',
+      'rally_no_longer_available': 'هذا الحشد لم يعد متاحاً',
+      'war_refresh_failed': 'تعذّر تحديث القائمة. اضغط زر التحديث للمحاولة مجدداً.',
+      'mail_report_gone': 'هذا التقرير لم يعد موجوداً في بريدك.',
       'rally_chat_open_war': 'عرض الحشد',
       'rally_chat_notice_camp': 'حشد جديد ضد معسكر غزاة كبير (مستوى {level}) ({x}, {y}) — الانطلاق خلال {m} د',
       'rally_chat_notice_city': 'حشد جديد ضد {target} ({x}, {y}) — الانطلاق خلال {m} د',
@@ -1754,9 +1762,11 @@ class AppStrings {
       'march_attack_pve': 'Attack Enemy',
       'march_attack_city': 'Attack City',
       'march_reinforce': 'Reinforce Ally',
+      'march_rally': 'Rally',
       'status_marching': 'Marching',
       'status_garrisoned': 'Garrisoned',
       'status_returning': 'Returning',
+      'status_rally_waiting': 'Waiting to set off',
       'scout': 'Scout',
       'scout_report': 'Scout Report',
       'dispatch_march': 'Send March',
@@ -2202,7 +2212,13 @@ class AppStrings {
       'defense_line_cap_label': 'Defense Line Cap',
       'defense_line_fighting': 'Defense Line Fighters',
       'defense_line_reserve': 'Saved Reserve',
-      'rally_participant_report_title': 'Your Rally Share',
+      'rally_participant_report_title': 'Your Army in the Rally',
+      'rally_your_share': 'Your share',
+      'rally_total_loot': 'Total rally loot',
+      'rally_reward_capped': 'You reached the daily limit of camp rewards',
+      'rally_no_longer_available': 'This rally is no longer available',
+      'war_refresh_failed': 'The list could not be refreshed. Tap refresh to try again.',
+      'mail_report_gone': 'This report is no longer in your mailbox.',
       'rally_chat_open_war': 'Open War',
       'rally_chat_notice_camp': 'New rally vs Big Raider Camp (Lv {level}) ({x}, {y}) — launches in {m}m',
       'rally_chat_notice_city': 'New rally vs {target} ({x}, {y}) — launches in {m}m',
@@ -2890,6 +2906,12 @@ class AppStrings {
   String get defenseLineReserve => get('defense_line_reserve');
   String get rallyParticipantReportTitle => get('rally_participant_report_title');
   String get rallyChatOpenWar => get('rally_chat_open_war');
+  String get rallyYourShare => get('rally_your_share');
+  String get rallyTotalLoot => get('rally_total_loot');
+  String get rallyRewardCapped => get('rally_reward_capped');
+  String get rallyNoLongerAvailable => get('rally_no_longer_available');
+  String get warRefreshFailed => get('war_refresh_failed');
+  String get mailReportGone => get('mail_report_gone');
   String get reinforceSendButton => get('reinforce_send');
   String get noHero => get('no_hero_selected');
   String get noTroopsAvailable => get('no_troops_yet');

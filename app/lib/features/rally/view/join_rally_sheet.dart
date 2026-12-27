@@ -56,7 +56,10 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
   final Map<String, int> _selected = {};
   Timer? _previewDebounce;
   RallyJoinPreview? _preview;
+  /// Bumped on every change of the troops, so an answer about older troops is dropped.
+  int _previewSeq = 0;
   bool _loadingPreview = false;
+  String? _previewError;
   bool _submitting = false;
   String? _errorText;
 
@@ -104,40 +107,55 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
 
   void _schedulePreview() {
     _previewDebounce?.cancel();
+    setState(() {
+      _previewSeq++;
+      _loadingPreview = true;
+      _previewError = null;
+      _errorText = null;
+    });
     _previewDebounce = Timer(const Duration(milliseconds: 220), _fetchPreview);
   }
 
   Future<void> _fetchPreview() async {
     if (!mounted) return;
+    final seq = ++_previewSeq;
     final payload = _troopPayload();
     if (payload.isEmpty) {
       setState(() {
         _preview = null;
+        _previewError = null;
         _loadingPreview = false;
       });
       return;
     }
 
-    setState(() => _loadingPreview = true);
+    setState(() {
+      _loadingPreview = true;
+      _previewError = null;
+    });
     try {
       final res = await context.read<RallyRepository>().previewJoin(
             rallyId: widget.rally.id,
             troops: payload,
           );
-      if (!mounted) return;
+      if (!mounted || seq != _previewSeq) return;
       setState(() {
         _preview = res;
         _loadingPreview = false;
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _previewSeq) return;
       setState(() {
         _loadingPreview = false;
-        _errorText = AppStrings.of(context).error(e.code, network: e.isNetwork);
+        _previewError =
+            AppStrings.of(context).error(e.code, network: e.isNetwork);
       });
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingPreview = false);
+      if (!mounted || seq != _previewSeq) return;
+      setState(() {
+        _loadingPreview = false;
+        _previewError = AppStrings.of(context).error(null, network: true);
+      });
     }
   }
 
@@ -322,6 +340,30 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
                           ),
                         ),
                       ],
+                      if (_previewError case final String error) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          error,
+                          key: const ValueKey('join_rally_preview_error'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFFF8E80),
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        Center(
+                          child: TextButton.icon(
+                            key: const ValueKey('join_rally_preview_retry'),
+                            onPressed: _fetchPreview,
+                            icon: const Icon(Icons.refresh,
+                                size: 16, color: AppTheme.gold),
+                            label: Text(
+                              s.retry,
+                              style: const TextStyle(color: AppTheme.gold),
+                            ),
+                          ),
+                        ),
+                      ],
                       if (_errorText != null) ...[
                         const SizedBox(height: 8),
                         Text(
@@ -341,6 +383,8 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
                         busy: _submitting,
                         onTap: _submitting ||
                                 _loadingPreview ||
+                                _previewError != null ||
+                                _preview == null ||
                                 _selectedTotal <= 0 ||
                                 _blockReason(city, s) != null
                             ? null

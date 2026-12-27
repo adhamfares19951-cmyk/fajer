@@ -52,8 +52,9 @@ class BattleReportView {
   int get xpGained => isDefender ? 0 : _num(data['xp_gained']).round();
 
   /// Resources that changed hands: gained by the attacker, lost by the defender.
-  Map<String, int> get loot {
-    final raw = data['loot'];
+  Map<String, int> get loot => lootOf(data['loot']);
+
+  static Map<String, int> lootOf(Object? raw) {
     if (raw is! Map) return const {};
     return {
       for (final e in raw.entries)

@@ -1146,7 +1146,10 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
                       key: ValueKey('chat_rally_open_${msg.id}'),
-                      onPressed: () => showWarScreen(context),
+                      onPressed: () => showWarScreen(
+                        context,
+                        rallyId: (msg.meta?['rally_id'] as num?)?.toInt(),
+                      ),
                       icon: const Icon(Icons.campaign,
                           size: 15, color: AppTheme.gold),
                       label: Text(

@@ -799,11 +799,15 @@ class CityRepository {
   Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
       await _api.get('/city/bonuses');
 
-  Future<MailboxData> fetchMail({String? category}) async {
-    final q = (category != null && category.isNotEmpty)
-        ? '?category=${Uri.encodeQueryComponent(category)}'
-        : '';
-    return MailboxData.fromJson(await _api.get('/mail$q'));
+  /// [battleReportId] finds the player's own mail of that battle, however old it is.
+  Future<MailboxData> fetchMail({String? category, int? battleReportId}) async {
+    final query = [
+      if (category != null && category.isNotEmpty)
+        'category=${Uri.encodeQueryComponent(category)}',
+      if (battleReportId != null) 'battle_report_id=$battleReportId',
+    ].join('&');
+    return MailboxData.fromJson(
+        await _api.get(query.isEmpty ? '/mail' : '/mail?$query'));
   }
 
   Future<({City city, MailUnreadCounts unread})> markMailRead(
