@@ -701,20 +701,61 @@ class _BattleMailBody extends StatelessWidget {
       children: [
         SizedBox(
           height: 112,
-          child: GameAssetImage(
-            assetPath: GameAssetImage.battleReport(view.outcome),
-            fit: BoxFit.cover,
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            fallback: Container(
-              decoration: BoxDecoration(
-                color: const Color(0x550A131E),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                view.won ? Icons.emoji_events : Icons.shield_outlined,
-                size: 48,
-                color: AppTheme.gold,
-              ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GameAssetImage(
+                  assetPath: GameAssetImage.reportBannerFor(
+                    outcome: view.outcome,
+                    isRally: mail.data['rally_id'] != null,
+                    isDefender: mySide == 'defender',
+                    hasSiege: ((mail.data['attacker_initial'] as Map?)?['siege']
+                                is Map &&
+                            ((mail.data['attacker_initial'] as Map)['siege']
+                                    as Map)
+                                .isNotEmpty) ||
+                        ((mail.data['attacker_initial'] as Map?)?['siege']
+                                is num &&
+                            ((mail.data['attacker_initial'] as Map)['siege']
+                                    as num) >
+                                0),
+                  ),
+                  fit: BoxFit.cover,
+                  fallback: Container(
+                    color: const Color(0x550A131E),
+                    child: Icon(
+                      view.won ? Icons.emoji_events : Icons.shield_outlined,
+                      size: 48,
+                      color: AppTheme.gold,
+                    ),
+                  ),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xCC091018)],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: 8,
+                  start: 12,
+                  end: 12,
+                  child: Text(
+                    s.get(view.outcome),
+                    style: const TextStyle(
+                      color: AppTheme.ivory,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                      shadows: [Shadow(color: Colors.black, blurRadius: 6)],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1028,13 +1069,52 @@ class _ScoutMailBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'X ${d['x'] ?? 0} · Y ${d['y'] ?? 0}',
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(
-            color: Color(0xFF5CE1E6),
-            fontWeight: FontWeight.w800,
+        SizedBox(
+          height: 92,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GameAssetImage(
+                  assetPath: GameAssetImage.reportBanner('scout'),
+                  fit: BoxFit.cover,
+                  fallback: Container(
+                    color: const Color(0x550A131E),
+                    child: const Icon(
+                      Icons.visibility,
+                      size: 40,
+                      color: Color(0xFF5CE1E6),
+                    ),
+                  ),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xCC091018)],
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: 8,
+                  start: 12,
+                  end: 12,
+                  child: Text(
+                    'X ${d['x'] ?? 0} · Y ${d['y'] ?? 0}',
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      color: Color(0xFF5CE1E6),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      shadows: [Shadow(color: Colors.black, blurRadius: 6)],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 10),

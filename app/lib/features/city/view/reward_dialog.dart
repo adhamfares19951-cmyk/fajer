@@ -190,8 +190,11 @@ class _RewardRow extends StatelessWidget {
         image(GameAssetImage.summonSeal, Icons.confirmation_number),
       RewardKind.vipPoints =>
         const Icon(Icons.star, size: 24, color: AppTheme.gold),
-      RewardKind.item =>
-        const Icon(Icons.shield, size: 24, color: Color(0xFF5CE1E6)),
+      RewardKind.item => ItemArtIcon(
+          itemKey: line.key,
+          size: 32,
+          fallbackIcon: Icons.shield,
+        ),
       RewardKind.title =>
         const Icon(Icons.workspace_premium, size: 26, color: AppTheme.gold),
     };

@@ -297,8 +297,11 @@ class _BattleScreenState extends State<BattleScreen> {
                                         s.battleTarget(report.targetLabel);
                                     return GameListCard(
                                       leading: GameAssetImage(
-                                        assetPath: GameAssetImage.battleReport(
-                                            report.outcome),
+                                        assetPath:
+                                            GameAssetImage.reportBannerFor(
+                                          outcome: report.outcome,
+                                          isDefender: report.isDefender,
+                                        ),
                                         width: 84,
                                         height: 52,
                                         fit: BoxFit.cover,
@@ -412,14 +415,35 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
           if (done) ...[
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: GameAssetImage(
-                assetPath: GameAssetImage.battleReport(_report.outcome),
-                fit: BoxFit.cover,
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                fallback: Icon(
-                  _report.won ? Icons.emoji_events : Icons.shield_outlined,
-                  size: 64,
-                  color: AppTheme.gold,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GameAssetImage(
+                      assetPath: GameAssetImage.reportBannerFor(
+                        outcome: _report.outcome,
+                        isDefender: _report.isDefender,
+                      ),
+                      fit: BoxFit.cover,
+                      fallback: Icon(
+                        _report.won
+                            ? Icons.emoji_events
+                            : Icons.shield_outlined,
+                        size: 64,
+                        color: AppTheme.gold,
+                      ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), Color(0xB8091018)],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/reward.dart';
@@ -291,6 +292,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                     padding: const EdgeInsets.only(bottom: 8),
                                     child: Row(
                                       children: [
+                                        ItemArtIcon(
+                                          itemKey: item.itemKey,
+                                          size: 46,
+                                          fallbackIcon:
+                                              _categoryIcon(item.category),
+                                        ),
+                                        const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment:

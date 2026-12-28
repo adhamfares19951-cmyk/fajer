@@ -334,7 +334,8 @@ class _ArmySheetState extends State<ArmySheet> {
                 child: Row(
                   children: [
                     GameAssetImage(
-                      assetPath: GameAssetImage.troop(stack.type),
+                      assetPath:
+                          GameAssetImage.troopTier(stack.type, stack.tier),
                       width: 60,
                       height: 60,
                       fallback: Icon(troopIcon(stack.type),
@@ -443,7 +444,8 @@ class _ArmySheetState extends State<ArmySheet> {
                       child: Column(
                         children: [
                           GameAssetImage(
-                            assetPath: GameAssetImage.troop(t.type),
+                            assetPath:
+                                GameAssetImage.troopTier(t.type, _selectedTier),
                             width: 60,
                             height: 60,
                             fallback: Icon(
@@ -717,8 +719,13 @@ class _ArmySheetState extends State<ArmySheet> {
         GamePanel.card(
           child: Row(
             children: [
-              const Icon(Icons.precision_manufacturing,
-                  color: Color(0xFFF3CF7A), size: 28),
+              GameAssetImage(
+                assetPath: GameAssetImage.troopTier('siege', _selectedTier),
+                width: 56,
+                height: 56,
+                fallback: const Icon(Icons.precision_manufacturing,
+                    color: Color(0xFFF3CF7A), size: 28),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

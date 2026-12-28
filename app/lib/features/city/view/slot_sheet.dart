@@ -6,6 +6,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../../reinforcement/view/reinforcement_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -698,6 +699,83 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final interior = GameAssetImage.buildingInterior(type);
+
+    if (interior != null && !faded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 114,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  GameAssetImage(
+                    assetPath: interior,
+                    fit: BoxFit.cover,
+                    fallback: const ColoredBox(color: Color(0xFF1A2A3B)),
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x22000000), Color(0xDD0A121C)],
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    bottom: 8,
+                    start: 12,
+                    end: 12,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleLarge?.copyWith(
+                            color: const Color(0xFFF3CF7A),
+                            fontWeight: FontWeight.w800,
+                            shadows: const [
+                              Shadow(color: Colors.black, blurRadius: 5),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.ivory,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                            shadows: [
+                              Shadow(color: Colors.black, blurRadius: 4),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.description(type),
+            style: const TextStyle(color: AppTheme.sand, fontSize: 12.5),
+          ),
+        ],
+      );
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
