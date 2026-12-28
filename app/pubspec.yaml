@@ -33,6 +33,10 @@ flutter:
     - assets/buildings/
     - assets/city/
     - assets/city_iso/
+    - assets/interiors/
+    - assets/items/
+    - assets/reports/
+    - assets/troops/
     - assets/heroes/
     - assets/battle/
     - assets/map/
