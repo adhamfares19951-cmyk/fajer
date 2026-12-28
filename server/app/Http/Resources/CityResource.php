@@ -243,7 +243,7 @@ class CityResource extends JsonResource
                         'key' => $key,
                         'seal_cost' => (int) $b['seal_cost'],
                         'free_cooldown_hours' => (int) $b['free_cooldown_hours'],
-                        'odds' => $b['odds'],
+                        'odds' => GameConfig::oddsToPercent($b['odds']),
                     ])->values(),
                 ],
                 'roster' => collect(GameConfig::heroRoster())->map(function (array $def, string $key) use ($ownedHeroes, $heroService) {

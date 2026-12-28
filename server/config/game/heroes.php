@@ -68,13 +68,13 @@ return [
             'seal_cost' => 1,
             'free_cooldown_hours' => 24,
             'pity_threshold' => 0,
-            'odds' => ['common' => 75, 'rare' => 22, 'legendary' => 3],
+            'odds' => ['common' => 7500, 'rare' => 2200, 'legendary' => 300],
         ],
         'advanced' => [
             'seal_cost' => 5,
             'free_cooldown_hours' => 72,
             'pity_threshold' => 40,
-            'odds' => ['common' => 45, 'rare' => 45, 'legendary' => 10],
+            'odds' => ['common' => 4500, 'rare' => 4500, 'legendary' => 1000],
         ],
     ],
 

@@ -402,6 +402,46 @@ final class GameConfig
         return $definition;
     }
 
+    public const PROBABILITY_SUM = 10000;
+
+    /**
+     * Assert a weighted probability table contains non-negative integer weights summing to 10,000.
+     *
+     * @param  array<string, int|float>  $weights
+     */
+    public static function assertProbabilityTable(array $weights, string $tableName): void
+    {
+        $total = 0;
+        foreach ($weights as $key => $value) {
+            if (! is_int($value) || $value < 0) {
+                throw new \InvalidArgumentException("Probability table [{$tableName}] has invalid weight for [{$key}].");
+            }
+            $total += $value;
+        }
+
+        if ($total !== self::PROBABILITY_SUM) {
+            throw new \InvalidArgumentException(
+                "Probability table [{$tableName}] must sum to " . self::PROBABILITY_SUM . ", got {$total}."
+            );
+        }
+    }
+
+    /**
+     * Convert a 10,000-basis-point odds map to whole-number percentages for API clients.
+     *
+     * @param  array<string, int>  $odds
+     * @return array<string, int>
+     */
+    public static function oddsToPercent(array $odds): array
+    {
+        $out = [];
+        foreach ($odds as $key => $weight) {
+            $out[(string) $key] = (int) round(((int) $weight) / (self::PROBABILITY_SUM / 100));
+        }
+
+        return $out;
+    }
+
     /** @return array<string, array<string, mixed>> */
     public static function heroBanners(): array
     {

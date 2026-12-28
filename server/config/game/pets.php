@@ -97,31 +97,31 @@ return [
         'animals' => [
             'hare' => [
                 'points' => 10,
-                'weight' => 32,
+                'weight' => 3200,
                 'duration_ms' => 2200,
                 'rare' => false,
             ],
             'partridge' => [
                 'points' => 15,
-                'weight' => 28,
+                'weight' => 2800,
                 'duration_ms' => 1900,
                 'rare' => false,
             ],
             'gazelle' => [
                 'points' => 25,
-                'weight' => 22,
+                'weight' => 2200,
                 'duration_ms' => 1650,
                 'rare' => false,
             ],
             'boar' => [
                 'points' => 30,
-                'weight' => 13,
+                'weight' => 1300,
                 'duration_ms' => 1800,
                 'rare' => false,
             ],
             'white_oryx' => [
                 'points' => 60,
-                'weight' => 5,
+                'weight' => 500,
                 'duration_ms' => 1400,
                 'rare' => true,
             ],

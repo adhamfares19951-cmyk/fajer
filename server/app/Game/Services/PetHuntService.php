@@ -313,10 +313,12 @@ class PetHuntService
     {
         $huntCfg = GameConfig::petsConfig()['hunt'];
         $animals = $huntCfg['animals'];
-        $totalWeight = 0;
-        foreach ($animals as $def) {
-            $totalWeight += (int) $def['weight'];
+        $weights = [];
+        foreach ($animals as $key => $def) {
+            $weights[(string) $key] = (int) $def['weight'];
         }
+        GameConfig::assertProbabilityTable($weights, 'pets.hunt.animals');
+        $totalWeight = array_sum($weights);
 
         $state = $seed & 0x7FFFFFFF;
         $nextInt = static function () use (&$state): int {

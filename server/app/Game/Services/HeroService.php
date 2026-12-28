@@ -501,6 +501,7 @@ class HeroService
     /** @param array<string, int> $odds */
     private function rollRarity(array $odds, ?int $forcedRoll = null): string
     {
+        GameConfig::assertProbabilityTable($odds, 'hero_banner');
         $total = array_sum($odds);
         $pick = $forcedRoll !== null ? max(1, min($total, $forcedRoll)) : random_int(1, $total);
         $cursor = 0;

@@ -266,7 +266,7 @@ class CheckProgression extends Command
         $pity = max(1, (int) ($banners['advanced']['pity_threshold'] ?? 40));
 
         // Effective legendary rate on advanced banner including 40-pull pity.
-        $baseAdvLeg = ((float) ($advOdds['legendary'] ?? 10)) / 100.0;
+        $baseAdvLeg = ((float) ($advOdds['legendary'] ?? 1000)) / GameConfig::PROBABILITY_SUM;
         $effAdvLeg = $baseAdvLeg + ((1.0 - $baseAdvLeg) ** $pity) / $pity;
 
         // Live Active (80%) F2P universal shards/month from events.php (daily chests + 7-day sign-in + weekly race).
@@ -305,8 +305,8 @@ class CheckProgression extends Command
         foreach (['common', 'rare', 'legendary'] as $rarity) {
             $cfg = GameConfig::heroRarity($rarity);
             $totalNeeded = (int) $cfg['recruit_shards'] + array_sum($cfg['star_shards']);
-            $bRate = ((float) ($basicOdds[$rarity] ?? 0)) / 100.0;
-            $aRate = $rarity === 'legendary' ? $effAdvLeg : (((float) ($advOdds[$rarity] ?? 0)) / 100.0);
+            $bRate = ((float) ($basicOdds[$rarity] ?? 0)) / GameConfig::PROBABILITY_SUM;
+            $aRate = $rarity === 'legendary' ? $effAdvLeg : (((float) ($advOdds[$rarity] ?? 0)) / GameConfig::PROBABILITY_SUM);
 
             $calcDays = function (int $poolSize, int $dupeShards, int $univPerMo) use ($rarity, $basicPerMo, $advPerMo, $bRate, $aRate, $featuredWeight, $totalNeeded): array {
                 $advDenom = $rarity === 'legendary' ? ($poolSize - 1 + $featuredWeight) : max(1, $poolSize);
