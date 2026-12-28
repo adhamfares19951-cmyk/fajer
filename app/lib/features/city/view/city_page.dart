@@ -88,9 +88,12 @@ class _CityPageState extends State<CityPage> {
       case CityPlace.building:
         openSpot(spotFor(city, to.key));
       case CityPlace.builder:
-        final slot =
-            city.actions.isEmpty ? null : _slotOf(city, city.actions.first);
-        if (slot != null) showSlotSheet(context, slot);
+        if (city.actions.isNotEmpty) {
+          final sorted = [...city.actions]
+            ..sort((a, b) => a.finishesAt.compareTo(b.finishesAt));
+          final slot = _slotOf(city, sorted.first);
+          if (slot != null) showSlotSheet(context, slot);
+        }
       case CityPlace.upgradeAny:
         openSpot(upgradeSpot(city, state.canAfford));
       case CityPlace.army:
@@ -128,7 +131,22 @@ class _CityPageState extends State<CityPage> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: const Color(0xFF465F2A),
-        body: BlocBuilder<CityCubit, CityState>(
+        body: BlocConsumer<CityCubit, CityState>(
+          listenWhen: (previous, current) {
+            final prevQ = previous.city?.rules.builderQueues;
+            final nextQ = current.city?.rules.builderQueues;
+            return prevQ != null && nextQ != null && prevQ < 2 && nextQ >= 2;
+          },
+          listener: (context, state) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(AppStrings.of(context).secondBuilderUnlocked),
+                  duration: const Duration(seconds: 4),
+                ),
+              );
+          },
           builder: (context, state) {
             final city = state.city;
 

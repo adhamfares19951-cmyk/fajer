@@ -97,6 +97,11 @@ class AppStrings {
       'builders_busy': 'البنّاؤون مشغولون بمبنى آخر',
       'builders_idle': 'البنّاؤون جاهزون',
       'builders': 'البنّاؤون',
+      'builder_slot_n': 'البنّاء {n}',
+      'builder_idle_short': 'جاهز',
+      'second_builder_locked': 'يُفتح عند القصر {n}',
+      'second_builder_unlocked': 'تهانينا! فُتح البنّاء الثاني الدائم في مدينتك.',
+      'speedup_short': 'تسريع',
       'finish_free': 'إنهاء مجاني',
       'finish_gold': 'إنهاء الآن · {n} ذهب',
       'under_construction': 'قيد البناء',
@@ -1339,6 +1344,11 @@ class AppStrings {
       'builders_busy': 'The builders are busy',
       'builders_idle': 'Builders ready',
       'builders': 'Builders',
+      'builder_slot_n': 'Builder {n}',
+      'builder_idle_short': 'Idle',
+      'second_builder_locked': 'Unlocks at palace {n}',
+      'second_builder_unlocked': 'Congrats! Your permanent 2nd builder is now unlocked.',
+      'speedup_short': 'Speed up',
       'finish_free': 'Finish free',
       'finish_gold': 'Finish now · {n} gold',
       'under_construction': 'Under construction',
@@ -2801,6 +2811,12 @@ class AppStrings {
   String get buildersBusy => get('builders_busy');
   String get buildersIdle => get('builders_idle');
   String get builders => get('builders');
+  String builderSlot(int n) => fill('builder_slot_n', n);
+  String get builderIdleShort => get('builder_idle_short');
+  String secondBuilderLocked(int palace) =>
+      fill('second_builder_locked', palace);
+  String get secondBuilderUnlocked => get('second_builder_unlocked');
+  String get speedupShort => get('speedup_short');
   String get finishFree => get('finish_free');
   String get underConstruction => get('under_construction');
   String get upgrading => get('upgrading');

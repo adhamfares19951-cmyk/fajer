@@ -299,6 +299,7 @@ class CatalogEntry extends Equatable {
 class GameRules extends Equatable {
   const GameRules({
     this.builderQueues = 1,
+    this.secondBuilderPalaceLevel = 10,
     this.freeFinishSeconds = 180,
     this.speedupGoldPerMinute = 1,
     this.pveEnergyCost = 10,
@@ -313,6 +314,8 @@ class GameRules extends Equatable {
       ? const GameRules()
       : GameRules(
           builderQueues: json['builder_queues'] as int,
+          secondBuilderPalaceLevel:
+              (json['second_builder_palace_level'] as num?)?.toInt() ?? 10,
           freeFinishSeconds: json['free_finish_seconds'] as int,
           speedupGoldPerMinute: json['speedup_gold_per_minute'] as int,
           pveEnergyCost: (json['pve_energy_cost'] as num?)?.toInt() ?? 10,
@@ -331,6 +334,7 @@ class GameRules extends Equatable {
         );
 
   final int builderQueues;
+  final int secondBuilderPalaceLevel;
   final int freeFinishSeconds;
   final int speedupGoldPerMinute;
   final int pveEnergyCost;
@@ -350,6 +354,7 @@ class GameRules extends Equatable {
   @override
   List<Object?> get props => [
         builderQueues,
+        secondBuilderPalaceLevel,
         freeFinishSeconds,
         speedupGoldPerMinute,
         pveEnergyCost,

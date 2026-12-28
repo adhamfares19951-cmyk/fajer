@@ -1178,83 +1178,190 @@ class _BuilderPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final city = state.city!;
-    final action = city.actions.isEmpty ? null : city.actions.first;
     final now = state.now ?? DateTime.now().toUtc();
-    final left = action?.leftAt(now);
+    final sortedActions = [...city.actions]
+      ..sort((a, b) => a.finishesAt.compareTo(b.finishesAt));
+    final firstAction = sortedActions.isNotEmpty ? sortedActions[0] : null;
+    final secondAction = sortedActions.length > 1 ? sortedActions[1] : null;
+    final secondUnlocked = city.rules.builderQueues >= 2;
 
-    return GestureDetector(
-      onTap: action == null ? null : () => onTap(action),
-      child: Container(
-        margin: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-        padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 14, 6),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xEB172738), Color(0xEB0D1621)],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: action == null
-                ? const Color(0xAA8FCB92)
-                : const Color(0xFFF3CF7A),
-            width: 1.4,
-          ),
-          boxShadow: [
-            const BoxShadow(
-                color: Color(0x88000000), blurRadius: 8, offset: Offset(0, 3)),
-            if (action != null)
-              const BoxShadow(color: Color(0x44D9A441), blurRadius: 10),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: action == null
-                      ? const [Color(0xFF539A5B), Color(0xFF2F6335)]
-                      : const [Color(0xFFE3AE4B), Color(0xFF9C6613)],
+    Widget slotCard({
+      required Key slotKey,
+      required int index,
+      required BuildAction? action,
+      required bool locked,
+    }) {
+      final left = action?.leftAt(now);
+      final freeSpeedup = left != null && city.starterSpeedupsFor(left) > 0;
+      return Expanded(
+        child: GestureDetector(
+          key: slotKey,
+          onTap: action == null ? null : () => onTap(action),
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 5, 8, 5),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: locked
+                    ? const [Color(0xD6121C26), Color(0xD60A1118)]
+                    : const [Color(0xEB172738), Color(0xEB0D1621)],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: locked
+                    ? const Color(0x669AA5B1)
+                    : action == null
+                        ? const Color(0xAA8FCB92)
+                        : const Color(0xFFF3CF7A),
+                width: 1.2,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x88000000),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
                 ),
-                border: Border.all(color: const Color(0x88FFFFFF), width: 0.9),
-              ),
-              child: const Icon(Icons.handyman, size: 15, color: Colors.white),
+              ],
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                action == null
-                    ? s.buildersIdle
-                    : '${s.building(action.buildingType)} ${s.arrow} ${s.level} ${action.toLevel}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ivory,
-                    fontSize: 13),
-              ),
-            ),
-            if (action != null && left != null) ...[
-              if (city.starterSpeedupsFor(left) > 0) const _FreeSpeedupMark(),
-              const SizedBox(width: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    s.formatClock(left),
-                    textDirection: left.inHours < 24 ? TextDirection.ltr : null,
-                    style: const TextStyle(
-                        color: Color(0xFFF3CF7A), fontWeight: FontWeight.w900),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: locked
+                          ? const [Color(0xFF4B5563), Color(0xFF2E3540)]
+                          : action == null
+                              ? const [Color(0xFF539A5B), Color(0xFF2F6335)]
+                              : const [Color(0xFFE3AE4B), Color(0xFF9C6613)],
+                    ),
+                    border:
+                        Border.all(color: const Color(0x88FFFFFF), width: 0.8),
+                  ),
+                  child: Icon(
+                    locked ? Icons.lock_outline : Icons.handyman,
+                    size: 13,
+                    color: Colors.white,
                   ),
                 ),
-              ),
-            ],
-          ],
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        locked
+                            ? s.builderSlot(index)
+                            : action == null
+                                ? '${s.builderSlot(index)} · ${s.builderIdleShort}'
+                                : '${s.building(action.buildingType)} ${s.level} ${action.toLevel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: locked ? AppTheme.sand : AppTheme.ivory,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      if (locked)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            s.secondBuilderLocked(
+                                city.rules.secondBuilderPalaceLevel),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Color(0xFFC5B89E),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        )
+                      else if (action != null && left != null)
+                        Row(
+                          children: [
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  s.formatClock(left),
+                                  textDirection: left.inHours < 24
+                                      ? TextDirection.ltr
+                                      : null,
+                                  style: const TextStyle(
+                                    color: Color(0xFFF3CF7A),
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (freeSpeedup) ...[
+                              const SizedBox(width: 4),
+                              const _FreeSpeedupMark(),
+                            ],
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                if (!locked && action != null) ...[
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    key: Key('builder_speedup_$index'),
+                    onTap: () => onTap(action),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF4CA957), Color(0xFF2D7536)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: const Color(0xFFBFF0C4), width: 0.8),
+                      ),
+                      child: Text(
+                        s.speedupShort,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      child: Row(
+        children: [
+          slotCard(
+            slotKey: const Key('builder_slot_1'),
+            index: 1,
+            action: firstAction,
+            locked: false,
+          ),
+          const SizedBox(width: 6),
+          slotCard(
+            slotKey: const Key('builder_slot_2'),
+            index: 2,
+            action: secondUnlocked ? secondAction : null,
+            locked: !secondUnlocked,
+          ),
+        ],
       ),
     );
   }
