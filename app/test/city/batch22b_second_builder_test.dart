@@ -206,12 +206,12 @@ void main() {
     expect(find.byKey(const Key('builder_speedup_2')), findsOneWidget);
     expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
 
-    // Sorted soonest-first: slot 1 = sawmill (22), slot 2 = farm (11).
+    // Sorted stably by startedAt then id: slot 1 = farm (11), slot 2 = sawmill (22).
     await tester.tap(find.byKey(const Key('builder_speedup_1')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('builder_speedup_2')));
     await tester.pump();
-    expect(tappedActions, [22, 11]);
+    expect(tappedActions, [11, 22]);
   });
 
   testWidgets('CityScene draws timer bubbles for both active buildings',
