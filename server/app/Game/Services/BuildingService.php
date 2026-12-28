@@ -509,7 +509,7 @@ class BuildingService
             throw new GameRuleViolation('already_upgrading', 'This building is already being upgraded.');
         }
 
-        if ($pending->count() >= GameConfig::builderQueues()) {
+        if ($pending->count() >= GameConfig::builderQueues((int) $city->palace_level)) {
             throw new GameRuleViolation('builder_busy', 'The builders are busy. Wait or speed up.');
         }
     }

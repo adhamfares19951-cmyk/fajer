@@ -156,9 +156,9 @@ class CheckProgression extends Command
 
         $palaceSim = self::simulatePalaceProgression();
         $this->newLine();
-        $this->info('Batch 22a — Palace Progression Before vs After (Active F2P, +45% build speed):');
+        $this->info('Batch 22b — Palace Progression (1B vs Auto 2nd Builder from Palace 10, Active F2P +45% build speed):');
         $this->table(
-            ['Palace', 'Before (1B Raw)', 'After 1B (Raw / F2P)', 'After 2B (Raw / F2P)', 'Wheat d', 'Wood d', 'Stone d', 'Iron d', 'Bottleneck'],
+            ['Palace', 'Before (1B Raw)', 'After 1B (Raw / F2P)', 'With 2nd@Lv10 (Raw / F2P)', 'Wheat d', 'Wood d', 'Stone d', 'Iron d', 'Bottleneck'],
             $palaceSim['rows'],
         );
 
@@ -511,17 +511,41 @@ class CheckProgression extends Command
             }
 
             // New required chain: Palace 2..T + Wall 1..T-1 (>=8) + Barracks 2..T-1 (>=8) + Warehouse 1..T-1 (>=16).
+            $secondBuilderAt = GameConfig::secondBuilderPalaceLevel();
             $pSec = 0;
             $prereqSec = 0;
+            $soloSec = 0;      // Before Palace 10: strictly 1 builder
+            $parallelPalace = 0;
+            $parallelPrereq = 0;
             $totCost = ['wheat' => 0, 'wood' => 0, 'stone' => 0, 'iron' => 0];
 
-            $addBuilding = function (string $type, int $from, int $to, bool $isPalace) use ($buildings, &$pSec, &$prereqSec, &$totCost): void {
+            $addBuilding = function (string $type, int $from, int $to, bool $isPalace) use (
+                $buildings,
+                $secondBuilderAt,
+                &$pSec,
+                &$prereqSec,
+                &$soloSec,
+                &$parallelPalace,
+                &$parallelPrereq,
+                &$totCost,
+            ): void {
                 for ($n = $from; $n <= $to; $n++) {
                     $sec = $buildings->secondsFor($type, $n);
                     if ($isPalace) {
                         $pSec += $sec;
+                        if ($n <= $secondBuilderAt) {
+                            $soloSec += $sec;
+                        } else {
+                            $parallelPalace += $sec;
+                        }
                     } else {
                         $prereqSec += $sec;
+                        // Wall/Barracks 1..9 must finish before Palace 10 while still on 1 builder.
+                        if ($n < $secondBuilderAt) {
+                            $soloSec += $sec;
+                        } else {
+                            $parallelPrereq += $sec;
+                        }
                     }
                     foreach ($buildings->costFor($type, $n) as $res => $amt) {
                         if (isset($totCost[$res])) {
@@ -541,7 +565,7 @@ class CheckProgression extends Command
             }
 
             $raw1b = ($pSec + $prereqSec) / 86400;
-            $raw2b = max($pSec, $prereqSec) / 86400;
+            $raw2b = ($soloSec + max($parallelPalace, $parallelPrereq)) / 86400;
             $f2p1b = $raw1b / $f2pBuildMult;
             $f2p2b = $raw2b / $f2pBuildMult;
 

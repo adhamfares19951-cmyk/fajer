@@ -165,9 +165,28 @@ final class GameConfig
         return (int) config('game.buildings.free_finish_seconds');
     }
 
-    public static function builderQueues(): int
+    public static function builderQueues(?int $palaceLevel = null): int
     {
-        return (int) config('game.buildings.builder_queues');
+        if ($palaceLevel === null) {
+            return (int) config('game.buildings.builder_queues', 1);
+        }
+
+        $tiers = config('game.buildings.builder_queues_by_palace', [1 => (int) config('game.buildings.builder_queues', 1)]);
+        ksort($tiers);
+        $allowed = (int) config('game.buildings.builder_queues', 1);
+
+        foreach ($tiers as $minPalace => $queues) {
+            if ($palaceLevel >= (int) $minPalace) {
+                $allowed = max($allowed, (int) $queues);
+            }
+        }
+
+        return $allowed;
+    }
+
+    public static function secondBuilderPalaceLevel(): int
+    {
+        return (int) config('game.buildings.second_builder_palace_level', 10);
     }
 
     public static function speedupGoldPerMinute(): int

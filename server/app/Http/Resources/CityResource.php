@@ -433,7 +433,8 @@ class CityResource extends JsonResource
                 ],
             ),
             'rules' => [
-                'builder_queues' => GameConfig::builderQueues(),
+                'builder_queues' => GameConfig::builderQueues((int) $this->palace_level),
+                'second_builder_palace_level' => GameConfig::secondBuilderPalaceLevel(),
                 'free_finish_seconds' => GameConfig::freeFinishSeconds(),
                 'speedup_gold_per_minute' => GameConfig::speedupGoldPerMinute(),
                 'shields' => GameConfig::map()['shields'],

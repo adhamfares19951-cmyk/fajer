@@ -28,8 +28,13 @@ return [
     // Upgrades shorter than this finish for free.
     'free_finish_seconds' => 180,
 
-    // How many buildings can be under construction at the same time.
+    // How many buildings can be under construction at the same time (permanent & free).
     'builder_queues' => 1,
+    'builder_queues_by_palace' => [
+        1 => 1,
+        10 => 2,
+    ],
+    'second_builder_palace_level' => 10,
 
     // Gold to finish a timer now, per started minute left (money buys time, never power).
     'speedup_gold_per_minute' => 1,
