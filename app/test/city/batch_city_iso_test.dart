@@ -6,6 +6,7 @@ import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/city_harness.dart';
@@ -193,7 +194,12 @@ void main() {
         MaterialApp(
           locale: locale,
           supportedLocales: AppStrings.supportedLocales,
-          localizationsDelegates: const [AppStrings.delegate],
+          localizationsDelegates: const [
+            AppStrings.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           builder: (ctx, child) => MediaQuery(
             data: MediaQuery.of(ctx)
                 .copyWith(textScaler: TextScaler.linear(scale)),

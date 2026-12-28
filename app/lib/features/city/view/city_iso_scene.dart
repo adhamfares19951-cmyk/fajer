@@ -215,7 +215,7 @@ class CityIsoScene extends StatefulWidget {
   /// Opening zoom: closer on the Palace and surrounding plaza (~4–6 buildings visible).
   static double startScaleFor(Size viewport) {
     final widest = minScaleFor(viewport);
-    return math.max(widest * 1.6, viewport.width / 860.0)
+    return math.max(widest * 1.85, viewport.width / 760.0)
         .clamp(widest, maxScale)
         .toDouble();
   }
@@ -568,7 +568,9 @@ class _IsoOverlayLayer extends StatelessWidget {
           }
 
           final anchorOffset = building != null
-              ? -Offset(0, slot.type == 'palace' ? 115 : 68)
+              ? (slot.type == 'palace'
+                  ? const Offset(0, 26)
+                  : const Offset(0, -42))
               : Offset.zero;
           final pos =
               MatrixUtils.transformPoint(matrix, slot.center + anchorOffset);
