@@ -57,6 +57,7 @@ void main() {
         body: CityScene(
           state: CityState(city: city, now: DateTime.utc(2026, 12, 22, 10)),
           onTapSlot: tapped.add,
+          useIsoCity: false,
         ),
       ),
     ));

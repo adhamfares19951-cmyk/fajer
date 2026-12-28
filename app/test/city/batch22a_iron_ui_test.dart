@@ -165,6 +165,7 @@ void main() {
             body: CityScene(
               state: CityState(city: city, now: testNow),
               onTapSlot: tapped.add,
+              useIsoCity: false,
             ),
           ),
         ),

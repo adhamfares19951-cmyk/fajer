@@ -11,6 +11,7 @@ import '../bloc/city_cubit.dart';
 import '../data/city_badges.dart';
 import '../data/guide_step.dart';
 import 'building_sprite.dart';
+import 'city_iso_scene.dart';
 import 'city_label_layout.dart';
 import 'guide_spotlight.dart';
 
@@ -122,6 +123,7 @@ class CityScene extends StatefulWidget {
     required this.state,
     required this.onTapSlot,
     this.sideMenuOpen = true,
+    this.useIsoCity = kUseIsometricCity,
   });
 
   final CityState state;
@@ -129,6 +131,9 @@ class CityScene extends StatefulWidget {
   /// Labels never show through the HUD's side column, which is shorter when folded.
   final bool sideMenuOpen;
   final void Function(CitySlot slot) onTapSlot;
+
+  /// Single toggle selecting the new isometric city (`city_iso`) or legacy ground.
+  final bool useIsoCity;
 
   /// Widest zoom: the painted city ground always fills the entire screen (zero empty space).
   static double minScaleFor(Size viewport) => math
@@ -306,6 +311,13 @@ class _CitySceneState extends State<CityScene>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.useIsoCity) {
+      return CityIsoScene(
+        state: widget.state,
+        sideMenuOpen: widget.sideMenuOpen,
+        onTapSlot: widget.onTapSlot,
+      );
+    }
     final padding = MediaQuery.paddingOf(context);
 
     return LayoutBuilder(

@@ -17,6 +17,7 @@ import '../data/reward.dart';
 import 'alliance_screen.dart';
 import 'army_sheet.dart';
 import 'city_hud.dart';
+import 'city_iso_scene.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
 import 'events_screen.dart';
@@ -72,7 +73,7 @@ class _CityPageState extends State<CityPage> {
     Navigator.of(context).popUntil((route) => route.isFirst);
 
     void openSpot(CitySpot spot) {
-      final slot = CityLayout.slots
+      final slot = activeCitySlots
           .where((s) =>
               spot.plot != null ? s.plot == spot.plot : s.type == spot.type)
           .firstOrNull;
@@ -218,7 +219,7 @@ class _CityPageState extends State<CityPage> {
   CitySlot? _slotOf(City city, BuildAction action) {
     for (final building in city.buildings) {
       if (building.id != action.buildingId) continue;
-      for (final slot in CityLayout.slots) {
+      for (final slot in activeCitySlots) {
         if (building.plot != null
             ? slot.plot == building.plot
             : slot.type == building.type) {

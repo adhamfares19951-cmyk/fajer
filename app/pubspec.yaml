@@ -32,6 +32,7 @@ flutter:
   assets:
     - assets/buildings/
     - assets/city/
+    - assets/city_iso/
     - assets/heroes/
     - assets/battle/
     - assets/map/
