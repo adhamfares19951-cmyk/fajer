@@ -6,11 +6,9 @@ use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\DailyState;
-use App\Models\HeroRecruitState;
 use App\Models\PlayerAchievement;
 use App\Models\PlayerTitle;
 use App\Models\SignInState;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -138,7 +136,7 @@ class EventService
             $state->claimed_chests = $claimed;
             $state->save();
 
-            return $this->grantRewardBundle($city, $cfg['daily_chests'][$threshold], "daily_chest:{$threshold}");
+            return $this->grantRewardBundle($city, $cfg['daily_chests'][$threshold], "daily_chest:{$threshold}", "daily_chest:{$city->id}:{$day}:{$threshold}");
         });
     }
 
@@ -165,7 +163,7 @@ class EventService
             $state->save();
 
             $bundle = $cfg['sign_in_rewards'][$nextDay] ?? [];
-            $granted = $this->grantRewardBundle($city, $bundle, "sign_in:day_{$nextDay}");
+            $granted = $this->grantRewardBundle($city, $bundle, "sign_in:day_{$nextDay}", "sign_in:{$city->id}:{$day}");
 
             return ['day' => $nextDay, 'reward' => $granted];
         });
@@ -210,7 +208,7 @@ class EventService
                 );
             }
 
-            $granted = $this->grantRewardBundle($city, $def['reward'] ?? [], "achievement:{$key}");
+            $granted = $this->grantRewardBundle($city, $def['reward'] ?? [], "achievement:{$key}", "achievement:{$city->id}:{$key}");
 
             return ['achievement_key' => $key, 'title_unlocked' => $unlockedTitle, 'reward' => $granted];
         });
@@ -281,7 +279,7 @@ class EventService
             $state->race_claimed = $claimed;
             $state->save();
 
-            return $this->grantRewardBundle($city, $cfg['weekly_race']['milestones'][$milestone], "weekly_race:{$milestone}");
+            return $this->grantRewardBundle($city, $cfg['weekly_race']['milestones'][$milestone], "weekly_race:{$milestone}", "weekly_race:{$city->id}:{$day}:{$milestone}");
         });
     }
 
@@ -318,7 +316,7 @@ class EventService
             $state->seasonal_claimed = $claimed;
             $state->save();
 
-            return $this->grantRewardBundle($city, $ev['daily_gift'] ?? [], "seasonal:{$eventKey}");
+            return $this->grantRewardBundle($city, $ev['daily_gift'] ?? [], "seasonal:{$eventKey}", "seasonal:{$city->id}:{$day}:{$eventKey}");
         });
     }
 
@@ -541,76 +539,17 @@ class EventService
         ];
     }
 
-    /** Grant any standard reward bundle exclusively through existing core systems. */
+    /** Grant any standard reward bundle atomically through RewardService. */
     /** @param array<string, mixed> $bundle */
-    private function grantRewardBundle(City $city, array $bundle, string $reason): array
+    private function grantRewardBundle(City $city, array $bundle, string $reason, string $idempotencyKey): array
     {
-        $granted = [];
-
-        foreach ($bundle['resources'] ?? [] as $res => $amount) {
-            if ((int) $amount > 0) {
-                $this->resources->change($city, (string) $res, (int) $amount, $reason);
-                $granted['resources'][$res] = (int) $amount;
-            }
-        }
-
-        if ((int) ($bundle['materials'] ?? 0) > 0) {
-            $families = GameConfig::materialFamilies();
-            $mats = [];
-            for ($i = 0; $i < (int) $bundle['materials']; $i++) {
-                $mat = $families[random_int(0, count($families) - 1)];
-                $qual = random_int(1, 100) <= 25 ? 'green' : 'grey';
-                $this->emir->grantMaterial($city, $mat, $qual, 1);
-                $mats[] = ['material_key' => $mat, 'quality' => $qual, 'quantity' => 1];
-            }
-            $granted['materials'] = $mats;
-        }
-
-        if ((int) ($bundle['gems'] ?? 0) > 0) {
-            $gemTypes = array_keys(GameConfig::gemsConfig()['types']);
-            $gems = [];
-            for ($i = 0; $i < (int) $bundle['gems']; $i++) {
-                $gKey = $gemTypes[random_int(0, count($gemTypes) - 1)];
-                $this->gems->grantGem($city, $gKey, 1, 1);
-                $gems[] = ['gem_key' => $gKey, 'grade' => 1, 'quantity' => 1];
-            }
-            $granted['gems'] = $gems;
-        }
-
-        if ((int) ($bundle['universal_shards'] ?? 0) > 0) {
-            $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
-                ['city_id' => $city->id],
-                ['advanced_pity' => 0, 'universal_shards' => 0, 'summon_seals' => 0],
-            );
-            $state->universal_shards += (int) $bundle['universal_shards'];
-            $state->save();
-            $granted['universal_shards'] = (int) $bundle['universal_shards'];
-        }
-
-        if ((int) ($bundle['summon_seals'] ?? 0) > 0) {
-            $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
-                ['city_id' => $city->id],
-                ['advanced_pity' => 0, 'universal_shards' => 0, 'summon_seals' => 0],
-            );
-            $state->summon_seals += (int) $bundle['summon_seals'];
-            $state->save();
-            $granted['summon_seals'] = (int) $bundle['summon_seals'];
-        }
-
-        foreach ($bundle['items'] ?? [] as $itemKey => $quantity) {
-            $this->shields->grant($city, (string) $itemKey, (int) $quantity);
-            $granted['items'][$itemKey] = (int) $quantity;
-        }
-
-        if ((int) ($bundle['gold'] ?? 0) > 0) {
-            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->first();
-            if ($wallet !== null) {
-                $wallet->increment('gold', (int) $bundle['gold']);
-                $granted['gold'] = (int) $bundle['gold'];
-            }
-        }
-
-        return $granted;
+        return app(RewardService::class)->grant(
+            $city,
+            $bundle,
+            $reason,
+            $idempotencyKey,
+            materialGreenChance: 25,
+        );
     }
 
     /**

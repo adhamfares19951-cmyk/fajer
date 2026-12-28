@@ -338,7 +338,6 @@ class EmirService
             $result = [];
             foreach ($drops as $compound => $qty) {
                 [$mat, $qual] = explode(':', $compound);
-                $this->grantMaterial($city, $mat, $qual, $qty);
                 $result[] = ['material_key' => $mat, 'quality' => $qual, 'quantity' => $qty];
             }
 
@@ -347,14 +346,25 @@ class EmirService
             $gemTypes = array_keys(GameConfig::gemsConfig()['types']);
             if ($gemTypes !== []) {
                 $gemKey = $gemTypes[random_int(0, count($gemTypes) - 1)];
-                app(GemService::class)->grantGem($city, $gemKey, 1, 1);
                 $gems[] = ['gem_key' => $gemKey, 'grade' => 1, 'quantity' => 1];
             }
+
+            $cycleKey = $emir->daily_chest_at?->getTimestamp() ?? 0;
+            $granted = app(RewardService::class)->grant(
+                $city,
+                ['materials' => $result, 'gems' => $gems],
+                'forge:daily_chest',
+                "forge_daily_chest:{$city->id}:{$cycleKey}",
+                $emir,
+            );
 
             $emir->daily_chest_at = $now->copy()->addHours((int) $cfg['cooldown_hours']);
             $emir->save();
 
-            return ['materials' => $result, 'gems' => $gems];
+            return [
+                'materials' => $granted['materials'] ?? [],
+                'gems' => $granted['gems'] ?? [],
+            ];
         });
     }
 
@@ -379,22 +389,30 @@ class EmirService
             $result = [];
 
             foreach (GameConfig::materialFamilies() as $mat) {
-                $this->grantMaterial($city, $mat, 'grey', $perMat);
                 $result[] = ['material_key' => $mat, 'quality' => 'grey', 'quantity' => $perMat];
             }
 
             // Also grant starter grade-1 gems so the player can socket & merge right away.
             $gems = [];
-            $gemService = app(GemService::class);
             foreach (GameConfig::gemsConfig()['starter_gems'] ?? [] as $gemKey => $qty) {
-                $gemService->grantGem($city, $gemKey, 1, (int) $qty);
                 $gems[] = ['gem_key' => $gemKey, 'grade' => 1, 'quantity' => (int) $qty];
             }
+
+            $granted = app(RewardService::class)->grant(
+                $city,
+                ['materials' => $result, 'gems' => $gems],
+                'forge:starter_chest',
+                "forge_starter_chest:{$city->id}",
+                $emir,
+            );
 
             $emir->starter_chest_claimed = true;
             $emir->save();
 
-            return ['materials' => $result, 'gems' => $gems];
+            return [
+                'materials' => $granted['materials'] ?? [],
+                'gems' => $granted['gems'] ?? [],
+            ];
         });
     }
 

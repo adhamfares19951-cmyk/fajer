@@ -8,7 +8,6 @@ use App\Models\City;
 use App\Models\Emir;
 use App\Models\EmirItem;
 use App\Models\EmirLoadout;
-use App\Models\UserWallet;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -113,13 +112,17 @@ class LoadoutService
                 throw new GameRuleViolation('loadouts_max', 'All loadout slots are already unlocked.');
             }
 
-            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-            if ($wallet->gold < $price) {
-                throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
+            $nextSlot = (int) $emir->loadout_slots + 1;
+            if ($price > 0) {
+                app(GoldService::class)->debit(
+                    $city->user_id,
+                    $price,
+                    'unlock_loadout_slot',
+                    "loadout_slot:{$city->id}:{$nextSlot}",
+                    $emir,
+                );
             }
-
-            $wallet->decrement('gold', $price);
-            $emir->loadout_slots += 1;
+            $emir->loadout_slots = $nextSlot;
             $emir->save();
 
             return $emir;

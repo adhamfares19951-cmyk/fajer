@@ -7,7 +7,6 @@ use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\InventoryItem;
 use App\Models\March;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -88,14 +87,18 @@ class ShieldService
                 throw new GameRuleViolation('shield_purchase_cooldown', 'A shield was already bought recently.');
             }
 
-            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-            if ($wallet->gold < (int) $def['gold']) {
-                throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
+            if ((int) $def['gold'] > 0) {
+                app(GoldService::class)->debit(
+                    $city->user_id,
+                    (int) $def['gold'],
+                    "buy_shield:{$tier}",
+                    "shield_buy:{$city->id}:{$tier}:{$now->getTimestamp()}",
+                    $city,
+                );
             }
 
             $city->shield_bought_at = $now;
             $this->raise($city, (int) $def['hours'], $now);
-            $wallet->decrement('gold', (int) $def['gold']);
 
             return $city;
         });

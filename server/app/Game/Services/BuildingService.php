@@ -10,7 +10,6 @@ use App\Models\City;
 use App\Models\CityResource;
 use App\Models\ResourceLedger;
 use App\Models\TimedAction;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -206,13 +205,15 @@ class BuildingService
                 app(TutorialService::class)->consumeBeginnerSpeedup($city, (int) ceil($left), $now);
             } else {
                 $price = $this->speedupPrice((int) ceil($left));
-                $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-
-                if ($wallet->gold < $price) {
-                    throw new GameRuleViolation('not_enough_gold', 'Not enough gold.');
+                if ($price > 0) {
+                    app(GoldService::class)->debit(
+                        $city->user_id,
+                        $price,
+                        'speedup_building',
+                        "speedup_action:{$action->id}",
+                        $action,
+                    );
                 }
-
-                $wallet->decrement('gold', $price);
             }
 
             $action->finishes_at = $now;

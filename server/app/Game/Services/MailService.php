@@ -6,9 +6,7 @@ use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\BattleReport;
 use App\Models\City;
-use App\Models\HeroRecruitState;
 use App\Models\Mail;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -317,7 +315,7 @@ class MailService
             }
 
             $now = now();
-            $granted = $this->grantAttachments($city, $locked->attachments ?? [], "mail:{$locked->id}");
+            $granted = $this->grantAttachments($city, $locked->attachments ?? [], "mail:{$locked->id}", $locked);
 
             $locked->claimed_at = $now;
             $locked->read_at ??= $now;
@@ -356,7 +354,7 @@ class MailService
             $claimedCount = 0;
 
             foreach ($mails as $mail) {
-                $granted = $this->grantAttachments($city, $mail->attachments ?? [], "mail:{$mail->id}");
+                $granted = $this->grantAttachments($city, $mail->attachments ?? [], "mail:{$mail->id}", $mail);
                 $combined = $this->mergeRewards($combined, $granted);
                 $mail->claimed_at = $now;
                 $mail->read_at ??= $now;
@@ -435,83 +433,20 @@ class MailService
     }
 
     /**
-     * Grant structured attachments through existing core services (never duplicating rules).
+     * Grant structured attachments atomically through RewardService.
      *
      * @param  array<string, mixed>  $attachments
      * @return array<string, mixed>
      */
-    private function grantAttachments(City $city, array $attachments, string $reason): array
+    private function grantAttachments(City $city, array $attachments, string $reason, Mail $mail): array
     {
-        $granted = [];
-
-        foreach ($attachments['resources'] ?? [] as $res => $amount) {
-            $amt = (int) $amount;
-            if ($amt > 0 && in_array((string) $res, GameConfig::resourceTypes(), true)) {
-                $this->resources->change($city, (string) $res, $amt, $reason);
-                $granted['resources'][(string) $res] = ($granted['resources'][(string) $res] ?? 0) + $amt;
-            }
-        }
-
-        $gold = (int) ($attachments['gold'] ?? 0);
-        if ($gold > 0) {
-            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrFail();
-            $wallet->increment('gold', $gold);
-            $granted['gold'] = $gold;
-        }
-
-        $universal = (int) ($attachments['universal_shards'] ?? 0);
-        if ($universal > 0) {
-            $state = HeroRecruitState::query()->lockForUpdate()->firstOrCreate(
-                ['city_id' => $city->id],
-                [
-                    'advanced_pity' => 0,
-                    'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
-                    'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
-                ],
-            );
-            $state->increment('universal_shards', $universal);
-            $granted['universal_shards'] = $universal;
-        }
-
-        $seals = (int) ($attachments['summon_seals'] ?? 0);
-        if ($seals > 0) {
-            $this->heroes->grantSummonSeals($city, $seals);
-            $granted['summon_seals'] = $seals;
-        }
-
-        if (is_array($attachments['materials'] ?? null)) {
-            $mats = [];
-            foreach ($attachments['materials'] as $m) {
-                $key = (string) ($m['material_key'] ?? '');
-                $qual = (string) ($m['quality'] ?? 'grey');
-                $qty = (int) ($m['quantity'] ?? 1);
-                if ($key !== '' && $qty > 0) {
-                    $this->emir->grantMaterial($city, $key, $qual, $qty);
-                    $mats[] = ['material_key' => $key, 'quality' => $qual, 'quantity' => $qty];
-                }
-            }
-            if ($mats !== []) {
-                $granted['materials'] = $mats;
-            }
-        }
-
-        if (is_array($attachments['gems'] ?? null)) {
-            $gems = [];
-            foreach ($attachments['gems'] as $g) {
-                $key = (string) ($g['gem_key'] ?? '');
-                $grade = (int) ($g['grade'] ?? 1);
-                $qty = (int) ($g['quantity'] ?? 1);
-                if ($key !== '' && $qty > 0) {
-                    $this->gems->grantGem($city, $key, $grade, $qty);
-                    $gems[] = ['gem_key' => $key, 'grade' => $grade, 'quantity' => $qty];
-                }
-            }
-            if ($gems !== []) {
-                $granted['gems'] = $gems;
-            }
-        }
-
-        return $granted;
+        return app(RewardService::class)->grant(
+            $city,
+            $attachments,
+            $reason,
+            "mail_claim:{$mail->id}",
+            $mail,
+        );
     }
 
     /**

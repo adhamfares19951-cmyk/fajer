@@ -15,7 +15,6 @@ use App\Models\Kingdom;
 use App\Models\MapTile;
 use App\Models\ResourceLedger;
 use App\Models\User;
-use App\Models\UserWallet;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -32,7 +31,7 @@ class CityFoundingService
         $kingdom = $this->pickKingdom();
 
         $city = DB::transaction(function () use ($user, $cityName, $kingdom) {
-            UserWallet::firstOrCreate(['user_id' => $user->id], ['gold' => GameConfig::startingGold()]);
+            app(GoldService::class)->initWallet($user, GameConfig::startingGold());
 
             [$x, $y] = $this->reserveSpot($kingdom);
 

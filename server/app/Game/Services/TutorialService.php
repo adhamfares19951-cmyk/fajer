@@ -7,10 +7,8 @@ use App\Game\Exceptions\GameRuleViolation;
 use App\Models\BattleReport;
 use App\Models\City;
 use App\Models\DailyState;
-use App\Models\HeroRecruitState;
 use App\Models\Mail;
 use App\Models\TutorialState;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -97,14 +95,14 @@ class TutorialService
             $claimed[] = $stepKey;
             $state->claimed_steps = array_values(array_unique($claimed));
 
-            $granted = $this->grantReward($city, $steps[$stepKey]['reward'] ?? [], "tutorial:{$stepKey}");
+            $granted = $this->grantReward($city, $steps[$stepKey]['reward'] ?? [], "tutorial:{$stepKey}", "tutorial:{$city->id}:{$stepKey}");
 
             // Keys of an older guide may still be stored; only today's steps count.
             $allClaimed = array_diff(array_keys($steps), $state->claimed_steps) === [];
             $completionBonus = null;
             if ($allClaimed && $state->completed_at === null) {
                 $state->completed_at = now();
-                $completionBonus = $this->grantReward($city, $cfg['completion_bonus'] ?? [], 'tutorial:complete');
+                $completionBonus = $this->grantReward($city, $cfg['completion_bonus'] ?? [], 'tutorial:complete', "tutorial_complete:{$city->id}");
             }
 
             $state->save();
@@ -274,7 +272,7 @@ class TutorialService
             $state->starter_claimed = array_values(array_unique($claimed));
             $state->save();
 
-            $granted = $this->grantReward($city, $def['reward'] ?? [], "starter:{$questKey}");
+            $granted = $this->grantReward($city, $def['reward'] ?? [], "starter:{$questKey}", "starter_quest:{$city->id}:{$questKey}");
 
             return [
                 'quest_key' => $questKey,
@@ -411,49 +409,14 @@ class TutorialService
     }
 
     /** @param array<string, int> $bundle */
-    private function grantReward(City $city, array $bundle, string $reason): array
+    private function grantReward(City $city, array $bundle, string $reason, string $idempotencyKey): array
     {
-        $granted = [];
-        foreach (GameConfig::resourceTypes() as $res) {
-            if (! empty($bundle[$res])) {
-                $qty = (int) $bundle[$res];
-                $this->resources->change($city, $res, $qty, $reason);
-                $granted[$res] = $qty;
-            }
-        }
-
-        if (! empty($bundle['gold'])) {
-            $gold = (int) $bundle['gold'];
-            $wallet = UserWallet::query()->where('user_id', $city->user_id)->lockForUpdate()->firstOrCreate(
-                ['user_id' => $city->user_id],
-                ['gold' => 0],
-            );
-            $wallet->gold += $gold;
-            $wallet->save();
-            $granted['gold'] = $gold;
-        }
-
-        if (! empty($bundle['summon_seals'])) {
-            $seals = (int) $bundle['summon_seals'];
-            app(HeroService::class)->grantSummonSeals($city, $seals);
-            $granted['summon_seals'] = $seals;
-        }
-
-        if (! empty($bundle['universal_shards'])) {
-            $shards = (int) $bundle['universal_shards'];
-            $recruitState = HeroRecruitState::query()->where('city_id', $city->id)->lockForUpdate()->firstOrCreate(
-                ['city_id' => $city->id],
-                [
-                    'advanced_pity' => 0,
-                    'universal_shards' => (int) (GameConfig::heroesConfig()['starting_universal_shards'] ?? 10),
-                    'summon_seals' => (int) (GameConfig::heroesConfig()['starting_summon_seals'] ?? 5),
-                ],
-            );
-            $recruitState->universal_shards += $shards;
-            $recruitState->save();
-            $granted['universal_shards'] = $shards;
-        }
-
-        return $granted;
+        return app(RewardService::class)->grant(
+            $city,
+            $bundle,
+            $reason,
+            $idempotencyKey,
+            flatResourceKeys: true,
+        );
     }
 }

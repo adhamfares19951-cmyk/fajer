@@ -8,7 +8,6 @@ use App\Models\City;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Models\UserVip;
-use App\Models\UserWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -152,12 +151,12 @@ class ShopVipService
             $vipPoints = (int) ($product['vip_points'] ?? 0);
 
             if ($gold > 0) {
-                $wallet = UserWallet::query()->where('user_id', $user->id)->lockForUpdate()->firstOrCreate(
-                    ['user_id' => $user->id],
-                    ['gold' => 0],
+                app(GoldService::class)->credit(
+                    $user->id,
+                    $gold,
+                    "purchase:{$productId}",
+                    "purchase:{$purchaseToken}",
                 );
-                $wallet->gold += $gold;
-                $wallet->save();
             }
 
             $vip = UserVip::query()->where('user_id', $user->id)->lockForUpdate()->first();
