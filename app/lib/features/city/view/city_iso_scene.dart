@@ -210,7 +210,7 @@ class CityIsoScene extends StatefulWidget {
       .clamp(0.1, 2.0)
       .toDouble();
 
-  static const double maxScale = 2.6;
+  static const double maxScale = 1.8;
 
   /// Opening zoom: closer on the Palace and surrounding plaza (~4–6 buildings visible).
   static double startScaleFor(Size viewport) {
@@ -399,10 +399,15 @@ class _CityIsoSceneState extends State<CityIsoScene>
                                 animation: Listenable.merge(
                                     [_ambient, GameAudio.instance]),
                                 builder: (_, __) => CustomPaint(
-                                  painter: _IsoAmbientPainter(
+                                  key: const Key('iso_ambient_painter'),
+                                  painter: IsoAmbientPainter(
                                     t: _ambient.value,
                                     reducedMotion:
                                         GameAudio.instance.reducedMotion,
+                                    hasForge:
+                                        (city.buildingOfType('forge')?.level ??
+                                                0) >=
+                                            1,
                                   ),
                                 ),
                               ),
@@ -458,7 +463,8 @@ class _IsoBuildingSprite extends StatelessWidget {
     final assetPath = CityIsoLayout.spriteAsset(building.type);
     _SpriteAlphaCache.ensureLoaded(assetPath);
     final rect = CityIsoLayout.spriteRect(slot);
-    final cacheW = (rect.width * dpr).round().clamp(128, 600);
+    final maxCacheW = building.type == 'palace' ? 1200 : 800;
+    final cacheW = (rect.width * dpr).round().clamp(128, maxCacheW);
 
     Widget img = Image.asset(
       assetPath,
@@ -797,12 +803,17 @@ class _IsoOverlayLayer extends StatelessWidget {
 }
 
 /// Lightweight ambient effects on `city_world.webp` (1448×1873):
-/// forge chimney smoke, waterfall/fountain/river glints, and tiny walking villagers.
-class _IsoAmbientPainter extends CustomPainter {
-  const _IsoAmbientPainter({required this.t, this.reducedMotion = false});
+/// forge chimney smoke (only when forge level >= 1), waterfall/fountain/river glints, and tiny walking villagers.
+class IsoAmbientPainter extends CustomPainter {
+  const IsoAmbientPainter({
+    required this.t,
+    this.reducedMotion = false,
+    this.hasForge = false,
+  });
 
   final double t;
   final bool reducedMotion;
+  final bool hasForge;
 
   static const _waterShimmer = [
     // Waterfall (top-left)
@@ -839,18 +850,20 @@ class _IsoAmbientPainter extends CustomPainter {
       );
     }
 
-    // 2. Soft forge chimney smoke puffs
-    for (var p = 0; p < 3; p++) {
-      final life = (t * 4.0 + p / 3.0) % 1.0;
-      final dx = math.sin(life * math.pi * 2) * 8.0 + life * 16.0;
-      final dy = -life * 52.0;
-      final r = 5.0 + life * 10.0;
-      final alpha = ((1.0 - life) * 82).round().clamp(0, 255);
-      canvas.drawCircle(
-        _forgeSmoke + Offset(dx, dy),
-        r,
-        Paint()..color = Color.fromARGB(alpha, 235, 230, 220),
-      );
+    // 2. Soft forge chimney smoke puffs (only when forge is built, level >= 1)
+    if (hasForge) {
+      for (var p = 0; p < 3; p++) {
+        final life = (t * 4.0 + p / 3.0) % 1.0;
+        final dx = math.sin(life * math.pi * 2) * 8.0 + life * 16.0;
+        final dy = -life * 52.0;
+        final r = 5.0 + life * 10.0;
+        final alpha = ((1.0 - life) * 82).round().clamp(0, 255);
+        canvas.drawCircle(
+          _forgeSmoke + Offset(dx, dy),
+          r,
+          Paint()..color = Color.fromARGB(alpha, 235, 230, 220),
+        );
+      }
     }
 
     // 3. Tiny villagers walking gently along the central road & plaza
@@ -871,6 +884,8 @@ class _IsoAmbientPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IsoAmbientPainter old) =>
-      old.t != t || old.reducedMotion != reducedMotion;
+  bool shouldRepaint(IsoAmbientPainter old) =>
+      old.t != t ||
+      old.reducedMotion != reducedMotion ||
+      old.hasForge != hasForge;
 }

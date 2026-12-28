@@ -222,7 +222,8 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: '$size $locale scale=$scale');
 
-      // Barracks draws infantry_camp.webp with cacheWidth <= 600 (never full 1200).
+      // Barracks draws infantry_camp.webp with cacheWidth <= 800, palace <= 1200, maxScale == 1.8.
+      expect(CityIsoScene.maxScale, 1.8);
       final images = tester.widgetList<Image>(find.byType(Image)).toList();
       final barracksImg = images.where((img) {
         final provider = img.image;
@@ -232,7 +233,16 @@ void main() {
                 'assets/city_iso/infantry_camp.webp';
       }).toList();
       expect(barracksImg, isNotEmpty);
-      expect((barracksImg.first.image as ResizeImage).width, lessThanOrEqualTo(600));
+      expect((barracksImg.first.image as ResizeImage).width, lessThanOrEqualTo(800));
+      final palaceImg = images.where((img) {
+        final provider = img.image;
+        return provider is ResizeImage &&
+            provider.imageProvider is AssetImage &&
+            (provider.imageProvider as AssetImage).assetName ==
+                'assets/city_iso/palace.webp';
+      }).toList();
+      expect(palaceImg, isNotEmpty);
+      expect((palaceImg.first.image as ResizeImage).width, lessThanOrEqualTo(1200));
     }
   });
 
@@ -268,5 +278,53 @@ void main() {
     expect(kUseIsometricCity, isTrue);
     expect(CityLayout.slots.length, 23);
     expect(activeCitySlots, same(CityIsoLayout.slots));
+  });
+
+  testWidgets('forge smoke is only drawn when forge is built (level >= 1)',
+      (tester) async {
+    phone(tester, const Size(360, 640));
+
+    final noForgeCity = testCity({
+      'palace_level': 5,
+      'buildings': [building(1, 'palace', 5)],
+    });
+    await tester.pumpWidget(
+      arabicApp(
+        Scaffold(
+          body: CityIsoScene(
+            state: CityState(city: noForgeCity, now: testNow),
+            onTapSlot: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final painterOff = tester
+        .widget<CustomPaint>(find.byKey(const Key('iso_ambient_painter')))
+        .painter as IsoAmbientPainter;
+    expect(painterOff.hasForge, isFalse);
+
+    final withForgeCity = testCity({
+      'palace_level': 6,
+      'buildings': [
+        building(1, 'palace', 6),
+        building(2, 'forge', 1),
+      ],
+    });
+    await tester.pumpWidget(
+      arabicApp(
+        Scaffold(
+          body: CityIsoScene(
+            state: CityState(city: withForgeCity, now: testNow),
+            onTapSlot: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final painterOn = tester
+        .widget<CustomPaint>(find.byKey(const Key('iso_ambient_painter')))
+        .painter as IsoAmbientPainter;
+    expect(painterOn.hasForge, isTrue);
   });
 }

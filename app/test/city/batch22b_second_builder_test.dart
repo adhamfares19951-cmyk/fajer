@@ -312,4 +312,120 @@ void main() {
 
     expect(find.text(ar.secondBuilderUnlocked), findsOneWidget);
   });
+
+  testWidgets(
+      '_BuilderPill sorts by startedAt then id so slots do not swap after speedup',
+      (tester) async {
+    phone(tester, const Size(360, 800));
+
+    // Action 20 started FIRST (t-10m) and finishes LATER (t+2h).
+    // Action 21 started SECOND (t-2m) and was sped up so it finishes SOONER (t+10m).
+    // Slot 1 MUST stay Action 20 (farm), Slot 2 MUST stay Action 21 (sawmill).
+    final city = testCity({
+      'palace_level': 10,
+      'rules': {
+        'builder_queues': 2,
+        'second_builder_palace_level': 10,
+        'free_finish_seconds': 180,
+        'speedup_gold_per_minute': 1,
+      },
+      'buildings': [
+        building(1, 'palace', 10),
+        building(2, 'farm', 5, plot: 1),
+        building(3, 'sawmill', 5, plot: 2),
+      ],
+      'actions': [
+        {
+          'id': 21,
+          'building_id': 3,
+          'building_type': 'sawmill',
+          'to_level': 6,
+          'started_at':
+              testNow.subtract(const Duration(minutes: 2)).toIso8601String(),
+          'finishes_at':
+              testNow.add(const Duration(minutes: 10)).toIso8601String(),
+        },
+        {
+          'id': 20,
+          'building_id': 2,
+          'building_type': 'farm',
+          'to_level': 6,
+          'started_at':
+              testNow.subtract(const Duration(minutes: 10)).toIso8601String(),
+          'finishes_at': testNow.add(const Duration(hours: 2)).toIso8601String(),
+        },
+      ],
+    });
+
+    await tester.pumpWidget(_hud(city));
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('builder_slot_1')),
+        matching: find.textContaining(ar.building('farm')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('builder_slot_2')),
+        matching: find.textContaining(ar.building('sawmill')),
+      ),
+      findsOneWidget,
+    );
+
+    // Equal startedAt tie-breaks by ascending id.
+    final sameStartCity = testCity({
+      'palace_level': 10,
+      'rules': {
+        'builder_queues': 2,
+        'second_builder_palace_level': 10,
+        'free_finish_seconds': 180,
+        'speedup_gold_per_minute': 1,
+      },
+      'buildings': [
+        building(1, 'palace', 10),
+        building(2, 'farm', 5, plot: 1),
+        building(3, 'sawmill', 5, plot: 2),
+      ],
+      'actions': [
+        {
+          'id': 35,
+          'building_id': 3,
+          'building_type': 'sawmill',
+          'to_level': 6,
+          'started_at': testNow.toIso8601String(),
+          'finishes_at':
+              testNow.add(const Duration(minutes: 5)).toIso8601String(),
+        },
+        {
+          'id': 30,
+          'building_id': 2,
+          'building_type': 'farm',
+          'to_level': 6,
+          'started_at': testNow.toIso8601String(),
+          'finishes_at': testNow.add(const Duration(hours: 3)).toIso8601String(),
+        },
+      ],
+    });
+
+    await tester.pumpWidget(_hud(sameStartCity));
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('builder_slot_1')),
+        matching: find.textContaining(ar.building('farm')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('builder_slot_2')),
+        matching: find.textContaining(ar.building('sawmill')),
+      ),
+      findsOneWidget,
+    );
+  });
 }

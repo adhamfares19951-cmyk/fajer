@@ -1180,7 +1180,10 @@ class _BuilderPill extends StatelessWidget {
     final city = state.city!;
     final now = state.now ?? DateTime.now().toUtc();
     final sortedActions = [...city.actions]
-      ..sort((a, b) => a.finishesAt.compareTo(b.finishesAt));
+      ..sort((a, b) {
+        final byStart = a.startedAt.compareTo(b.startedAt);
+        return byStart != 0 ? byStart : a.id.compareTo(b.id);
+      });
     final firstAction = sortedActions.isNotEmpty ? sortedActions[0] : null;
     final secondAction = sortedActions.length > 1 ? sortedActions[1] : null;
     final secondUnlocked = city.rules.builderQueues >= 2;
