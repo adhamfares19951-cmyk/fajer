@@ -79,7 +79,7 @@ class ShieldService
         $now ??= now();
         $def = $this->tier($tier);
 
-        return DB::transaction(function () use ($city, $def, $now) {
+        return DB::transaction(function () use ($city, $tier, $def, $now) {
             $city = City::query()->lockForUpdate()->findOrFail($city->id);
 
             $readyAt = $this->nextPurchaseAt($city);

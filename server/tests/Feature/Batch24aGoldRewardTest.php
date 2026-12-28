@@ -13,7 +13,7 @@ use App\Models\GoldLedger;
 use App\Models\HeroRecruitState;
 use App\Models\InventoryItem;
 use App\Models\Material;
-use App\Models\PlayerGem;
+use App\Models\Gem;
 use App\Models\RewardGrant;
 use App\Models\User;
 use App\Models\UserWallet;
@@ -212,7 +212,7 @@ class Batch24aGoldRewardTest extends TestCase
         $sealsMid = (int) $recruitBefore->fresh()->summon_seals;
         $shardsMid = (int) $recruitBefore->fresh()->universal_shards;
         $matsMid = (int) Material::where('city_id', $city->id)->sum('quantity');
-        $gemsMid = (int) PlayerGem::where('city_id', $city->id)->sum('quantity');
+        $gemsMid = (int) Gem::where('city_id', $city->id)->sum('quantity');
 
         $badBundle = $bundle;
         $badBundle['items'] = ['non_existent_item_xyz' => 1];
@@ -228,7 +228,7 @@ class Batch24aGoldRewardTest extends TestCase
         $this->assertSame($sealsMid, (int) $recruitBefore->fresh()->summon_seals);
         $this->assertSame($shardsMid, (int) $recruitBefore->fresh()->universal_shards);
         $this->assertSame($matsMid, (int) Material::where('city_id', $city->id)->sum('quantity'));
-        $this->assertSame($gemsMid, (int) PlayerGem::where('city_id', $city->id)->sum('quantity'));
+        $this->assertSame($gemsMid, (int) Gem::where('city_id', $city->id)->sum('quantity'));
         $this->assertSame(0, RewardGrant::where('idempotency_key', "test:bundle:{$city->id}:bad")->count());
 
         $this->artisan('game:audit-gold')->assertExitCode(0);
