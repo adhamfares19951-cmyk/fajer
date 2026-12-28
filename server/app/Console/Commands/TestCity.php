@@ -61,7 +61,7 @@ class TestCity extends Command
         DB::transaction(function () use ($city, $user, $targetLevel, $goldGrant, $now, $resources, $gold): void {
             $city = City::query()->lockForUpdate()->findOrFail($city->id);
 
-            $allTypes = GameConfig::buildingTypes();
+            $allTypes = config('game.buildings.types', []);
             $plotTypes = GameConfig::plotTypes();
             $plots = config('game.buildings.plots', []);
             $reservedPlots = config('game.buildings.plot_reserved_for', []);
