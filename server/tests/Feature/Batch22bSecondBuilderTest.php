@@ -14,6 +14,7 @@ use App\Models\CityResource;
 use App\Models\TimedAction;
 use App\Models\User;
 use App\Models\UserWallet;
+use Database\Seeders\KingdomSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -22,16 +23,24 @@ class Batch22bSecondBuilderTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->freezeSecond();
+        $this->seed(KingdomSeeder::class);
+    }
+
     private function registerCity(string $email): array
     {
         $res = $this->postJson('/api/v1/auth/register', [
             'email' => $email,
             'password' => 'password123',
             'name' => 'Emir'.substr(md5($email), 0, 5),
+            'device_name' => 'pixel-7',
         ])->assertCreated();
 
         $token = (string) $res->json('token');
-        $city = City::where('user_id', $res->json('user.id'))->firstOrFail();
+        $city = City::query()->findOrFail((int) $res->json('city.id'));
 
         return [$token, $city];
     }
