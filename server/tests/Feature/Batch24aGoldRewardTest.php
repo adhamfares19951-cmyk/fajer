@@ -14,6 +14,7 @@ use App\Models\HeroRecruitState;
 use App\Models\InventoryItem;
 use App\Models\Material;
 use App\Models\Gem;
+use App\Models\Purchase;
 use App\Models\RewardGrant;
 use App\Models\User;
 use App\Models\UserWallet;
@@ -286,6 +287,83 @@ class Batch24aGoldRewardTest extends TestCase
             } catch (\InvalidArgumentException) {
                 $this->addToAssertionCount(1);
             }
+        }
+    }
+
+    public function test_500_char_purchase_token_credits_gold_once_and_all_idempotency_keys_fit_120_chars(): void
+    {
+        [$token, , $user] = $this->registerCity('b24a_longtok@andalus.test');
+        config()->set('game.shop.billing_enabled', true);
+        config()->set('game.shop.billing_mode', 'fake');
+
+        $longToken = 'fake_'.str_repeat('x', 495);
+        $this->assertSame(500, strlen($longToken));
+        $expectedHash = hash('sha256', $longToken);
+
+        $goldBefore = (int) $user->wallet->fresh()->gold;
+
+        $this->withToken($token)
+            ->postJson('/api/v1/shop/verify', [
+                'product_id' => 'gold_chest_500',
+                'purchase_token' => $longToken,
+            ])
+            ->assertOk()
+            ->assertJsonPath('purchase.gold_granted', 550);
+
+        $this->assertSame($goldBefore + 550, (int) $user->wallet->fresh()->gold);
+
+        $purchase = Purchase::query()->where('purchase_token_hash', $expectedHash)->firstOrFail();
+        $this->assertSame($longToken, $purchase->purchase_token);
+        $this->assertSame(64, strlen($purchase->purchase_token_hash));
+
+        $ledgerRow = GoldLedger::query()
+            ->where('idempotency_key', "purchase:{$expectedHash}")
+            ->firstOrFail();
+        $this->assertLessThanOrEqual(120, strlen($ledgerRow->idempotency_key));
+
+        // Second submission of the same 500-char token is rejected; gold stays credited once.
+        $this->withToken($token)
+            ->postJson('/api/v1/shop/verify', [
+                'product_id' => 'gold_chest_500',
+                'purchase_token' => $longToken,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'duplicate_receipt');
+
+        $this->assertSame($goldBefore + 550, (int) $user->wallet->fresh()->gold);
+        $this->artisan('game:audit-gold', ['--user' => $user->id])->assertExitCode(0);
+
+        // Verify worst-case idempotency_key lengths across every configured reward/gold source <= 120.
+        $bigId = '9999999999';
+        $samples = [
+            "opening_balance:{$bigId}",
+            "speedup_action:{$bigId}",
+            "loadout_slot:{$bigId}:99",
+            "shield_buy:{$bigId}:shield_3d:1893456000",
+            "purchase:{$expectedHash}",
+            "reward:daily_chest:{$bigId}:2026-12-28:100:gold",
+            "reward:sign_in:{$bigId}:2026-12-28:gold",
+            "reward:weekly_race:{$bigId}:2026-12-28:300:gold",
+            "reward:tutorial_complete:{$bigId}:gold",
+            "reward:mail_claim:{$bigId}:gold",
+            "reward:forge_daily_chest:{$bigId}:1893456000:gold",
+            "reward:forge_starter_chest:{$bigId}:gold",
+        ];
+        foreach (array_keys(GameConfig::eventsConfig()['achievements'] ?? []) as $key) {
+            $samples[] = "reward:achievement:{$bigId}:{$key}:gold";
+        }
+        foreach (array_keys(GameConfig::eventsConfig()['seasonal_events'] ?? []) as $key) {
+            $samples[] = "reward:seasonal:{$bigId}:2026-12-28:{$key}:gold";
+        }
+        foreach (array_keys(GameConfig::tutorialConfig()['steps'] ?? []) as $key) {
+            $samples[] = "reward:tutorial:{$bigId}:{$key}:gold";
+        }
+        foreach (array_keys(GameConfig::tutorialConfig()['starter_quests']['items'] ?? []) as $key) {
+            $samples[] = "reward:starter_quest:{$bigId}:{$key}:gold";
+        }
+
+        foreach ($samples as $sample) {
+            $this->assertLessThanOrEqual(120, strlen($sample), "Idempotency key exceeds 120 chars: {$sample}");
         }
     }
 }

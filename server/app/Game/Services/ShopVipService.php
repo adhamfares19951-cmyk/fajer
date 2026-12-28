@@ -120,8 +120,10 @@ class ShopVipService
         $product = $products[$productId];
         $isSub = ($product['category'] ?? '') === 'subscription';
 
+        $tokenHash = hash('sha256', $purchaseToken);
+
         // Reject duplicate receipt tokens before calling external verifier.
-        if (Purchase::query()->where('purchase_token', $purchaseToken)->exists()) {
+        if (Purchase::query()->where('purchase_token_hash', $tokenHash)->exists()) {
             throw new GameRuleViolation('duplicate_receipt', 'This purchase receipt has already been processed.');
         }
 
@@ -142,8 +144,8 @@ class ShopVipService
 
         $verification = $this->verifier->verify($productId, $purchaseToken, $isSub);
 
-        return DB::transaction(function () use ($user, $productId, $purchaseToken, $product, $verification, $now) {
-            if (Purchase::query()->where('purchase_token', $purchaseToken)->lockForUpdate()->exists()) {
+        return DB::transaction(function () use ($user, $productId, $purchaseToken, $tokenHash, $product, $verification, $now) {
+            if (Purchase::query()->where('purchase_token_hash', $tokenHash)->lockForUpdate()->exists()) {
                 throw new GameRuleViolation('duplicate_receipt', 'This purchase receipt has already been processed.');
             }
 
@@ -155,7 +157,7 @@ class ShopVipService
                     $user->id,
                     $gold,
                     "purchase:{$productId}",
-                    "purchase:{$purchaseToken}",
+                    "purchase:{$tokenHash}",
                 );
             }
 
@@ -195,6 +197,7 @@ class ShopVipService
                 'amount_cents' => $amountCents,
                 'currency' => 'USD',
                 'purchase_token' => $purchaseToken,
+                'purchase_token_hash' => $tokenHash,
                 'order_id' => $orderId,
                 'status' => Purchase::STATUS_VERIFIED,
                 'gold_granted' => $gold,

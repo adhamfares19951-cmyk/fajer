@@ -20,6 +20,7 @@ class Purchase extends Model
         'amount_cents',
         'currency',
         'purchase_token',
+        'purchase_token_hash',
         'order_id',
         'status',
         'gold_granted',

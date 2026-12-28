@@ -22,7 +22,7 @@ class ShopVipController extends Controller
     {
         $data = $request->validate([
             'product_id' => ['required', 'string', 'max:64'],
-            'purchase_token' => ['required', 'string', 'max:191'],
+            'purchase_token' => ['required', 'string', 'max:1024'],
         ]);
 
         $city = CityController::cityOf($request);
