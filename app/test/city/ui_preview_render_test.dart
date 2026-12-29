@@ -14,8 +14,11 @@ import 'package:fajr_andalus/features/city/view/battle_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
+import 'package:fajr_andalus/features/city/view/emir_forge_screen.dart';
+import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
+import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
 import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:fajr_andalus/features/city/view/scout_report_screen.dart';
@@ -41,9 +44,11 @@ const _previewDir =
     String.fromEnvironment('PREVIEW_DIR', defaultValue: '../screenshots/preview');
 
 class _PreviewCubit extends MockCityCubit {
-  _PreviewCubit(this.mailbox, this.bag);
+  _PreviewCubit(this.mailbox, this.bag, {this.eventsData, this.petsData});
   final MailboxData mailbox;
   final List<BagItem> bag;
+  final Map<String, dynamic>? eventsData;
+  final Map<String, dynamic>? petsData;
 
   @override
   Future<MailboxData> fetchMail({String? category, int? battleReportId}) async =>
@@ -51,6 +56,12 @@ class _PreviewCubit extends MockCityCubit {
 
   @override
   Future<List<BagItem>> fetchInventory() async => bag;
+
+  @override
+  Future<Map<String, dynamic>> fetchEvents() async => eventsData ?? const {};
+
+  @override
+  Future<Map<String, dynamic>> fetchPets() async => petsData ?? const {};
 }
 
 Future<void> _loadBundledFonts() async {
@@ -931,6 +942,661 @@ void main() {
       ));
       await tester.pump();
       await _snap(tester, key, 'city_people');
+      expect(tester.takeException(), isNull);
+    },
+    skip: !_runPreview,
+  );
+
+  testWidgets(
+    'render UI-3 screens (07..12, 34, reveal) at 360x640 with real Cairo fonts and art',
+    (tester) async {
+      await tester.runAsync(_loadBundledFonts);
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final ui3City = testCity({
+        'palace_level': 20,
+        'gold': 28368,
+        'power': 1425000,
+        'resources': [
+          stock('wheat', 1200000, capacity: 4000000),
+          stock('wood', 980000, capacity: 4000000),
+          stock('stone', 650000, capacity: 4000000),
+          stock('dinar', 310000, capacity: 4000000),
+          stock('iron', 95000, capacity: 4000000),
+        ],
+        'heroes': {
+          'hall_level': 12,
+          'level_cap': 40,
+          'recruit': {
+            'advanced_pity': 26,
+            'pity_threshold': 40,
+            'summon_seals': 12,
+            'universal_shards': 8,
+            'legendary_universal_weekly_cap': 10,
+            'legendary_universal_weekly_used': 3,
+            'hero_of_the_month': 'tariq_ibn_ziyad',
+            'free_basic_at':
+                now.subtract(const Duration(hours: 2)).toIso8601String(),
+            'free_advanced_at':
+                now.subtract(const Duration(hours: 2)).toIso8601String(),
+            'banners': [
+              {
+                'key': 'basic',
+                'seal_cost': 1,
+                'free_cooldown_hours': 24,
+                'odds': {'common': 80, 'rare': 18, 'legendary': 2},
+              },
+              {
+                'key': 'advanced',
+                'seal_cost': 2,
+                'free_cooldown_hours': 48,
+                'odds': {'common': 55, 'rare': 35, 'legendary': 10},
+              },
+            ],
+          },
+          'roster': [
+            {
+              'id': 1,
+              'key': 'tariq_ibn_ziyad',
+              'rarity': 'legendary',
+              'troop_type': 'infantry',
+              'specialty': 'infantry_attack',
+              'scope': 'march',
+              'recruited': true,
+              'level': 28,
+              'stars': 4,
+              'shards': 24,
+              'recruit_shards': 10,
+              'next_star_shards': 30,
+              'level_up_dinar': 4500,
+              'stats': {'attack': 186, 'defense': 142, 'leadership': 168},
+              'skills': [
+                {
+                  'key': 'gibraltar_charge',
+                  'stat': 'infantry_attack',
+                  'value': 0.14,
+                  'unlock_star': 1,
+                  'unlocked': true,
+                },
+                {
+                  'key': 'iron_discipline',
+                  'stat': 'infantry_defense',
+                  'value': 0.10,
+                  'unlock_star': 3,
+                  'unlocked': true,
+                },
+                {
+                  'key': 'banner_resolve',
+                  'stat': 'all_attack',
+                  'value': 0.08,
+                  'unlock_star': 5,
+                  'unlocked': false,
+                },
+              ],
+            },
+            {
+              'id': 2,
+              'key': 'al_mansur',
+              'rarity': 'legendary',
+              'troop_type': 'cavalry',
+              'specialty': 'cavalry_attack',
+              'scope': 'march',
+              'recruited': true,
+              'level': 24,
+              'stars': 3,
+              'shards': 12,
+              'recruit_shards': 10,
+              'next_star_shards': 20,
+              'level_up_dinar': 3200,
+              'stats': {'attack': 170, 'defense': 128, 'leadership': 150},
+              'skills': [],
+            },
+            {
+              'id': 3,
+              'key': 'musa_ibn_nusayr',
+              'rarity': 'rare',
+              'troop_type': 'archer',
+              'specialty': 'archer_attack',
+              'scope': 'march',
+              'recruited': true,
+              'level': 20,
+              'stars': 3,
+              'shards': 8,
+              'recruit_shards': 10,
+              'next_star_shards': 20,
+              'level_up_dinar': 2100,
+              'stats': {'attack': 140, 'defense': 115, 'leadership': 130},
+              'skills': [],
+            },
+            {
+              'id': 4,
+              'key': 'abd_al_mumin_ibn_ali',
+              'rarity': 'legendary',
+              'troop_type': 'siege',
+              'specialty': 'siege_attack',
+              'scope': 'march',
+              'recruited': true,
+              'level': 22,
+              'stars': 3,
+              'shards': 9,
+              'recruit_shards': 10,
+              'next_star_shards': 20,
+              'level_up_dinar': 2600,
+              'stats': {'attack': 162, 'defense': 104, 'leadership': 138},
+              'skills': [],
+            },
+            {
+              'key': 'yusuf_ibn_tashfin',
+              'rarity': 'legendary',
+              'troop_type': 'cavalry',
+              'specialty': 'cavalry_attack',
+              'scope': 'march',
+              'recruited': false,
+              'level': 1,
+              'stars': 1,
+              'shards': 7,
+              'recruit_shards': 10,
+              'stats': {'attack': 120, 'defense': 110, 'leadership': 125},
+              'skills': [],
+            },
+            {
+              'key': 'abd_al_rahman_i',
+              'rarity': 'legendary',
+              'troop_type': 'city',
+              'specialty': 'building',
+              'scope': 'city',
+              'recruited': false,
+              'level': 1,
+              'stars': 1,
+              'shards': 4,
+              'recruit_shards': 10,
+              'stats': {'attack': 80, 'defense': 95, 'leadership': 130},
+              'skills': [],
+            },
+            {
+              'key': 'abbas_ibn_firnas',
+              'rarity': 'rare',
+              'troop_type': 'city',
+              'specialty': 'research',
+              'scope': 'city',
+              'recruited': false,
+              'level': 1,
+              'stars': 1,
+              'shards': 6,
+              'recruit_shards': 10,
+              'stats': {'attack': 65, 'defense': 75, 'leadership': 105},
+              'skills': [],
+            },
+            {
+              'key': 'ziryab',
+              'rarity': 'rare',
+              'troop_type': 'city',
+              'specialty': 'economy',
+              'scope': 'city',
+              'recruited': false,
+              'level': 1,
+              'stars': 1,
+              'shards': 3,
+              'recruit_shards': 10,
+              'stats': {'attack': 55, 'defense': 65, 'leadership': 95},
+              'skills': [],
+            },
+          ],
+        },
+        'emir': {
+          'level': 42,
+          'max_level': 100,
+          'xp': 7400,
+          'xp_next': 10000,
+          'energy': 92,
+          'max_energy': 100,
+          'starter_chest_claimed': false,
+          'daily_chest_at':
+              now.subtract(const Duration(hours: 1)).toIso8601String(),
+          'set_counts': {'zahra_builders': 3, 'murabitun': 2},
+          'loadout_slots': 2,
+          'loadout_max_slots': 4,
+          'loadout_unlock_gold': 500,
+          'loadouts': [
+            {'slot_index': 1, 'name': 'طقم البناء', 'slots': {}},
+            {'slot_index': 2, 'name': 'طقم الحرب', 'slots': {}},
+          ],
+          'items': [
+            {
+              'id': 1,
+              'set_key': 'zahra_builders',
+              'slot_type': 'head',
+              'quality': 'blue',
+              'equipped_slot': 'head',
+              'stats': {'construction_speed': 0.06},
+              'power': 680,
+              'gems': [],
+            },
+            {
+              'id': 2,
+              'set_key': 'murabitun',
+              'slot_type': 'chest',
+              'quality': 'purple',
+              'equipped_slot': 'chest',
+              'stats': {'infantry_defense': 0.08},
+              'power': 960,
+              'gems': [],
+            },
+            {
+              'id': 3,
+              'set_key': 'murabitun',
+              'slot_type': 'weapon',
+              'quality': 'gold',
+              'equipped_slot': 'weapon',
+              'stats': {'infantry_attack': 0.12},
+              'power': 1520,
+              'gems': [],
+            },
+            {
+              'id': 4,
+              'set_key': 'zahra_builders',
+              'slot_type': 'gloves',
+              'quality': 'green',
+              'equipped_slot': 'gloves',
+              'stats': {'research_speed': 0.04},
+              'power': 380,
+              'gems': [],
+            },
+            {
+              'id': 5,
+              'set_key': 'zahra_builders',
+              'slot_type': 'boots',
+              'quality': 'green',
+              'equipped_slot': 'boots',
+              'stats': {'march_speed': 0.05},
+              'power': 400,
+              'gems': [],
+            },
+            {
+              'id': 6,
+              'set_key': 'zahra_builders',
+              'slot_type': 'accessory',
+              'quality': 'blue',
+              'equipped_slot': 'accessory_1',
+              'stats': {'construction_speed': 0.05},
+              'power': 640,
+              'gems': [],
+            },
+            {
+              'id': 7,
+              'set_key': 'zahra_builders',
+              'slot_type': 'gloves',
+              'quality': 'purple',
+              'equipped_slot': null,
+              'stats': {'research_speed': 0.08},
+              'power': 920,
+              'gems': [],
+            },
+          ],
+          'materials': [
+            {'material_key': 'lantern', 'quality': 'grey', 'quantity': 12},
+            {'material_key': 'map_scroll', 'quality': 'grey', 'quantity': 8},
+            {'material_key': 'hilt', 'quality': 'grey', 'quantity': 6},
+            {'material_key': 'fang', 'quality': 'grey', 'quantity': 3},
+          ],
+          'gems': [
+            {
+              'gem_key': 'ruby',
+              'grade': 3,
+              'quantity': 4,
+              'stat': 'infantry_attack',
+              'bonus': 0.06,
+            },
+          ],
+          'skills': {
+            'available_points': 6,
+            'spent_points': 10,
+            'reset_at': now.subtract(const Duration(days: 1)).toIso8601String(),
+            'stage_requirements': {'1': 0, '2': 5, '3': 12},
+            'active': [
+              {'key': 'rally_horn', 'stage': 1, 'cooldown_hours': 12},
+            ],
+            'nodes': [
+              {
+                'key': 'swift_builder',
+                'stage': 1,
+                'level': 4,
+                'max_level': 5,
+                'stat': 'construction_speed',
+                'per_level': 0.02,
+              },
+              {
+                'key': 'sharp_blades',
+                'stage': 1,
+                'level': 3,
+                'max_level': 5,
+                'stat': 'infantry_attack',
+                'per_level': 0.015,
+              },
+              {
+                'key': 'shield_mastery',
+                'stage': 1,
+                'level': 3,
+                'max_level': 5,
+                'stat': 'infantry_defense',
+                'per_level': 0.015,
+              },
+              {
+                'key': 'war_logistics',
+                'stage': 2,
+                'level': 2,
+                'max_level': 5,
+                'stat': 'march_speed',
+                'per_level': 0.02,
+              },
+              {
+                'key': 'swift_healers',
+                'stage': 2,
+                'level': 1,
+                'max_level': 5,
+                'stat': 'healing_speed',
+                'per_level': 0.02,
+              },
+              {
+                'key': 'grand_command',
+                'stage': 3,
+                'level': 0,
+                'max_level': 5,
+                'stat': 'all_attack',
+                'per_level': 0.02,
+              },
+            ],
+          },
+        },
+        'forge': {
+          'level': 10,
+          'queues': 1,
+          'merge_ratio': 4,
+          'split_ratio': 3,
+          'dismantle_return': 0.5,
+          'gem_merge_ratio': 3,
+          'actions': [],
+          'qualities': [
+            {
+              'key': 'grey',
+              'rank': 1,
+              'emir_level': 1,
+              'enabled': true,
+              'craft_seconds': 600,
+              'stone': 500,
+              'dinar': 250,
+            },
+            {
+              'key': 'green',
+              'rank': 2,
+              'emir_level': 10,
+              'enabled': true,
+              'craft_seconds': 1800,
+              'stone': 2000,
+              'dinar': 1000,
+            },
+            {
+              'key': 'blue',
+              'rank': 3,
+              'emir_level': 20,
+              'enabled': true,
+              'craft_seconds': 5400,
+              'stone': 6000,
+              'dinar': 3000,
+            },
+            {
+              'key': 'purple',
+              'rank': 4,
+              'emir_level': 30,
+              'enabled': true,
+              'craft_seconds': 14400,
+              'stone': 18000,
+              'dinar': 9000,
+            },
+            {
+              'key': 'gold',
+              'rank': 5,
+              'emir_level': 40,
+              'enabled': true,
+              'craft_seconds': 43200,
+              'stone': 50000,
+              'dinar': 25000,
+            },
+            {
+              'key': 'red',
+              'rank': 6,
+              'emir_level': 60,
+              'enabled': false,
+              'craft_seconds': 86400,
+              'stone': 100000,
+              'dinar': 50000,
+            },
+          ],
+          'sets': [
+            {
+              'key': 'zahra_builders',
+              'enemy': 'ruins_exploration',
+              'recipe_materials': {'lantern': 2, 'map_scroll': 2},
+              'set_bonuses': {
+                '2': {'construction_speed': 0.05},
+                '4': {'research_speed': 0.08},
+              },
+            },
+            {
+              'key': 'murabitun',
+              'enemy': 'mountain_raiders',
+              'recipe_materials': {'hilt': 4, 'fang': 4},
+              'set_bonuses': {
+                '2': {'infantry_attack': 0.06},
+                '4': {'infantry_defense': 0.08},
+              },
+            },
+            {
+              'key': 'cordoba_scholars',
+              'enemy': 'caravan_events',
+              'recipe_materials': {'manuscript': 3, 'lantern': 2},
+              'set_bonuses': {
+                '2': {'research_speed': 0.07},
+              },
+            },
+          ],
+        },
+      });
+
+      final ui3Cubit = _PreviewCubit(
+        mailbox,
+        bag,
+        eventsData: {
+          'titles': [
+            {'key': 'banner_bearer', 'unlocked': true, 'equipped': true},
+            {'key': 'city_builder', 'unlocked': true, 'equipped': false},
+          ],
+        },
+        petsData: {
+          'unlocked': true,
+          'wallet': {
+            'pet_food': 480,
+            'hunt_tokens': 160,
+            'weekly_hunt_points': 1240,
+          },
+          'hunt': {'arrows_remaining': 14, 'daily_arrows': 20},
+          'pets': [
+            {
+              'key': 'saker_falcon',
+              'unlocked': true,
+              'active': true,
+              'level': 18,
+              'max_level': 60,
+              'shards': 0,
+              'recruit_shards': 10,
+              'next_food_cost': 120,
+              'stat': 'march_speed',
+              'bonuses': {'march_speed': 0.09, 'archer_attack': 0.04},
+            },
+            {
+              'key': 'arabian_horse',
+              'unlocked': true,
+              'active': false,
+              'level': 12,
+              'max_level': 60,
+              'shards': 0,
+              'recruit_shards': 10,
+              'next_food_cost': 90,
+              'stat': 'cavalry_attack',
+              'bonuses': {'cavalry_attack': 0.06},
+            },
+            {
+              'key': 'saluki',
+              'unlocked': false,
+              'active': false,
+              'level': 1,
+              'max_level': 60,
+              'shards': 6,
+              'recruit_shards': 10,
+              'stat': 'gathering_speed',
+              'bonuses': {'gathering_speed': 0.03},
+            },
+            {
+              'key': 'andalusian_lynx',
+              'unlocked': false,
+              'active': false,
+              'level': 1,
+              'max_level': 60,
+              'shards': 3,
+              'recruit_shards': 10,
+              'stat': 'infantry_attack',
+              'bonuses': {'infantry_attack': 0.03},
+            },
+            {
+              'key': 'desert_eagle',
+              'unlocked': false,
+              'active': false,
+              'level': 1,
+              'max_level': 60,
+              'shards': 2,
+              'recruit_shards': 10,
+              'stat': 'research_speed',
+              'bonuses': {'research_speed': 0.03},
+            },
+          ],
+          'shop': [
+            {'key': 'pet_food_pack', 'cost_tokens': 50},
+          ],
+        },
+      );
+      whenListen(
+        ui3Cubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(city: ui3City, now: now),
+      );
+
+      // 07. Heroes Roster (4-col HeroTile + unrecruited section)
+      var key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const HeroesScreen(initialTab: HeroesTab.roster),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '07_heroes');
+      expect(tester.takeException(), isNull);
+
+      // 08. Hero Detail (full-screen on inside_hero_hall)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const HeroDetailScreen(heroKey: 'tariq_ibn_ziyad'),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '08_hero_detail');
+      expect(tester.takeException(), isNull);
+
+      // 12. Hero Summon (summon_background + hero of the month + odds + pity + 2 buttons)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const HeroesScreen(initialTab: HeroesTab.recruit),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '12_summon');
+      expect(tester.takeException(), isNull);
+
+      // 12b. Summon Reveal Dialog (Kit2 unified congrats style)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        Scaffold(
+          body: Builder(
+            builder: (ctx) => Center(
+              child: ElevatedButton(
+                onPressed: () => showHeroPullReveal(
+                  ctx,
+                  const HeroPullResult(
+                    heroKey: 'tariq_ibn_ziyad',
+                    rarity: 'legendary',
+                    isDuplicate: false,
+                    shardsGained: 0,
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await tester.pump();
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await _snap(tester, key, '12b_summon_reveal');
+      expect(tester.takeException(), isNull);
+
+      // 09. Emir (inside_palace + 8 ItemTiles + title + XP + loadouts)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const EmirForgeScreen(initialTab: EmirForgeTab.emir),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await tester.pump();
+      await tester.pump();
+      await _snap(tester, key, '09_emir');
+      expect(tester.takeException(), isNull);
+
+      // 11. Emir Skills (active + circular nodes by stage 1/2/3 + bottom detail)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const EmirForgeScreen(initialTab: EmirForgeTab.skills),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await tester.pump();
+      await _snap(tester, key, '11_emir_skills');
+      expect(tester.takeException(), isNull);
+
+      // 10. Forge (inside_forge + slots + quality + craftable filter + set rows)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const EmirForgeScreen(initialTab: EmirForgeTab.forge),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await tester.pump();
+      await _snap(tester, key, '10_forge');
+      expect(tester.takeException(), isNull);
+
+      // 34. Pets & Hunt (My Pets on inside_mews + progress + skills + pet row + pinned buttons)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const PetsHuntScreen(initialTab: PetsHuntTab.pets),
+        cubit: ui3Cubit,
+        key: key,
+      ));
+      await tester.pump();
+      await tester.pump();
+      await _snap(tester, key, '34_pets_hunt');
       expect(tester.takeException(), isNull);
     },
     skip: !_runPreview,

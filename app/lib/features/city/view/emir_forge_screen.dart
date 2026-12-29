@@ -898,7 +898,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
           .toList();
     }
 
-    bool canCraftSet(GearSetInfo setInfo) {
+    bool canCraftSet(ForgeSetInfo setInfo) {
       if (forge.level < 1 || forge.busy || qInfo == null || !qInfo.enabled) {
         return false;
       }
