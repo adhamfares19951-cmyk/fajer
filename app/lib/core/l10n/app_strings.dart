@@ -783,6 +783,7 @@ class AppStrings {
       'tab_hunt': 'الصيد اليومي',
       'tab_pets': 'الحيوانات',
       'tab_hunt_shop': 'متجر الصيد',
+      'go_to_hunt': 'روح للصيد',
       'daily_arrows_label': 'الأسهم اليومية',
       'pet_food_label': 'طعام الحيوانات',
       'hunt_tokens_label': 'عملات الصيد',
@@ -2105,6 +2106,7 @@ class AppStrings {
       'tab_hunt': 'Daily Hunt',
       'tab_pets': 'Pets',
       'tab_hunt_shop': 'Hunt Shop',
+      'go_to_hunt': 'Go Hunting',
       'daily_arrows_label': 'Daily Arrows',
       'pet_food_label': 'Pet Food',
       'hunt_tokens_label': 'Hunt Tokens',
@@ -2899,6 +2901,7 @@ class AppStrings {
   String get tabHunt => get('tab_hunt');
   String get tabPets => get('tab_pets');
   String get tabHuntShop => get('tab_hunt_shop');
+  String get goToHunt => get('go_to_hunt');
   String get dailyArrowsLabel => get('daily_arrows_label');
   String get petFoodLabel => get('pet_food_label');
   String get huntTokensLabel => get('hunt_tokens_label');
