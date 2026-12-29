@@ -505,6 +505,7 @@ class _BuildingDetails extends StatelessWidget {
             resource: entry.key,
             requiredAmount: entry.value,
             availableAmount: state.amountOfType(entry.key),
+            showGo: prereqsOk,
           ),
         const SizedBox(height: 6),
         Center(
@@ -728,11 +729,13 @@ class _ResourceRequirementRow extends StatelessWidget {
     required this.resource,
     required this.requiredAmount,
     required this.availableAmount,
+    this.showGo = true,
   });
 
   final String resource;
   final int requiredAmount;
   final double availableAmount;
+  final bool showGo;
 
   void _showExact(BuildContext context) {
     final s = AppStrings.of(context);
@@ -862,8 +865,14 @@ class _ResourceRequirementRow extends StatelessWidget {
                 size: 20,
                 color: Color(0xFF6CD97B),
               )
+            else if (showGo)
+              GoButton(to: CityDestination.building(_producerFor(resource)))
             else
-              GoButton(to: CityDestination.building(_producerFor(resource))),
+              const Icon(
+                Icons.error_outline,
+                size: 20,
+                color: Color(0xFFFF7A70),
+              ),
           ],
         ),
       ),
