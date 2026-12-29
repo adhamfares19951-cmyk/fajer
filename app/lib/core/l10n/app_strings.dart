@@ -92,6 +92,7 @@ class AppStrings {
       'production_paused_over_capacity': 'الإنتاج متوقف حتى تصرف',
       'exact_balance': 'الرصيد الحالي',
       'exact_cost': 'التكلفة المطلوبة',
+      'thousand_short': 'ألف',
       'million_short': 'مليون',
       'billion_short': 'مليار',
       'builders_busy': 'البنّاؤون مشغولون بمبنى آخر',
@@ -103,6 +104,13 @@ class AppStrings {
       'second_builder_unlocked': 'تهانينا! فُتح البنّاء الثاني الدائم في مدينتك.',
       'speedup_short': 'تسريع',
       'finish_free': 'إنهاء مجاني',
+      'spend_gold_title': 'تأكيد صرف الذهب',
+      'spend_gold_confirm': 'ادفع',
+      'spend_gold_price': 'السعر',
+      'spend_gold_after': 'الرصيد بعد الصرف',
+      'spend_gold_finish': 'إنهاء {n} الآن؟',
+      'spend_gold_shield': 'شراء {n} وتفعيله الآن؟',
+      'spend_gold_loadout': 'فتح مكان جديد للأطقم الجاهزة؟',
       'finish_gold': 'إنهاء الآن · {n} ذهب',
       'under_construction': 'قيد البناء',
       'upgrading': 'جارٍ الترقية',
@@ -852,7 +860,6 @@ class AppStrings {
       'reset': 'إعادة ضبط',
       'reset_confirm':
           'كل المهارات بترجع للصفر، ونقاطها بترجعلك لتوزعها من جديد.',
-      'reset_confirm_gold': 'التكلفة {n} ذهب.',
       'reset_confirm_free': 'هاي إعادة الضبط المجانية.',
       'overwrite_loadout': 'استبدال الطقم',
       'replace': 'استبدال',
@@ -1339,6 +1346,7 @@ class AppStrings {
       'production_paused_over_capacity': 'Production paused until you spend',
       'exact_balance': 'Current balance',
       'exact_cost': 'Required cost',
+      'thousand_short': 'K',
       'million_short': 'M',
       'billion_short': 'B',
       'builders_busy': 'The builders are busy',
@@ -1350,6 +1358,13 @@ class AppStrings {
       'second_builder_unlocked': 'Congrats! Your permanent 2nd builder is now unlocked.',
       'speedup_short': 'Speed up',
       'finish_free': 'Finish free',
+      'spend_gold_title': 'Spend gold?',
+      'spend_gold_confirm': 'Pay',
+      'spend_gold_price': 'Price',
+      'spend_gold_after': 'Balance after',
+      'spend_gold_finish': 'Finish {n} now?',
+      'spend_gold_shield': 'Buy {n} and raise it now?',
+      'spend_gold_loadout': 'Open another loadout slot?',
       'finish_gold': 'Finish now · {n} gold',
       'under_construction': 'Under construction',
       'upgrading': 'Upgrading',
@@ -2103,7 +2118,6 @@ class AppStrings {
       'reset': 'Reset',
       'reset_confirm':
           'All skills go back to zero and you get the points back to spend again.',
-      'reset_confirm_gold': 'It costs {n} gold.',
       'reset_confirm_free': 'This uses your free reset.',
       'overwrite_loadout': 'Replace loadout',
       'replace': 'Replace',
@@ -2829,7 +2843,8 @@ class AppStrings {
   String get tapHint => get('tap_hint');
 
   /// A text with `{n}` filled in.
-  String fill(String key, Object n) => get(key).replaceAll('{n}', '$n');
+  String fill(String key, Object n) =>
+      get(key).replaceAll('{n}', n is int ? exactAmount(n) : '$n');
 
   /// Fills several named places: `{name}`, `{hours}`...
   String fillAll(String key, Map<String, Object> values) => values.entries
@@ -2910,11 +2925,11 @@ class AppStrings {
       if (k >= 1000) {
         return fmtUnit(10, 'million_short');
       }
-      return '$sign${k}K';
+      return fmtUnit(k * 10, 'thousand_short');
     }
     final exact = rounding == CompactRounding.ceil ? abs.ceil() : abs.floor();
     if (exact >= 100000) {
-      return '${sign}100K';
+      return fmtUnit(1000, 'thousand_short');
     }
     return exactAmount(value < 0 ? -exact : exact);
   }
@@ -2972,17 +2987,41 @@ class AppStrings {
     final days = totalSeconds ~/ 86400;
     final hours = (totalSeconds % 86400) ~/ 3600;
     if (locale.languageCode == 'ar') {
-      return hours > 0 ? '$days يوم $hours ساعة' : '$days يوم';
+      final d = _arabicCount(days, 'يوم', 'يومان', 'أيام');
+      if (hours == 0) return d;
+      final h = _arabicCount(hours, 'ساعة', 'ساعتان', 'ساعات');
+      // `5 أيام وساعة`: without a digit the two words need a joining `و`.
+      return hours <= 2 ? '$d و$h' : '$d $h';
     }
     return hours > 0 ? '${days}d ${hours}h' : '${days}d';
   }
 
+  /// `يوم` / `يومان` / `4 أيام` / `119 يوم`: the noun follows the Arabic count.
+  static String _arabicCount(int n, String one, String two, String few) {
+    if (n == 1) return one;
+    if (n == 2) return two;
+    final tail = n % 100;
+    return tail >= 3 && tail <= 10 ? '$n $few' : '$n $one';
+  }
+
   /// Localized duration: `119 يوم 18 ساعة` / `119d 18h` from 24h up; `H:MM:SS` / `M:SS` below.
+  ///
+  /// In Arabic it carries its own direction, so it reads right wherever it is shown:
+  /// alone, inside a sentence, or over the city, which is drawn left-to-right.
   String formatClock(Duration d) {
     final total = d.isNegative ? 0 : d.inSeconds;
-    if (total >= 86400) return _daysAndHours(total);
-    return clock(Duration(seconds: total));
+    final text = total >= 86400
+        ? _daysAndHours(total)
+        : clock(Duration(seconds: total));
+    if (locale.languageCode != 'ar') return text;
+    return total >= 86400 ? '\u2067$text\u2069' : '\u2066$text\u2069';
   }
+
+  /// `before → after` in the reading direction of the screen.
+  String clockChange(int baseSeconds, int seconds) => baseSeconds > seconds
+      ? '${formatClock(Duration(seconds: baseSeconds))} $arrow '
+          '${formatClock(Duration(seconds: seconds))}'
+      : formatClock(Duration(seconds: seconds));
 
   String menu(String key) => get('menu_$key');
 
@@ -3193,19 +3232,6 @@ class AppStrings {
         .replaceAll('{m}', '$mins');
   }
 
-  String formatDuration(Duration d) {
-    final total = d.isNegative ? 0 : d.inSeconds;
-    if (total >= 86400) {
-      return _daysAndHours(total);
-    }
-    final h = total ~/ 3600;
-    final m = (total % 3600) ~/ 60;
-    final sec = total % 60;
-    if (h > 0) {
-      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
-    }
-    return '${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
-  }
   String get settingsAudioMotion => get('settings_audio_motion');
   String get settingsMusic => get('settings_music');
   String get settingsSfx => get('settings_sfx');
@@ -3280,14 +3306,42 @@ class AppStrings {
 
   /// Keeps a signed number or a "from → to" pair readable inside a
   /// right-to-left sentence.
-  static String ltr(String text) => '\u2066$text\u2069';
+  ///
+  /// With a word in it (`+3.4 مليون`) only the number is kept left-to-right and the
+  /// word follows it in the reading direction.
+  static String ltr(String text) {
+    final word = _arabicLetter.firstMatch(text);
+    if (word == null) return '\u2066$text\u2069';
+    final number = text.substring(0, word.start).trimRight();
+    return number.isEmpty
+        ? text
+        : '\u2067\u2066$number\u2069 ${text.substring(word.start)}\u2069';
+  }
+
+  /// Size mark on an item's picture (`50K`, `60m`, `3d`) in the language of the screen.
+  String itemBadge(String badge) {
+    if (locale.languageCode != 'ar' || badge.isEmpty) return badge;
+    final number = int.tryParse(badge.substring(0, badge.length - 1));
+    if (number == null) return badge;
+    final text = switch (badge[badge.length - 1]) {
+      'K' => '$number ألف',
+      'M' => '$number مليون',
+      'm' => '$number د',
+      'h' => '$number س',
+      'd' => _arabicCount(number, 'يوم', 'يومان', 'أيام'),
+      _ => null,
+    };
+    return text == null ? badge : '\u2067$text\u2069';
+  }
+
+  static final _arabicLetter = RegExp('[\u0600-\u06FF]');
 
   /// Points from the first word to the second in the reading direction.
   String get arrow => get('arrow');
 
   /// Keeps a clock readable inside a right-to-left sentence.
   String readyAfter(Duration wait) =>
-      fill('ready_after', '\u2066${clock(wait)}\u2069');
+      fill('ready_after', formatClock(wait));
   String noIncome(String type) => fill('no_income', resource(type));
   String newTitle(String key) => fill('new_title', titleName(key));
   String emirLevelNeeded(int level) => fill('emir_level_needed', level);

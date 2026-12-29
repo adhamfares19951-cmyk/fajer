@@ -17,7 +17,6 @@ import 'bonus_breakdown_screen.dart';
 import 'quality_color.dart';
 import 'requirement_line.dart';
 import 'reward_dialog.dart';
-import 'slot_sheet.dart';
 
 enum EmirForgeTab { emir, skills, forge, inventory }
 
@@ -138,7 +137,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
               _EmirHeader(
                 title: s.emirTab,
                 subtitle:
-                    '${s.level} ${city.emir.level}/${city.emir.maxLevel} · ${s.power} ${formatAmount(city.power)}',
+                    '${s.level} ${city.emir.level}/${city.emir.maxLevel} · ${s.power} ${s.compactAmount(city.power)}',
                 gold: city.gold,
                 onClose: () => Navigator.of(context).pop(),
                 onInfo: widget.onCityInfo,
@@ -225,7 +224,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     const Spacer(),
                     Text(
                       emir.xpNext > 0
-                          ? 'XP ${emir.xp} / ${emir.xpNext}'
+                          ? 'XP ${s.exactAmount(emir.xp)} / ${s.exactAmount(emir.xpNext)}'
                           : 'MAX',
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(
@@ -917,7 +916,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       const ResourceIcon('stone'),
                       const SizedBox(width: 4),
                       Text(
-                        formatAmount(qInfo.stone),
+                        s.compactAmount(qInfo.stone,
+                            rounding: CompactRounding.ceil),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: state.amountOfType('stone') >= qInfo.stone
@@ -929,7 +929,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       const ResourceIcon('dinar'),
                       const SizedBox(width: 4),
                       Text(
-                        formatAmount(qInfo.dinar),
+                        s.compactAmount(qInfo.dinar,
+                            rounding: CompactRounding.ceil),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: state.amountOfType('dinar') >= qInfo.dinar
@@ -943,8 +944,6 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       const SizedBox(width: 4),
                       Text(
                         s.formatClock(Duration(seconds: qInfo.craftSeconds)),
-                        textDirection:
-                            qInfo.craftSeconds < 86400 ? TextDirection.ltr : null,
                         style: const TextStyle(
                           color: Color(0xFFF3CF7A),
                           fontWeight: FontWeight.w800,
@@ -1134,7 +1133,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                               ),
                             ),
                             Text(
-                              '×${mat.quantity}',
+                              '×${s.exactAmount(mat.quantity)}',
                               style: TextStyle(
                                 color: qualityColor(mat.quality),
                                 fontWeight: FontWeight.w900,
@@ -1303,6 +1302,7 @@ class _EmirHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
       decoration: const BoxDecoration(
@@ -1354,7 +1354,7 @@ class _EmirHeader extends StatelessWidget {
                 const CurrencyIcon.gold(size: 17),
                 const SizedBox(width: 4),
                 Text(
-                  formatAmount(gold),
+                  s.exactAmount(gold),
                   style: const TextStyle(
                     color: AppTheme.ivory,
                     fontWeight: FontWeight.w800,
@@ -1884,7 +1884,6 @@ class _ForgeTimerBanner extends StatelessWidget {
               ),
               Text(
                 s.formatClock(left),
-                textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   color: Color(0xFFF3CF7A),
@@ -1921,7 +1920,17 @@ class _ForgeTimerBanner extends StatelessWidget {
             variant:
                 price == 0 ? GameButtonVariant.green : GameButtonVariant.gold,
             enabled: !state.busy && (price == 0 || city.gold >= price),
-            onTap: () => cubit.speedupForge(action, withGold: price > 0),
+            onTap: () async {
+              final sure = price == 0 ||
+                  await confirmGoldSpend(
+                    context,
+                    what: s.fill('spend_gold_finish',
+                        '${s.setName(action.setKey)} · ${s.slotName(action.slotType)}'),
+                    price: price,
+                    balance: city.gold,
+                  );
+              if (sure) await cubit.speedupForge(action, withGold: price > 0);
+            },
           ),
         ],
       ),
@@ -2002,7 +2011,15 @@ class _LoadoutsCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: busy || city.gold < emir.loadoutUnlockGold
                       ? null
-                      : () => cubit.unlockLoadout(),
+                      : () async {
+                          final sure = await confirmGoldSpend(
+                            context,
+                            what: s.get('spend_gold_loadout'),
+                            price: emir.loadoutUnlockGold,
+                            balance: city.gold,
+                          );
+                          if (sure) await cubit.unlockLoadout();
+                        },
                   style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFFF3CF7A),
                     minimumSize: const Size(0, 28),
@@ -2107,15 +2124,19 @@ String _neighbourQuality(String quality, int step) => _qualityOrder[
 Future<void> _confirmReset(BuildContext context, CityCubit cubit,
     {required int? gold}) async {
   final s = AppStrings.of(context);
-  final cost = gold == null
-      ? s.get('reset_confirm_free')
-      : s.fill('reset_confirm_gold', gold);
-  final sure = await confirmAction(
-    context,
-    title: s.get('reset_skills'),
-    message: '${s.get('reset_confirm')}\n$cost',
-    confirmLabel: s.get('reset'),
-  );
+  final sure = gold == null
+      ? await confirmAction(
+          context,
+          title: s.get('reset_skills'),
+          message: '${s.get('reset_confirm')}\n${s.get('reset_confirm_free')}',
+          confirmLabel: s.get('reset'),
+        )
+      : await confirmGoldSpend(
+          context,
+          what: s.get('reset_confirm'),
+          price: gold,
+          balance: cubit.state.city?.gold ?? 0,
+        );
   if (sure) await cubit.resetEmirSkills(useGold: gold != null);
 }
 

@@ -246,7 +246,7 @@ class _EventsScreenState extends State<EventsScreen> {
       }
     }
     final gold = (reward['gold'] as num?)?.toInt() ?? 0;
-    if (gold > 0) rewardParts.add('${AppStrings.ltr('+$gold')} ${s.gold}');
+    if (gold > 0) rewardParts.add('${AppStrings.ltr('+${s.exactAmount(gold)}')} ${s.gold}');
     final seals = (reward['summon_seals'] as num?)?.toInt() ?? 0;
     if (seals > 0) {
       rewardParts.add('${AppStrings.ltr('+$seals')} ${s.summonSealsName}');

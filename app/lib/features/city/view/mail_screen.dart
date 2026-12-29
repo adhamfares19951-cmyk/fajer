@@ -16,7 +16,6 @@ import 'battle_screen.dart';
 import 'count_badge.dart';
 import 'guide_spotlight.dart';
 import 'reward_dialog.dart';
-import 'slot_sheet.dart';
 import 'troop_count_field.dart';
 import 'world_map_screen.dart';
 
@@ -819,7 +818,7 @@ class _BattleMailBody extends StatelessWidget {
               runSpacing: 4,
               children: [
                 Text(
-                  '${s.defenseLineFighting}: ${AppStrings.ltr(formatAmount((defLine['fighting_total'] as num?)?.toInt() ?? 0))}',
+                  '${s.defenseLineFighting}: ${AppStrings.ltr(s.compactAmount((defLine['fighting_total'] as num?)?.toInt() ?? 0))}',
                   key: const ValueKey('mail_defense_line_fighting'),
                   style: const TextStyle(
                     color: AppTheme.gold,
@@ -828,7 +827,7 @@ class _BattleMailBody extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${s.defenseLineReserve}: ${AppStrings.ltr(formatAmount((defLine['reserve_total'] as num?)?.toInt() ?? 0))}',
+                  '${s.defenseLineReserve}: ${AppStrings.ltr(s.compactAmount((defLine['reserve_total'] as num?)?.toInt() ?? 0))}',
                   key: const ValueKey('mail_defense_line_reserve'),
                   style: const TextStyle(
                     color: AppTheme.ivory,
@@ -886,7 +885,7 @@ class _BattleMailBody extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       AppStrings.ltr(
-                          '${view.isDefender ? '−' : '+'}${formatAmount(e.value)}'),
+                          '${view.isDefender ? '−' : '+'}${s.compactAmount(e.value)}'),
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: view.isDefender
@@ -898,7 +897,7 @@ class _BattleMailBody extends StatelessWidget {
                 ),
               if (xpGained > 0)
                 Text(
-                  AppStrings.ltr('+$xpGained XP'),
+                  AppStrings.ltr('+${s.exactAmount(xpGained)} XP'),
                   style: const TextStyle(
                     color: Color(0xFF8FCB92),
                     fontWeight: FontWeight.w900,
@@ -954,7 +953,7 @@ class _BattleMailBody extends StatelessWidget {
                     ResourceIcon(e.key),
                     const SizedBox(width: 4),
                     Text(
-                      AppStrings.ltr(formatAmount(e.value)),
+                      AppStrings.ltr(s.compactAmount(e.value)),
                       style:
                           const TextStyle(color: AppTheme.sand, fontSize: 12),
                     ),
@@ -1030,7 +1029,7 @@ class _ArmySummaryBox extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(
-            '${s.mailInitial}: ${formatAmount(initial)} · ${s.mailRemaining}: ${formatAmount(remaining)} · ${s.woundedLabel}: ${formatAmount(wounded)} · ${s.deadLabel}: ${formatAmount(dead)}',
+            '${s.mailInitial}: ${s.compactAmount(initial)} · ${s.mailRemaining}: ${s.compactAmount(remaining)} · ${s.woundedLabel}: ${s.compactAmount(wounded)} · ${s.deadLabel}: ${s.compactAmount(dead)}',
             style: const TextStyle(color: AppTheme.ivory, fontSize: 11.5),
           ),
           if (stacks.isNotEmpty) ...[
@@ -1119,13 +1118,13 @@ class _ScoutMailBody extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _FactLine(s.palaceLevel, '${d['palace_level'] ?? 1}'),
-        _FactLine(s.power, formatAmount((d['power'] as num?) ?? 0)),
+        _FactLine(s.power, s.compactAmount((d['power'] as num?) ?? 0)),
         _FactLine(
-            s.totalTroops, formatAmount((d['total_troops'] as num?) ?? 0)),
+            s.totalTroops, s.compactAmount((d['total_troops'] as num?) ?? 0)),
         if (d.containsKey('reinforcement_troops'))
           _FactLine(
             s.scoutReinforcementTroops,
-            formatAmount((d['reinforcement_troops'] as num?) ?? 0),
+            s.compactAmount((d['reinforcement_troops'] as num?) ?? 0),
           ),
         if (res.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -1149,7 +1148,7 @@ class _ScoutMailBody extends StatelessWidget {
                     ResourceIcon('${e.key}'),
                     const SizedBox(width: 4),
                     Text(
-                      formatAmount((e.value as num?) ?? 0),
+                      s.compactAmount((e.value as num?) ?? 0),
                       style: const TextStyle(
                         color: AppTheme.ivory,
                         fontWeight: FontWeight.w700,
@@ -1184,7 +1183,7 @@ class _ScoutMailBody extends StatelessWidget {
           for (final t in troops)
             _FactLine(
               '${s.troop((t['type'] as String?) ?? 'infantry')} T${t['tier'] ?? 1}',
-              formatAmount((t['count'] as num?) ?? 0),
+              s.compactAmount((t['count'] as num?) ?? 0),
             ),
       ],
     );
@@ -1311,12 +1310,12 @@ String _mailSubtitle(AppStrings s, MailItem mail) {
         .map((e) => s.battleReasonText(Map<String, dynamic>.from(e), mySide))
         .toList();
     final losses =
-        '${s.woundedLabel}: ${formatAmount(view.myWounded)} · ${s.deadLabel}: ${formatAmount(view.myDead)}';
+        '${s.woundedLabel}: ${s.compactAmount(view.myWounded)} · ${s.deadLabel}: ${s.compactAmount(view.myDead)}';
     return reasons.isNotEmpty ? '${reasons.first}\n$losses' : losses;
   }
   if (mail.category == MailCategory.scout) {
     final d = mail.data;
-    return 'X ${d['x'] ?? 0} · Y ${d['y'] ?? 0} · ${s.power}: ${formatAmount((d['power'] as num?) ?? 0)}';
+    return 'X ${d['x'] ?? 0} · Y ${d['y'] ?? 0} · ${s.power}: ${s.compactAmount((d['power'] as num?) ?? 0)}';
   }
   if (mail.bodyKey != null && mail.bodyKey!.isNotEmpty) {
     return s.get(mail.bodyKey!);

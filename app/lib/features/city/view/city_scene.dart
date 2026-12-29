@@ -124,6 +124,7 @@ class CityScene extends StatefulWidget {
     required this.onTapSlot,
     this.sideMenuOpen = true,
     this.useIsoCity = kUseIsometricCity,
+    this.topInset,
   });
 
   final CityState state;
@@ -134,6 +135,9 @@ class CityScene extends StatefulWidget {
 
   /// Single toggle selecting the new isometric city (`city_iso`) or legacy ground.
   final bool useIsoCity;
+
+  /// Real height of the bars over the city; see [CityIsoScene.topInset].
+  final double? topInset;
 
   /// Widest zoom: the painted city ground always fills the entire screen (zero empty space).
   static double minScaleFor(Size viewport) => math
@@ -315,6 +319,7 @@ class _CitySceneState extends State<CityScene>
       return CityIsoScene(
         state: widget.state,
         sideMenuOpen: widget.sideMenuOpen,
+        topInset: widget.topInset,
         onTapSlot: widget.onTapSlot,
       );
     }
@@ -911,7 +916,6 @@ class _OverlayLayer extends StatelessWidget {
                     child: _TimerBubble(
                       progress: action.progressAt(now),
                       text: s.formatClock(left),
-                      ltr: left.inHours < 24,
                     ),
                   ),
                 ),
@@ -1085,12 +1089,10 @@ class _TimerBubble extends StatelessWidget {
   const _TimerBubble({
     required this.progress,
     required this.text,
-    this.ltr = true,
   });
 
   final double progress;
   final String text;
-  final bool ltr;
 
   @override
   Widget build(BuildContext context) {
@@ -1133,7 +1135,6 @@ class _TimerBubble extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       text,
-                      textDirection: ltr ? TextDirection.ltr : null,
                       maxLines: 1,
                       style: const TextStyle(
                         fontSize: 11.5,

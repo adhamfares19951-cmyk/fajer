@@ -146,7 +146,7 @@ void main() {
     await tester.pump();
     expect(find.byType(GameAssetImage), findsOneWidget);
     expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
-    expect(find.text('5M'), findsOneWidget);
+    expect(find.text('\u20675 مليون\u2069'), findsOneWidget);
   });
 
   testWidgets('InventoryScreen & RewardLines render ItemArtIcon with overlaid badges',
@@ -191,10 +191,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ItemArtIcon), findsNWidgets(4));
-    expect(find.text('50K'), findsOneWidget);
-    expect(find.text('5M'), findsOneWidget);
-    expect(find.text('60m'), findsOneWidget);
-    expect(find.text('3d'), findsOneWidget);
+    expect(find.text('\u206750 ألف\u2069'), findsOneWidget);
+    expect(find.text('\u20675 مليون\u2069'), findsOneWidget);
+    expect(find.text('\u206760 د\u2069'), findsOneWidget);
+    expect(find.text('\u20673 أيام\u2069'), findsOneWidget);
 
     await tester.pumpWidget(
       arabicApp(

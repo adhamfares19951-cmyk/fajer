@@ -218,30 +218,23 @@ void main() {
   });
 
   group('Batch 22a Item 1: long durations (>=24h) & 360px enlarged text', () {
-    test('formatDuration and formatClock show days and hours from 24h up', () {
+    test('formatClock shows days and hours from 24h up', () {
       const arS = AppStrings(Locale('ar'));
       const enS = AppStrings(Locale('en'));
 
       const d119 = Duration(days: 119, hours: 18, minutes: 30);
-      expect(arS.formatDuration(d119), '119 يوم 18 ساعة');
-      expect(enS.formatDuration(d119), '119d 18h');
-      expect(arS.formatClock(d119), '119 يوم 18 ساعة');
+      expect(arS.formatClock(d119), '\u2067119 يوم 18 ساعة\u2069');
       expect(enS.formatClock(d119), '119d 18h');
       expect(AppStrings.clock(d119), '119d 18h');
 
       const d120 = Duration(days: 120);
-      expect(arS.formatDuration(d120), '120 يوم');
-      expect(enS.formatDuration(d120), '120d');
       expect(arS.formatClock(d120), isNot(contains('2880')));
 
       const under24 = Duration(hours: 23, minutes: 59, seconds: 59);
-      expect(arS.formatDuration(under24), '23:59:59');
-      expect(enS.formatDuration(under24), '23:59:59');
-      expect(arS.formatClock(under24), '23:59:59');
+      expect(arS.formatClock(under24), '\u206623:59:59\u2069');
 
       const shortDur = Duration(minutes: 4, seconds: 7);
-      expect(arS.formatDuration(shortDur), '04:07');
-      expect(arS.formatClock(shortDur), '4:07');
+      expect(arS.formatClock(shortDur), '\u20664:07\u2069');
     });
 
     testWidgets(
@@ -304,7 +297,7 @@ void main() {
       );
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
+      expect(find.text('\u2067119 يوم 18 ساعة\u2069'), findsOneWidget);
 
       // 2) CityHud builder pill (0.8x Ahem ≈ 1.6x real Arabic text on 360px)
       await tester.pumpWidget(
@@ -336,7 +329,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
+      expect(find.text('\u2067119 يوم 18 ساعة\u2069'), findsOneWidget);
 
       // 3) SlotSheet active countdown
       final cubit = _recordingCubit(city);
@@ -354,7 +347,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
+      expect(find.text('\u2067119 يوم 18 ساعة\u2069'), findsOneWidget);
     });
   });
 
@@ -456,7 +449,7 @@ void main() {
       expect(find.text('3.4 مليون'), findsOneWidget);
       expect(find.text('70 مليون'), findsOneWidget);
       expect(find.text('1.2 مليار'), findsOneWidget);
-      expect(find.text('500K'), findsOneWidget);
+      expect(find.text('500 ألف'), findsOneWidget);
 
       final wheatText = tester.widget<Text>(find.text('3.4 مليون'));
       expect(wheatText.style?.color, GameResourceBar.overCapacityTextColor);
@@ -587,7 +580,7 @@ void main() {
       expect(find.text(ar.warehouseCapacity), findsOneWidget);
       expect(find.text(ar.warehouseProtected), findsOneWidget);
       expect(find.text('3.9 مليون ← 7.1 مليون'), findsOneWidget);
-      expect(find.text('390K ← 710K'), findsOneWidget);
+      expect(find.text('390 ألف ← 710 ألف'), findsOneWidget);
       expect(find.text('الإنتاج متوقف حتى تصرف'), findsOneWidget);
 
       // English check

@@ -9,7 +9,6 @@ import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../data/reward.dart';
 import 'quality_color.dart';
-import 'slot_sheet.dart';
 
 /// The one "congratulations" window every claim ends with.
 Future<void> showRewardDialog(BuildContext context, Reward reward) =>
@@ -152,8 +151,7 @@ class _RewardRow extends StatelessWidget {
           if (line.kind != RewardKind.title) ...[
             const SizedBox(width: 10),
             Text(
-              '×${formatAmount(line.amount)}',
-              textDirection: TextDirection.ltr,
+              AppStrings.ltr('×${s.compactAmount(line.amount)}'),
               style: const TextStyle(
                 color: Color(0xFFF3CF7A),
                 fontWeight: FontWeight.w900,

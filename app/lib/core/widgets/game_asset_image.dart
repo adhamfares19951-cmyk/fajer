@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
+
 /// Displays a bundled `.webp` (or any) game asset when present, and falls back
 /// cleanly to [fallback] with zero exceptions when the art file has not been
 /// dropped into `app/assets/` yet.
@@ -247,9 +249,10 @@ class ItemArtIcon extends StatelessWidget {
 
     final asset = GameAssetImage.item(itemKey);
     final goldFrame = GameAssetImage.isGoldFramedItem(itemKey);
+    final sizeMark = GameAssetImage.itemBadge(itemKey);
     final badge = quantity != null && quantity! > 1
         ? '×$quantity'
-        : GameAssetImage.itemBadge(itemKey);
+        : (sizeMark == null ? null : AppStrings.of(context).itemBadge(sizeMark));
 
     return Container(
       width: size,

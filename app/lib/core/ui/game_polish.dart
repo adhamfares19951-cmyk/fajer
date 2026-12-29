@@ -78,7 +78,6 @@ class _AnimatedCounterState extends State<AnimatedCounter>
           widget.formatter(shown),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          textDirection: TextDirection.ltr,
           style: widget.style,
         );
         if (!_pulsing || !_controller.isAnimating) return text;

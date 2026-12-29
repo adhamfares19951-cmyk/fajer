@@ -36,11 +36,12 @@ class AuthFrame extends StatelessWidget {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 24, vertical: 32),
+              horizontal: 16, vertical: 32),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: GamePanel(
-              padding: const EdgeInsetsDirectional.all(22),
+              // Clear of the painted frame, so nothing touches its sides.
+              padding: const EdgeInsetsDirectional.fromSTEB(36, 34, 36, 30),
               child: Form(
                 key: formKey,
                 child: Column(

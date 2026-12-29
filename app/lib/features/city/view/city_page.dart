@@ -44,6 +44,9 @@ class _CityPageState extends State<CityPage> {
   /// Gifts / tasks / events column: open or folded behind its arrow.
   bool _sideMenuOpen = true;
 
+  /// Height of the bars at the top, measured: the guide makes them taller.
+  double? _topInset;
+
   late final StreamSubscription<Reward> _rewards;
   late final StreamSubscription<CityDestination> _destinations;
 
@@ -169,6 +172,7 @@ class _CityPageState extends State<CityPage> {
                   child: CityScene(
                     state: state,
                     sideMenuOpen: _sideMenuOpen,
+                    topInset: _topInset,
                     onTapSlot: (slot) => showSlotSheet(context, slot),
                   ),
                 ),
@@ -176,6 +180,9 @@ class _CityPageState extends State<CityPage> {
                   child: CityHud(
                     state: state,
                     sideMenuOpen: _sideMenuOpen,
+                    onTopHeight: (height) {
+                      if (mounted) setState(() => _topInset = height);
+                    },
                     onToggleSideMenu: () =>
                         setState(() => _sideMenuOpen = !_sideMenuOpen),
                     badges: CityBadges.of(
@@ -257,7 +264,7 @@ class _CityPageState extends State<CityPage> {
             fact(s.palaceLevel, '${city.palaceLevel}'),
             fact(s.power, NumberFormat.decimalPattern('en').format(city.power)),
             fact(s.coordinates, 'X ${city.x} · Y ${city.y}'),
-            fact(s.gold, '${city.gold}'),
+            fact(s.gold, s.exactAmount(city.gold)),
           ],
         ),
         actions: [

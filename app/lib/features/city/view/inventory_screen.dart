@@ -315,7 +315,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                               const SizedBox(height: 2),
                                               Text(
                                                 AppStrings.ltr(
-                                                    '×${item.quantity}'),
+                                                    '×${s.exactAmount(item.quantity)}'),
                                                 style: const TextStyle(
                                                   color: Color(0xFFF3CF7A),
                                                   fontWeight: FontWeight.w700,

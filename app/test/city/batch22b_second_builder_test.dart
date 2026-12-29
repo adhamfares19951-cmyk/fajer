@@ -204,7 +204,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('builder_speedup_1')), findsOneWidget);
     expect(find.byKey(const Key('builder_speedup_2')), findsOneWidget);
-    expect(find.text('119 يوم 18 ساعة'), findsOneWidget);
+    expect(find.text('\u2067119 يوم 18 ساعة\u2069'), findsOneWidget);
 
     // Sorted stably by startedAt then id: slot 1 = farm (11), slot 2 = sawmill (22).
     await tester.tap(find.byKey(const Key('builder_speedup_1')));
@@ -261,8 +261,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('3:00:00'), findsOneWidget);
-    expect(find.text('5:00:00'), findsOneWidget);
+    expect(find.text('\u20663:00:00\u2069'), findsOneWidget);
+    expect(find.text('\u20665:00:00\u2069'), findsOneWidget);
   });
 
   testWidgets('CityPage shows short unlock message when 2nd builder unlocks',

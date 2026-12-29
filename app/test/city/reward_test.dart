@@ -54,8 +54,8 @@ void main() {
     await open(tester, showRewardDialog);
     expect(find.text(ar.congrats), findsOneWidget);
     expect(find.text(ar.resource('wheat')), findsOneWidget);
-    expect(find.text('×1,500'), findsOneWidget);
-    expect(find.text('×3'), findsOneWidget);
+    expect(find.text('\u2066×1,500\u2069'), findsOneWidget);
+    expect(find.text('\u2066×3\u2069'), findsOneWidget);
 
     await tester.tap(find.text(ar.ok));
     await tester.pumpAndSettle();
@@ -74,7 +74,7 @@ void main() {
       (tester) async {
     await open(tester, showRewardDialog);
     final panelRect = tester.getRect(find.byType(GamePanel));
-    final amountRect = tester.getRect(find.text('×1,500'));
+    final amountRect = tester.getRect(find.text('\u2066×1,500\u2069'));
 
     // Carved border is ~24dp on each side; amounts must have clear breathing room inside it.
     expect(amountRect.left - panelRect.left, greaterThanOrEqualTo(36));

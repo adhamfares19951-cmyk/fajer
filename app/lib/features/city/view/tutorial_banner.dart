@@ -55,7 +55,7 @@ class _TutorialBannerState extends State<TutorialBanner> {
       if (qty > 0) {
         chips.add(_RewardMiniChip(
           icon: ResourceIcon(res, size: 13),
-          text: '+$qty',
+          text: '+${s.exactAmount(qty)}',
         ));
       }
     }
@@ -63,14 +63,14 @@ class _TutorialBannerState extends State<TutorialBanner> {
     if (gold > 0) {
       chips.add(_RewardMiniChip(
         icon: const CurrencyIcon.gold(size: 13),
-        text: '+$gold',
+        text: '+${s.exactAmount(gold)}',
       ));
     }
     final seals = (reward['summon_seals'] as num?)?.toInt() ?? 0;
     if (seals > 0) {
       chips.add(_RewardMiniChip(
         icon: const Icon(Icons.auto_awesome, size: 13, color: AppTheme.gold),
-        text: '+$seals',
+        text: '+${s.exactAmount(seals)}',
       ));
     }
     return chips;

@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/auth/bloc/auth_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
@@ -15,6 +14,7 @@ import '../support/city_harness.dart';
 class _MockAuth extends MockCubit<AuthState> implements AuthCubit {}
 
 City shieldCity({String? readyAt, int owned = 0}) => testCity({
+      'gold': 1000,
       'shield': {
         'purchase_ready_at': readyAt,
         'tiers': [
@@ -53,6 +53,9 @@ void main() {
 
     await tester.tap(find.textContaining('150'));
     await tester.pumpAndSettle();
+    verifyNever(() => cubit.activateShield(any(), fromBag: false));
+    await tester.tap(find.text(ar.get('spend_gold_confirm')));
+    await tester.pumpAndSettle();
     verify(() => cubit.activateShield('8h', fromBag: false)).called(1);
   });
 
@@ -60,7 +63,7 @@ void main() {
       (tester) async {
     final cubit = await open(
         tester, shieldCity(readyAt: '2026-12-23T15:00:00+00:00', owned: 2));
-    expect(find.text(ar.shieldNextPurchase(AppStrings.clock(const Duration(hours: 5)))), findsOneWidget);
+    expect(find.text(ar.shieldNextPurchase(ar.formatClock(const Duration(hours: 5)))), findsOneWidget);
 
     await tester.tap(find.textContaining('150'), warnIfMissed: false);
     await tester.pumpAndSettle();

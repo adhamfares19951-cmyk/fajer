@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/ui/size_reporter.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
 import '../bloc/city_cubit.dart';
@@ -17,7 +18,6 @@ import 'events_screen.dart';
 import '../data/guide_step.dart';
 import 'guide_spotlight.dart';
 import 'last_chat_strip.dart';
-import 'slot_sheet.dart';
 import 'tutorial_banner.dart';
 
 /// Everything that floats over the city: the emir, power and gold on top,
@@ -45,6 +45,7 @@ class CityHud extends StatelessWidget {
     required this.onGo,
     this.onMailTap,
     this.onRankingsTap,
+    this.onTopHeight,
     this.badges = const CityBadges(),
   });
 
@@ -68,6 +69,9 @@ class CityHud extends StatelessWidget {
   final void Function(CityDestination to) onGo;
   final VoidCallback? onMailTap;
   final VoidCallback? onRankingsTap;
+
+  /// Told how tall the bars at the top are, so the city can start below them.
+  final ValueChanged<double>? onTopHeight;
   final CityBadges badges;
 
   void _soon(BuildContext context) {
@@ -88,14 +92,13 @@ class CityHud extends StatelessWidget {
     final spotlightHint = guide == null || guide.ready ? null : guide.hint;
 
     return SafeArea(
-      child: Stack(
+      child: Column(
         children: [
           // ---- top
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
+          HeightReporter(
+            onHeight: onTopHeight ?? (_) {},
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 _TopBar(
                     city: city,
@@ -174,132 +177,131 @@ class CityHud extends StatelessWidget {
                     ),
                   ),
                 ],
-                // ---- events on the side, under whatever the top shows
-                const SizedBox(height: 6),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (onRankingsTap != null) ...[
-                          _SmallTopButton(
-                            icon: Icons.emoji_events_outlined,
-                            label: s.rankingsTitle,
-                            onTap: onRankingsTap!,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        if (onMailTap != null) ...[
-                          GuideSpotlight(
-                            active: spotlightHint == 'mail',
-                            arrowOnTop: false,
-                            circular: false,
-                            child: _SmallTopButton(
-                              icon: Icons.mail,
-                              label: s.mailTitle,
-                              badge: badges.mail,
-                              onTap: onMailTap!,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        _SmallTopButton(
-                          icon: Icons.settings,
-                          label: s.settingsTitle,
-                          onTap: onSettingsTap,
-                        ),
-                        SideMenu(
-                          open: sideMenuOpen,
-                          onToggle: onToggleSideMenu,
-                          onEventsTap: onEventsTap,
-                          badges: badges,
-                          spotlightHint: spotlightHint,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
-          // ---- bottom
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (city.forge.actions.isNotEmpty) ...[
-                  _ForgePill(
-                    action: city.forge.actions.first,
-                    now: now,
-                    freeSpeedup:
-                        canFinishFree(city.forge.actions.first.leftAt(now)),
-                    onTap: onForgeTap,
+          // ---- events on the side: only the room the top and the bottom leave free
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, room) => Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 6, end: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (onRankingsTap != null) ...[
+                        _SmallTopButton(
+                          icon: Icons.emoji_events_outlined,
+                          label: s.rankingsTitle,
+                          onTap: onRankingsTap!,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      if (onMailTap != null) ...[
+                        GuideSpotlight(
+                          active: spotlightHint == 'mail',
+                          arrowOnTop: false,
+                          circular: false,
+                          child: _SmallTopButton(
+                            icon: Icons.mail,
+                            label: s.mailTitle,
+                            badge: badges.mail,
+                            onTap: onMailTap!,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      _SmallTopButton(
+                        icon: Icons.settings,
+                        label: s.settingsTitle,
+                        onTap: onSettingsTap,
+                      ),
+                      SideMenu(
+                        open: sideMenuOpen,
+                        maxHeight: room.maxHeight - 6,
+                        onToggle: onToggleSideMenu,
+                        onEventsTap: onEventsTap,
+                        badges: badges,
+                        spotlightHint: spotlightHint,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                ],
-                if (city.research.actions.isNotEmpty) ...[
-                  _ResearchPill(
-                    action: city.research.actions.first,
-                    now: now,
-                    freeSpeedup:
-                        canFinishFree(city.research.actions.first.leftAt(now)),
-                    onTap: onResearchTap,
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                if (city.army.trainActions.isNotEmpty) ...[
-                  _TroopPill(
-                    action: city.army.trainActions.first,
-                    now: now,
-                    freeSpeedup:
-                        canFinishFree(city.army.trainActions.first.leftAt(now)),
-                    icon: Icons.military_tech,
-                    onTap: () => onArmyTap(ArmyTab.train),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                if (city.army.healActions.isNotEmpty) ...[
-                  _TroopPill(
-                    action: city.army.healActions.first,
-                    now: now,
-                    freeSpeedup:
-                        canFinishFree(city.army.healActions.first.leftAt(now)),
-                    icon: Icons.local_hospital,
-                    onTap: () => onArmyTap(ArmyTab.heal),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                _BuilderPill(state: state, onTap: onBuilderTap),
-                const SizedBox(height: 8),
-                LastChatStrip(alliance: city.alliance),
-                _BottomMenu(
-                    badges: badges,
-                    spotlightHint: spotlightHint,
-                    onTap: (key) {
-                      if (key == 'map') {
-                        onMapTap();
-                      } else if (key == 'alliance') {
-                        onAllianceTap();
-                      } else if (key == 'army') {
-                        onArmyTap(spotlightHint == 'army'
-                            ? ArmyTab.train
-                            : ArmyTab.overview);
-                      } else if (key == 'heroes') {
-                        onHeroesTap();
-                      } else if (key == 'bag') {
-                        onBagTap();
-                      } else {
-                        _soon(context);
-                      }
-                    }),
-              ],
+                ),
+              ),
             ),
+          ),
+          // ---- bottom
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (city.forge.actions.isNotEmpty) ...[
+                _ForgePill(
+                  action: city.forge.actions.first,
+                  now: now,
+                  freeSpeedup:
+                      canFinishFree(city.forge.actions.first.leftAt(now)),
+                  onTap: onForgeTap,
+                ),
+                const SizedBox(height: 6),
+              ],
+              if (city.research.actions.isNotEmpty) ...[
+                _ResearchPill(
+                  action: city.research.actions.first,
+                  now: now,
+                  freeSpeedup:
+                      canFinishFree(city.research.actions.first.leftAt(now)),
+                  onTap: onResearchTap,
+                ),
+                const SizedBox(height: 6),
+              ],
+              if (city.army.trainActions.isNotEmpty) ...[
+                _TroopPill(
+                  action: city.army.trainActions.first,
+                  now: now,
+                  freeSpeedup:
+                      canFinishFree(city.army.trainActions.first.leftAt(now)),
+                  icon: Icons.military_tech,
+                  onTap: () => onArmyTap(ArmyTab.train),
+                ),
+                const SizedBox(height: 6),
+              ],
+              if (city.army.healActions.isNotEmpty) ...[
+                _TroopPill(
+                  action: city.army.healActions.first,
+                  now: now,
+                  freeSpeedup:
+                      canFinishFree(city.army.healActions.first.leftAt(now)),
+                  icon: Icons.local_hospital,
+                  onTap: () => onArmyTap(ArmyTab.heal),
+                ),
+                const SizedBox(height: 6),
+              ],
+              _BuilderPill(state: state, onTap: onBuilderTap),
+              const SizedBox(height: 8),
+              LastChatStrip(alliance: city.alliance),
+              _BottomMenu(
+                  badges: badges,
+                  spotlightHint: spotlightHint,
+                  onTap: (key) {
+                    if (key == 'map') {
+                      onMapTap();
+                    } else if (key == 'alliance') {
+                      onAllianceTap();
+                    } else if (key == 'army') {
+                      onArmyTap(spotlightHint == 'army'
+                          ? ArmyTab.train
+                          : ArmyTab.overview);
+                    } else if (key == 'heroes') {
+                      onHeroesTap();
+                    } else if (key == 'bag') {
+                      onBagTap();
+                    } else {
+                      _soon(context);
+                    }
+                  }),
+            ],
           ),
         ],
       ),
@@ -307,18 +309,21 @@ class CityHud extends StatelessWidget {
   }
 }
 
-/// Gifts, tasks and events: a 48dp column that folds behind its arrow.
+/// Gifts, tasks and events: a 48dp column that folds behind its arrow. With little room
+/// under it the buttons stand side by side, so they never cover the timers below.
 class SideMenu extends StatelessWidget {
   const SideMenu({
     super.key,
     required this.open,
     required this.onToggle,
     required this.onEventsTap,
+    this.maxHeight = double.infinity,
     this.badges = const CityBadges(),
     this.spotlightHint,
   });
 
   final bool open;
+  final double maxHeight;
   final VoidCallback onToggle;
   final void Function(EventsTab tab) onEventsTap;
   final CityBadges badges;
@@ -336,53 +341,89 @@ class SideMenu extends StatelessWidget {
     ('events', Icons.celebration, Color(0xFF7A4FA0), EventsTab.calendar),
   ];
 
+  /// The fold arrow, and one button with its name and the gap over it.
+  static const _arrowHeight = 32.0;
+
+  double _buttonHeight(BuildContext context) =>
+      59 + MediaQuery.textScalerOf(context).scale(10.5) * 1.5;
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final fits = !maxHeight.isFinite
+        ? _items.length
+        : ((maxHeight - _arrowHeight) / _buttonHeight(context)).floor();
+    final perColumn = fits.clamp(0, _items.length);
+    // No room for even one button: they wait behind the arrow.
+    final shown = open && perColumn > 0;
+
+    Widget button((String, IconData, Color, EventsTab) item) {
+      final (key, icon, color, tab) = item;
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: GuideSpotlight(
+          active: spotlightHint == key,
+          arrowBeside: true,
+          child: _RoundButton(
+            icon: icon,
+            label: s.menu(key),
+            color: color,
+            size: 48,
+            badge: _count(key),
+            onTap: () => onEventsTap(
+              key == 'tasks' && badges.titlesOnly ? EventsTab.titles : tab,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         GuideSpotlight(
-          active: !open && spotlightHint == 'tasks',
+          active: !shown && spotlightHint == 'tasks',
           arrowOnTop: false,
           circular: false,
           child: _SmallTopButton(
-            icon: open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-            label: s.get(open ? 'side_menu_hide' : 'side_menu_show'),
+            icon: shown ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+            label: s.get(shown ? 'side_menu_hide' : 'side_menu_show'),
             onTap: onToggle,
             // Folded, the arrow speaks for the buttons behind it.
-            badge: open ? 0 : badges.side,
+            badge: shown ? 0 : badges.side,
           ),
         ),
+        // Only folding is animated: when the room itself shrinks the new shape has to
+        // fit at once, hence the key.
         AnimatedSize(
+          key: ValueKey(perColumn),
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.topCenter,
           // The guide's arrow stands outside the buttons.
           clipBehavior: Clip.none,
-          child: open
-              ? Column(
+          child: shown
+              ? Row(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final (key, icon, color, tab) in _items) ...[
-                      const SizedBox(height: 4),
-                      GuideSpotlight(
-                        active: spotlightHint == key,
-                        arrowBeside: true,
-                        child: _RoundButton(
-                          icon: icon,
-                          label: s.menu(key),
-                          color: color,
-                          size: 48,
-                          badge: _count(key),
-                          onTap: () => onEventsTap(
-                            key == 'tasks' && badges.titlesOnly
-                                ? EventsTab.titles
-                                : tab,
-                          ),
+                    // The first column keeps the edge; the next ones go inwards.
+                    for (var from =
+                            (_items.length - 1) ~/ perColumn * perColumn;
+                        from >= 0;
+                        from -= perColumn)
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                            end: from == 0 ? 0 : 6),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final item
+                                in _items.skip(from).take(perColumn))
+                              button(item),
+                          ],
                         ),
                       ),
-                    ],
                   ],
                 )
               : const SizedBox(width: 48),
@@ -504,9 +545,9 @@ class _TopBar extends StatelessWidget {
                 _Pill(
                   icon: Icons.shield,
                   iconColor: const Color(0xFF8EC5FF),
-                  text: formatAmount(city.power),
+                  text: s.compactAmount(city.power),
                   numericValue: city.power,
-                  formatter: formatAmount,
+                  formatter: s.compactAmount,
                 ),
               ],
             ),
@@ -1002,7 +1043,6 @@ class _ForgePill extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   s.formatClock(left),
-                  textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                   style: const TextStyle(
                     color: Color(0xFFF3CF7A),
                     fontWeight: FontWeight.w900,
@@ -1076,7 +1116,6 @@ class _ResearchPill extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   s.formatClock(left),
-                  textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                   style: const TextStyle(
                     color: Color(0xFF7CB9E8),
                     fontWeight: FontWeight.w900,
@@ -1134,7 +1173,7 @@ class _TroopPill extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                '${formatAmount(action.count)} ${s.troop(action.troopType)}',
+                '${s.compactAmount(action.count)} ${s.troop(action.troopType)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1152,7 +1191,6 @@ class _TroopPill extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   s.formatClock(left),
-                  textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                   style: const TextStyle(
                     color: Color(0xFFF3CF7A),
                     fontWeight: FontWeight.w900,
@@ -1293,9 +1331,6 @@ class _BuilderPill extends StatelessWidget {
                                 alignment: AlignmentDirectional.centerStart,
                                 child: Text(
                                   s.formatClock(left),
-                                  textDirection: left.inHours < 24
-                                      ? TextDirection.ltr
-                                      : null,
                                   style: const TextStyle(
                                     color: Color(0xFFF3CF7A),
                                     fontWeight: FontWeight.w900,

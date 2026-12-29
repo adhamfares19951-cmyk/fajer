@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -15,7 +16,6 @@ import '../data/guide_step.dart';
 import 'battle_screen.dart';
 import 'guide_spotlight.dart';
 import 'requirement_line.dart';
-import 'slot_sheet.dart';
 import 'troop_count_field.dart';
 
 enum ArmyTab { overview, train, siege, heal }
@@ -125,14 +125,12 @@ class _ArmySheetState extends State<ArmySheet> {
         if (city == null) return const SizedBox(height: 120);
 
         return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .84,
-            ),
+          // One height for all tabs, so the tabs don't jump under the finger.
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * .84,
             // The tabs and the three totals stay put; only the rest scrolls.
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
                   padding:
@@ -155,7 +153,7 @@ class _ArmySheetState extends State<ArmySheet> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                Flexible(
+                Expanded(
                   child: SingleChildScrollView(
                     // A new tab starts from its top.
                     key: ValueKey(_tab),
@@ -206,7 +204,7 @@ class _ArmySheetState extends State<ArmySheet> {
           child: _StatCard(
             icon: Icons.groups,
             label: s.totalTroops,
-            value: formatAmount(city.totalTroops),
+            value: s.compactAmount(city.totalTroops),
           ),
         ),
         const SizedBox(width: 8),
@@ -214,7 +212,7 @@ class _ArmySheetState extends State<ArmySheet> {
           child: _StatCard(
             icon: Icons.local_hospital,
             label: s.woundedTroops,
-            value: formatAmount(city.totalWounded),
+            value: s.compactAmount(city.totalWounded),
             highlight: city.totalWounded > 0,
           ),
         ),
@@ -223,7 +221,7 @@ class _ArmySheetState extends State<ArmySheet> {
           child: _StatCard(
             icon: Icons.grass,
             label: s.upkeep,
-            value: '${AppStrings.ltr('-${_upkeepText(city.army.upkeepPerHour)}')}${s.perHour}',
+            value: '${AppStrings.ltr('-${_upkeepText(s, city.army.upkeepPerHour)}')}${s.perHour}',
           ),
         ),
       ],
@@ -265,7 +263,7 @@ class _ArmySheetState extends State<ArmySheet> {
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                '${s.rallyMarchCapLabel}: ${AppStrings.ltr(formatAmount(city.army.marchCap))}',
+                '${s.rallyMarchCapLabel}: ${AppStrings.ltr(s.compactAmount(city.army.marchCap))}',
                 key: const ValueKey('army_march_cap_text'),
                 style: const TextStyle(
                   color: AppTheme.gold,
@@ -274,7 +272,7 @@ class _ArmySheetState extends State<ArmySheet> {
                 ),
               ),
               Text(
-                '${s.defenseLineCapLabel}: ${AppStrings.ltr(formatAmount(city.army.defenseLineCap))}',
+                '${s.defenseLineCapLabel}: ${AppStrings.ltr(s.compactAmount(city.army.defenseLineCap))}',
                 key: const ValueKey('army_defense_line_cap_text'),
                 style: const TextStyle(
                   color: AppTheme.ivory,
@@ -357,7 +355,7 @@ class _ArmySheetState extends State<ArmySheet> {
                           ),
                           if (stack.wounded > 0)
                             Text(
-                              '${stack.type == 'siege' ? s.damagedSiege : s.woundedTroops}: ${formatAmount(stack.wounded)}',
+                              '${stack.type == 'siege' ? s.damagedSiege : s.woundedTroops}: ${s.compactAmount(stack.wounded)}',
                               style: const TextStyle(
                                 color: Color(0xFFFF9A90),
                                 fontSize: 12,
@@ -367,7 +365,7 @@ class _ArmySheetState extends State<ArmySheet> {
                       ),
                     ),
                     Text(
-                      formatAmount(stack.count),
+                      s.compactAmount(stack.count),
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -467,7 +465,7 @@ class _ArmySheetState extends State<ArmySheet> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            formatAmount(
+                            s.compactAmount(
                               city.troopCount(t.type, _selectedTier),
                             ),
                             style: const TextStyle(
@@ -593,17 +591,14 @@ class _ArmySheetState extends State<ArmySheet> {
               final boosted = bonus > 0
                   ? math.max(1, (seconds / (1.0 + bonus)).ceil())
                   : seconds;
-              return boosted < seconds
-                  ? '${s.formatClock(Duration(seconds: seconds))} ${s.arrow} ${s.formatClock(Duration(seconds: boosted))}'
-                  : s.formatClock(Duration(seconds: seconds));
+              return s.clockChange(seconds, boosted);
             }(),
-            ltr: seconds < 86400,
           ),
           if (selectedTierInfo != null) ...[
             _RowFact(
               icon: Icons.shield,
               label: s.powerGain,
-              value: AppStrings.ltr('+${formatAmount(army.troopPower(_selectedTier, count))}'),
+              value: AppStrings.ltr('+${s.compactAmount(army.troopPower(_selectedTier, count))}'),
             ),
             _RowFact(
               icon: Icons.grass,
@@ -749,7 +744,7 @@ class _ArmySheetState extends State<ArmySheet> {
                 ),
               ),
               Text(
-                formatAmount(city.troopCount('siege', _selectedTier)),
+                s.compactAmount(city.troopCount('siege', _selectedTier)),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
@@ -857,11 +852,8 @@ class _ArmySheetState extends State<ArmySheet> {
               final boosted = bonus > 0
                   ? math.max(1, (seconds / (1.0 + bonus)).ceil())
                   : seconds;
-              return boosted < seconds
-                  ? '${s.formatClock(Duration(seconds: seconds))} ${s.arrow} ${s.formatClock(Duration(seconds: boosted))}'
-                  : s.formatClock(Duration(seconds: seconds));
+              return s.clockChange(seconds, boosted);
             }(),
-            ltr: seconds < 86400,
           ),
           if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 14),
@@ -919,7 +911,7 @@ class _ArmySheetState extends State<ArmySheet> {
           icon: Icons.local_hospital,
           label: s.hospitalCapacity,
           value:
-              '${formatAmount(city.totalWounded)} / ${formatAmount(army.hospitalCap)}',
+              '${s.compactAmount(city.totalWounded)} / ${s.compactAmount(army.hospitalCap)}',
         ),
         const SizedBox(height: 10),
         if (healBusy) ...[
@@ -949,8 +941,8 @@ class _ArmySheetState extends State<ArmySheet> {
               for (final w in woundedList)
                 GameChip(
                   label: w.type == 'siege'
-                      ? '${s.siegeTierName(w.tier)} (${formatAmount(w.wounded)})'
-                      : '${s.troop(w.type)} ${s.tier} ${w.tier} (${formatAmount(w.wounded)})',
+                      ? '${s.siegeTierName(w.tier)} (${s.compactAmount(w.wounded)})'
+                      : '${s.troop(w.type)} ${s.tier} ${w.tier} (${s.compactAmount(w.wounded)})',
                   selected: w.type == selected.type && w.tier == selected.tier,
                   onTap: () => setState(() {
                     _healType = w.type;
@@ -1031,11 +1023,8 @@ class _ArmySheetState extends State<ArmySheet> {
                       final boosted = bonus > 0
                           ? math.max(1, (seconds / (1.0 + bonus)).ceil())
                           : seconds;
-                      return boosted < seconds
-                          ? '${s.formatClock(Duration(seconds: seconds))} ${s.arrow} ${s.formatClock(Duration(seconds: boosted))}'
-                          : s.formatClock(Duration(seconds: seconds));
+                      return s.clockChange(seconds, boosted);
                     }(),
-                    ltr: seconds < 86400,
                   ),
                   if (!afford) MissingResources(cost: cost, state: state),
                   const SizedBox(height: 14),
@@ -1065,8 +1054,8 @@ class _ArmySheetState extends State<ArmySheet> {
 }
 
 /// Fractions only matter for small armies, and long numbers overflow the card.
-String _upkeepText(double perHour) =>
-    perHour < 1000 ? formatFraction(perHour) : formatAmount(perHour);
+String _upkeepText(AppStrings s, double perHour) =>
+    perHour < 1000 ? formatFraction(perHour) : s.compactAmount(perHour);
 
 // ---------------------------------------------------------------- UI pieces
 
@@ -1182,7 +1171,7 @@ class _TroopTimerCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '$title · ${formatAmount(action.count)} ${s.troop(action.troopType)}'
+                  '$title · ${s.compactAmount(action.count)} ${s.troop(action.troopType)}'
                   '${action.troopType == 'mixed' ? '' : ' (${s.tier} ${action.tier})'}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
@@ -1192,7 +1181,6 @@ class _TroopTimerCard extends StatelessWidget {
               ),
               Text(
                 s.formatClock(left),
-                textDirection: left.inHours < 24 ? TextDirection.ltr : null,
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   color: Color(0xFFF3CF7A),
@@ -1241,7 +1229,15 @@ class _TroopTimerCard extends StatelessWidget {
               leading: const CurrencyIcon.gold(),
               onTap: state.busy || city.gold < price
                   ? null
-                  : () => cubit.speedupTroop(action, withGold: true),
+                  : () async {
+                      final sure = await confirmGoldSpend(
+                        context,
+                        what: s.fill('spend_gold_finish', title),
+                        price: price,
+                        balance: city.gold,
+                      );
+                      if (sure) await cubit.speedupTroop(action, withGold: true);
+                    },
             ),
           ],
         ],
@@ -1285,7 +1281,7 @@ class _HealAllCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${s.healAll} (${formatAmount(count)})',
+            '${s.healAll} (${s.compactAmount(count)})',
             style: const TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 15,
@@ -1303,7 +1299,6 @@ class _HealAllCard extends StatelessWidget {
             icon: Icons.schedule,
             label: s.duration,
             value: s.formatClock(Duration(seconds: boosted)),
-            ltr: boosted < 86400,
           ),
           if (!afford) MissingResources(cost: cost, state: state),
           const SizedBox(height: 10),
@@ -1330,6 +1325,7 @@ class _ResourceCostWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final items = cost.entries.where((e) => e.value > 0).toList();
     return Wrap(
       spacing: 8,
@@ -1355,7 +1351,8 @@ class _ResourceCostWrap extends StatelessWidget {
                     ResourceIcon(item.key),
                     const SizedBox(width: 6),
                     Text(
-                      formatAmount(item.value),
+                      s.compactAmount(item.value,
+                          rounding: CompactRounding.ceil),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color:
@@ -1442,13 +1439,11 @@ class _RowFact extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.ltr = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final bool ltr;
 
   @override
   Widget build(BuildContext context) {
@@ -1463,7 +1458,6 @@ class _RowFact extends StatelessWidget {
           ),
           Text(
             value,
-            textDirection: ltr ? TextDirection.ltr : null,
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               color: AppTheme.ivory,

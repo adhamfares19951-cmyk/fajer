@@ -1288,7 +1288,7 @@ String _targetFacts(AppStrings s, City city, Map<String, dynamic> tile) {
     'resource' => '$at · ${tile['remaining'] ?? 0}',
     'enemy' => '$at · ⚡ ${city.rules.pveEnergyCost}',
     'big_raider_camp' => '$at · ⚡ ${city.rules.rallyCampEnergyCost}',
-    _ => '$at · ${s.power}: ${(tile['city'] as Map?)?['power'] ?? 0}',
+    _ => '$at · ${s.power}: ${s.exactAmount(((tile['city'] as Map?)?['power'] as num?) ?? 0)}',
   };
 }
 

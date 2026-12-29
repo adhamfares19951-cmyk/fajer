@@ -11,7 +11,6 @@ import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/battle_report_view.dart';
 import '../data/city.dart';
-import 'slot_sheet.dart';
 
 const _formations = ['balanced', 'shield_wall', 'spearhead', 'skirmish'];
 const _presets = ['bandits_1', 'bandits_5', 'bandits_10'];
@@ -219,7 +218,7 @@ class _BattleScreenState extends State<BattleScreen> {
                               child: Text(
                                 troopsPayload.isEmpty
                                     ? s.noTroopsYet
-                                    : '${s.totalTroops}: ${formatAmount(city.totalTroops)}',
+                                    : '${s.totalTroops}: ${s.compactAmount(city.totalTroops)}',
                                 style: const TextStyle(
                                   color: AppTheme.ivory,
                                   fontWeight: FontWeight.w800,
@@ -323,7 +322,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                         ),
                                       ),
                                       subtitle: Text(
-                                        '${report.isDefender ? s.reportDefended : s.reportAttacked}\n${s.woundedLabel}: ${formatAmount(report.myWounded)} · ${s.deadLabel}: ${formatAmount(report.myDead)}',
+                                        '${report.isDefender ? s.reportDefended : s.reportAttacked}\n${s.woundedLabel}: ${s.compactAmount(report.myWounded)} · ${s.deadLabel}: ${s.compactAmount(report.myDead)}',
                                         style: const TextStyle(
                                             color: AppTheme.sand),
                                       ),
@@ -467,7 +466,7 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
           if (done) ...[
             const SizedBox(height: 14),
             Text(
-              '${s.woundedLabel}: ${formatAmount(_report.myWounded)}  ·  ${s.deadLabel}: ${formatAmount(_report.myDead)}',
+              '${s.woundedLabel}: ${s.compactAmount(_report.myWounded)}  ·  ${s.deadLabel}: ${s.compactAmount(_report.myDead)}',
               style: const TextStyle(
                 color: AppTheme.ivory,
                 fontWeight: FontWeight.w800,
@@ -491,7 +490,8 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
                         ResourceIcon(e.key),
                         const SizedBox(width: 4),
                         Text(
-                          '\u200e${_report.isDefender ? '−' : '+'}${formatAmount(e.value)}',
+                          AppStrings.ltr(
+                              '${_report.isDefender ? '−' : '+'}${s.compactAmount(e.value)}'),
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: _report.isDefender
@@ -506,7 +506,7 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
             ],
             if (_report.xpGained > 0)
               Text(
-                '\u200e+${_report.xpGained} XP',
+                AppStrings.ltr('+${s.exactAmount(_report.xpGained)} XP'),
                 style: const TextStyle(
                   color: Color(0xFF8FCB92),
                   fontWeight: FontWeight.w900,

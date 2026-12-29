@@ -314,7 +314,7 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
                           alignment: WrapAlignment.spaceBetween,
                           children: [
                             Text(
-                              '${s.rallyTravelTimeLabel}: ${_loadingPreview ? '...' : _preview != null ? s.formatDuration(Duration(seconds: _preview!.travelSeconds)) : '-'}',
+                              '${s.rallyTravelTimeLabel}: ${_loadingPreview ? '...' : _preview != null ? s.formatClock(Duration(seconds: _preview!.travelSeconds)) : '-'}',
                               style: const TextStyle(
                                 color: AppTheme.ivory,
                                 fontSize: 12.5,

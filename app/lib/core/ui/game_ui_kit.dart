@@ -605,6 +605,7 @@ class KitSlice {
     this.middleTop,
     this.middleBottom,
     this.middleRight,
+    this.endCap,
   });
 
   /// `assets/ui/kit/<piece>.webp`.
@@ -623,6 +624,9 @@ class KitSlice {
 
   /// Where the stretched middle ends, when a center ornament must be skipped.
   final double? middleRight;
+
+  /// How much of the far cap is kept, from its inner side (null = all of it).
+  final double? endCap;
 
   double scaleFor(double height) => height / (bottom - top);
 
@@ -645,6 +649,11 @@ class KitSlice {
 
   static const resourceBar =
       KitSlice(piece: 'resource_bar', cap: 156, top: 0, bottom: 208);
+
+  /// The same bar ending at its gold band: a narrow bar needs the room of the second
+  /// flower for its number.
+  static const resourceBarShort = KitSlice(
+      piece: 'resource_bar', cap: 156, top: 0, bottom: 208, endCap: 43);
 
   /// The center ornament is skipped, so the bar can have any width.
   static const progressBar = KitSlice(
@@ -679,7 +688,8 @@ class KitSliceImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _KitImage(
         piece: slice.piece,
-        painter: (image) => _KitSlicePainter(image, slice),
+        painter: (image) =>
+            _KitSlicePainter(image, slice, Directionality.of(context)),
         fallback: fallback,
       );
 }
@@ -760,10 +770,13 @@ class _KitImageState extends State<_KitImage> {
 }
 
 class _KitSlicePainter extends CustomPainter {
-  const _KitSlicePainter(this.image, this.slice);
+  const _KitSlicePainter(this.image, this.slice, this.direction);
 
   final ui.Image image;
   final KitSlice slice;
+
+  /// Decides which end is the far one.
+  final TextDirection direction;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -788,23 +801,31 @@ class _KitSlicePainter extends CustomPainter {
       );
     }
 
+    final ltr = direction == TextDirection.ltr;
+    final endCap = slice.endCap ?? slice.cap;
+    final leftSource = ltr ? slice.cap : endCap;
+    final rightSource = ltr ? endCap : slice.cap;
+    final left = cap * leftSource / slice.cap;
+    final right = cap * rightSource / slice.cap;
+
     // The middle reaches half a pixel under the caps so no seam shows.
     draw(
         slice.cap,
         slice.middleRight ?? imageW - slice.cap,
         slice.middleTop ?? 0,
         slice.middleBottom ?? imageH,
-        cap - 0.5,
-        size.width - cap + 0.5);
+        left - 0.5,
+        size.width - right + 0.5);
     final top = slice.top;
     final bottom = slice.bottom;
-    draw(0, slice.cap, top, bottom, 0, cap);
-    draw(imageW - slice.cap, imageW, top, bottom, size.width - cap, size.width);
+    draw(slice.cap - leftSource, slice.cap, top, bottom, 0, left);
+    draw(imageW - slice.cap, imageW - slice.cap + rightSource, top, bottom,
+        size.width - right, size.width);
   }
 
   @override
   bool shouldRepaint(_KitSlicePainter old) =>
-      old.image != image || old.slice != slice;
+      old.image != image || old.slice != slice || old.direction != direction;
 }
 
 /// Screen title on the green Andalusian ribbon (`title_ribbon.webp`).
@@ -899,8 +920,9 @@ class GameResourceBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const slice = KitSlice.resourceBar;
+    const slice = KitSlice.resourceBarShort;
     final cap = slice.cap * slice.scaleFor(height);
+    final endCap = slice.endCap! * slice.scaleFor(height);
     final borderColor = overCapacity
         ? overCapacityBorderColor
         : full
@@ -948,8 +970,9 @@ class GameResourceBar extends StatelessWidget {
             ),
           ),
           PositionedDirectional(
-            start: cap,
-            end: cap * 0.65,
+            // Between the icon and the gold band: the number never touches either.
+            start: cap + 1,
+            end: endCap + 2,
             top: 0,
             bottom: 0,
             child: Center(

@@ -13,7 +13,6 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import 'guide_spotlight.dart';
 import 'requirement_line.dart';
-import 'slot_sheet.dart';
 
 enum HeroesTab { roster, recruit }
 
@@ -1568,7 +1567,7 @@ class _HeroDetailSheet extends StatelessWidget {
                             child: GameButton(
                               label: hero.level >= heroes.levelCap
                                   ? s.heroLevelCap(heroes.levelCap)
-                                  : '${s.heroLevelUp} · ${formatAmount(hero.levelUpDinar ?? 0)}',
+                                  : '${s.heroLevelUp} · ${s.compactAmount(hero.levelUpDinar ?? 0, rounding: CompactRounding.ceil)}',
                               icon: Icons.arrow_upward,
                               leading: hero.level >= heroes.levelCap
                                   ? null

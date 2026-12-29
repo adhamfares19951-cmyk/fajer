@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -14,7 +15,6 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import 'guide_spotlight.dart';
 import 'requirement_line.dart';
-import 'slot_sheet.dart';
 
 const _branches = ['economy', 'city', 'military', 'defense', 'siege'];
 
@@ -192,6 +192,7 @@ class _TopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
       decoration: const BoxDecoration(
@@ -247,7 +248,7 @@ class _TopHeader extends StatelessWidget {
                 const CurrencyIcon.gold(size: 17),
                 const SizedBox(width: 4),
                 Text(
-                  formatAmount(gold),
+                  s.exactAmount(gold),
                   style: const TextStyle(
                     color: AppTheme.ivory,
                     fontWeight: FontWeight.w800,
@@ -905,8 +906,6 @@ class _ActiveResearchBanner extends StatelessWidget {
                         const SizedBox(width: 6),
                         Text(
                           s.formatClock(left),
-                          textDirection:
-                              left.inHours < 24 ? TextDirection.ltr : null,
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 13,
@@ -930,7 +929,7 @@ class _ActiveResearchBanner extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               GameButton(
-                label: price == 0 ? s.finishFree : '$price',
+                label: price == 0 ? s.finishFree : s.exactAmount(price),
                 leading: price == 0 ? null : const CurrencyIcon.gold(size: 16),
                 variant: price == 0
                     ? GameButtonVariant.green
@@ -938,7 +937,20 @@ class _ActiveResearchBanner extends StatelessWidget {
                 height: 36,
                 onTap: state.busy || city.gold < price
                     ? null
-                    : () => cubit.speedupResearch(action, withGold: price > 0),
+                    : () async {
+                        final sure = price == 0 ||
+                            await confirmGoldSpend(
+                              context,
+                              what: s.fill('spend_gold_finish',
+                                  '${s.tech(action.techKey)} ${s.level} ${action.toLevel}'),
+                              price: price,
+                              balance: city.gold,
+                            );
+                        if (sure) {
+                          await cubit.speedupResearch(action,
+                              withGold: price > 0);
+                        }
+                      },
               ),
             ],
           ),
@@ -1138,16 +1150,12 @@ class _TechDetailModal extends StatelessWidget {
                     _MetaRow(
                       icon: Icons.schedule,
                       label: s.duration,
-                      value: (next.baseSeconds != null &&
-                              next.baseSeconds! > next.seconds)
-                          ? '${s.formatClock(Duration(seconds: next.baseSeconds!))} ${s.arrow} ${s.formatClock(Duration(seconds: next.seconds))}'
-                          : s.formatClock(Duration(seconds: next.seconds)),
-                      ltr: (next.baseSeconds ?? next.seconds) < 86400,
+                      value: s.clockChange(next.baseSeconds ?? 0, next.seconds),
                     ),
                     _MetaRow(
                       icon: Icons.shield,
                       label: s.powerGain,
-                      value: AppStrings.ltr('+${formatAmount(next.powerGain)}'),
+                      value: AppStrings.ltr('+${s.compactAmount(next.powerGain)}'),
                     ),
                     if (research.houseLevel < next.requiresHouse)
                       RequirementLine(
@@ -1236,6 +1244,7 @@ class _CostChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final items = cost.entries.where((e) => e.value > 0).toList();
     return Wrap(
       spacing: 8,
@@ -1261,7 +1270,8 @@ class _CostChips extends StatelessWidget {
                     ResourceIcon(item.key),
                     const SizedBox(width: 6),
                     Text(
-                      formatAmount(item.value),
+                      s.compactAmount(item.value,
+                          rounding: CompactRounding.ceil),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color:
@@ -1283,13 +1293,11 @@ class _MetaRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.ltr = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final bool ltr;
 
   @override
   Widget build(BuildContext context) {
@@ -1304,7 +1312,6 @@ class _MetaRow extends StatelessWidget {
           ),
           Text(
             value,
-            textDirection: ltr ? TextDirection.ltr : null,
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               color: AppTheme.ivory,

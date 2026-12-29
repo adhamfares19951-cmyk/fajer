@@ -78,6 +78,9 @@ class CityIsoLayout {
     return (dx + dy) <= 1.0;
   }
 
+  /// Where the palace's roof starts inside the world (its art has empty rows above it).
+  static final double palaceTop = 229 - (720 - 143) * palaceScale;
+
   /// Active building & plot slots (rendered & tappable).
   static final List<CitySlot> slots = [
     // Inside wall — active buildings (11)
@@ -195,10 +198,15 @@ class CityIsoScene extends StatefulWidget {
     required this.state,
     required this.onTapSlot,
     this.sideMenuOpen = true,
+    this.topInset,
   });
 
   final CityState state;
   final bool sideMenuOpen;
+
+  /// Height of the bars over the city, the new-player guide included, without the
+  /// phone's own status bar. Null uses the usual height.
+  final double? topInset;
   final void Function(CitySlot slot) onTapSlot;
 
   /// Widest zoom: always fills the entire viewport with ZERO empty space outside ground.
@@ -212,12 +220,63 @@ class CityIsoScene extends StatefulWidget {
 
   static const double maxScale = 1.8;
 
-  /// Opening zoom: closer on the Palace and surrounding plaza (~4–6 buildings visible).
-  static double startScaleFor(Size viewport) {
+  /// Opening zoom: closer on the Palace and surrounding plaza (~4–6 buildings visible),
+  /// but never so close that the palace and its name need more than [room] pixels.
+  static double startScaleFor(Size viewport, {double? room}) {
     final widest = minScaleFor(viewport);
-    return math.max(widest * 1.85, viewport.width / 760.0)
-        .clamp(widest, maxScale)
-        .toDouble();
+    var scale = math.max(widest * 1.85, viewport.width / 760.0);
+    if (room != null) scale = math.min(scale, room / _palaceHeight);
+    return scale.clamp(widest, maxScale).toDouble();
+  }
+
+  /// From the roof of the palace to under its name, in world pixels.
+  static const _palaceHeight = 290.0;
+
+  /// The row of small buttons (rankings, mail, settings) under the bars.
+  static const _smallButtons = 42.0;
+
+  /// The lowest the top of the painted world may stand on the screen: at any zoom the
+  /// palace can come down clear of everything above it, and no lower.
+  static double lowestWorldTop(double safeTop) => safeTop + _smallButtons;
+
+  /// World pixels of sky painted above the picture: enough at the widest zoom.
+  static double skyHeight(Size viewport, double safeTop) =>
+      lowestWorldTop(safeTop) / minScaleFor(viewport);
+
+  /// The place in the city the new-player guide points at, if any.
+  static CitySlot? guidedSlot(City city) {
+    final type = GuideStep.of(city)?.building;
+    if (type == null) return null;
+    return CityIsoLayout.slots.where((s) => s.type == type).firstOrNull;
+  }
+
+  /// Center of the guide's arrow, or null while its place is out of sight: an arrow
+  /// pushed to the edge would point at whatever button stands there.
+  static Offset? guideArrowAt(
+    Matrix4 view,
+    CitySlot slot,
+    Size viewport,
+    double safeTop,
+    double safeBottom, {
+    required bool building,
+    bool timer = false,
+  }) {
+    final base = MatrixUtils.transformPoint(view, slot.center);
+    final scale = view.entry(0, 0);
+    final double up;
+    if (slot.type == 'palace') {
+      up = math.max(106 * scale, 46); // on its walls, above the timer
+    } else if (building) {
+      up = 42 * scale + (timer ? 58 : 26); // above the name and the timer
+    } else {
+      up = 34;
+    }
+    final at = base - Offset(0, up);
+    final inSight = at.dx >= 26 &&
+        at.dx <= viewport.width - 26 &&
+        at.dy >= lowestWorldTop(safeTop) + 14 &&
+        at.dy <= safeBottom - 24;
+    return inSight ? at : null;
   }
 
   /// Resolves the topmost tapped slot at [worldPoint] using diamond then alpha-mask hit-test.
@@ -256,6 +315,9 @@ class _CityIsoSceneState extends State<CityIsoScene>
     duration: const Duration(seconds: 28),
   );
   Size? _viewport;
+  double _safeTop = 0;
+  double _safeBottom = 0;
+  String? _guided;
   bool _appVisible = true;
   CitySlot? _selected;
 
@@ -264,6 +326,7 @@ class _CityIsoSceneState extends State<CityIsoScene>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     GameAudio.instance.addListener(_syncAmbientTicker);
+    _controller.addListener(_limitSky);
   }
 
   @override
@@ -299,18 +362,61 @@ class _CityIsoSceneState extends State<CityIsoScene>
     super.dispose();
   }
 
-  Matrix4 _startView(Size viewport, double safeTop) {
-    final scale = CityIsoScene.startScaleFor(viewport);
-    const focus = Offset(724, 410); // Palace + surrounding inner plaza
-    final rawTx = viewport.width / 2 - focus.dx * scale;
-    final rawTy = safeTop + 28 - 105 * scale;
+  /// Keeps the sky over the city from being pulled lower than the bars need.
+  void _limitSky() {
+    final matrix = _controller.value;
+    final lowest = CityIsoScene.lowestWorldTop(_safeTop);
+    if (matrix.entry(1, 3) <= lowest + 0.01) return;
+    _controller.value = matrix.clone()..setEntry(1, 3, lowest);
+  }
+
+  /// Puts the world point [focus] at [at] on the screen, inside the city's edges.
+  Matrix4 _viewAt(Size viewport, double scale, Offset focus, Offset at) {
     final minTx = viewport.width - CityIsoLayout.world.width * scale;
     final minTy = viewport.height - CityIsoLayout.world.height * scale;
-    final tx = rawTx.clamp(math.min(0.0, minTx), 0.0).toDouble();
-    final ty = rawTy.clamp(math.min(0.0, minTy), 0.0).toDouble();
+    final tx = (at.dx - focus.dx * scale).clamp(math.min(0.0, minTx), 0.0);
+    final ty = (at.dy - focus.dy * scale)
+        .clamp(minTy, math.max(minTy, CityIsoScene.lowestWorldTop(_safeTop)));
     return Matrix4.diagonal3Values(scale, scale, scale)
-      ..setEntry(0, 3, tx)
-      ..setEntry(1, 3, ty);
+      ..setEntry(0, 3, tx.toDouble())
+      ..setEntry(1, 3, ty.toDouble());
+  }
+
+  /// The whole palace, its name and its timer, right under the bars.
+  Matrix4 _startView(Size viewport) => _viewAt(
+        viewport,
+        CityIsoScene.startScaleFor(viewport,
+            room: _safeBottom - CityIsoScene.lowestWorldTop(_safeTop)),
+        Offset(CityIsoLayout.world.width / 2, CityIsoLayout.palaceTop),
+        Offset(viewport.width / 2, CityIsoScene.lowestWorldTop(_safeTop)),
+      );
+
+  /// The bars grew or shrank (the guide appeared, opened or closed): a palace that was
+  /// in full view stays in full view.
+  Matrix4 _followBars(Matrix4 view, Size viewport, double oldSafeTop) {
+    final scale = view.entry(0, 0);
+    final top = view.entry(1, 3) + CityIsoLayout.palaceTop * scale;
+    if (top < CityIsoScene.lowestWorldTop(oldSafeTop) - 1) return view;
+    return _viewAt(
+      viewport,
+      scale,
+      Offset(0, CityIsoLayout.palaceTop),
+      Offset(view.entry(0, 3), top + _safeTop - oldSafeTop),
+    );
+  }
+
+  /// Moves the city, without zooming, when the place the guide asks for is out of sight.
+  Matrix4 _showGuided(Matrix4 view, Size viewport, City city) {
+    final slot = CityIsoScene.guidedSlot(city);
+    if (slot == null ||
+        CityIsoScene.guideArrowAt(view, slot, viewport, _safeTop, _safeBottom,
+                building: city.buildingOfType(slot.type!) != null) !=
+            null) {
+      return view;
+    }
+    final middle = (CityIsoScene.lowestWorldTop(_safeTop) + _safeBottom) / 2;
+    return _viewAt(viewport, view.entry(0, 0), slot.center,
+        Offset(viewport.width / 2, middle + 30));
   }
 
   void _handleWorldTap(Offset worldPoint) {
@@ -342,17 +448,30 @@ class _CityIsoSceneState extends State<CityIsoScene>
       builder: (context, constraints) {
         final viewport = constraints.biggest;
         final guideActive = (city.tutorial?['active'] as bool?) ?? false;
-        final safeTop = padding.top + (guideActive ? 172.0 : 118.0);
+        final safeTop =
+            padding.top + (widget.topInset ?? (guideActive ? 172.0 : 118.0));
         final safeBottom = viewport.height - padding.bottom - 148.0;
+        final guided = CityIsoScene.guidedSlot(city)?.type;
 
-        if (_viewport != viewport) {
+        final resized = _viewport != viewport;
+        if (resized || _safeTop != safeTop || _guided != guided) {
+          final oldSafeTop = _safeTop;
           _viewport = viewport;
-          final target = _startView(viewport, safeTop);
-          _controller.value = target;
+          _safeTop = safeTop;
+          _safeBottom = safeBottom;
+          var target = resized
+              ? _startView(viewport)
+              : _followBars(_controller.value, viewport, oldSafeTop);
+          if (resized || _guided != guided) {
+            target = _showGuided(target, viewport, city);
+          }
+          _guided = guided;
+          if (resized) _controller.value = target;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _controller.value = target;
           });
         }
+        final sky = CityIsoScene.skyHeight(viewport, safeTop);
 
         final worldCacheW = (viewport.width * dpr * 1.4).round().clamp(720, 1448);
 
@@ -365,6 +484,7 @@ class _CityIsoSceneState extends State<CityIsoScene>
                 child: InteractiveViewer(
                   transformationController: _controller,
                   constrained: false,
+                  boundaryMargin: EdgeInsets.only(top: sky),
                   minScale: CityIsoScene.minScaleFor(viewport),
                   maxScale: CityIsoScene.maxScale,
                   child: SizedBox.fromSize(
@@ -376,6 +496,28 @@ class _CityIsoSceneState extends State<CityIsoScene>
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
+                          // Two pixels under the picture, so no line shows between them.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: -sky,
+                            height: sky + 2,
+                            child: const IgnorePointer(
+                              child: CustomPaint(
+                                key: Key('iso_sky'),
+                                painter: _IsoSkyPainter(),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 1 - _SkyReflection.height,
+                            height: _SkyReflection.height,
+                            child: IgnorePointer(
+                              child: _SkyReflection(cacheWidth: worldCacheW),
+                            ),
+                          ),
                           Positioned.fill(
                             child: Image.asset(
                               CityIsoLayout.worldAsset,
@@ -600,7 +742,7 @@ class _IsoOverlayLayer extends StatelessWidget {
           final fromMenuSide = menuOnLeft ? pos.dx : viewport.width - pos.dx;
           final behindSide = pos.dy >= safeTop - 4 &&
               pos.dy <= safeTop + sideMenuHeight &&
-              fromMenuSide < (pos.dy <= safeTop + 34 ? 124 : 78);
+              fromMenuSide < (pos.dy <= safeTop + 34 ? 204 : 78);
           final visible = !behindSide &&
               pos.dy >= safeTop &&
               pos.dy <= safeBottom &&
@@ -710,8 +852,6 @@ class _IsoOverlayLayer extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         s.formatClock(left),
-                        textDirection:
-                            left.inHours < 24 ? TextDirection.ltr : null,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10.5,
@@ -762,16 +902,22 @@ class _IsoOverlayLayer extends StatelessWidget {
         }
 
         // Guide arrow pointing to current tutorial target building.
-        final guided = GuideStep.of(city)?.building;
-        final guidedSlot = guided == null
+        final guidedSlot = CityIsoScene.guidedSlot(city);
+        final guidedBuilding =
+            guidedSlot == null ? null : city.buildingOfType(guidedSlot.type!);
+        final at = guidedSlot == null
             ? null
-            : CityIsoLayout.slots.where((s) => s.type == guided).firstOrNull;
-        if (guidedSlot != null) {
-          final base = MatrixUtils.transformPoint(matrix, guidedSlot.center);
-          final at = Offset(
-            base.dx.clamp(30, viewport.width - 30).toDouble(),
-            (base.dy - 88).clamp(safeTop + 24, safeBottom - 24).toDouble(),
-          );
+            : CityIsoScene.guideArrowAt(
+                matrix,
+                guidedSlot,
+                viewport,
+                safeTop,
+                safeBottom,
+                building: guidedBuilding != null,
+                timer: guidedBuilding != null &&
+                    city.actionFor(guidedBuilding.id) != null,
+              );
+        if (guidedSlot != null && at != null) {
           extras.add(
             Positioned(
               key: const Key('guide_building_arrow'),
@@ -802,8 +948,121 @@ class _IsoOverlayLayer extends StatelessWidget {
   }
 }
 
+/// The first rows of the picture, upside down and fading out upwards, so the clouds cut
+/// by its edge end softly in the painted sky instead of in a straight line.
+class _SkyReflection extends StatelessWidget {
+  const _SkyReflection({required this.cacheWidth});
+
+  final int cacheWidth;
+
+  static const height = 72.0;
+
+  /// Rows of the picture used: under them the mountains start.
+  static const _rows = 30.0;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            Color(0xFFFFFFFF),
+            Color(0xB0FFFFFF),
+            Color(0x38FFFFFF),
+            Color(0x00FFFFFF),
+          ],
+          stops: [0, .35, .7, 1],
+        ).createShader(rect),
+        child: ClipRect(
+          child: Transform.flip(
+            flipY: true,
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: SizedBox(
+                width: CityIsoLayout.world.width,
+                height: CityIsoLayout.world.height * height / _rows,
+                child: Image.asset(
+                  CityIsoLayout.worldAsset,
+                  fit: BoxFit.fill,
+                  cacheWidth: cacheWidth,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Evening sky over `city_world.webp`: starts with the colors of the picture's own top
+/// edge, from gold to grey, and darkens upwards.
+class _IsoSkyPainter extends CustomPainter {
+  const _IsoSkyPainter();
+
+  /// Average colors of the picture's first rows, left to right.
+  static const _edge = [
+    Color(0xFFFEED9D),
+    Color(0xFFFEE09C),
+    Color(0xFFFDDD9B),
+    Color(0xFFF7C89A),
+    Color(0xFFF0CAA4),
+    Color(0xFFEDCBA6),
+    Color(0xFFE6C7A8),
+    Color(0xFFD5BFB0),
+    Color(0xFFC9BCB7),
+    Color(0xFFC2B9B9),
+    Color(0xFFBCB7BB),
+    Color(0xFFB6B4BA),
+    Color(0xFFB2B1B7),
+    Color(0xFFB1B0B8),
+    Color(0xFFAFAFB5),
+    Color(0xFFABABB3),
+    Color(0xFFA8A6B0),
+  ];
+
+  /// World pixels from the picture up to the darkest sky.
+  static const _fade = 620.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(size.width, 0),
+          _edge,
+          [for (var i = 0; i < _edge.length; i++) i / (_edge.length - 1)],
+        ),
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, size.height),
+          Offset(0, size.height - _fade),
+          const [
+            Color(0x001F2B45),
+            Color(0x3D2B3654),
+            Color(0x9E243050),
+            Color(0xF01A2540),
+          ],
+          const [0, .3, .65, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_IsoSkyPainter old) => false;
+}
+
 /// Lightweight ambient effects on `city_world.webp` (1448×1873):
-/// forge chimney smoke (only when forge level >= 1), waterfall/fountain/river glints, and tiny walking villagers.
+/// forge chimney smoke (only when forge level >= 1) and waterfall/fountain/river glints.
 class IsoAmbientPainter extends CustomPainter {
   const IsoAmbientPainter({
     required this.t,
@@ -820,10 +1079,8 @@ class IsoAmbientPainter extends CustomPainter {
     Offset(180, 290),
     Offset(195, 345),
     Offset(205, 405),
-    // Courtyard fountain & twin pools
+    // Courtyard fountain
     Offset(724, 712),
-    Offset(610, 560),
-    Offset(838, 560),
     // Southern river
     Offset(320, 1595),
     Offset(540, 1625),
@@ -864,22 +1121,6 @@ class IsoAmbientPainter extends CustomPainter {
           Paint()..color = Color.fromARGB(alpha, 235, 230, 220),
         );
       }
-    }
-
-    // 3. Tiny villagers walking gently along the central road & plaza
-    final dotPaint = Paint()..color = const Color(0xCC3C2A1A);
-    final robeColors = const [
-      Color(0xFFD9C7A3),
-      Color(0xFFB55A44),
-      Color(0xFF4F7EA0),
-      Color(0xFF7D9A55),
-    ];
-    for (var i = 0; i < 4; i++) {
-      final phase = (t * (1.2 + i * 0.15) + i * 0.25) % 1.0;
-      final y = 980.0 + phase * 420.0;
-      final x = 724.0 + (i.isEven ? -12.0 : 12.0) + math.sin(phase * 12) * 4.0;
-      canvas.drawCircle(Offset(x, y), 2.4, Paint()..color = robeColors[i]);
-      canvas.drawCircle(Offset(x, y - 3.0), 1.6, dotPaint);
     }
   }
 

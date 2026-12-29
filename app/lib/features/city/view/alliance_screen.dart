@@ -400,7 +400,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     const SizedBox(height: 18),
                     GameButton(
                       label:
-                          '${s.allianceCreate} · $costDinar ${s.resource('dinar')}',
+                          '${s.allianceCreate} · ${s.exactAmount(costDinar)} ${s.resource('dinar')}',
                       leading: const CurrencyIcon.dinar(),
                       onTap: () async {
                         final detail =
@@ -1008,8 +1008,8 @@ class _AllianceScreenState extends State<AllianceScreen> {
               ),
               subtitle: Text(
                 cap != null
-                    ? '$cost ${s.honorPoints} · ($bought/$cap)'
-                    : '$cost ${s.honorPoints}',
+                    ? '${s.exactAmount(cost)} ${s.honorPoints} · ($bought/$cap)'
+                    : '${s.exactAmount(cost)} ${s.honorPoints}',
                 style: const TextStyle(color: AppTheme.sand, fontSize: 12),
               ),
               trailing: GameButton(

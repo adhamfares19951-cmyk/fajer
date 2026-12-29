@@ -62,6 +62,27 @@ class Batch18InventoryTest extends TestCase
         $this->assertFalse($items->has('shield_8h'));
     }
 
+    public function test_bag_lists_each_kind_from_the_smallest_to_the_largest(): void
+    {
+        [, $city] = $this->createPlayer('order@andalus.test');
+
+        foreach (['chest_wood_500k', 'chest_wheat_5m', 'chest_wheat_500k', 'chest_wheat_small', 'chest_wheat_50k',
+            'chest_wood_50k', 'chest_resources_medium', 'chest_resources_small', 'speedup_60m', 'speedup_5m',
+            'speedup_15m', 'shield_3d', 'shield_24h', 'shield_8h'] as $key) {
+            InventoryItem::create(['city_id' => $city->id, 'item_key' => $key, 'quantity' => 1]);
+        }
+
+        $keys = array_column($this->getJson('/api/v1/inventory')->assertOk()->json('items'), 'item_key');
+
+        $this->assertSame([
+            'chest_wheat_small', 'chest_wheat_50k', 'chest_wheat_500k', 'chest_wheat_5m',
+            'chest_wood_50k', 'chest_wood_500k',
+            'chest_resources_small', 'chest_resources_medium',
+            'shield_8h', 'shield_24h', 'shield_3d',
+            'speedup_5m', 'speedup_15m', 'speedup_60m',
+        ], $keys);
+    }
+
     public function test_use_speedup_reduces_running_timer_clamped_to_now_and_decrements_atomically(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-26 12:00:00'));

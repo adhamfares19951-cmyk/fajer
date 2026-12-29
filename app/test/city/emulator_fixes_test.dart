@@ -1,0 +1,515 @@
+import 'dart:async';
+
+import 'package:fajr_andalus/core/auth/token_storage.dart';
+import 'package:fajr_andalus/app.dart';
+import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/core/ui/confirm_dialog.dart';
+import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
+import 'package:fajr_andalus/features/city/data/city.dart';
+import 'package:fajr_andalus/features/city/data/city_destination.dart';
+import 'package:fajr_andalus/features/city/data/reward.dart';
+import 'package:fajr_andalus/features/city/view/army_sheet.dart';
+import 'package:fajr_andalus/features/city/view/city_hud.dart';
+import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
+import 'package:fajr_andalus/features/city/view/city_page.dart';
+import 'package:fajr_andalus/features/city/view/city_scene.dart';
+import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../support/city_harness.dart';
+
+const _en = AppStrings(Locale('en'));
+
+Map<String, dynamic> _guide(String hint) => {
+      'active': true,
+      'skippable': true,
+      'claimed_count': 0,
+      'total_steps': 10,
+      'current_step': {
+        'key': 'x',
+        'target_hint': hint,
+        'reward': {'wheat': 500, 'wood': 500},
+        'ready': false,
+      },
+    };
+
+Map<String, dynamic> _upgrade({
+  int id = 1,
+  int building = 1,
+  String type = 'palace',
+  Duration left = const Duration(hours: 2),
+}) =>
+    {
+      'id': id,
+      'building_id': building,
+      'building_type': type,
+      'to_level': 6,
+      'started_at': testNow.toIso8601String(),
+      'finishes_at': testNow.add(left).toIso8601String(),
+    };
+
+City _city([Map<String, dynamic> extra = const {}]) => testCity({
+      'gold': 35644,
+      'rules': {
+        'builder_queues': 1,
+        'free_finish_seconds': 180,
+        'speedup_gold_per_minute': 1,
+      },
+      'buildings': [building(1, 'palace', 5), building(2, 'barracks', 3)],
+      ...extra,
+    });
+
+Future<MockCityCubit> _openCity(WidgetTester tester, City city,
+    {Size size = const Size(360, 640), Locale? locale}) async {
+  phone(tester, size);
+  final cubit = mockCity(city);
+  when(() => cubit.rewards).thenAnswer((_) => const Stream<Reward>.empty());
+  when(() => cubit.destinations)
+      .thenAnswer((_) => const Stream<CityDestination>.empty());
+  await tester
+      .pumpWidget(arabicApp(const CityPage(), cubit: cubit, locale: locale));
+  // The bars are measured, then the city moves under them.
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  return cubit;
+}
+
+Matrix4 _view(WidgetTester tester) => tester
+    .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+    .transformationController!
+    .value;
+
+double _palaceTop(WidgetTester tester) {
+  final view = _view(tester);
+  return view.entry(1, 3) + CityIsoLayout.palaceTop * view.entry(0, 0);
+}
+
+/// The lowest edge of anything standing over the city at the top.
+double _barsBottom(WidgetTester tester) =>
+    tester.getBottomLeft(find.byIcon(Icons.settings)).dy + 6;
+
+/// The guide's arrow never stops moving, so nothing here ever settles.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+}
+
+void main() {
+  group('palace under the bars', () {
+    for (final size in const [Size(360, 640), Size(400, 860)]) {
+      for (final guided in [false, true]) {
+        testWidgets('opens in full: $size, guide $guided', (tester) async {
+          await _openCity(
+            tester,
+            _city({
+              if (guided) 'tutorial': _guide('palace'),
+              'actions': [_upgrade()],
+            }),
+            size: size,
+          );
+          expect(_palaceTop(tester), greaterThanOrEqualTo(_barsBottom(tester)));
+
+          final timer = tester.getRect(
+            find
+                .descendant(
+                    of: find.byType(CityScene),
+                    matching:
+                        find.text(ar.formatClock(const Duration(hours: 2))))
+                .first,
+          );
+          final name = tester.getRect(find
+              .descendant(
+                  of: find.byType(CityScene),
+                  matching: find.text(ar.building('palace')))
+              .first);
+          final pill =
+              tester.getRect(find.byKey(const Key('builder_speedup_1')));
+          expect(timer.top, greaterThan(_barsBottom(tester)));
+          expect(name.bottom, lessThan(pill.top));
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('the zoom changes nothing: it always comes down in full',
+        (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      final viewer =
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      for (final scale in [viewer.minScale, 0.8, viewer.maxScale]) {
+        viewer.transformationController!.value =
+            Matrix4.diagonal3Values(scale, scale, scale)
+              ..setEntry(0, 3, -(724 * scale - 180))
+              ..setEntry(1, 3, -200);
+        await tester.pump();
+        for (var i = 0; i < 3; i++) {
+          await tester.dragFrom(const Offset(120, 330), const Offset(0, 250));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(_palaceTop(tester), greaterThanOrEqualTo(_barsBottom(tester)),
+            reason: 'zoom $scale');
+        // And the sky never comes lower than the bars need.
+        expect(_view(tester).entry(1, 3), lessThan(_barsBottom(tester) + 12),
+            reason: 'zoom $scale');
+      }
+    });
+
+    testWidgets('two fingers zoom out to the whole city from the opening view',
+        (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      final viewer =
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      final a = await tester.startGesture(const Offset(100, 333), pointer: 1);
+      final b = await tester.startGesture(const Offset(340, 333), pointer: 2);
+      for (var i = 0; i < 20; i++) {
+        await a.moveBy(const Offset(5.5, 0));
+        await b.moveBy(const Offset(-5.5, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await _settle(tester);
+      expect(_view(tester).entry(0, 0), closeTo(viewer.minScale, .01));
+    });
+
+    testWidgets('the sky covers everything above the picture', (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      final viewer =
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      final scale = viewer.minScale;
+      viewer.transformationController!.value =
+          Matrix4.diagonal3Values(scale, scale, scale)..setEntry(1, 3, 9999);
+      await tester.pump();
+      expect(tester.getTopLeft(find.byKey(const Key('iso_sky'))).dy,
+          lessThanOrEqualTo(0.5));
+    });
+
+    testWidgets('opening the guide pushes the palace down with it',
+        (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      final before = _palaceTop(tester);
+      await tester.tap(find.text('0/10'));
+      await _settle(tester);
+      expect(_palaceTop(tester), greaterThan(before + 10));
+      expect(_palaceTop(tester), greaterThanOrEqualTo(_barsBottom(tester)));
+    });
+  });
+
+  group('guide arrow', () {
+    final arrow = find.byKey(const Key('guide_building_arrow'));
+
+    testWidgets('stands on the palace and opens it', (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      final view = _view(tester);
+      final center = tester.getCenter(arrow);
+      final palace = CityIsoLayout.slots.firstWhere((s) => s.type == 'palace');
+      final base = MatrixUtils.transformPoint(view, palace.center);
+      expect(center.dx, closeTo(base.dx, 1));
+      expect(center.dy, inExclusiveRange(_palaceTop(tester), base.dy));
+
+      await tester.tap(arrow);
+      await _settle(tester);
+      final sheet = tester.widget<SlotSheet>(find.byType(SlotSheet));
+      expect(sheet.slot.type, 'palace');
+    });
+
+    testWidgets('no arrow over the buttons when the palace is out of sight',
+        (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      expect(arrow, findsOneWidget);
+      final viewer =
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      viewer.transformationController!.value =
+          viewer.transformationController!.value.clone()..setEntry(1, 3, -600);
+      await tester.pump();
+      expect(arrow, findsNothing);
+    });
+
+    testWidgets('a far place is brought into sight', (tester) async {
+      await _openCity(
+          tester,
+          _city({
+            'tutorial': _guide('research'),
+            'buildings': [
+              building(1, 'palace', 5),
+              building(2, 'house_of_wisdom', 3),
+            ],
+          }));
+      expect(arrow, findsOneWidget);
+      await tester.tap(arrow);
+      await _settle(tester);
+      expect(tester.widget<SlotSheet>(find.byType(SlotSheet)).slot.type,
+          'house_of_wisdom');
+    });
+  });
+
+  group('side buttons', () {
+    for (final height in [560.0, 640.0, 860.0]) {
+      testWidgets('never touch the builder slot: height $height',
+          (tester) async {
+        await _openCity(
+          tester,
+          _city({
+            'tutorial': _guide('palace'),
+            'actions': [_upgrade()],
+          }),
+          size: Size(360, height),
+        );
+        await tester.tap(find.text('0/10'));
+        await _settle(tester);
+        final menu = tester.getRect(find.byType(SideMenu));
+        final slot = tester.getRect(find.byKey(const Key('builder_speedup_1')));
+        expect(menu.overlaps(slot), isFalse);
+        expect(menu.bottom, lessThanOrEqualTo(slot.top));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('gold is never spent by one tap', () {
+    Future<MockCityCubit> open(WidgetTester tester) async {
+      phone(tester);
+      final cubit = mockCity(_city({
+        'actions': [_upgrade()],
+      }));
+      registerFallbackValue(cubit.state.city!.actions.first);
+      when(() => cubit.speedup(any(), withGold: any(named: 'withGold')))
+          .thenAnswer((_) async {});
+      await tester.pumpWidget(arabicApp(
+        Scaffold(
+          body: Builder(
+            builder: (context) => SlotSheet(
+              slot: CityLayout.slots.firstWhere((s) => s.type == 'palace'),
+              hostContext: context,
+            ),
+          ),
+        ),
+        cubit: cubit,
+      ));
+      await tester.pump(const Duration(milliseconds: 400));
+      return cubit;
+    }
+
+    testWidgets('the question shows the price and the balance after it',
+        (tester) async {
+      final cubit = await open(tester);
+      await tester.tap(find.text(ar.finishGold(120)));
+      await _settle(tester);
+      expect(find.text('120'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('gold_after')),
+              matching: find.text('35,524')),
+          findsOneWidget);
+
+      await tester.tap(find.text(ar.cancel));
+      await _settle(tester);
+      verifyNever(() => cubit.speedup(any(), withGold: true));
+
+      await tester.tap(find.text(ar.finishGold(120)));
+      await _settle(tester);
+      await tester.tap(find.text(ar.get('spend_gold_confirm')));
+      await _settle(tester);
+      verify(() => cubit.speedup(any(), withGold: true)).called(1);
+    });
+
+    testWidgets('a double tap asks once and pays once', (tester) async {
+      phone(tester);
+      var paid = 0;
+      await tester.pumpWidget(arabicApp(Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            if (await confirmGoldSpend(context,
+                what: 'x', price: 10, balance: 50)) {
+              paid++;
+            }
+          },
+          child: const Text('buy'),
+        ),
+      )));
+      await _settle(tester);
+      final button = tester.widget<TextButton>(find.byType(TextButton));
+      button.onPressed!();
+      button.onPressed!();
+      await _settle(tester);
+      expect(find.byType(GameDialog), findsOneWidget);
+
+      final pay = tester.widget<GameButton>(
+          find.widgetWithText(GameButton, ar.get('spend_gold_confirm')));
+      pay.onTap!();
+      pay.onTap!();
+      await _settle(tester);
+      expect(paid, 1);
+      expect(find.text('buy'), findsOneWidget);
+    });
+
+    testWidgets('with too little gold the pay button is off', (tester) async {
+      phone(tester);
+      await tester.pumpWidget(arabicApp(Builder(
+        builder: (context) => TextButton(
+          onPressed: () => unawaited(
+              confirmGoldSpend(context, what: 'x', price: 60, balance: 50)),
+          child: const Text('buy'),
+        ),
+      )));
+      await _settle(tester);
+      await tester.tap(find.text('buy'));
+      await _settle(tester);
+      expect(
+          tester
+              .widget<GameButton>(
+                  find.widgetWithText(GameButton, ar.get('spend_gold_confirm')))
+              .onTap,
+          isNull);
+    });
+
+    testWidgets('the finish button is not where the upgrade button was',
+        (tester) async {
+      phone(tester);
+      Future<Rect> find1(City city, String label) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(arabicApp(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSlotSheet(context,
+                  CityLayout.slots.firstWhere((s) => s.type == 'palace')),
+              child: const Text('open'),
+            ),
+          ),
+          cubit: mockCity(city),
+        ));
+        await _settle(tester);
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        return tester.getRect(find.widgetWithText(GameButton, label));
+      }
+
+      final upgrade = await find1(
+          _city({
+            'resources': [stock('wheat', 5000)],
+            'buildings': [
+              building(1, 'palace', 5, next: {
+                'level': 6,
+                'cost': {'wheat': 100},
+                'seconds': 7200,
+                'power_gain': 10,
+              }),
+            ],
+          }),
+          ar.upgrade);
+      final finish = await find1(
+          _city({
+            'actions': [_upgrade()],
+          }),
+          ar.finishGold(120));
+      expect(finish.overlaps(upgrade), isFalse);
+    });
+  });
+
+  group('time and numbers', () {
+    test('Arabic days and hours follow the count and read right to left', () {
+      String t(int d, [int h = 0]) => ar
+          .formatClock(Duration(days: d, hours: h))
+          .replaceAll(RegExp('[\u2066-\u2069]'), '');
+      expect(t(1), 'يوم');
+      expect(t(1, 1), 'يوم وساعة');
+      expect(t(2, 2), 'يومان وساعتان');
+      expect(t(3, 10), '3 أيام 10 ساعات');
+      expect(t(11, 11), '11 يوم 11 ساعة');
+      expect(t(103, 23), '103 أيام 23 ساعة');
+      expect(ar.formatClock(const Duration(days: 4)), startsWith('\u2067'));
+      expect(ar.formatClock(const Duration(hours: 3)), '\u20663:00:00\u2069');
+      expect(_en.formatClock(const Duration(days: 4, hours: 2)), '4d 2h');
+    });
+
+    test('long numbers use the language of the screen', () {
+      expect(ar.compactAmount(710000), '710 ألف');
+      expect(_en.compactAmount(710000), '710K');
+      expect(ar.finishGold(1234), contains('1,234'));
+      expect(ar.exactAmount(35644), '35,644');
+    });
+
+    testWidgets('a resource number stays off the ornament', (tester) async {
+      for (final dir in TextDirection.values) {
+        await tester.pumpWidget(MaterialApp(
+          home: Directionality(
+            textDirection: dir,
+            child: const Center(
+              child: SizedBox(
+                width: 68,
+                child: GameResourceBar(
+                    icon: SizedBox(), text: '710 ألف', height: 26),
+              ),
+            ),
+          ),
+        ));
+        final bar = tester.getRect(find.byType(GameResourceBar));
+        final text = tester.getRect(find.byType(FittedBox).last);
+        final far = dir == TextDirection.rtl
+            ? text.left - bar.left
+            : bar.right - text.right;
+        expect(far, greaterThanOrEqualTo(26 * 43 / 208), reason: '$dir');
+      }
+    });
+  });
+
+  testWidgets('the army sheet keeps one height in every tab', (tester) async {
+    phone(tester, const Size(360, 640));
+    final cubit = mockCity(testCity({
+      'troops': [
+        {'type': 'infantry', 'tier': 1, 'count': 20, 'wounded': 5},
+      ],
+    }));
+    await tester.pumpWidget(arabicApp(
+      const Scaffold(
+        body: Align(alignment: Alignment.bottomCenter, child: ArmySheet()),
+      ),
+      cubit: cubit,
+    ));
+    await _settle(tester);
+    final tabs = find.byType(GameTabs<ArmyTab>);
+    final rect = tester.getRect(tabs);
+    for (final label in [
+      ar.trainTroops,
+      ar.siegeTab,
+      ar.healTroops,
+      ar.armyOverview,
+    ]) {
+      await tester
+          .tap(find.descendant(of: tabs, matching: find.textContaining(label)));
+      await _settle(tester);
+      expect(tester.getRect(tabs), rect, reason: label);
+    }
+  });
+
+  group('login and register at 360 with large text', () {
+    for (final register in [false, true]) {
+      testWidgets(register ? 'register' : 'login', (tester) async {
+        phone(tester, const Size(360, 640));
+        // Test glyphs are about twice as wide as real ones: 0.7 here is 1.4 there.
+        tester.platformDispatcher.textScaleFactorTestValue = 0.7;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(FajrApp(tokenStorage: MemoryTokenStorage()));
+        await _settle(tester);
+        if (register) {
+          await tester.ensureVisible(find.text(ar.noAccount));
+          await tester.tap(find.text(ar.noAccount));
+          await _settle(tester);
+        }
+        final panel = tester.getRect(find.byType(GamePanel).first);
+        for (final field in find.byType(TextFormField).evaluate()) {
+          final box = field.renderObject! as RenderBox;
+          final left = box.localToGlobal(Offset.zero).dx;
+          expect(left - panel.left, greaterThanOrEqualTo(30));
+          expect(panel.right - left - box.size.width, greaterThanOrEqualTo(30));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

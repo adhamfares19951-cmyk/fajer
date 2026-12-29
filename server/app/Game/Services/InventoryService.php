@@ -37,7 +37,6 @@ class InventoryService
         $rows = InventoryItem::query()
             ->where('city_id', $city->id)
             ->where('quantity', '>', 0)
-            ->orderBy('item_key')
             ->get();
 
         $out = [];
@@ -67,7 +66,35 @@ class InventoryService
             $out[] = $entry;
         }
 
-        return $out;
+        return $this->sortBySize($out);
+    }
+
+    /**
+     * Same kind together, smallest first (50k, 500k, 5M), so no sort falls back on the
+     * key's letters.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function sortBySize(array $items): array
+    {
+        $resources = GameConfig::resourceTypes();
+
+        $rank = function (array $item) use ($resources): array {
+            $chest = $item['resources'] ?? [];
+
+            return [
+                $item['category'],
+                // One-resource chests in the order of the city's bar, mixed ones after them.
+                count($chest) === 1 ? (int) array_search(array_key_first($chest), $resources, true) : count($resources),
+                (int) ($item['minutes'] ?? $item['hours'] ?? array_sum($chest)),
+                $item['item_key'],
+            ];
+        };
+
+        usort($items, fn (array $a, array $b) => $rank($a) <=> $rank($b));
+
+        return $items;
     }
 
     /**

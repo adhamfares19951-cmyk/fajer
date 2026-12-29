@@ -13,7 +13,6 @@ import 'package:fajr_andalus/features/city/data/mail.dart';
 import 'package:fajr_andalus/features/city/view/alliance_chat_screen.dart';
 import 'package:fajr_andalus/features/city/view/alliance_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
-import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:fajr_andalus/features/rally/data/rally_models.dart';
 import 'package:fajr_andalus/features/rally/data/rally_repository.dart';
@@ -389,14 +388,14 @@ void main() {
       });
       expect(find.text(ar.rallyYourShare), findsOneWidget);
       expect(find.text(ar.lootGained), findsNothing);
-      expect(find.text(AppStrings.ltr('+${formatAmount(25000)}')),
+      expect(find.text(AppStrings.ltr('+${ar.compactAmount(25000)}')),
           findsOneWidget);
-      expect(find.text(AppStrings.ltr('+${formatAmount(50000)}')),
+      expect(find.text(AppStrings.ltr('+${ar.compactAmount(50000)}')),
           findsNothing);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('mail_rally_total_loot')),
-          matching: find.text(AppStrings.ltr(formatAmount(50000))),
+          matching: find.text(AppStrings.ltr(ar.compactAmount(50000))),
         ),
         findsOneWidget,
       );
@@ -418,7 +417,7 @@ void main() {
           'reward_capped': false,
         },
       });
-      expect(find.text(AppStrings.ltr('+${formatAmount(4000)}')),
+      expect(find.text(AppStrings.ltr('+${ar.compactAmount(4000)}')),
           findsOneWidget);
       expect(find.text(AppStrings.ltr('+350 XP')), findsOneWidget);
       expect(find.text('${ar.randomMaterials} ×2'), findsOneWidget);
@@ -748,7 +747,7 @@ void main() {
         expect(find.textContaining('بانتظار الانطلاق'), findsOneWidget);
         expect(find.textContaining('rally_waiting'), findsNothing);
         expect(find.textContaining(' 0:00'), findsNothing);
-        expect(find.textContaining(' 4:00'),
+        expect(find.textContaining('\u20664:00'),
             launches == testNow ? findsNothing : findsOneWidget);
         await tester.pumpWidget(const SizedBox());
         await tester.pump();

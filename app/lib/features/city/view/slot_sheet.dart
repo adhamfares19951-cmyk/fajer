@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -21,11 +21,6 @@ import 'heroes_screen.dart';
 import 'pets_hunt_screen.dart';
 import 'requirement_line.dart';
 import 'research_sheet.dart';
-
-/// 4,950 under 100k, then 120K / 1.2M.
-String formatAmount(num value) => value.abs() < 100000
-    ? NumberFormat.decimalPattern('en').format(value.floor())
-    : NumberFormat.compact(locale: 'en').format(value);
 
 /// Opens the sheet for one place of the city. It stays live: timers count down,
 /// and after a build it turns into the new building's page.
@@ -330,37 +325,9 @@ class _BuildingDetails extends StatelessWidget {
               : '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 10),
-        Container(
-          height: 14,
-          decoration: BoxDecoration(
-            color: const Color(0xFF0A121B),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0x99D9A441), width: 1.1),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(7),
-            child: LinearProgressIndicator(
-              value: action.progressAt(now),
-              minHeight: 14,
-              backgroundColor: Colors.transparent,
-              color: const Color(0xFF63BD69),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          s.formatClock(left),
-          textAlign: TextAlign.center,
-          textDirection: left.inHours < 24 ? TextDirection.ltr : null,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFFF3CF7A),
-            shadows: [Shadow(color: Colors.black, blurRadius: 4)],
-          ),
-        ),
-        // The guide's arrow stands between the clock and the button.
+        // The upgrade button stands at the bottom of the sheet; finishing stands up
+        // here, so a second tap on "upgrade" can't land on it.
+        // The guide's arrow stands over the button.
         SizedBox(height: guided ? 34 : 12),
         if (price == 0)
           GuideSpotlight(
@@ -400,9 +367,48 @@ class _BuildingDetails extends StatelessWidget {
             height: 48,
             onTap: state.busy || city.gold < price
                 ? null
-                : () => cubit.speedup(action, withGold: true),
+                : () async {
+                    final sure = await confirmGoldSpend(
+                      context,
+                      what: s.fill('spend_gold_finish',
+                          '${s.building(building.type)} ${s.level} ${action.toLevel}'),
+                      price: price,
+                      balance: city.gold,
+                    );
+                    if (sure) await cubit.speedup(action, withGold: true);
+                  },
           ),
         ],
+        const SizedBox(height: 10),
+        Container(
+          height: 14,
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A121B),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0x99D9A441), width: 1.1),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: LinearProgressIndicator(
+              value: action.progressAt(now),
+              minHeight: 14,
+              backgroundColor: Colors.transparent,
+              color: const Color(0xFF63BD69),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          s.formatClock(left),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFFF3CF7A),
+            shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+          ),
+        ),
+        const SizedBox(height: 28),
       ]);
     } else if (next == null) {
       children.add(Text(s.maxLevel,
@@ -433,15 +439,11 @@ class _BuildingDetails extends StatelessWidget {
         _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: (next.baseSeconds != null &&
-                    next.baseSeconds! > next.seconds)
-                ? '${s.formatClock(Duration(seconds: next.baseSeconds!))} ${s.arrow} ${s.formatClock(Duration(seconds: next.seconds))}'
-                : s.formatClock(Duration(seconds: next.seconds)),
-            ltr: (next.baseSeconds ?? next.seconds) < 86400),
+            value: s.clockChange(next.baseSeconds ?? 0, next.seconds)),
         _InfoRow(
             icon: Icons.shield,
             label: s.powerGain,
-            value: AppStrings.ltr('+${formatAmount(next.powerGain)}')),
+            value: AppStrings.ltr('+${s.compactAmount(next.powerGain)}')),
         if (!palaceOk)
           RequirementLine(
             text: s.needsPalace(next.requiresPalace!),
@@ -633,11 +635,7 @@ class _BuildOption extends StatelessWidget {
           _InfoRow(
             icon: Icons.schedule,
             label: s.duration,
-            value: (entry.buildBaseSeconds != null &&
-                    entry.buildBaseSeconds! > entry.buildSeconds)
-                ? '${s.formatClock(Duration(seconds: entry.buildBaseSeconds!))} ${s.arrow} ${s.formatClock(Duration(seconds: entry.buildSeconds))}'
-                : s.formatClock(Duration(seconds: entry.buildSeconds)),
-            ltr: (entry.buildBaseSeconds ?? entry.buildSeconds) < 86400,
+            value: s.clockChange(entry.buildBaseSeconds ?? 0, entry.buildSeconds),
           ),
           if (city.builderBusy)
             RequirementLine(
@@ -971,13 +969,11 @@ class _InfoRow extends StatelessWidget {
   const _InfoRow(
       {required this.icon,
       required this.label,
-      required this.value,
-      this.ltr = false});
+      required this.value});
 
   final IconData icon;
   final String label;
   final String value;
-  final bool ltr;
 
   @override
   Widget build(BuildContext context) {
@@ -991,7 +987,6 @@ class _InfoRow extends StatelessWidget {
               child: Text(label, style: const TextStyle(color: AppTheme.sand))),
           Text(
             value,
-            textDirection: ltr ? TextDirection.ltr : null,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ],

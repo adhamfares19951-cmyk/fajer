@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
@@ -16,7 +17,17 @@ Future<bool> showShieldDialog(BuildContext context, City city, DateTime now) asy
     context: context,
     builder: (_) => ShieldDialog(city: city, now: now),
   );
-  if (choice == null) return false;
+  if (choice == null || !context.mounted) return false;
+  if (!choice.item) {
+    final s = AppStrings.of(context);
+    final sure = await confirmGoldSpend(
+      context,
+      what: s.fill('spend_gold_shield', s.shieldTier(choice.tier)),
+      price: city.shield.tiers.firstWhere((t) => t.key == choice.tier).gold,
+      balance: cubit.state.city?.gold ?? city.gold,
+    );
+    if (!sure) return false;
+  }
   await cubit.activateShield(choice.tier, fromBag: choice.item);
   return true;
 }
@@ -73,7 +84,7 @@ class ShieldDialog extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: GameButton(
-                label: '${s.shieldTier(tier.key)} · ${tier.gold} ${s.gold}',
+                label: '${s.shieldTier(tier.key)} · ${s.exactAmount(tier.gold)} ${s.gold}',
                 leading: const CurrencyIcon.gold(),
                 height: 42,
                 onTap: canBuy
