@@ -5,6 +5,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
@@ -87,6 +88,29 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   String _selectedSlotType = 'head';
   String _selectedQuality = 'grey';
   int? _selectedBaseItemId;
+  String? _selectedSkillKey;
+  List<Map<String, dynamic>> _titles = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTitles();
+  }
+
+  Future<void> _loadTitles() async {
+    try {
+      final data = await context.read<CityCubit>().fetchEvents();
+      if (!mounted) return;
+      final raw = data['titles'];
+      if (raw is List) {
+        setState(() {
+          _titles = raw.whereType<Map<String, dynamic>>().toList();
+        });
+      }
+    } catch (_) {
+      // Titles are optional on Emir when events haven't loaded (e.g. unit tests).
+    }
+  }
 
   /// Above grey, crafting uses up a piece the player already owns, so it asks first.
   Future<void> _craft(String? prevQuality) async {
@@ -122,46 +146,45 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
-    return GameScreenScaffold(
-      bgKey: _tab == EmirForgeTab.forge ? 'forge' : 'emir',
-      scrimOpacity: 0.32,
-      body: BlocBuilder<CityCubit, CityState>(
-        builder: (context, state) {
-          final city = state.city;
-          if (city == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return BlocBuilder<CityCubit, CityState>(
+      builder: (context, state) {
+        final city = state.city;
+        if (city == null) {
+          return Kit2Screen(
+            title: s.emirTab,
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
 
-          return Column(
+        final screenTitle = switch (_tab) {
+          EmirForgeTab.emir => s.emirTab,
+          EmirForgeTab.skills => s.skillsTab,
+          EmirForgeTab.forge => s.forgeTab,
+          EmirForgeTab.inventory => s.inventoryTab,
+        };
+
+        return Kit2Screen(
+          title: screenTitle,
+          trailing: Kit2GoldBalance(gold: city.gold),
+          tabs: Kit2Tabs<EmirForgeTab>(
+            current: _tab,
+            items: [
+              (value: EmirForgeTab.emir, label: s.emirTab, count: 0),
+              (value: EmirForgeTab.skills, label: s.skillsTab, count: 0),
+              (value: EmirForgeTab.forge, label: s.forgeTab, count: 0),
+              (value: EmirForgeTab.inventory, label: s.inventoryTab, count: 0),
+            ],
+            onChanged: (t) {
+              context.read<CityCubit>().clearActionError();
+              setState(() => _tab = t);
+            },
+          ),
+          body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _EmirHeader(
-                title: s.emirTab,
-                subtitle:
-                    '${s.level} ${city.emir.level}/${city.emir.maxLevel} · ${s.power} ${s.compactAmount(city.power)}',
-                gold: city.gold,
-                onClose: () => Navigator.of(context).pop(),
-                onInfo: widget.onCityInfo,
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
-                child: GameTabs<EmirForgeTab>(
-                  current: _tab,
-                  items: [
-                    (EmirForgeTab.emir, s.emirTab, Icons.person),
-                    (EmirForgeTab.skills, s.skillsTab, Icons.auto_fix_high),
-                    (EmirForgeTab.forge, s.forgeTab, Icons.handyman),
-                    (EmirForgeTab.inventory, s.inventoryTab, Icons.inventory_2),
-                  ],
-                  onChanged: (t) {
-                    context.read<CityCubit>().clearActionError();
-                    setState(() => _tab = t);
-                  },
-                ),
-              ),
               if (state.actionError != null)
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 2),
                   child: Container(
                     padding: const EdgeInsetsDirectional.all(10),
                     decoration: BoxDecoration(
@@ -188,9 +211,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 },
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -202,197 +225,414 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     final advisor = GearAdvisor(city);
     final xpRatio =
         emir.xpNext <= 0 ? 1.0 : (emir.xp / emir.xpNext).clamp(0.0, 1.0);
+    final equippedTitle = _titles
+        .where((t) => t['equipped'] == true)
+        .map((t) => (t['key'] as String?) ?? '')
+        .firstOrNull;
 
     return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Emir Level / XP / Energy card (Stamina hidden until Phase 2 Campaign/Arena)
-          GamePanel.card(
-            child: Column(
+          // Emir centered on inside_palace with 4 gear ItemTiles on each side
+          SizedBox(
+            height: 318,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      '${s.level} ${emir.level}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFF3CF7A),
-                        fontSize: 15,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      emir.xpNext > 0
-                          ? 'XP ${s.exactAmount(emir.xp)} / ${s.exactAmount(emir.xpNext)}'
-                          : 'MAX',
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        color: AppTheme.sand,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                GameAssetImage(
+                  assetPath: GameArt.buildingInterior('palace')!,
+                  fit: BoxFit.cover,
+                  decodeWidth: MediaQuery.sizeOf(context).width,
+                  fallback: const ColoredBox(color: Color(0xFF101C2C)),
                 ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: LinearProgressIndicator(
-                    value: xpRatio,
-                    minHeight: 7,
-                    backgroundColor: const Color(0xFF0A111A),
-                    color: const Color(0xFFD9A441),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x6608101C),
+                        Color(0x3308101C),
+                        Color(0xF00A1220),
+                      ],
+                      stops: [0.0, 0.55, 1.0],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MiniStat(
-                        icon: Icons.flash_on,
-                        label: s.emirEnergy,
-                        value: '${emir.energy}',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 72,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (final slot in _leftSlots)
+                              _SlotTile(
+                                slot: slot,
+                                item: emir.equippedIn(slot),
+                                better: advisor.hasBetterFor(slot),
+                                onTap: () => _openSlotPicker(context, slot),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    GameButton(
-                      label: s.bonusBreakdownTitle,
-                      icon: Icons.bar_chart,
-                      height: 38,
-                      onTap: () => showBonusBreakdownScreen(context),
-                    ),
-                  ],
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 124,
+                                height: 168,
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFFF6D98B),
+                                      Color(0xFFC68E2D),
+                                      Color(0xFF6B460E),
+                                    ],
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x88000000),
+                                      blurRadius: 16,
+                                    ),
+                                  ],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(15),
+                                  child: const EmirPortrait(),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      city.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        color: Kit2Colors.title,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                  if (widget.onCityInfo != null) ...[
+                                    const SizedBox(width: 4),
+                                    GestureDetector(
+                                      onTap: widget.onCityInfo,
+                                      child: const Icon(
+                                        Icons.info_outline,
+                                        size: 16,
+                                        color: AppTheme.sand,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${s.level} ${emir.level}/${emir.maxLevel} · ${s.power} ${s.compactAmount(city.power)}',
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    color: AppTheme.ivory,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (_titles.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                GestureDetector(
+                                  onTap: () => _openTitlePicker(context),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xCC132238),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: equippedTitle != null
+                                            ? Kit2Colors.line
+                                            : const Color(0x66D9A441),
+                                      ),
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.workspace_premium,
+                                              size: 14,
+                                              color: Kit2Colors.title),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            equippedTitle != null &&
+                                                    equippedTitle.isNotEmpty
+                                                ? s.titleName(equippedTitle)
+                                                : s.tabTitles,
+                                            style: const TextStyle(
+                                              color: Kit2Colors.title,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 72,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (final slot in _rightSlots)
+                              _SlotTile(
+                                slot: slot,
+                                item: emir.equippedIn(slot),
+                                better: advisor.hasBetterFor(slot),
+                                onTap: () => _openSlotPicker(context, slot),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          // 8 Equipment Slots around Emir portrait
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    for (final slot in _leftSlots)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _SlotTile(
-                          slot: slot,
-                          item: emir.equippedIn(slot),
-                          better: advisor.hasBetterFor(slot),
-                          onTap: () => _openSlotPicker(context, slot),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 112,
-                      height: 152,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFFF6D98B),
-                            Color(0xFFC68E2D),
-                            Color(0xFF6B460E),
-                          ],
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(17),
-                        child: const EmirPortrait(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      city.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ivory,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    for (final slot in _rightSlots)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _SlotTile(
-                          slot: slot,
-                          item: emir.equippedIn(slot),
-                          better: advisor.hasBetterFor(slot),
-                          onTap: () => _openSlotPicker(context, slot),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          // Loadouts (الأطقم الجاهزة)
-          const SizedBox(height: 10),
-          _LoadoutsCard(city: city, busy: state.busy),
-          // Active Set Bonuses
-          if (emir.setCounts.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            GamePanel.card(
+          // XP, Energy, Bonus Breakdown
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: _box(),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    s.setBonuses,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFFF3CF7A),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final entry in emir.setCounts.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s.setName(entry.key),
-                              style: const TextStyle(
-                                color: AppTheme.ivory,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            s.piecesCount(entry.value),
-                            style: TextStyle(
-                              color: entry.value >= 2
-                                  ? const Color(0xFF8FCB92)
-                                  : AppTheme.sand,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                  Row(
+                    children: [
+                      Text(
+                        '${s.level} ${emir.level}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: Kit2Colors.title,
+                          fontSize: 13.5,
+                        ),
                       ),
-                    ),
+                      const Spacer(),
+                      Text(
+                        emir.xpNext > 0
+                            ? 'XP ${s.exactAmount(emir.xp)} / ${s.exactAmount(emir.xpNext)}'
+                            : 'MAX',
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: AppTheme.sand,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Kit2Bar(
+                    height: 7,
+                    parts: [(xpRatio, Kit2Colors.line)],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MiniStat(
+                          icon: Icons.flash_on,
+                          label: s.emirEnergy,
+                          value: '${emir.energy}',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GameButton(
+                          label: s.bonusBreakdownTitle,
+                          icon: Icons.bar_chart,
+                          height: 38,
+                          onTap: () => showBonusBreakdownScreen(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-          ],
+          ),
+          // Active Set Bonuses
+          if (emir.setCounts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Kit2Section(s.setBonuses),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: _box(),
+                    child: Column(
+                      children: [
+                        for (final entry in emir.setCounts.entries)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    s.setName(entry.key),
+                                    style: const TextStyle(
+                                      color: AppTheme.ivory,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  s.piecesCount(entry.value),
+                                  style: TextStyle(
+                                    color: entry.value >= 2
+                                        ? Kit2Colors.mine
+                                        : AppTheme.sand,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          // Loadouts (الأطقم الجاهزة)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: _LoadoutsCard(city: city, busy: state.busy),
+          ),
         ],
+      ),
+    );
+  }
+
+  void _openTitlePicker(BuildContext context) {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF0E1A28),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Kit2Section(s.tabTitles),
+                const SizedBox(height: 6),
+                for (final t in _titles)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF132238),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: t['equipped'] == true
+                              ? Kit2Colors.line
+                              : const Color(0x44D9A441),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            t['unlocked'] == true
+                                ? Icons.workspace_premium
+                                : Icons.lock,
+                            color: t['unlocked'] == true
+                                ? Kit2Colors.title
+                                : AppTheme.sand,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              s.titleName((t['key'] as String?) ?? ''),
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          if (t['unlocked'] == true)
+                            GameButton(
+                              label:
+                                  t['equipped'] == true ? s.unequip : s.equip,
+                              variant: t['equipped'] == true
+                                  ? GameButtonVariant.red
+                                  : GameButtonVariant.green,
+                              height: 36,
+                              onTap: () async {
+                                final updated = await cubit.equipTitle(
+                                  t['equipped'] == true
+                                      ? null
+                                      : (t['key'] as String?),
+                                );
+                                if (!mounted) return;
+                                if (updated != null &&
+                                    updated['titles'] is List) {
+                                  setState(() {
+                                    _titles = (updated['titles'] as List)
+                                        .whereType<Map<String, dynamic>>()
+                                        .toList();
+                                  });
+                                }
+                                if (sheetCtx.mounted) {
+                                  Navigator.of(sheetCtx).pop();
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -422,199 +662,207 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     final freeResetReady =
         skills.resetAt == null || !skills.resetAt!.isAfter(now);
 
-    return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
-      children: [
-        // Points & Reset header
-        Container(
-          padding: const EdgeInsetsDirectional.all(12),
-          decoration: _box(),
-          child: Row(
-            children: [
-              const Icon(Icons.auto_fix_high, color: Color(0xFFF3CF7A)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  s.skillPointsLeft(skills.availablePoints),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.ivory,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              // The server only knows the free weekly reset: no button in between.
-              if (skills.spentPoints > 0 && freeResetReady)
-                TextButton(
-                  onPressed:
-                      state.busy ? null : () => _confirmReset(context, cubit),
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF8FCB92),
-                  ),
-                  child: Text(s.resetFree),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        // Active skills
-        for (final act in skills.active)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Builder(
-              builder: (context) {
-                final unlocked = skills.stageUnlocked(act.stage);
-                final isActive =
-                    act.activeUntil != null && act.activeUntil!.isAfter(now);
-                final cdLeft = act.readyAt == null || !act.readyAt!.isAfter(now)
-                    ? Duration.zero
-                    : act.readyAt!.difference(now);
-                final ready =
-                    unlocked && cdLeft == Duration.zero && !state.busy;
+    final selectedNode = skills.nodes.isEmpty
+        ? null
+        : skills.nodes.firstWhere(
+            (n) => n.key == _selectedSkillKey,
+            orElse: () => skills.nodes.first,
+          );
 
-                return Container(
-                  padding: const EdgeInsetsDirectional.all(11),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF132234),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isActive
-                          ? const Color(0xFF56AD5E)
-                          : const Color(0x66D9A441),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Points & Free Reset bar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: _box(),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_fix_high,
+                    color: Kit2Colors.title, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.skillPointsLeft(skills.availablePoints),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: AppTheme.ivory,
+                      fontSize: 13.5,
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      GameAssetImage(
-                        assetPath: GameArt.emirSkill(act.key),
-                        width: 34,
-                        height: 34,
-                        borderRadius: BorderRadius.circular(8),
-                        fallback: Icon(
-                          Icons.flash_on,
-                          color: unlocked
-                              ? const Color(0xFFF3CF7A)
-                              : AppTheme.sand,
-                        ),
+                ),
+                // Free reset only (no gold reset).
+                if (skills.spentPoints > 0 && freeResetReady)
+                  TextButton(
+                    onPressed:
+                        state.busy ? null : () => _confirmReset(context, cubit),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Kit2Colors.mine,
+                      textStyle: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: Text(s.resetFree),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+            children: [
+              // Active skills (e.g. Rally Horn)
+              for (final act in skills.active)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Builder(
+                    builder: (context) {
+                      final unlocked = skills.stageUnlocked(act.stage);
+                      final isActive = act.activeUntil != null &&
+                          act.activeUntil!.isAfter(now);
+                      final cdLeft =
+                          act.readyAt == null || !act.readyAt!.isAfter(now)
+                              ? Duration.zero
+                              : act.readyAt!.difference(now);
+                      final ready =
+                          unlocked && cdLeft == Duration.zero && !state.busy;
+
+                      return Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF132234),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isActive
+                                ? Kit2Colors.mine
+                                : const Color(0x66D9A441),
+                          ),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              s.activeSkillName(act.key),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.ivory,
-                                fontSize: 13,
+                            GameAssetImage(
+                              assetPath: GameArt.emirSkill(act.key),
+                              width: 38,
+                              height: 38,
+                              decodeWidth: 64,
+                              borderRadius: BorderRadius.circular(8),
+                              fallback: Icon(
+                                Icons.flash_on,
+                                color: unlocked
+                                    ? Kit2Colors.title
+                                    : AppTheme.sand,
                               ),
                             ),
-                            Text(
-                              isActive
-                                  ? '${s.activeNow} · ${s.formatClock(act.activeUntil!.difference(now))}'
-                                  : cdLeft > Duration.zero
-                                      ? s.formatClock(cdLeft)
-                                      : s.stageLabel(act.stage),
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: isActive
-                                    ? const Color(0xFF8FCB92)
-                                    : AppTheme.sand,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.activeSkillName(act.key),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.ivory,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  Text(
+                                    isActive
+                                        ? '${s.activeNow} · ${s.formatClock(act.activeUntil!.difference(now))}'
+                                        : cdLeft > Duration.zero
+                                            ? s.formatClock(cdLeft)
+                                            : s.stageLabel(act.stage),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isActive
+                                          ? Kit2Colors.mine
+                                          : AppTheme.sand,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: 96,
+                              child: GameButton(
+                                label: s.activateSkill,
+                                variant: GameButtonVariant.gold,
+                                height: 38,
+                                enabled: ready,
+                                onTap: () => cubit.activateEmirSkill(act.key),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      GameButton(
-                        label: s.activateSkill,
-                        height: 38,
-                        onTap: ready
-                            ? () => cubit.activateEmirSkill(act.key)
-                            : null,
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        const SizedBox(height: 8),
-        // Passive stages I, II, III
-        for (final stage in [1, 2, 3]) ...[
-          Padding(
-            padding: const EdgeInsetsDirectional.only(top: 6, bottom: 6),
-            child: Row(
-              children: [
-                Text(
-                  s.stageLabel(stage),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFF3CF7A),
-                    fontSize: 14,
+                      );
+                    },
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (!skills.stageUnlocked(stage))
-                  const Icon(Icons.lock, size: 15, color: AppTheme.sand),
+              // Passive skills grouped strictly by server stages 1, 2, 3
+              for (final stage in [1, 2, 3]) ...[
+                Builder(
+                  builder: (context) {
+                    final stageNodes =
+                        skills.nodes.where((n) => n.stage == stage).toList();
+                    if (stageNodes.isEmpty) return const SizedBox.shrink();
+                    final unlocked = skills.stageUnlocked(stage);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Kit2Section(s.stageLabel(stage))),
+                            if (!unlocked)
+                              const Padding(
+                                padding: EdgeInsetsDirectional.only(start: 6),
+                                child: Icon(Icons.lock,
+                                    size: 16, color: AppTheme.sand),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Center(
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              for (final node in stageNodes)
+                                _SkillCircleNode(
+                                  node: node,
+                                  unlocked: unlocked,
+                                  selected: selectedNode?.key == node.key,
+                                  onTap: () => setState(
+                                      () => _selectedSkillKey = node.key),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    );
+                  },
+                ),
               ],
-            ),
+            ],
           ),
-          for (final node in skills.nodes.where((n) => n.stage == stage))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 12, vertical: 10),
-                decoration: _box(),
-                child: Row(
-                  children: [
-                    GameAssetImage(
-                      assetPath: GameArt.emirSkill(node.key),
-                      width: 34,
-                      height: 34,
-                      borderRadius: BorderRadius.circular(8),
-                      fallback: const Icon(Icons.auto_fix_high,
-                          size: 20, color: Color(0xFFF3CF7A)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${s.emirSkillName(node.key)} (${node.level}/${node.maxLevel})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.ivory,
-                            ),
-                          ),
-                          Text(
-                            '${s.stat(node.stat)} ${AppStrings.ltr('+${(node.level * node.perLevel * 100).toStringAsFixed(1)}%')}',
-                            style: const TextStyle(
-                              color: Color(0xFF8FCB92),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: !state.busy &&
-                              skills.availablePoints > 0 &&
-                              skills.stageUnlocked(stage) &&
-                              node.level < node.maxLevel
-                          ? () => cubit.upgradeEmirSkill(node.key)
-                          : null,
-                      icon: const Icon(Icons.add_circle),
-                      color: const Color(0xFFF3CF7A),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
+        ),
+        // Bottom detail + upgrade bar for the selected skill node
+        if (selectedNode != null)
+          _SkillDetailFooter(
+            node: selectedNode,
+            stageUnlocked: skills.stageUnlocked(selectedNode.stage),
+            availablePoints: skills.availablePoints,
+            busy: state.busy,
+            onUpgrade: () => cubit.upgradeEmirSkill(selectedNode.key),
+          ),
       ],
     );
   }
@@ -1277,83 +1525,229 @@ BoxDecoration _box() => BoxDecoration(
       border: Border.all(color: const Color(0x44D9A441)),
     );
 
-class _EmirHeader extends StatelessWidget {
-  const _EmirHeader({
-    required this.title,
-    required this.subtitle,
-    required this.gold,
-    required this.onClose,
-    this.onInfo,
+class _SkillCircleNode extends StatelessWidget {
+  const _SkillCircleNode({
+    required this.node,
+    required this.unlocked,
+    required this.selected,
+    required this.onTap,
   });
 
-  final String title;
-  final String subtitle;
-  final int gold;
-  final VoidCallback onClose;
-  final VoidCallback? onInfo;
+  final EmirSkillNode node;
+  final bool unlocked;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final maxed = node.level >= node.maxLevel;
+    final activeColor = !unlocked
+        ? const Color(0xFF4F5E72)
+        : maxed
+            ? Kit2Colors.mine
+            : node.level > 0
+                ? Kit2Colors.line
+                : Kit2Colors.info;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${s.emirSkillName(node.key)} ${node.level}/${node.maxLevel}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 76,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 58,
+                    height: 58,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF0E1A2A),
+                      border: Border.all(
+                        color: selected ? Colors.white : activeColor,
+                        width: selected ? 2.6 : 2,
+                      ),
+                      boxShadow: selected
+                          ? const [
+                              BoxShadow(
+                                color: Color(0xAAFFE7A3),
+                                blurRadius: 12,
+                                spreadRadius: 1,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: ClipOval(
+                      child: Opacity(
+                        opacity: unlocked ? 1.0 : 0.45,
+                        child: GameAssetImage(
+                          assetPath: GameArt.emirSkill(node.key),
+                          fit: BoxFit.cover,
+                          decodeWidth: 80,
+                          fallback: Icon(
+                            Icons.auto_fix_high,
+                            size: 24,
+                            color: activeColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: const Color(0xF00A1220),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: activeColor, width: 1),
+                      ),
+                      child: Text(
+                        '${node.level}/${node.maxLevel}',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color: unlocked ? Kit2Colors.title : AppTheme.sand,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                s.emirSkillName(node.key),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: unlocked ? AppTheme.ivory : AppTheme.sand,
+                  fontSize: 11,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkillDetailFooter extends StatelessWidget {
+  const _SkillDetailFooter({
+    required this.node,
+    required this.stageUnlocked,
+    required this.availablePoints,
+    required this.busy,
+    required this.onUpgrade,
+  });
+
+  final EmirSkillNode node;
+  final bool stageUnlocked;
+  final int availablePoints;
+  final bool busy;
+  final VoidCallback onUpgrade;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final maxed = node.level >= node.maxLevel;
+    final canUpgrade = !busy && stageUnlocked && availablePoints > 0 && !maxed;
+    final curPct = (node.level * node.perLevel * 100).toStringAsFixed(1);
+    final nextPct = ((node.level + 1) * node.perLevel * 100).toStringAsFixed(1);
+
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0x44D9A441))),
+        color: Color(0xF50B1524),
+        border: Border(top: BorderSide(color: Color(0x66D9A441))),
       ),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: onClose,
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF152538),
-                border: Border.all(color: const Color(0x88D9A441)),
-              ),
-              child: const Icon(Icons.arrow_back_ios_new,
-                  size: 17, color: Color(0xFFF3CF7A)),
-            ),
+          GameAssetImage(
+            assetPath: GameArt.emirSkill(node.key),
+            width: 44,
+            height: 44,
+            decodeWidth: 64,
+            borderRadius: BorderRadius.circular(10),
+            fallback: const Icon(Icons.auto_fix_high,
+                size: 28, color: Kit2Colors.title),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                GameTitleRibbon(title: title),
                 Text(
-                  subtitle,
-                  style: const TextStyle(color: AppTheme.sand, fontSize: 11.5),
+                  '${s.emirSkillName(node.key)} (${node.level}/${node.maxLevel})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Kit2Colors.title,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${s.stat(node.stat)} ${AppStrings.ltr('+$curPct%')}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Kit2Colors.mine,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (!maxed) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(Icons.arrow_forward,
+                            size: 13, color: Kit2Colors.title),
+                      ),
+                      Text(
+                        AppStrings.ltr('+$nextPct%'),
+                        style: const TextStyle(
+                          color: Kit2Colors.title,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
           ),
-          if (onInfo != null)
-            IconButton(
-              onPressed: onInfo,
-              icon: const Icon(Icons.info_outline, color: AppTheme.sand),
-            ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF142233),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0x88D9A441)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CurrencyIcon.gold(size: 17),
-                const SizedBox(width: 4),
-                Text(
-                  s.exactAmount(gold),
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 104,
+            child: GameButton(
+              label: maxed ? s.researchMax : s.upgrade,
+              variant: GameButtonVariant.green,
+              height: 44,
+              enabled: canUpgrade,
+              onTap: onUpgrade,
             ),
           ),
         ],
@@ -1389,11 +1783,12 @@ class _ChestColumn extends StatelessWidget {
 }
 
 class _SlotTile extends StatelessWidget {
-  const _SlotTile(
-      {required this.slot,
-      required this.item,
-      required this.onTap,
-      this.better = false});
+  const _SlotTile({
+    required this.slot,
+    required this.item,
+    required this.onTap,
+    this.better = false,
+  });
 
   final String slot;
   final EmirItemInfo? item;
@@ -1405,69 +1800,69 @@ class _SlotTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final qColor =
-        item == null ? const Color(0x55D9A441) : qualityColor(item!.quality);
+    final slotType = slot.startsWith('accessory') ? 'accessory' : slot;
+    final rarity = item == null
+        ? GameRarity.common
+        : GameArt.qualityRarity(item!.quality);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: GamePanel.card(
-        frame: 11,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-        child: Row(
-          children: [
-            GearIcon(
-              slotType: slot,
-              qualityColor: qColor,
-              fallbackIcon: _slotIcon(slot),
-              setKey: item?.setKey,
-              size: 36,
+    return SizedBox(
+      width: 72,
+      height: 70,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 52,
+            child: Opacity(
+              opacity: item == null ? 0.65 : 1.0,
+              child: ItemTile(
+                picture: GameArt.gear(slotType),
+                name: s.slotName(slot),
+                rarity: rarity,
+                bottom: item == null ? null : s.qualityName(item!.quality),
+                fallbackIcon: _slotIcon(slotType),
+                onTap: onTap,
+              ),
             ),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      s.slotName(slot),
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ivory,
+          ),
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 15,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: better
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: const Color(0xD9163A1D),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Kit2Colors.mine, width: 0.8),
                       ),
-                    ),
-                  ),
-                  if (item != null)
-                    Text(
-                      s.setName(item!.setKey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: qColor,
-                      ),
-                    ),
-                  if (better)
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
                       child: Text(
                         '▲ ${s.betterGear}',
                         maxLines: 1,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF7BE08A),
                         ),
                       ),
+                    )
+                  : Text(
+                      item != null ? s.setName(item!.setKey) : s.slotName(slot),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: item != null
+                            ? qualityColor(item!.quality)
+                            : AppTheme.sand,
+                      ),
                     ),
-                ],
-              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1996,27 +2391,19 @@ class _LoadoutsCard extends StatelessWidget {
     final emir = city.emir;
     final cubit = context.read<CityCubit>();
 
-    return GamePanel.card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Kit2Section(s.loadoutsTitle),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: _box(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.layers, size: 18, color: Color(0xFFF3CF7A)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  s.loadoutsTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFF3CF7A),
-                  ),
-                ),
-              ),
-              if (emir.loadoutSlots < emir.loadoutMaxSlots)
-                Flexible(
+              if (emir.loadoutSlots < emir.loadoutMaxSlots) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
@@ -2033,8 +2420,12 @@ class _LoadoutsCard extends StatelessWidget {
                               if (sure) await cubit.unlockLoadout();
                             },
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFF3CF7A),
-                        minimumSize: const Size(0, 28),
+                        foregroundColor: Kit2Colors.title,
+                        textStyle: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        minimumSize: const Size(0, 30),
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
                       icon: const CurrencyIcon.gold(),
@@ -2042,90 +2433,92 @@ class _LoadoutsCard extends StatelessWidget {
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var idx = 1; idx <= emir.loadoutSlots; idx++)
-                Builder(
-                  builder: (context) {
-                    final saved = emir.loadoutAt(idx);
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A121C),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0x55D9A441)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            saved?.name ?? '#$idx',
-                            style: const TextStyle(
-                              color: AppTheme.ivory,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
+                const SizedBox(height: 6),
+              ],
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var idx = 1; idx <= emir.loadoutSlots; idx++)
+                    Builder(
+                      builder: (context) {
+                        final saved = emir.loadoutAt(idx);
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0A121C),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0x55D9A441)),
                           ),
-                          const SizedBox(width: 6),
-                          if (saved != null)
-                            GestureDetector(
-                              onTap:
-                                  busy ? null : () => cubit.applyLoadout(idx),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF2F6F36),
-                                  borderRadius: BorderRadius.circular(6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                saved?.name ?? '#$idx',
+                                style: const TextStyle(
+                                  color: AppTheme.ivory,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
                                 ),
-                                child: Text(
-                                  s.applyLoadout,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
+                              ),
+                              const SizedBox(width: 6),
+                              if (saved != null)
+                                GestureDetector(
+                                  onTap: busy
+                                      ? null
+                                      : () => cubit.applyLoadout(idx),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF2F6F36),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      s.applyLoadout,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                onTap: busy
+                                    ? null
+                                    : () => _saveLoadout(
+                                        context, cubit, idx, saved?.name),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF284361),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    s.saveLoadout,
+                                    style: const TextStyle(
+                                      color: AppTheme.ivory,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          const SizedBox(width: 4),
-                          GestureDetector(
-                            onTap: busy
-                                ? null
-                                : () => _saveLoadout(
-                                    context, cubit, idx, saved?.name),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF284361),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                s.saveLoadout,
-                                style: const TextStyle(
-                                  color: AppTheme.ivory,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                        );
+                      },
+                    ),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
