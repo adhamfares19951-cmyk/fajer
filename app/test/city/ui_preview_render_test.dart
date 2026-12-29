@@ -567,7 +567,7 @@ void main() {
                 12,
                 next: {
                   'level': 13,
-                  'cost': {'wheat': 180000, 'wood': 220000, 'stone': 90000},
+                  'cost': {'wheat': 180000, 'wood': 220000, 'stone': 750000},
                   'seconds': 7200,
                   'power_gain': 210,
                 },
@@ -669,6 +669,14 @@ void main() {
                   'cost_mult': 6.0,
                   'seconds': 14.0,
                   'power': 30.0,
+                  'upkeep': 0.08,
+                },
+                {
+                  'tier': 5,
+                  'barracks': 22,
+                  'cost_mult': 10.0,
+                  'seconds': 24.0,
+                  'power': 150.0,
                   'upkeep': 0.08,
                 },
               ],
@@ -883,12 +891,13 @@ void main() {
       await _snap(tester, key, '32_house_of_wisdom');
       expect(tester.takeException(), isNull);
 
-      // 06. City with radial buttons around barracks
+      // 06. City with radial buttons around a centered visible building (barracks)
       key = GlobalKey();
       await tester.pumpWidget(_app(
         cityWithHud(city15, selected: barracksSlot, radial: true),
         key: key,
       ));
+      await tester.pump();
       await _snap(tester, key, '06_city_radial');
       expect(tester.takeException(), isNull);
 

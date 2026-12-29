@@ -7,20 +7,21 @@
   - `app/assets/city_iso/`: `palace_1.webp`، `palace_2.webp`، `palace_4.webp`، `palace_5.webp`، `palace_skin_zahra.webp`، و`construction_site.webp`.
   - `app/assets/people/`: 8 صور للمشي (`walk_{guard,man,porter,woman}_{front,back}.webp`) مسجّلة في `app/pubspec.yaml`.
   - أيقونات القوائم `app/assets/icons/menu/*.webp` (18 أيقونة موجودة مسبقاً في `ui-1`) رُبطت بواجهة المدينة.
-- **الشاشات الخمس بعناصر `game_kit2`:**
-  - **4 (التدريب — الثكنة)** و**33 (المستشفى — العلاج):** `army_sheet.dart` تحوّلت إلى `Kit2Screen` كامل الشاشة مع `Kit2Header` + `Kit2GoldBalance` + خلفية الداخل (`inside_infantry_camp` / `inside_hospital`) + `Kit2Tabs` + منصّة `hero_platform` للتدريب + شريط سعة المستشفى للعلاج.
-  - **6 (الضغط على مبنى):** `city_iso_scene.dart` يعرض أزراراً دائرية (`Kit2RoundButton`) حول المبنى مع بقاء المدينة ظاهرة، ويقتصر على أفعال السيرفر الفعلية فقط عبر `CityIsoScene.radialActionKeys` (بدون زر «المظهر» أو أي زر غير مدعوم). تسريع البناء بالذهب يمر عبر `confirmGoldSpend`.
-  - **31 (ترقية مبنى):** `slot_sheet.dart` تحوّلت إلى `Kit2Screen` كامل الشاشة مع صورة الداخل وsprite المبنى الفعلي (بما فيه القصر حسب المستوى و`construction_site`) و`Kit2Section`.
-  - **32 (دار الحكمة):** `research_sheet.dart` تحوّلت إلى `Kit2Screen` مع خلفية `inside_house_of_wisdom` و`Kit2Header` و`Kit2GoldBalance` وشارة نسبة تقدّم الفرع الحية.
+- **الشاشات الخمس بعناصر `game_kit2` (مطابقة لترتيب `01` و`06`، بدون إطارات خشبية `GamePanel`، وبدون تمرير على `360×640` بالخط العادي، مع أزرار ثابتة بالأسفل):**
+  - **4 (التدريب — الثكنة):** `army_sheet.dart` داخل `Kit2Screen` مع جندي كبير على `hero_platform` والخلفية ظاهرة خلفه، صف أنواع مصغّر، صف دائري واحد للرتب (`1–5`)، كلفة بـ `ItemTile` بصور الموارد، عدّاد مع `−` و`+` وشريط و«أقصى»، مدة التدريب، وزر «تدريب الجنود» الأخضر ثابت بالأسفل.
+  - **33 (المستشفى — العلاج):** شريط سعة المشفى فوق صورة المبنى، صف لكل نوع جرحى مع `ItemTile` لصورة الجندي ورتبته والعدد (والشريط يظهر في الصف المختار فقط)، الكلفة بـ `ItemTile`، وزر «علاج الكل» الأخضر ثابت بالأسفل.
+  - **التبويبات:** أسماء قصيرة موحّدة الحجم (`الجيش`، `تدريب`، `الحصار`، `علاج`).
+  - **6 (الضغط على مبنى):** أزرار دائرية حول المبنى مع إخفاء أسماء باقي المباني وتحريك المدينة تلقائياً لتوسيط المبنى إن كان قريباً من الطرف، بأيقونات `war/promote` (`upgrade`) و`items/speedup_training` (`train`) و`items/speedup_healing` (`heal`) و`items/speedup_research` (`research`) و`achievements/forge_master` (`forge`) و`emblems/falcon` (`pets`) و`war/defense` (`reinforce`) وحرف `i` بالكود (`details`)، مع `GuideSpotlight` على الزر الصحيح حسب خطوة الدليل، وتمرير التسريع بالذهب على `confirmGoldSpend`، وإخفاء أي زر لا يدعمه السيرفر.
+  - **31 (ترقية مبنى):** `slot_sheet.dart` داخل `Kit2Screen` بصورة كبيرة للمبنى على خلفيته، سطر `مستوى X ← Y`، قسم «المطلوب» بصفوف الموارد (`عندك / المطلوب` مع علامة صح خضراء أو صف أحمر مع زر «روح» الموجود)، وزر «ترقية» الأخضر ثابت بالأسفل وبجانبه زر عمل المبنى أصغر.
+  - **32 (دار الحكمة):** `research_sheet.dart` داخل `Kit2Screen` بلون تبويب مطابق لـ `Kit2Tabs` بدل الأخضر وشارة نسبة التقدّم الحية وخلفية داكنة لنسب التعزيز تحت العقد.
 - **تطوّر المدينة والحياة:**
   - `GameArt.palaceByLevel(level, {castleSkin})` يطابق `START.md`: `1–5: palace_1`، `6–12: palace_2`، `13–19: palace`، `20–24: palace_4`، `25: palace_5`، مع دعم `zahra_marble`. (السيرفر لم يُلمس، ولا يُرسل `castleSkin` بعد).
   - `construction_site.webp` يظهر للمباني الجديدة قيد الإنشاء (`level == 0` مع مؤقت نشط).
-  - `IsoPeopleLayer` يضيف 4 أشخاص يمشون بالشوارع (`IgnorePointer` فلا يمنعون الضغط على المباني)، ويتوقفون/يختفون مع «تقليل الحركة» وعند الخروج من الشاشة.
+  - `IsoPeopleLayer` يقصّ شرائح `people/` (`768×192` ← 4 إطارات `192×192`) إطاراً واحداً بمعدل `6 FPS` وارتفاع `34` على أرض المدينة، مع قلب أفقي عند المشي يميناً، وعدد دورات صحيح في دورة الـ `28` ثانية بلا قفز عند التكرار، و`IgnorePointer` وتوقف مع «تقليل الحركة» وخارج الشاشة.
 - **واجهة المدينة (`city_hud.dart`):** استبدال الأيقونات المسطّحة في القائمة السفلية والجانبية وأزرار الترتيب والبريد والإعدادات وخانة البنّاء بصور `GameArt.menu(...)` مع الحفاظ على الأماكن والوظائف.
 - **الاختبارات والمعاينة:**
-  - اختبار جديد `app/test/city/ui2_screens_test.dart` (فحص تحميل كل الأصول، `palaceByLevel`، `construction_site`، `IsoPeopleLayer` و`reducedMotion`، `radialActionKeys` وزر `train`، أيقونات `CityHud`، وعرض الشاشات 4 و31 و32 و33 على `360×640` بخط `Cairo` ومقياس `1.3` بالعربية والإنجليزية).
-  - تحديث 6 اختبارات قديمة للتوافق مع سلوك `ui-2` الجديد دون حذف أو تخطي أي تحقق (`batch_city_iso_test.dart` لـ `palace_5.webp`، `side_menu_test.dart` و`city_badges_test.dart` و`city_page_navigation_test.dart` و`emulator_fixes_test.dart` لصور `icons/menu/`، و`batch21_display_test.dart` لشارة `99+` في `Kit2Tabs` + `1,554` المجمّعة).
-  - توسيع `app/test/city/ui_preview_render_test.dart` وإضافة خطوة اختيارية في `.github/workflows/ci.yml` تعمل على فرع `ui-2` فقط لرفع لقطات `360×640` بخط `Cairo` كـ artifact (`ui-2-previews`)، ثم تحويلها لـ JPG ورفعها إلى فرع `art-source` ضمن `review/ui-2/`.
+  - اختبار جديد `app/test/city/ui2_screens_test.dart` (فحص الأصول، `palaceByLevel`، `construction_site`، شرائح `IsoPeopleLayer` الـ 4 عند `6 FPS` والقلب الأفقي والدورات الصحيحة و`reducedMotion`، `radialActionKeys` وإخفاء الأسماء وأيقونات الأزرار الدائرية ومسار دليل اللاعب الجديد الكامل من السهم ← القائمة الدائرية ← الترقية، أيقونات `CityHud`، وعرض الشاشات 4 و31 و32 و33 على `360×640` بخط `Cairo` ومقياس `1.3` بالعربية والإنجليزية).
+  - خطوة المعاينة في `.github/workflows/ci.yml` تعمل تلقائياً على أي فرع يبدأ بـ `ui-` (`startsWith(github.ref, 'refs/heads/ui-')`)، وتُرفع اللقطات بصيغة JPG إلى فرع `art-source` ضمن `review/ui-2/`.
 - **ملاحظة مهمّة:** **لم تُجرَّب هذه المرحلة على محاكي أو هاتف حقيقي بعد** (المعاينات مولّدة آلياً عبر اختبار المعاينة الثابت في CI بمقاس `360×640` وبخط `Cairo`).
 
 ---
