@@ -10,6 +10,7 @@ import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/view/army_sheet.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
+import 'package:fajr_andalus/features/city/view/city_scene.dart';
 import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:flutter/material.dart';

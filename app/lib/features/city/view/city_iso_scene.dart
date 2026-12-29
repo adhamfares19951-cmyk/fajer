@@ -1472,9 +1472,11 @@ class _IsoRadialMenu extends StatelessWidget {
                 ? math.pi / 2
                 : math.pi * 0.12 + (math.pi * 0.76) * (i / (n - 1));
             final bx = (cx + math.cos(angle) * radius - btnW / 2)
-                .clamp(6.0, math.max(6.0, viewport.width - btnW - 6.0));
+                .clamp(6.0, math.max(6.0, viewport.width - btnW - 6.0))
+                .toDouble();
             final by = (cy + math.sin(angle) * radius * 0.72 - btnSize / 2)
-                .clamp(safeTop, math.max(safeTop, safeBottom - btnSize - 22.0));
+                .clamp(safeTop, math.max(safeTop, safeBottom - btnSize - 22.0))
+                .toDouble();
 
             return Positioned(
               key: Key('radial_action_$key'),

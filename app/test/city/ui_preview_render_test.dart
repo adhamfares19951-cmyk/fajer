@@ -13,6 +13,7 @@ import 'package:fajr_andalus/features/city/view/army_sheet.dart';
 import 'package:fajr_andalus/features/city/view/battle_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
+import 'package:fajr_andalus/features/city/view/city_scene.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
 import 'package:fajr_andalus/features/city/view/research_sheet.dart';
