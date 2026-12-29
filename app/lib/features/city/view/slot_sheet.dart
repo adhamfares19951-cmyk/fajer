@@ -863,12 +863,21 @@ class _ResourceRequirementRow extends StatelessWidget {
                 color: Color(0xFF6CD97B),
               )
             else
-              GoButton(to: CityDestination.resource(resource)),
+              GoButton(to: CityDestination.building(_producerFor(resource))),
           ],
         ),
       ),
     );
   }
+
+  static String _producerFor(String resource) => switch (resource) {
+        'wheat' => 'farm',
+        'wood' => 'sawmill',
+        'stone' => 'quarry',
+        'dinar' => 'market',
+        'iron' => 'iron_mine',
+        _ => 'warehouse',
+      };
 }
 
 class _PinnedActionBar extends StatelessWidget {
@@ -1100,17 +1109,13 @@ class _Header extends StatelessWidget {
     required this.type,
     required this.title,
     required this.subtitle,
-    this.level = 1,
     this.faded = false,
-    this.scaffold = false,
   });
 
   final String type;
-  final int level;
   final String title;
   final String subtitle;
   final bool faded;
-  final bool scaffold;
 
   @override
   Widget build(BuildContext context) {
@@ -1118,11 +1123,7 @@ class _Header extends StatelessWidget {
     final interior = GameArt.buildingInterior(type);
 
     if (interior != null && !faded) {
-      final spritePath = CityIsoLayout.spriteAsset(
-        type,
-        level: level,
-        constructingNew: scaffold,
-      );
+      final spritePath = CityIsoLayout.spriteAsset(type);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -1245,7 +1246,7 @@ class _Header extends StatelessWidget {
               ),
             ),
             padding: const EdgeInsetsDirectional.all(5),
-            child: BuildingSprite(type: type, faded: faded, scaffold: scaffold),
+            child: BuildingSprite(type: type, faded: faded),
           ),
         ),
         const SizedBox(width: 14),
