@@ -5,6 +5,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -15,6 +16,7 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import 'army_sheet.dart';
 import 'building_sprite.dart';
+import 'city_iso_scene.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
 import 'guide_spotlight.dart';
@@ -23,61 +25,68 @@ import 'pets_hunt_screen.dart';
 import 'requirement_line.dart';
 import 'research_sheet.dart';
 
-/// Opens the sheet for one place of the city. It stays live: timers count down,
-/// and after a build it turns into the new building's page.
+/// Opens Screen 31 (full-screen `Kit2Screen`) for one place of the city.
+/// Stays live: timers count down, and after a build it turns into the building's page.
 Future<void> showSlotSheet(BuildContext context, CitySlot slot) {
   final cubit = context.read<CityCubit>()..clearActionError();
 
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => BlocProvider.value(
-      value: cubit,
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xF7162536), Color(0xF90C1520)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: Color(0xBBD9A441), width: 1.8),
-          ),
-          boxShadow: [
-            BoxShadow(
-                color: Color(0xCC000000),
-                blurRadius: 18,
-                offset: Offset(0, -4)),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 44,
-              height: 4.5,
-              decoration: BoxDecoration(
-                color: const Color(0x99D9A441),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Flexible(child: SlotSheet(slot: slot, hostContext: context)),
-          ],
-        ),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _SlotFullScreen(slot: slot, hostContext: context),
       ),
     ),
   );
 }
 
-class SlotSheet extends StatelessWidget {
-  const SlotSheet({super.key, required this.slot, required this.hostContext});
+class _SlotFullScreen extends StatelessWidget {
+  const _SlotFullScreen({required this.slot, required this.hostContext});
 
   final CitySlot slot;
   final BuildContext hostContext;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return BlocBuilder<CityCubit, CityState>(
+      builder: (context, state) {
+        final city = state.city;
+        final building = city == null
+            ? null
+            : (slot.isPlot
+                ? city.buildingOnPlot(slot.plot!)
+                : city.buildingOfType(slot.type!));
+        final title = building != null
+            ? s.building(building.type)
+            : (slot.isPlot ? s.emptyPlot : s.building(slot.type!));
+
+        return Kit2Screen(
+          title: title,
+          trailing: city == null ? null : Kit2GoldBalance(gold: city.gold),
+          body: SlotSheet(
+            slot: slot,
+            hostContext: hostContext,
+            fullScreen: true,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class SlotSheet extends StatelessWidget {
+  const SlotSheet({
+    super.key,
+    required this.slot,
+    required this.hostContext,
+    this.fullScreen = false,
+  });
+
+  final CitySlot slot;
+  final BuildContext hostContext;
+  final bool fullScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -103,27 +112,31 @@ class SlotSheet extends StatelessWidget {
           body = _NewBuilding(type: slot.type!, state: state);
         }
 
+        final inner = SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              body,
+              if (state.actionError != null) ...[
+                const SizedBox(height: 12),
+                _ErrorLine(
+                    text: AppStrings.of(context).error(
+                        state.actionError!.code,
+                        network: state.actionError!.isNetwork)),
+              ],
+            ],
+          ),
+        );
+
+        if (fullScreen) return inner;
+
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(context).height * .8),
-            child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  body,
-                  if (state.actionError != null) ...[
-                    const SizedBox(height: 12),
-                    _ErrorLine(
-                        text: AppStrings.of(context).error(
-                            state.actionError!.code,
-                            network: state.actionError!.isNetwork)),
-                  ],
-                ],
-              ),
-            ),
+            child: inner,
           ),
         );
       },
@@ -156,6 +169,7 @@ class _BuildingDetails extends StatelessWidget {
     final children = <Widget>[
       _Header(
         type: building.type,
+        level: building.level,
         title: s.building(building.type),
         subtitle: building.level == 0
             ? s.underConstruction
@@ -432,9 +446,8 @@ class _BuildingDetails extends StatelessWidget {
       final enabled = prereqsOk && afford && !city.builderBusy && !state.busy;
 
       children.addAll([
-        Text(s.upgradeTo(next.level),
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10),
+        Kit2Section(s.upgradeTo(next.level)),
+        const SizedBox(height: 6),
         _CostRow(cost: next.cost, state: state),
         const SizedBox(height: 10),
         _InfoRow(
@@ -685,11 +698,13 @@ class _Header extends StatelessWidget {
     required this.type,
     required this.title,
     required this.subtitle,
+    this.level = 1,
     this.faded = false,
     this.scaffold = false,
   });
 
   final String type;
+  final int level;
   final String title;
   final String subtitle;
   final bool faded;
@@ -701,6 +716,11 @@ class _Header extends StatelessWidget {
     final interior = GameArt.buildingInterior(type);
 
     if (interior != null && !faded) {
+      final spritePath = CityIsoLayout.spriteAsset(
+        type,
+        level: level,
+        constructingNew: scaffold,
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -708,13 +728,14 @@ class _Header extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              height: 114,
+              height: 132,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   GameAssetImage(
                     assetPath: interior,
                     fit: BoxFit.cover,
+                    decodeWidth: MediaQuery.sizeOf(context).width,
                     fallback: const ColoredBox(color: Color(0xFF1A2A3B)),
                   ),
                   const DecoratedBox(
@@ -722,7 +743,21 @@ class _Header extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x22000000), Color(0xDD0A121C)],
+                        colors: [Color(0x28000000), Color(0xDF0A121C)],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: GameAssetImage(
+                        assetPath: spritePath,
+                        width: 96,
+                        height: 96,
+                        decodeWidth: 160,
+                        fallback: const SizedBox.shrink(),
                       ),
                     ),
                   ),
@@ -740,8 +775,8 @@ class _Header extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style:
                               Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: const Color(0xFFF3CF7A),
-                            fontWeight: FontWeight.w800,
+                            color: Kit2Colors.title,
+                            fontWeight: FontWeight.w900,
                             shadows: const [
                               Shadow(color: Colors.black, blurRadius: 5),
                             ],
@@ -753,7 +788,7 @@ class _Header extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppTheme.ivory,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             fontSize: 12.5,
                             shadows: [
                               Shadow(color: Colors.black, blurRadius: 4),

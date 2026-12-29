@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:fajr_andalus/core/auth/token_storage.dart';
+import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/app.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/ui/confirm_dialog.dart';
@@ -91,7 +93,11 @@ double _palaceTop(WidgetTester tester) {
 
 /// The lowest edge of anything standing over the city at the top.
 double _barsBottom(WidgetTester tester) =>
-    tester.getBottomLeft(find.byIcon(Icons.settings)).dy + 6;
+    tester
+        .getBottomLeft(find.byWidgetPredicate((w) =>
+            w is GameAssetImage && w.assetPath == GameArt.menu('settings')))
+        .dy +
+    6;
 
 /// The guide's arrow never stops moving, so nothing here ever settles.
 Future<void> _settle(WidgetTester tester) async {

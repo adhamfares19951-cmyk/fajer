@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_polish.dart';
@@ -8,6 +9,7 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/ui/size_reporter.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_badges.dart';
@@ -194,6 +196,7 @@ class CityHud extends StatelessWidget {
                       if (onRankingsTap != null) ...[
                         _SmallTopButton(
                           icon: Icons.emoji_events_outlined,
+                          menuArt: 'ranking',
                           label: s.rankingsTitle,
                           onTap: onRankingsTap!,
                         ),
@@ -206,6 +209,7 @@ class CityHud extends StatelessWidget {
                           circular: false,
                           child: _SmallTopButton(
                             icon: Icons.mail,
+                            menuArt: 'mail',
                             label: s.mailTitle,
                             badge: badges.mail,
                             onTap: onMailTap!,
@@ -215,6 +219,7 @@ class CityHud extends StatelessWidget {
                       ],
                       _SmallTopButton(
                         icon: Icons.settings,
+                        menuArt: 'settings',
                         label: s.settingsTitle,
                         onTap: onSettingsTap,
                       ),
@@ -336,9 +341,9 @@ class SideMenu extends StatelessWidget {
       };
 
   static const _items = [
-    ('gifts', Icons.card_giftcard, Color(0xFFB23A2E), EventsTab.signIn),
-    ('tasks', Icons.assignment_turned_in, Color(0xFF2F6E8E), EventsTab.daily),
-    ('events', Icons.celebration, Color(0xFF7A4FA0), EventsTab.calendar),
+    ('gifts', Icons.card_giftcard, 'gifts', Color(0xFFB23A2E), EventsTab.signIn),
+    ('tasks', Icons.assignment_turned_in, 'quests', Color(0xFF2F6E8E), EventsTab.daily),
+    ('events', Icons.celebration, 'events', Color(0xFF7A4FA0), EventsTab.calendar),
   ];
 
   /// The fold arrow, and one button with its name and the gap over it.
@@ -357,8 +362,8 @@ class SideMenu extends StatelessWidget {
     // No room for even one button: they wait behind the arrow.
     final shown = open && perColumn > 0;
 
-    Widget button((String, IconData, Color, EventsTab) item) {
-      final (key, icon, color, tab) = item;
+    Widget button((String, IconData, String, Color, EventsTab) item) {
+      final (key, icon, menuArt, color, tab) = item;
       return Padding(
         padding: const EdgeInsets.only(top: 4),
         child: GuideSpotlight(
@@ -366,6 +371,7 @@ class SideMenu extends StatelessWidget {
           arrowBeside: true,
           child: _RoundButton(
             icon: icon,
+            menuArt: menuArt,
             label: s.menu(key),
             color: color,
             size: 48,
@@ -812,10 +818,12 @@ class _SmallTopButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.menuArt,
     this.badge = 0,
   });
 
   final IconData icon;
+  final String? menuArt;
   final String label;
   final VoidCallback onTap;
   final int badge;
@@ -841,7 +849,19 @@ class _SmallTopButton extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0x99D9A441)),
                   ),
-                  child: Icon(icon, size: 20, color: const Color(0xFFF3CF7A)),
+                  child: menuArt == null
+                      ? Icon(icon, size: 20, color: const Color(0xFFF3CF7A))
+                      : Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: GameAssetImage(
+                            assetPath: GameArt.menu(menuArt!),
+                            width: 20,
+                            height: 20,
+                            decodeWidth: 24,
+                            fallback: Icon(icon,
+                                size: 18, color: const Color(0xFFF3CF7A)),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -856,10 +876,12 @@ class _RoundButton extends StatelessWidget {
       required this.label,
       required this.color,
       required this.onTap,
+      this.menuArt,
       this.size = 52,
       this.badge = 0});
 
   final IconData icon;
+  final String? menuArt;
   final String label;
   final Color color;
   final VoidCallback onTap;
@@ -911,17 +933,32 @@ class _RoundButton extends StatelessWidget {
                   ),
                   border: Border.all(color: const Color(0x6612100A), width: 1),
                 ),
-                child: Icon(
-                  icon,
-                  color: const Color(0xFFFFF8E8),
-                  size: size * .48,
-                  shadows: const [
-                    Shadow(
-                        color: Color(0x99000000),
-                        blurRadius: 3,
-                        offset: Offset(0, 1))
-                  ],
-                ),
+                child: menuArt == null
+                    ? Icon(
+                        icon,
+                        color: const Color(0xFFFFF8E8),
+                        size: size * .48,
+                        shadows: const [
+                          Shadow(
+                              color: Color(0x99000000),
+                              blurRadius: 3,
+                              offset: Offset(0, 1))
+                        ],
+                      )
+                    : Padding(
+                        padding: EdgeInsets.all(size * .14),
+                        child: GameAssetImage(
+                          assetPath: GameArt.menu(menuArt!),
+                          width: size * .64,
+                          height: size * .64,
+                          decodeWidth: size,
+                          fallback: Icon(
+                            icon,
+                            color: const Color(0xFFFFF8E8),
+                            size: size * .48,
+                          ),
+                        ),
+                      ),
               ),
             ),
           ),
@@ -1281,11 +1318,23 @@ class _BuilderPill extends StatelessWidget {
                     border:
                         Border.all(color: const Color(0x88FFFFFF), width: 0.8),
                   ),
-                  child: Icon(
-                    locked ? Icons.lock_outline : Icons.handyman,
-                    size: 13,
-                    color: Colors.white,
-                  ),
+                  child: locked
+                      ? const Icon(
+                          Icons.lock_outline,
+                          size: 13,
+                          color: Colors.white,
+                        )
+                      : GameAssetImage(
+                          assetPath: GameArt.menu('builder'),
+                          width: 15,
+                          height: 15,
+                          decodeWidth: 24,
+                          fallback: const Icon(
+                            Icons.handyman,
+                            size: 13,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1428,11 +1477,11 @@ class _BottomMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     const items = [
-      ('heroes', Icons.military_tech, Color(0xFFB3741A)),
-      ('army', Icons.shield, Color(0xFF9E3328)),
-      ('map', Icons.public, Color(0xFF2D769C)),
-      ('alliance', Icons.groups, Color(0xFF3E8347)),
-      ('bag', Icons.backpack, Color(0xFF7253AD)),
+      ('heroes', Icons.military_tech, 'heroes', Color(0xFFB3741A)),
+      ('army', Icons.shield, 'army', Color(0xFF9E3328)),
+      ('map', Icons.public, 'map', Color(0xFF2D769C)),
+      ('alliance', Icons.groups, 'alliance', Color(0xFF3E8347)),
+      ('bag', Icons.backpack, 'bag', Color(0xFF7253AD)),
     ];
 
     return Container(
@@ -1449,7 +1498,7 @@ class _BottomMenu extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (key, icon, color) in items)
+          for (final (key, icon, menuArt, color) in items)
             Expanded(
               child: Center(
                 child: GuideSpotlight(
@@ -1457,6 +1506,7 @@ class _BottomMenu extends StatelessWidget {
                   arrowOnTop: true,
                   child: _RoundButton(
                       icon: icon,
+                      menuArt: menuArt,
                       label: s.menu(key),
                       color: color,
                       badge: _count(key),

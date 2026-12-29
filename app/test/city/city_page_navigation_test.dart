@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:fajr_andalus/core/art/game_art.dart';
+import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/data/city_destination.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
 import 'package:fajr_andalus/features/city/view/army_sheet.dart';
@@ -62,7 +64,10 @@ void main() {
     testWidgets('badges and the ready mark are drawn ($code)', (tester) async {
       await pump(tester, locale: Locale(code));
       expect(find.text('8'), findsOneWidget);
-      expect(find.byIcon(Icons.settings), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is GameAssetImage && w.assetPath == GameArt.menu('settings')),
+          findsOneWidget);
       // Pan slightly toward the barracks on the west terrace.
       await tester.drag(find.byType(InteractiveViewer), const Offset(220, 0));
       await tester.pump();

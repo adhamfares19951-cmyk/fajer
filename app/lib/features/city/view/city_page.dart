@@ -7,7 +7,9 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../reinforcement/view/reinforcement_screen.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
@@ -24,6 +26,7 @@ import 'events_screen.dart';
 import 'heroes_screen.dart';
 import 'inventory_screen.dart';
 import 'mail_screen.dart';
+import 'pets_hunt_screen.dart';
 import 'rankings_screen.dart';
 import 'research_sheet.dart';
 import 'reward_dialog.dart';
@@ -174,6 +177,8 @@ class _CityPageState extends State<CityPage> {
                     sideMenuOpen: _sideMenuOpen,
                     topInset: _topInset,
                     onTapSlot: (slot) => showSlotSheet(context, slot),
+                    onRadialAction: (slot, action) =>
+                        _handleRadialAction(context, state, slot, action),
                   ),
                 ),
                 Positioned.fill(
@@ -221,6 +226,65 @@ class _CityPageState extends State<CityPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _handleRadialAction(
+    BuildContext context,
+    CityState state,
+    CitySlot slot,
+    String action,
+  ) async {
+    final city = state.city;
+    if (city == null) return;
+    final cubit = context.read<CityCubit>();
+    final s = AppStrings.of(context);
+    switch (action) {
+      case 'details':
+      case 'upgrade':
+      case 'build':
+        await showSlotSheet(context, slot);
+      case 'train':
+        await showArmySheet(context, initialTab: ArmyTab.train);
+      case 'heal':
+        await showArmySheet(context, initialTab: ArmyTab.heal);
+      case 'research':
+        await showResearchSheet(context);
+      case 'heroes':
+        await showHeroesScreen(context);
+      case 'forge':
+        _openEmir(city, EmirForgeTab.forge);
+      case 'pets':
+        await showPetsHuntScreen(context);
+      case 'reinforce':
+        await showReinforcementScreen(context);
+      case 'speedup':
+        final b = slot.isPlot
+            ? city.buildingOnPlot(slot.plot!)
+            : city.buildingOfType(slot.type!);
+        final running = b == null ? null : city.actionFor(b.id);
+        if (running == null) {
+          await showSlotSheet(context, slot);
+          return;
+        }
+        final left = running.leftAt(state.now ?? DateTime.now().toUtc());
+        final price = city.rules.speedupPrice(left);
+        if (price == 0) {
+          await cubit.speedup(running, withGold: false);
+        } else if (city.starterSpeedupsFor(left) > 0) {
+          await cubit.speedup(running, withGold: false, beginnerFree: true);
+        } else {
+          final ok = await confirmGoldSpend(
+            context,
+            what: s.fill('spend_gold_finish',
+                '${s.building(b!.type)} ${s.level} ${running.toLevel}'),
+            price: price,
+            balance: city.gold,
+          );
+          if (ok && mounted) {
+            await cubit.speedup(running, withGold: true);
+          }
+        }
+    }
   }
 
   CitySlot? _slotOf(City city, BuildAction action) {

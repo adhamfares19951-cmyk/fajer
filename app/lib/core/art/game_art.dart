@@ -204,8 +204,29 @@ abstract final class GameArt {
   static String achievement(String key) => 'assets/icons/achievements/$key.webp';
   static String title(String key) => 'assets/icons/titles/$key.webp';
 
-  /// The adviser of the guide: `welcome`, `point` or `celebrate`.
+  /// Adviser of the guide: `welcome`, `point` or `celebrate`.
   static String advisor(String pose) => 'assets/advisor/$pose.webp';
+
+  /// Palace isometric sprite by level (START.md §2).
+  /// `zahra_marble` skin overrides all level sprites when active.
+  static String palaceByLevel(int level, {String? castleSkin}) {
+    if (castleSkin == 'zahra_marble') {
+      return 'assets/city_iso/palace_skin_zahra.webp';
+    }
+    if (level <= 5) return 'assets/city_iso/palace_1.webp';
+    if (level <= 12) return 'assets/city_iso/palace_2.webp';
+    if (level <= 19) return 'assets/city_iso/palace.webp';
+    if (level <= 24) return 'assets/city_iso/palace_4.webp';
+    return 'assets/city_iso/palace_5.webp';
+  }
+
+  /// New building under construction (`level == 0` with an active upgrade timer).
+  static const String constructionSite =
+      'assets/city_iso/construction_site.webp';
+
+  /// Walking citizen sprites (`guard`, `man`, `porter`, `woman`).
+  static String peopleWalk(String role, {required bool back}) =>
+      'assets/people/walk_${role}_${back ? 'back' : 'front'}.webp';
 
   static String itemPicture(String key) => 'assets/items/$key.webp';
 

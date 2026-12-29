@@ -103,6 +103,12 @@ class AppStrings {
       'second_builder_locked': 'يُفتح عند القصر {n}',
       'second_builder_unlocked': 'تهانينا! فُتح البنّاء الثاني الدائم في مدينتك.',
       'speedup_short': 'تسريع',
+      'details_short': 'تفاصيل',
+      'radial_train': 'تدريب',
+      'radial_heal': 'علاج',
+      'radial_forge': 'حدادة',
+      'radial_hunt': 'صيد',
+      'radial_reinforce': 'تعزيز',
       'finish_free': 'إنهاء مجاني',
       'spend_gold_title': 'تأكيد صرف الذهب',
       'spend_gold_confirm': 'ادفع',
@@ -1408,6 +1414,12 @@ class AppStrings {
       'second_builder_locked': 'Unlocks at palace {n}',
       'second_builder_unlocked': 'Congrats! Your permanent 2nd builder is now unlocked.',
       'speedup_short': 'Speed up',
+      'details_short': 'Details',
+      'radial_train': 'Train',
+      'radial_heal': 'Heal',
+      'radial_forge': 'Forge',
+      'radial_hunt': 'Hunt',
+      'radial_reinforce': 'Reinforce',
       'finish_free': 'Finish free',
       'spend_gold_title': 'Spend gold?',
       'spend_gold_confirm': 'Pay',
@@ -2933,6 +2945,12 @@ class AppStrings {
       fill('second_builder_locked', palace);
   String get secondBuilderUnlocked => get('second_builder_unlocked');
   String get speedupShort => get('speedup_short');
+  String get detailsShort => get('details_short');
+  String get radialTrain => get('radial_train');
+  String get radialHeal => get('radial_heal');
+  String get radialForge => get('radial_forge');
+  String get radialHunt => get('radial_hunt');
+  String get radialReinforce => get('radial_reinforce');
   String get finishFree => get('finish_free');
   String get underConstruction => get('under_construction');
   String get upgrading => get('upgrading');

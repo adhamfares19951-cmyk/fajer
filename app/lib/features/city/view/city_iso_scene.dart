@@ -5,9 +5,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_badges.dart';
@@ -41,7 +44,16 @@ class CityIsoLayout {
   static const Size palaceDiamond = Size(340, 170);
 
   /// Sprite asset path for an active building type (`barracks` reuses `infantry_camp`).
-  static String spriteAsset(String type) {
+  static String spriteAsset(
+    String type, {
+    int level = 1,
+    bool constructingNew = false,
+    String? castleSkin,
+  }) {
+    if (constructingNew) return GameArt.constructionSite;
+    if (type == 'palace') {
+      return GameArt.palaceByLevel(level, castleSkin: castleSkin);
+    }
     final file = type == 'barracks' ? 'infantry_camp' : type;
     return 'assets/city_iso/$file.webp';
   }
@@ -196,6 +208,8 @@ class CityIsoScene extends StatefulWidget {
     super.key,
     required this.state,
     required this.onTapSlot,
+    this.onRadialAction,
+    this.initialSelectedSlot,
     this.sideMenuOpen = true,
     this.topInset,
   });
@@ -207,6 +221,50 @@ class CityIsoScene extends StatefulWidget {
   /// phone's own status bar. Null uses the usual height.
   final double? topInset;
   final void Function(CitySlot slot) onTapSlot;
+
+  /// When provided, tapping a building shows radial buttons around it instead of
+  /// covering the city with a sheet. Actions only include server-supported verbs.
+  final void Function(CitySlot slot, String action)? onRadialAction;
+
+  /// Optional pre-selected slot (used by preview rendering for Screen 6).
+  final CitySlot? initialSelectedSlot;
+
+  /// Returns only the server-supported radial actions for [slot] in [city].
+  /// Unsupported actions (like palace skin picker) are never included.
+  static List<String> radialActionKeys(City city, CitySlot slot) {
+    final building = slot.isPlot
+        ? city.buildingOnPlot(slot.plot!)
+        : city.buildingOfType(slot.type!);
+    if (building == null) {
+      return const ['build'];
+    }
+    final actions = <String>['details'];
+    final active = city.actionFor(building.id);
+    if (active != null) {
+      actions.add('speedup');
+    } else if (building.next != null) {
+      actions.add('upgrade');
+    }
+    if (building.level >= 1) {
+      switch (building.type) {
+        case 'barracks':
+          actions.add('train');
+        case 'hospital':
+          actions.add('heal');
+        case 'house_of_wisdom':
+          actions.add('research');
+        case 'hero_hall':
+          actions.add('heroes');
+        case 'forge':
+          actions.add('forge');
+        case 'mews':
+          actions.add('pets');
+        case 'embassy':
+          actions.add('reinforce');
+      }
+    }
+    return actions;
+  }
 
   /// Widest zoom: always fills the entire viewport with ZERO empty space outside ground.
   static double minScaleFor(Size viewport) => math
@@ -301,7 +359,13 @@ class CityIsoScene extends StatefulWidget {
           ? city.buildingOnPlot(slot.plot!)
           : city.buildingOfType(slot.type!);
       if (building == null) continue;
-      final path = CityIsoLayout.spriteAsset(building.type);
+      final constructingNew =
+          building.level == 0 && city.actionFor(building.id) != null;
+      final path = CityIsoLayout.spriteAsset(
+        building.type,
+        level: building.level,
+        constructingNew: constructingNew,
+      );
       if (_SpriteAlphaCache.isOpaque(
           path, CityIsoLayout.spriteRect(slot), worldPoint)) {
         return slot;
@@ -331,6 +395,7 @@ class _CityIsoSceneState extends State<CityIsoScene>
   @override
   void initState() {
     super.initState();
+    _selected = widget.initialSelectedSlot;
     WidgetsBinding.instance.addObserver(this);
     GameAudio.instance.addListener(_syncAmbientTicker);
     _controller.addListener(_limitSky);
@@ -460,7 +525,9 @@ class _CityIsoSceneState extends State<CityIsoScene>
     HapticFeedback.selectionClick();
     GameAudio.instance.playSfx(GameSfx.buttonClick);
     setState(() => _selected = slot);
-    widget.onTapSlot(slot);
+    if (widget.onRadialAction == null) {
+      widget.onTapSlot(slot);
+    }
   }
 
   @override
@@ -567,17 +634,29 @@ class _CityIsoSceneState extends State<CityIsoScene>
                               child: AnimatedBuilder(
                                 animation: Listenable.merge(
                                     [_ambient, GameAudio.instance]),
-                                builder: (_, __) => CustomPaint(
-                                  key: const Key('iso_ambient_painter'),
-                                  painter: IsoAmbientPainter(
-                                    t: _ambient.value,
-                                    reducedMotion:
-                                        GameAudio.instance.reducedMotion,
-                                    hasForge:
-                                        (city.buildingOfType('forge')?.level ??
-                                                0) >=
-                                            1,
-                                  ),
+                                builder: (_, __) => Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        key: const Key('iso_ambient_painter'),
+                                        painter: IsoAmbientPainter(
+                                          t: _ambient.value,
+                                          reducedMotion:
+                                              GameAudio.instance.reducedMotion,
+                                          hasForge: (city
+                                                      .buildingOfType('forge')
+                                                      ?.level ??
+                                                  0) >=
+                                              1,
+                                        ),
+                                      ),
+                                    ),
+                                    IsoPeopleLayer(
+                                      t: _ambient.value,
+                                      reducedMotion:
+                                          GameAudio.instance.reducedMotion,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -599,6 +678,12 @@ class _CityIsoSceneState extends State<CityIsoScene>
                 state: widget.state,
                 selected: _selected,
                 onTapSlot: _tapSlot,
+                onRadialAction: widget.onRadialAction == null
+                    ? null
+                    : (slot, action) {
+                        setState(() => _selected = null);
+                        widget.onRadialAction!(slot, action);
+                      },
               ),
             ),
           ],
@@ -629,7 +714,13 @@ class _IsoBuildingSprite extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final assetPath = CityIsoLayout.spriteAsset(building.type);
+    final constructingNew =
+        building.level == 0 && city.actionFor(building.id) != null;
+    final assetPath = CityIsoLayout.spriteAsset(
+      building.type,
+      level: building.level,
+      constructingNew: constructingNew,
+    );
     _SpriteAlphaCache.ensureLoaded(assetPath);
     final rect = CityIsoLayout.spriteRect(slot);
     final maxCacheW = building.type == 'palace' ? 1200 : 800;
@@ -643,7 +734,7 @@ class _IsoBuildingSprite extends StatelessWidget {
       errorBuilder: (_, __, ___) => const SizedBox.shrink(),
     );
 
-    if (building.level == 0) {
+    if (building.level == 0 && !constructingNew) {
       img = Opacity(opacity: 0.6, child: img);
     }
 
@@ -664,6 +755,7 @@ class _IsoOverlayLayer extends StatelessWidget {
     required this.state,
     required this.selected,
     required this.onTapSlot,
+    this.onRadialAction,
   });
 
   final TransformationController controller;
@@ -674,6 +766,7 @@ class _IsoOverlayLayer extends StatelessWidget {
   final CityState state;
   final CitySlot? selected;
   final void Function(CitySlot slot) onTapSlot;
+  final void Function(CitySlot slot, String action)? onRadialAction;
 
   @override
   Widget build(BuildContext context) {
@@ -960,6 +1053,29 @@ class _IsoOverlayLayer extends StatelessWidget {
           );
         }
 
+        // Radial buttons around the selected building (Screen 6) — city stays visible.
+        if (selected != null && onRadialAction != null) {
+          final sel = selected!;
+          final screenPt = MatrixUtils.transformPoint(matrix, sel.center);
+          final selBuilding = sel.isPlot
+              ? city.buildingOnPlot(sel.plot!)
+              : city.buildingOfType(sel.type!);
+          final actionKeys = CityIsoScene.radialActionKeys(city, sel);
+          extras.add(
+            _IsoRadialMenu(
+              key: const Key('iso_radial_menu'),
+              slot: sel,
+              building: selBuilding,
+              anchor: screenPt,
+              viewport: viewport,
+              safeTop: CityIsoScene.lowestWorldTop(safeTop),
+              safeBottom: safeBottom,
+              actionKeys: actionKeys,
+              onAction: (action) => onRadialAction!(sel, action),
+            ),
+          );
+        }
+
         final places = layoutLabels(requests, obstacles: timers);
         final labels = <Widget>[
           for (final (i, build) in builders.indexed)
@@ -1176,4 +1292,245 @@ class IsoAmbientPainter extends CustomPainter {
       old.t != t ||
       old.reducedMotion != reducedMotion ||
       old.hasForge != hasForge;
+}
+
+/// Walking citizens using `assets/people/walk_<role>_<front|back>.webp`.
+/// Purely decorative (`IgnorePointer`), pauses under `reducedMotion` and off-screen.
+class IsoPeopleLayer extends StatelessWidget {
+  const IsoPeopleLayer({
+    super.key,
+    required this.t,
+    this.reducedMotion = false,
+  });
+
+  final double t;
+  final bool reducedMotion;
+
+  static const _walkers = [
+    ('guard', Offset(706, 610), Offset(706, 910), 1.0, 0.0),
+    ('man', Offset(742, 650), Offset(742, 1080), 0.75, 0.3),
+    ('porter', Offset(710, 1040), Offset(710, 1460), 0.65, 0.55),
+    ('woman', Offset(560, 560), Offset(890, 560), 0.7, 0.15),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (reducedMotion) return const SizedBox.shrink();
+
+    return IgnorePointer(
+      key: const Key('iso_people_layer'),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final (role, a, b, speed, phase) in _walkers)
+            _buildWalker(role, a, b, speed, phase),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWalker(
+    String role,
+    Offset start,
+    Offset end,
+    double speed,
+    double phase,
+  ) {
+    final cycle = (t * speed + phase) % 1.0;
+    final forward = cycle < 0.5;
+    final u = forward ? (cycle * 2.0) : (2.0 - cycle * 2.0);
+    final pos = Offset.lerp(start, end, u)!;
+    final goingDown = (end.dy - start.dy) * (forward ? 1.0 : -1.0) >= 0;
+    final back = !goingDown && (end.dy - start.dy).abs() > 8.0;
+    const size = 40.0;
+
+    return Positioned(
+      left: pos.dx - size / 2,
+      top: pos.dy - size * 0.85,
+      width: size,
+      height: size,
+      child: GameAssetImage(
+        assetPath: GameArt.peopleWalk(role, back: back),
+        width: size,
+        height: size,
+        decodeWidth: 64,
+        fallback: const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+/// Circular `Kit2RoundButton` ring around the tapped building (Screen 6).
+class _IsoRadialMenu extends StatelessWidget {
+  const _IsoRadialMenu({
+    super.key,
+    required this.slot,
+    required this.building,
+    required this.anchor,
+    required this.viewport,
+    required this.safeTop,
+    required this.safeBottom,
+    required this.actionKeys,
+    required this.onAction,
+  });
+
+  final CitySlot slot;
+  final BuildingInfo? building;
+  final Offset anchor;
+  final Size viewport;
+  final double safeTop;
+  final double safeBottom;
+  final List<String> actionKeys;
+  final ValueChanged<String> onAction;
+
+  String _label(AppStrings s, String key) => switch (key) {
+        'details' => s.detailsShort,
+        'upgrade' => s.upgrade,
+        'build' => s.build,
+        'speedup' => s.speedupShort,
+        'train' => s.radialTrain,
+        'heal' => s.radialHeal,
+        'research' => s.researchTree,
+        'heroes' => s.menu('heroes'),
+        'forge' => s.radialForge,
+        'pets' => s.radialHunt,
+        'reinforce' => s.radialReinforce,
+        _ => key,
+      };
+
+  String _menuIcon(String key) => switch (key) {
+        'details' => GameArt.menu('search'),
+        'upgrade' || 'build' => GameArt.menu('builder'),
+        'speedup' => GameArt.menu('speedup'),
+        'train' => GameArt.menu('army'),
+        'heal' => GameArt.menu('quests'),
+        'research' => GameArt.menu('events'),
+        'heroes' => GameArt.menu('heroes'),
+        'forge' => GameArt.menu('bag'),
+        'pets' => GameArt.menu('map'),
+        'reinforce' => GameArt.menu('alliance'),
+        _ => GameArt.menu('city'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final title = building != null
+        ? (building!.level > 0
+            ? '${s.building(building!.type)} · ${building!.level}'
+            : s.building(building!.type))
+        : (slot.isPlot ? s.emptyPlot : s.building(slot.type!));
+
+    final cx = anchor.dx.clamp(78.0, math.max(78.0, viewport.width - 78.0));
+    final cy = anchor.dy
+        .clamp(safeTop + 56.0, math.max(safeTop + 56.0, safeBottom - 74.0));
+    final n = actionKeys.length;
+    final radius = n <= 2 ? 64.0 : 78.0;
+    const btnSize = 48.0;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // Building name pill above anchor.
+        Positioned(
+          left: (cx - 86.0).clamp(8.0, math.max(8.0, viewport.width - 180.0)),
+          top: (cy - radius - 26.0)
+              .clamp(safeTop, math.max(safeTop, safeBottom - 30.0)),
+          width: 172,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xEB0A1220),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Kit2Colors.line, width: 1.2),
+                boxShadow: const [
+                  BoxShadow(color: Color(0xAA000000), blurRadius: 8),
+                ],
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: Kit2Colors.title,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Arc of circular buttons below the building so the building stays visible.
+        for (var i = 0; i < n; i++)
+          () {
+            final key = actionKeys[i];
+            const btnW = btnSize + 16.0;
+            final angle = n == 1
+                ? math.pi / 2
+                : math.pi * 0.12 + (math.pi * 0.76) * (i / (n - 1));
+            final bx = (cx + math.cos(angle) * radius - btnW / 2)
+                .clamp(6.0, math.max(6.0, viewport.width - btnW - 6.0));
+            final by = (cy + math.sin(angle) * radius * 0.72 - btnSize / 2)
+                .clamp(safeTop, math.max(safeTop, safeBottom - btnSize - 22.0));
+
+            return Positioned(
+              key: Key('radial_action_$key'),
+              left: bx,
+              top: by,
+              width: btnW,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Kit2RoundButton(
+                    size: btnSize,
+                    label: _label(s, key),
+                    onTap: () => onAction(key),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: GameAssetImage(
+                        assetPath: _menuIcon(key),
+                        width: 28,
+                        height: 28,
+                        decodeWidth: 48,
+                        fallback: const Icon(
+                          Icons.touch_app,
+                          size: 20,
+                          color: Kit2Colors.title,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE60A1220),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color: const Color(0x88D9A441), width: 0.7),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _label(s, key),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Kit2Colors.title,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }(),
+      ],
+    );
+  }
 }

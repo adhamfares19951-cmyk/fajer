@@ -6,13 +6,19 @@ import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/theme/app_theme.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
+import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/data/mail.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
+import 'package:fajr_andalus/features/city/view/army_sheet.dart';
 import 'package:fajr_andalus/features/city/view/battle_report_screen.dart';
+import 'package:fajr_andalus/features/city/view/city_hud.dart';
+import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
+import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:fajr_andalus/features/city/view/scout_report_screen.dart';
+import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -496,6 +502,418 @@ void main() {
       // Let fly-burst animation finish so tiles are unobstructed.
       await tester.pump(const Duration(milliseconds: 1400));
       await _snap(tester, key, '30_reward_dialog');
+      expect(tester.takeException(), isNull);
+    },
+    skip: !_runPreview,
+  );
+
+  testWidgets(
+    'render UI-2 screens and city states at 360x640 with real Cairo fonts and art into screenshots/',
+    (tester) async {
+      await tester.runAsync(_loadBundledFonts);
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      City buildPreviewCity({
+        required int palaceLevel,
+        bool constructingFarm = false,
+      }) =>
+          testCity({
+            'palace_level': palaceLevel,
+            'gold': 28368,
+            'power': 1425000,
+            'resources': [
+              stock('wheat', 1200000, capacity: 4000000),
+              stock('wood', 980000, capacity: 4000000),
+              stock('stone', 650000, capacity: 4000000),
+              stock('dinar', 310000, capacity: 4000000),
+              stock('iron', 95000, capacity: 4000000),
+            ],
+            'buildings': [
+              building(
+                1,
+                'palace',
+                palaceLevel,
+                next: palaceLevel < 25
+                    ? {
+                        'level': palaceLevel + 1,
+                        'cost': {
+                          'wheat': 420000,
+                          'wood': 550000,
+                          'stone': 210000,
+                          if (palaceLevel >= 15) 'iron': 55000,
+                        },
+                        'seconds': 14400,
+                        'power_gain': 420,
+                      }
+                    : null,
+              ),
+              building(2, 'house_of_wisdom', 12),
+              building(3, 'embassy', 10),
+              building(4, 'hospital', 12),
+              building(5, 'hero_hall', 8),
+              building(6, 'market', 8),
+              building(
+                7,
+                'barracks',
+                12,
+                next: {
+                  'level': 13,
+                  'cost': {'wheat': 180000, 'wood': 220000, 'stone': 90000},
+                  'seconds': 7200,
+                  'power_gain': 210,
+                },
+              ),
+              building(8, 'forge', 6),
+              building(9, 'warehouse', 14),
+              building(10, 'mews', 6),
+              building(11, 'watchtower', 10),
+              building(12, 'wall', 12),
+              building(21, 'farm', constructingFarm ? 0 : 10, plot: 1),
+              building(22, 'sawmill', 10, plot: 2),
+              building(23, 'quarry', 8, plot: 3),
+              if (palaceLevel >= 15) building(29, 'iron_mine', 5, plot: 9),
+            ],
+            'plots': [
+              {'plot': 1, 'opens_at_palace': 1, 'building_id': 21},
+              {'plot': 2, 'opens_at_palace': 1, 'building_id': 22},
+              {'plot': 3, 'opens_at_palace': 1, 'building_id': 23},
+              for (var i = 4; i <= 8; i++) {'plot': i, 'opens_at_palace': 1},
+              {
+                'plot': 9,
+                'opens_at_palace': 15,
+                'only_type': 'iron_mine',
+                if (palaceLevel >= 15) 'building_id': 29,
+              },
+            ],
+            'actions': [
+              if (constructingFarm)
+                {
+                  'id': 901,
+                  'building_id': 21,
+                  'to_level': 1,
+                  'started_at': now.toIso8601String(),
+                  'finishes_at':
+                      now.add(const Duration(minutes: 42)).toIso8601String(),
+                },
+            ],
+            'troops': [
+              {'type': 'infantry', 'tier': 4, 'count': 25000, 'wounded': 1400},
+              {'type': 'archer', 'tier': 3, 'count': 18000, 'wounded': 600},
+              {'type': 'cavalry', 'tier': 3, 'count': 12000, 'wounded': 0},
+              {'type': 'siege', 'tier': 2, 'count': 4000, 'wounded': 200},
+            ],
+            'army': {
+              'barracks_level': 12,
+              'hospital_cap': 5000,
+              'batch_cap': 2500,
+              'upkeep_per_hour': 2400,
+              'types': [
+                {
+                  'type': 'infantry',
+                  'beats': 'cavalry',
+                  'weak_to': 'archer',
+                  'tiers': [
+                    {
+                      'tier': 1,
+                      'barracks_level': 1,
+                      'cost': {'wheat': 10, 'wood': 5},
+                      'seconds': 2,
+                      'power': 2,
+                      'load': 10,
+                      'upkeep': 0.05,
+                      'heal_cost': {'wheat': 3},
+                      'heal_seconds': 1,
+                    },
+                    {
+                      'tier': 2,
+                      'barracks_level': 5,
+                      'cost': {'wheat': 20, 'wood': 10},
+                      'seconds': 4,
+                      'power': 10,
+                      'load': 12,
+                      'upkeep': 0.06,
+                      'heal_cost': {'wheat': 6},
+                      'heal_seconds': 2,
+                    },
+                    {
+                      'tier': 3,
+                      'barracks_level': 10,
+                      'cost': {'wheat': 35, 'wood': 20},
+                      'seconds': 8,
+                      'power': 60,
+                      'load': 14,
+                      'upkeep': 0.07,
+                      'heal_cost': {'wheat': 10},
+                      'heal_seconds': 3,
+                    },
+                    {
+                      'tier': 4,
+                      'barracks_level': 16,
+                      'cost': {'wheat': 60, 'wood': 40},
+                      'seconds': 14,
+                      'power': 300,
+                      'load': 18,
+                      'upkeep': 0.08,
+                      'heal_cost': {'wheat': 18},
+                      'heal_seconds': 5,
+                    },
+                  ],
+                },
+                {
+                  'type': 'archer',
+                  'beats': 'infantry',
+                  'weak_to': 'cavalry',
+                  'tiers': [
+                    {
+                      'tier': 1,
+                      'barracks_level': 1,
+                      'cost': {'wheat': 8, 'wood': 8},
+                      'seconds': 2,
+                      'power': 2,
+                      'load': 8,
+                      'upkeep': 0.05,
+                      'heal_cost': {'wheat': 3},
+                      'heal_seconds': 1,
+                    },
+                  ],
+                },
+                {
+                  'type': 'cavalry',
+                  'beats': 'archer',
+                  'weak_to': 'infantry',
+                  'tiers': [
+                    {
+                      'tier': 1,
+                      'barracks_level': 1,
+                      'cost': {'wheat': 14, 'wood': 6},
+                      'seconds': 3,
+                      'power': 2,
+                      'load': 12,
+                      'upkeep': 0.06,
+                      'heal_cost': {'wheat': 4},
+                      'heal_seconds': 1,
+                    },
+                  ],
+                },
+              ],
+              'train_actions': [],
+              'heal_actions': [],
+            },
+            'research': {
+              'house_level': 12,
+              'techs': [
+                {
+                  'key': 'agriculture',
+                  'branch': 'economy',
+                  'level': 5,
+                  'max_level': 10,
+                  'next': {
+                    'level': 6,
+                    'requires_house': 10,
+                    'cost': {'wheat': 30000, 'wood': 20000},
+                    'seconds': 3600,
+                    'missing_prereqs': [],
+                  },
+                },
+                {
+                  'key': 'forestry',
+                  'branch': 'economy',
+                  'level': 4,
+                  'max_level': 10,
+                  'next': {
+                    'level': 5,
+                    'requires_house': 10,
+                    'cost': {'wheat': 24000, 'wood': 24000},
+                    'seconds': 2800,
+                    'missing_prereqs': [],
+                  },
+                },
+                {
+                  'key': 'storage',
+                  'branch': 'economy',
+                  'level': 3,
+                  'max_level': 10,
+                  'next': {
+                    'level': 4,
+                    'requires_house': 12,
+                    'cost': {'wheat': 35000, 'stone': 18000},
+                    'seconds': 4200,
+                    'missing_prereqs': [],
+                  },
+                },
+                {
+                  'key': 'masonry',
+                  'branch': 'economy',
+                  'level': 0,
+                  'max_level': 10,
+                  'next': {
+                    'level': 1,
+                    'requires_house': 14,
+                    'cost': {'stone': 40000, 'wood': 20000},
+                    'seconds': 5400,
+                    'missing_prereqs': ['storage'],
+                  },
+                },
+              ],
+              'actions': [],
+            },
+          });
+
+      Widget cityWithHud(
+        City city, {
+        CitySlot? selected,
+        bool radial = false,
+      }) =>
+          Scaffold(
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: CityIsoScene(
+                    state: CityState(city: city, now: now),
+                    initialSelectedSlot: selected,
+                    onTapSlot: (_) {},
+                    onRadialAction: radial ? (_, __) {} : null,
+                  ),
+                ),
+                Positioned.fill(
+                  child: CityHud(
+                    state: CityState(city: city, now: now),
+                    sideMenuOpen: true,
+                    badges: const CityBadges(mail: 3),
+                    onToggleSideMenu: () {},
+                    onAvatar: () {},
+                    onBuilderTap: (_) {},
+                    onArmyTap: (_) {},
+                    onResearchTap: () {},
+                    onHeroesTap: () {},
+                    onBagTap: () {},
+                    onForgeTap: () {},
+                    onMapTap: () {},
+                    onAllianceTap: () {},
+                    onEventsTap: (_) {},
+                    onShopTap: () {},
+                    onTutorialClaim: (_) {},
+                    onTutorialSkip: () {},
+                    onSettingsTap: () {},
+                    onGo: (_) {},
+                    onMailTap: () {},
+                    onRankingsTap: () {},
+                  ),
+                ),
+              ],
+            ),
+          );
+
+      final city15 = buildPreviewCity(palaceLevel: 15);
+      final cubit15 = _PreviewCubit(mailbox, bag);
+      whenListen(
+        cubit15,
+        const Stream<CityState>.empty(),
+        initialState: CityState(city: city15, now: now),
+      );
+
+      final barracksSlot =
+          CityIsoLayout.slots.firstWhere((s) => s.type == 'barracks');
+
+      // 04. Training (Barracks)
+      var key = GlobalKey();
+      await tester.pumpWidget(_app(
+        Builder(
+          builder: (ctx) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => showArmySheet(ctx, initialTab: ArmyTab.train),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+        cubit: cubit15,
+        key: key,
+      ));
+      await tester.pump();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await _snap(tester, key, '04_training');
+      expect(tester.takeException(), isNull);
+
+      // 33. Hospital (Heal)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        Builder(
+          builder: (ctx) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => showArmySheet(ctx, initialTab: ArmyTab.heal),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+        cubit: cubit15,
+        key: key,
+      ));
+      await tester.pump();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await _snap(tester, key, '33_hospital');
+      expect(tester.takeException(), isNull);
+
+      // 31. Building upgrade (SlotSheet full-screen)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        Builder(
+          builder: (ctx) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => showSlotSheet(ctx, barracksSlot),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+        cubit: cubit15,
+        key: key,
+      ));
+      await tester.pump();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await _snap(tester, key, '31_building_upgrade');
+      expect(tester.takeException(), isNull);
+
+      // 32. House of Wisdom
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const ResearchTreeScreen(),
+        cubit: cubit15,
+        key: key,
+      ));
+      await _snap(tester, key, '32_house_of_wisdom');
+      expect(tester.takeException(), isNull);
+
+      // 06. City with radial buttons around barracks
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        cityWithHud(city15, selected: barracksSlot, radial: true),
+        key: key,
+      ));
+      await _snap(tester, key, '06_city_radial');
+      expect(tester.takeException(), isNull);
+
+      // City palace level 1 + construction_site
+      final city1 = buildPreviewCity(palaceLevel: 1, constructingFarm: true);
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        cityWithHud(city1),
+        key: key,
+      ));
+      await _snap(tester, key, 'city_palace_1_constructing');
+      expect(tester.takeException(), isNull);
+
+      // City palace level 25 + walking people + icons/menu HUD
+      final city25 = buildPreviewCity(palaceLevel: 25);
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        cityWithHud(city25),
+        key: key,
+      ));
+      await _snap(tester, key, 'city_palace_25_people');
       expect(tester.takeException(), isNull);
     },
     skip: !_runPreview,

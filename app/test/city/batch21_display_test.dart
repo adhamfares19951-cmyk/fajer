@@ -195,7 +195,9 @@ void main() {
 
     expect(find.textContaining('9,027'), findsOneWidget);
     expect(find.textContaining('9,027.'), findsNothing);
-    expect(find.textContaining('(1,554)'), findsOneWidget);
+    // Kit2Tabs shows compact red badge (99+ for >99), and Overview + Heal show exact grouped 1,554.
+    expect(find.text('99+'), findsOneWidget);
+    expect(find.textContaining('1,554'), findsWidgets);
   });
 
   testWidgets('alliance member power and honor are grouped', (tester) async {

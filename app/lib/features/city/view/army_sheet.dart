@@ -7,6 +7,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -29,78 +30,93 @@ IconData troopIcon(String type) => switch (type) {
       _ => Icons.groups,
     };
 
-/// Opens the Army / Barracks / Hospital modal sheet. Stays live as timers tick.
+/// Opens the Army / Barracks / Hospital full-screen `Kit2Screen` (Screens 4 & 33).
+/// Stays live as timers tick.
 Future<void> showArmySheet(
   BuildContext context, {
   ArmyTab initialTab = ArmyTab.overview,
 }) {
   final cubit = context.read<CityCubit>()..clearActionError();
 
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => BlocProvider.value(
-      value: cubit,
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Color(0xF90C1520),
-            border: Border(
-              top: BorderSide(color: Color(0xBBD9A441), width: 1.8),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Color(0xCC000000),
-                blurRadius: 18,
-                offset: Offset(0, -4),
-              ),
-            ],
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Image.asset(
-                  GameArt.uiBg(
-                    initialTab == ArmyTab.heal ? 'hospital' : 'barracks',
-                  ),
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              ),
-              Positioned.fill(
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 10),
-                  Container(
-                    width: 44,
-                    height: 4.5,
-                    decoration: BoxDecoration(
-                      color: const Color(0x99D9A441),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Flexible(child: ArmySheet(initialTab: initialTab)),
-                ],
-              ),
-            ],
-          ),
-        ),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _ArmyFullScreen(initialTab: initialTab),
       ),
     ),
   );
 }
 
-class ArmySheet extends StatefulWidget {
-  const ArmySheet({super.key, this.initialTab = ArmyTab.overview});
+class _ArmyFullScreen extends StatefulWidget {
+  const _ArmyFullScreen({required this.initialTab});
 
   final ArmyTab initialTab;
+
+  @override
+  State<_ArmyFullScreen> createState() => _ArmyFullScreenState();
+}
+
+class _ArmyFullScreenState extends State<_ArmyFullScreen> {
+  late ArmyTab _tab = widget.initialTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return BlocBuilder<CityCubit, CityState>(
+      builder: (context, state) {
+        final city = state.city;
+        final title = _tab == ArmyTab.heal
+            ? s.building('hospital')
+            : s.building('barracks');
+        final interior = GameArt.buildingInterior(
+          _tab == ArmyTab.heal ? 'hospital' : 'barracks',
+        );
+
+        return Kit2Screen(
+          title: title,
+          trailing: city == null ? null : Kit2GoldBalance(gold: city.gold),
+          body: Stack(
+            children: [
+              if (interior != null)
+                Positioned.fill(
+                  child: GameAssetImage(
+                    assetPath: interior,
+                    fit: BoxFit.cover,
+                    decodeWidth: MediaQuery.sizeOf(context).width,
+                    fallback: const SizedBox.shrink(),
+                  ),
+                ),
+              Positioned.fill(
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.62)),
+              ),
+              ArmySheet(
+                initialTab: _tab,
+                fullScreen: true,
+                onTabChanged: (t) {
+                  if (_tab != t) setState(() => _tab = t);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class ArmySheet extends StatefulWidget {
+  const ArmySheet({
+    super.key,
+    this.initialTab = ArmyTab.overview,
+    this.fullScreen = false,
+    this.onTabChanged,
+  });
+
+  final ArmyTab initialTab;
+  final bool fullScreen;
+  final ValueChanged<ArmyTab>? onTabChanged;
 
   @override
   State<ArmySheet> createState() => _ArmySheetState();
@@ -125,71 +141,80 @@ class _ArmySheetState extends State<ArmySheet> {
         final city = state.city;
         if (city == null) return const SizedBox(height: 120);
 
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 0),
+              child: Kit2Tabs<ArmyTab>(
+                current: _tab,
+                items: [
+                  (value: ArmyTab.overview, label: s.armyOverview, count: 0),
+                  (value: ArmyTab.train, label: s.trainTroops, count: 0),
+                  (value: ArmyTab.siege, label: s.siegeTab, count: 0),
+                  (
+                    value: ArmyTab.heal,
+                    label: s.healTroops,
+                    count: city.totalWounded,
+                  ),
+                ],
+                onChanged: (t) {
+                  context.read<CityCubit>().clearActionError();
+                  setState(() => _tab = t);
+                  widget.onTabChanged?.call(t);
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_tab == ArmyTab.overview) ...[
+              Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
+                child: _buildTotals(s, city),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Expanded(
+              child: SingleChildScrollView(
+                // A new tab starts from its top.
+                key: ValueKey(_tab),
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (city.hungry) ...[
+                      _HungryBanner(text: s.hungryWarning),
+                      const SizedBox(height: 12),
+                    ],
+                    switch (_tab) {
+                      ArmyTab.overview => _buildOverview(context, state, city),
+                      ArmyTab.train => _buildTrain(context, state, city),
+                      ArmyTab.siege => _buildSiege(context, state, city),
+                      ArmyTab.heal => _buildHeal(context, state, city),
+                    },
+                    if (state.actionError != null) ...[
+                      const SizedBox(height: 12),
+                      _ArmyErrorBox(
+                        text: s.error(
+                          state.actionError!.code,
+                          network: state.actionError!.isNetwork,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+
+        if (widget.fullScreen) return content;
+
         return SafeArea(
           // One height for all tabs, so the tabs don't jump under the finger.
           child: SizedBox(
             height: MediaQuery.sizeOf(context).height * .84,
-            // The tabs and the three totals stay put; only the rest scrolls.
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding:
-                      const EdgeInsetsDirectional.symmetric(horizontal: 18),
-                  child: _TabSwitcher(
-                    current: _tab,
-                    woundedCount: city.totalWounded,
-                    onChanged: (t) {
-                      context.read<CityCubit>().clearActionError();
-                      setState(() => _tab = t);
-                    },
-                  ),
-                ),
-                const SizedBox(height: 14),
-                if (_tab == ArmyTab.overview) ...[
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.symmetric(horizontal: 18),
-                    child: _buildTotals(s, city),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Expanded(
-                  child: SingleChildScrollView(
-                    // A new tab starts from its top.
-                    key: ValueKey(_tab),
-                    padding:
-                        const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (city.hungry) ...[
-                          _HungryBanner(text: s.hungryWarning),
-                          const SizedBox(height: 12),
-                        ],
-                        switch (_tab) {
-                          ArmyTab.overview =>
-                            _buildOverview(context, state, city),
-                          ArmyTab.train => _buildTrain(context, state, city),
-                          ArmyTab.siege => _buildSiege(context, state, city),
-                          ArmyTab.heal => _buildHeal(context, state, city),
-                        },
-                        if (state.actionError != null) ...[
-                          const SizedBox(height: 12),
-                          _ArmyErrorBox(
-                            text: s.error(
-                              state.actionError!.code,
-                              network: state.actionError!.isNetwork,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: content,
           ),
         );
       },
@@ -426,7 +451,41 @@ class _ArmySheetState extends State<ArmySheet> {
           ),
           const SizedBox(height: 14),
         ],
-        // Troop type cards
+        // Selected troop stage on kit2 hero platform (Screen 4).
+        SizedBox(
+          height: 152,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                bottom: 0,
+                child: GameAssetImage(
+                  assetPath: GameArt.kit2('hero_platform'),
+                  width: 196,
+                  height: 78,
+                  decodeWidth: 260,
+                  fallback: const SizedBox.shrink(),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                child: GameAssetImage(
+                  assetPath: GameArt.troopTier(_selectedType, _selectedTier),
+                  width: 128,
+                  height: 128,
+                  decodeWidth: 220,
+                  fallback: Icon(
+                    troopIcon(_selectedType),
+                    size: 64,
+                    color: Kit2Colors.title,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Troop type cards (keep compact on 360px).
         Row(
           children: [
             for (final t in types)
@@ -439,39 +498,42 @@ class _ArmySheetState extends State<ArmySheet> {
                       frame: 14,
                       highlight: _selectedType == t.type,
                       padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: 10, vertical: 14),
+                          horizontal: 6, vertical: 8),
                       child: Column(
                         children: [
                           GameAssetImage(
                             assetPath:
                                 GameArt.troopTier(t.type, _selectedTier),
-                            width: 60,
-                            height: 60,
+                            width: 44,
+                            height: 44,
+                            decodeWidth: 96,
                             fallback: Icon(
                               troopIcon(t.type),
                               color: _selectedType == t.type
-                                  ? const Color(0xFFF3CF7A)
+                                  ? Kit2Colors.title
                                   : AppTheme.sand,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            s.troop(t.type),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                              color: AppTheme.ivory,
+                              size: 22,
                             ),
                           ),
                           const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              s.troop(t.type),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppTheme.ivory,
+                              ),
+                            ),
+                          ),
                           Text(
                             s.compactAmount(
                               city.troopCount(t.type, _selectedTier),
                             ),
                             style: const TextStyle(
                               color: AppTheme.sand,
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -908,11 +970,50 @@ class _ArmySheetState extends State<ArmySheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _RowFact(
-          icon: Icons.local_hospital,
-          label: s.hospitalCapacity,
-          value:
-              '${s.compactAmount(city.totalWounded)} / ${s.compactAmount(army.hospitalCap)}',
+        // Hospital capacity bar (Screen 33).
+        GamePanel.card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.local_hospital,
+                      size: 18, color: Kit2Colors.title),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.hospitalCapacity,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${s.compactAmount(city.totalWounded)} / ${s.compactAmount(army.hospitalCap)}',
+                    style: const TextStyle(
+                      color: AppTheme.ivory,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: army.hospitalCap <= 0
+                      ? 0
+                      : (city.totalWounded / army.hospitalCap).clamp(0.0, 1.0),
+                  minHeight: 10,
+                  backgroundColor: const Color(0xFF0A1220),
+                  color: Kit2Colors.wounded,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         if (healBusy) ...[
@@ -1059,36 +1160,6 @@ String _upkeepText(AppStrings s, double perHour) =>
     perHour < 1000 ? formatFraction(perHour) : s.compactAmount(perHour);
 
 // ---------------------------------------------------------------- UI pieces
-
-class _TabSwitcher extends StatelessWidget {
-  const _TabSwitcher({
-    required this.current,
-    required this.woundedCount,
-    required this.onChanged,
-  });
-
-  final ArmyTab current;
-  final int woundedCount;
-  final ValueChanged<ArmyTab> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final items = [
-      (ArmyTab.overview, s.armyOverview, Icons.groups),
-      (ArmyTab.train, s.trainTroops, Icons.military_tech),
-      (ArmyTab.siege, s.siegeTab, Icons.precision_manufacturing),
-      (
-        ArmyTab.heal,
-        woundedCount > 0 ? '${s.healTroops} (${formatCount(woundedCount)})' : s.healTroops,
-        Icons.local_hospital,
-      ),
-    ];
-
-    return GameTabs<ArmyTab>(
-        items: items, current: current, onChanged: onChanged);
-  }
-}
 
 class _StatCard extends StatelessWidget {
   const _StatCard({

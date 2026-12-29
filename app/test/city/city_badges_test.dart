@@ -1,3 +1,5 @@
+import 'package:fajr_andalus/core/art/game_art.dart';
+import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
@@ -112,8 +114,10 @@ void main() {
     // Beside the button, on the city side.
     expect(
         arrow.left,
-        greaterThan(
-            tester.getRect(find.byIcon(Icons.assignment_turned_in)).right));
+        greaterThan(tester
+            .getRect(find.byWidgetPredicate((w) =>
+                w is GameAssetImage && w.assetPath == GameArt.menu('quests')))
+            .right));
   });
 
   testWidgets('side buttons carry their numbers; folded, the arrow has the sum',

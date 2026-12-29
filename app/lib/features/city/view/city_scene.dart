@@ -122,6 +122,8 @@ class CityScene extends StatefulWidget {
     super.key,
     required this.state,
     required this.onTapSlot,
+    this.onRadialAction,
+    this.initialSelectedSlot,
     this.sideMenuOpen = true,
     this.useIsoCity = kUseIsometricCity,
     this.topInset,
@@ -132,6 +134,8 @@ class CityScene extends StatefulWidget {
   /// Labels never show through the HUD's side column, which is shorter when folded.
   final bool sideMenuOpen;
   final void Function(CitySlot slot) onTapSlot;
+  final void Function(CitySlot slot, String action)? onRadialAction;
+  final CitySlot? initialSelectedSlot;
 
   /// Single toggle selecting the new isometric city (`city_iso`) or legacy ground.
   final bool useIsoCity;
@@ -321,6 +325,8 @@ class _CitySceneState extends State<CityScene>
         sideMenuOpen: widget.sideMenuOpen,
         topInset: widget.topInset,
         onTapSlot: widget.onTapSlot,
+        onRadialAction: widget.onRadialAction,
+        initialSelectedSlot: widget.initialSelectedSlot,
       );
     }
     final padding = MediaQuery.paddingOf(context);

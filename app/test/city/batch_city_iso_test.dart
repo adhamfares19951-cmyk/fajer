@@ -239,7 +239,7 @@ void main() {
         return provider is ResizeImage &&
             provider.imageProvider is AssetImage &&
             (provider.imageProvider as AssetImage).assetName ==
-                'assets/city_iso/palace.webp';
+                'assets/city_iso/palace_5.webp';
       }).toList();
       expect(palaceImg, isNotEmpty);
       expect((palaceImg.first.image as ResizeImage).width, lessThanOrEqualTo(1200));

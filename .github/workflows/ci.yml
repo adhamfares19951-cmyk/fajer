@@ -112,3 +112,15 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test
+
+      - name: Render UI-2 preview PNGs (360x640, Cairo font)
+        if: github.ref == 'refs/heads/ui-2'
+        run: flutter test --dart-define=RENDER_PREVIEW=true test/city/ui_preview_render_test.dart
+
+      - name: Upload UI-2 preview artifacts
+        if: github.ref == 'refs/heads/ui-2'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-2-previews
+          path: screenshots/preview/*.png
+          retention-days: 7

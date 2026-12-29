@@ -7,6 +7,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -91,74 +92,131 @@ class _ResearchTreeScreenState extends State<ResearchTreeScreen> {
     final s = AppStrings.of(context);
     final accent = _branchAccent(_branch);
 
-    return GameScreenScaffold(
-      bgKey: 'research',
-      scrimOpacity: 0.34,
-      body: BlocBuilder<CityCubit, CityState>(
-        builder: (context, state) {
-          final city = state.city;
-          if (city == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return BlocBuilder<CityCubit, CityState>(
+      builder: (context, state) {
+        final city = state.city;
+        if (city == null) {
+          return const Scaffold(
+            backgroundColor: Kit2Colors.bottom,
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-          final research = city.research;
-          final techs = research.techsInBranch(_branch);
-          final activeAction =
-              research.actions.isEmpty ? null : research.actions.first;
-          final guidedTech =
-              activeAction == null && GuideStep.waitsAt(city, 'research')
-                  ? _firstStartable(techs, research.houseLevel, state)
-                  : null;
+        final research = city.research;
+        final techs = research.techsInBranch(_branch);
+        final activeAction =
+            research.actions.isEmpty ? null : research.actions.first;
+        final guidedTech =
+            activeAction == null && GuideStep.waitsAt(city, 'research')
+                ? _firstStartable(techs, research.houseLevel, state)
+                : null;
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        final completedInBranch =
+            techs.where((t) => t.level > 0).fold<int>(0, (sum, t) => sum + t.level);
+        final maxInBranch =
+            techs.fold<int>(0, (sum, t) => sum + t.maxLevel);
+        final branchPct = maxInBranch <= 0
+            ? 0
+            : ((completedInBranch / maxInBranch) * 100).round();
+        final interior = GameArt.buildingInterior('house_of_wisdom');
+
+        return Kit2Screen(
+          title: s.building('house_of_wisdom'),
+          trailing: Kit2GoldBalance(gold: city.gold),
+          body: Stack(
             children: [
-              _TopHeader(
-                title: s.building('house_of_wisdom'),
-                levelLabel: '${s.level} ${research.houseLevel}',
-                gold: city.gold,
-                onClose: () => Navigator.of(context).pop(),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 10),
-                child: _BranchBar(
-                  current: _branch,
-                  onChanged: (b) {
-                    context.read<CityCubit>().clearActionError();
-                    setState(() => _branch = b);
-                  },
-                ),
-              ),
-              if (activeAction != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
-                  child: _ActiveResearchBanner(
-                    action: activeAction,
-                    state: state,
+              if (interior != null)
+                Positioned.fill(
+                  child: GameAssetImage(
+                    assetPath: interior,
+                    fit: BoxFit.cover,
+                    decodeWidth: MediaQuery.sizeOf(context).width,
+                    fallback: const SizedBox.shrink(),
                   ),
                 ),
-              Expanded(
-                child: research.houseLevel < 1
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: _LockedNotice(text: s.needsHouse(1)),
+              Positioned.fill(
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.62)),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 6),
+                    child: _BranchBar(
+                      current: _branch,
+                      onChanged: (b) {
+                        context.read<CityCubit>().clearActionError();
+                        setState(() => _branch = b);
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${s.level} ${research.houseLevel}',
+                          style: const TextStyle(
+                            color: AppTheme.sand,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      )
-                    : _VisualTechTree(
-                        techs: techs,
-                        houseLevel: research.houseLevel,
-                        activeTechKey: activeAction?.techKey,
-                        guidedTechKey: guidedTech,
-                        accent: accent,
-                        onSelectTech: (tech) =>
-                            _openTechModal(context, tech.key),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xCC0A1220),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: Kit2Colors.line.withValues(alpha: 0.7)),
+                          ),
+                          child: Text(
+                            '$branchPct%',
+                            style: const TextStyle(
+                              color: Kit2Colors.title,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (activeAction != null)
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
+                      child: _ActiveResearchBanner(
+                        action: activeAction,
+                        state: state,
                       ),
+                    ),
+                  Expanded(
+                    child: research.houseLevel < 1
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: _LockedNotice(text: s.needsHouse(1)),
+                            ),
+                          )
+                        : _VisualTechTree(
+                            techs: techs,
+                            houseLevel: research.houseLevel,
+                            activeTechKey: activeAction?.techKey,
+                            guidedTechKey: guidedTech,
+                            accent: accent,
+                            onSelectTech: (tech) =>
+                                _openTechModal(context, tech.key),
+                          ),
+                  ),
+                ],
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -176,94 +234,7 @@ String? _firstStartable(
         .firstOrNull
         ?.key;
 
-// ---------------------------------------------------------------- Header & Branch Bar
-
-class _TopHeader extends StatelessWidget {
-  const _TopHeader({
-    required this.title,
-    required this.levelLabel,
-    required this.gold,
-    required this.onClose,
-  });
-
-  final String title;
-  final String levelLabel;
-  final int gold;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
-      decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Color(0x44D9A441), width: 1),
-        ),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: onClose,
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF152538),
-                border: Border.all(color: const Color(0x88D9A441)),
-              ),
-              child: const Icon(Icons.arrow_back_ios_new,
-                  size: 17, color: Color(0xFFF3CF7A)),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              children: [
-                GameTitleRibbon(title: title),
-                Text(
-                  levelLabel,
-                  style: const TextStyle(
-                    color: AppTheme.sand,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF21344A), Color(0xFF101C2B)],
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0x99D9A441)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CurrencyIcon.gold(size: 17),
-                const SizedBox(width: 4),
-                Text(
-                  s.exactAmount(gold),
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ---------------------------------------------------------------- Branch Bar
 
 class _BranchBar extends StatelessWidget {
   const _BranchBar({required this.current, required this.onChanged});
