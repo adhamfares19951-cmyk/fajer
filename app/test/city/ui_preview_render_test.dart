@@ -524,6 +524,10 @@ void main() {
             'palace_level': palaceLevel,
             'gold': 28368,
             'power': 1425000,
+            'rules': {
+              'builder_queues': palaceLevel >= 10 ? 2 : 1,
+              'second_builder_palace_level': 10,
+            },
             'resources': [
               stock('wheat', 1200000, capacity: 4000000),
               stock('wood', 980000, capacity: 4000000),
@@ -608,6 +612,7 @@ void main() {
             ],
             'army': {
               'barracks_level': 12,
+              'hospital_level': 12,
               'hospital_cap': 5000,
               'batch_cap': 2500,
               'upkeep_per_hour': 2400,

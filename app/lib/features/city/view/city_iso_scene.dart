@@ -1421,21 +1421,27 @@ class _IsoRadialMenu extends StatelessWidget {
             : s.building(building!.type))
         : (slot.isPlot ? s.emptyPlot : s.building(slot.type!));
 
-    final cx = anchor.dx.clamp(78.0, math.max(78.0, viewport.width - 78.0));
+    final cx = anchor.dx
+        .clamp(100.0, math.max(100.0, viewport.width - 100.0))
+        .toDouble();
     final cy = anchor.dy
-        .clamp(safeTop + 56.0, math.max(safeTop + 56.0, safeBottom - 74.0));
+        .clamp(safeTop + 56.0, math.max(safeTop + 56.0, safeBottom - 84.0))
+        .toDouble();
     final n = actionKeys.length;
-    final radius = n <= 2 ? 64.0 : 78.0;
+    final radius = n <= 2 ? 68.0 : 88.0;
     const btnSize = 48.0;
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Building name pill above anchor.
+        // Building name pill just above the button arc (clears side menu).
         Positioned(
-          left: (cx - 86.0).clamp(8.0, math.max(8.0, viewport.width - 180.0)),
-          top: (cy - radius - 26.0)
-              .clamp(safeTop, math.max(safeTop, safeBottom - 30.0)),
+          left: (cx - 86.0)
+              .clamp(70.0, math.max(70.0, viewport.width - 180.0))
+              .toDouble(),
+          top: (cy - 34.0)
+              .clamp(safeTop, math.max(safeTop, safeBottom - 104.0))
+              .toDouble(),
           width: 172,
           child: Center(
             child: Container(

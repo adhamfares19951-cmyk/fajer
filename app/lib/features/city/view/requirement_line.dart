@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import '../data/affordability.dart';
 import '../data/city_destination.dart';
@@ -31,7 +32,11 @@ class _SmallGoButton extends StatelessWidget {
           backgroundColor: const Color(0xFFF3CF7A),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           minimumSize: const Size(48, 34),
-          textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+          textStyle: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+          ),
         ),
         child: Text(AppStrings.of(context).goButton),
       );

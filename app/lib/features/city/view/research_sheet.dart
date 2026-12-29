@@ -756,13 +756,25 @@ class _TechMedallionNode extends StatelessWidget {
           const SizedBox(height: 11),
           _TechNamePlate(name: s.tech(tech.key), locked: locked),
           if (currentPct > 0)
-            Text(
-              AppStrings.ltr('+$currentPct%'),
-              style: const TextStyle(
-                fontSize: 11,
-                height: 1.3,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF8FCB92),
+            Container(
+              margin: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xE00A1220),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: const Color(0x558FCB92),
+                  width: 0.7,
+                ),
+              ),
+              child: Text(
+                AppStrings.ltr('+$currentPct%'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF8FCB92),
+                ),
               ),
             ),
         ],
