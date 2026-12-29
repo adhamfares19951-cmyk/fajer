@@ -256,38 +256,26 @@ class _BranchBar extends StatelessWidget {
                 onTap: () => onChanged(b),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
                     gradient: current == b
-                        ? LinearGradient(
+                        ? const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [
-                              Color.lerp(_branchAccent(b), Colors.white, 0.18)!,
-                              _branchAccent(b),
-                            ],
+                            colors: [Color(0xFF33496F), Color(0xFF1F2F4E)],
                           )
                         : const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xFF162536), Color(0xFF0D1724)],
+                            colors: [Color(0xFF0D1626), Color(0xFF0A111D)],
                           ),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: current == b
-                          ? const Color(0xFFFFE5A0)
-                          : const Color(0x55D9A441),
-                      width: current == b ? 1.5 : 1,
+                          ? Kit2Colors.line
+                          : const Color(0x33D9A441),
+                      width: current == b ? 1.4 : 1,
                     ),
-                    boxShadow: current == b
-                        ? [
-                            BoxShadow(
-                              color: _branchAccent(b).withValues(alpha: 0.45),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]
-                        : null,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -300,7 +288,7 @@ class _BranchBar extends StatelessWidget {
                           _branchIcon(b),
                           size: 18,
                           color: current == b
-                              ? Colors.white
+                              ? Kit2Colors.title
                               : const Color(0xFFCBB88B),
                         ),
                       ),
@@ -312,7 +300,9 @@ class _BranchBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          color: current == b ? Colors.white : AppTheme.sand,
+                          color: current == b
+                              ? Kit2Colors.title
+                              : AppTheme.sand,
                         ),
                       ),
                     ],

@@ -193,8 +193,12 @@ class AppStrings {
       'siege_optimal_hint': 'النسبة المثالية للحصار 20–25%',
       'err_research_required': 'يتطلب إكمال البحث المطلوب أولاً.',
       'army_overview': 'الجيش',
+      'tab_train': 'تدريب',
+      'tab_heal': 'علاج',
       'train_troops': 'تدريب الجنود',
       'heal_troops': 'علاج الجرحى',
+      'upgrade_required': 'المطلوب',
+      'you_own_short': 'عندك {n}',
       'total_troops': 'إجمالي الجنود',
       'wounded_troops': 'الجرحى',
       'upkeep': 'الإعالة',
@@ -1505,8 +1509,12 @@ class AppStrings {
       'siege_optimal_hint': 'Optimal siege share is 20–25%',
       'err_research_required': 'Complete the required research first.',
       'army_overview': 'Army',
+      'tab_train': 'Train',
+      'tab_heal': 'Heal',
       'train_troops': 'Train troops',
       'heal_troops': 'Heal wounded',
+      'upgrade_required': 'Required',
+      'you_own_short': 'Owned {n}',
       'total_troops': 'Total troops',
       'wounded_troops': 'Wounded',
       'upkeep': 'Upkeep',
@@ -2688,9 +2696,13 @@ class AppStrings {
   String get gold => get('gold');
   String get comingSoon => get('coming_soon');
   String get armyOverview => get('army_overview');
+  String get tabTrain => get('tab_train');
+  String get tabHeal => get('tab_heal');
   String get trainTroops => get('train_troops');
   String get healTroops => get('heal_troops');
   String get siegeTab => get('siege_tab');
+  String get upgradeRequired => get('upgrade_required');
+  String youOwnShort(String count) => fill('you_own_short', count);
   String get repairSiege => get('repair_siege');
   String get repairingInProgress => get('repairing_in_progress');
   String get damagedSiege => get('damaged_siege');

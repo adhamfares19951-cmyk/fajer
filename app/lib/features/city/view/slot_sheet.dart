@@ -99,18 +99,27 @@ class SlotSheet extends StatelessWidget {
             ? city.buildingOnPlot(slot.plot!)
             : city.buildingOfType(slot.type!);
 
-        final Widget body;
         if (building != null) {
-          body = _BuildingDetails(
+          final details = _BuildingDetails(
             building: building,
             state: state,
             hostContext: hostContext,
+            fullScreen: fullScreen,
           );
-        } else if (slot.isPlot) {
-          body = _PlotChoices(plot: slot.plot!, state: state);
-        } else {
-          body = _NewBuilding(type: slot.type!, state: state);
+          if (fullScreen) return details;
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .85,
+              ),
+              child: details,
+            ),
+          );
         }
+
+        final Widget body = slot.isPlot
+            ? _PlotChoices(plot: slot.plot!, state: state)
+            : _NewBuilding(type: slot.type!, state: state);
 
         final inner = SingleChildScrollView(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 20),
@@ -151,11 +160,99 @@ class _BuildingDetails extends StatelessWidget {
     required this.building,
     required this.state,
     required this.hostContext,
+    required this.fullScreen,
   });
 
   final BuildingInfo building;
   final CityState state;
   final BuildContext hostContext;
+  final bool fullScreen;
+
+  Widget? _secondaryActionButton(
+    BuildContext context,
+    AppStrings s,
+    bool guided,
+  ) {
+    if (building.level <= 0) return null;
+    switch (building.type) {
+      case 'barracks':
+        return GameButton(
+          label: s.tabTrain,
+          icon: Icons.military_tech,
+          height: 46,
+          onTap: () {
+            Navigator.of(context).pop();
+            showArmySheet(hostContext, initialTab: ArmyTab.train);
+          },
+        );
+      case 'hospital':
+        return GameButton(
+          label: s.tabHeal,
+          icon: Icons.local_hospital,
+          height: 46,
+          onTap: () {
+            Navigator.of(context).pop();
+            showArmySheet(hostContext, initialTab: ArmyTab.heal);
+          },
+        );
+      case 'house_of_wisdom':
+        return GuideSpotlight(
+          active: guided,
+          circular: false,
+          child: GameButton(
+            label: s.researchTree,
+            icon: Icons.menu_book,
+            height: 46,
+            onTap: () {
+              Navigator.of(context).pop();
+              showResearchSheet(hostContext);
+            },
+          ),
+        );
+      case 'hero_hall':
+        return GameButton(
+          label: s.menu('heroes'),
+          icon: Icons.military_tech,
+          height: 46,
+          onTap: () {
+            Navigator.of(context).pop();
+            showHeroesScreen(hostContext);
+          },
+        );
+      case 'forge':
+        return GameButton(
+          label: s.forgeTab,
+          icon: Icons.handyman,
+          height: 46,
+          onTap: () {
+            Navigator.of(context).pop();
+            showEmirForgeScreen(hostContext, initialTab: EmirForgeTab.forge);
+          },
+        );
+      case 'embassy':
+        return GameButton(
+          label: s.reinforceTitle,
+          icon: Icons.shield_outlined,
+          height: 46,
+          onTap: () {
+            Navigator.of(context).pop();
+            showReinforcementScreen(hostContext);
+          },
+        );
+      case 'mews':
+        return GameButton(
+          label: s.petsHuntTitle,
+          icon: Icons.pets,
+          height: 46,
+          onTap: () {
+            Navigator.of(context).pop();
+            showPetsHuntScreen(hostContext);
+          },
+        );
+      default:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,47 +264,54 @@ class _BuildingDetails extends StatelessWidget {
     final guided = GuideStep.of(city)?.building == building.type;
 
     final children = <Widget>[
-      _Header(
+      _UpgradeHeroBanner(
         type: building.type,
         level: building.level,
-        title: s.building(building.type),
-        subtitle: building.level == 0
-            ? s.underConstruction
-            : '${s.level} ${building.level} / ${building.maxLevel}',
         scaffold: building.level == 0,
       ),
-      if (building.productionPerHour > 0) ...[
-        const SizedBox(height: 8),
-        _InfoRow(
-          icon: Icons.trending_up,
+      const SizedBox(height: 8),
+      // Level transition line ("مستوى 12 ← 13") matching design 06 #31.
+      Center(
+        child: Text(
+          building.level == 0
+              ? s.underConstruction
+              : next != null
+                  ? '${s.level} ${building.level} ${s.arrow} ${next.level}'
+                  : '${s.level} ${building.level} / ${building.maxLevel}',
+          style: const TextStyle(
+            color: Kit2Colors.title,
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+      const SizedBox(height: 6),
+      if (building.productionPerHour > 0)
+        _StatLine(
           label: s.production,
           value:
               '${AppStrings.ltr('+${s.compactAmount(building.productionPerHour)}')}${s.perHour}',
         ),
-      ],
       if (building.type == 'warehouse' && city.warehouse != null) ...[
-        const SizedBox(height: 8),
-        _InfoRow(
-          icon: Icons.inventory_2_outlined,
+        _StatLine(
           label: s.warehouseCapacity,
           value: city.warehouse!.nextCapacity != null
               ? '${s.compactAmount(city.warehouse!.capacity)} ${s.arrow} ${s.compactAmount(city.warehouse!.nextCapacity!)}'
               : s.compactAmount(city.warehouse!.capacity),
         ),
-        _InfoRow(
-          icon: Icons.verified_user_outlined,
+        _StatLine(
           label: s.warehouseProtected,
           value: city.warehouse!.nextProtectedPerResource != null
               ? '${s.compactAmount(city.warehouse!.protectedPerResource)} ${s.arrow} ${s.compactAmount(city.warehouse!.nextProtectedPerResource!)}'
               : s.compactAmount(city.warehouse!.protectedPerResource),
         ),
         if (city.resources.any((r) => state.amountOf(r) > r.capacity)) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: const Color(0x333CC8E8),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               border:
                   Border.all(color: GameResourceBar.overCapacityBorderColor),
             ),
@@ -215,7 +319,7 @@ class _BuildingDetails extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.pause_circle_outline,
-                  size: 18,
+                  size: 16,
                   color: GameResourceBar.overCapacityTextColor,
                 ),
                 const SizedBox(width: 8),
@@ -225,7 +329,7 @@ class _BuildingDetails extends StatelessWidget {
                     style: const TextStyle(
                       color: GameResourceBar.overCapacityTextColor,
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontSize: 12.5,
                     ),
                   ),
                 ),
@@ -234,98 +338,15 @@ class _BuildingDetails extends StatelessWidget {
           ),
         ],
       ],
-      if (building.type == 'barracks' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GameButton(
-          label: s.trainTroops,
-          icon: Icons.military_tech,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showArmySheet(hostContext, initialTab: ArmyTab.train);
-          },
+      if (next != null && action == null)
+        _StatLine(
+          label: s.powerGain,
+          value: AppStrings.ltr('+${s.compactAmount(next.powerGain)}'),
+          accent: true,
         ),
-      ],
-      if (building.type == 'hospital' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GameButton(
-          label: s.healTroops,
-          icon: Icons.local_hospital,
-          variant: GameButtonVariant.green,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showArmySheet(hostContext, initialTab: ArmyTab.heal);
-          },
-        ),
-      ],
-      if (building.type == 'house_of_wisdom' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GuideSpotlight(
-          active: guided,
-          circular: false,
-          child: GameButton(
-            label: s.researchTree,
-            icon: Icons.menu_book,
-            height: 48,
-            onTap: () {
-              Navigator.of(context).pop();
-              showResearchSheet(hostContext);
-            },
-          ),
-        ),
-      ],
-      if (building.type == 'hero_hall' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GameButton(
-          label: s.menu('heroes'),
-          icon: Icons.military_tech,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showHeroesScreen(hostContext);
-          },
-        ),
-      ],
-      if (building.type == 'forge' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GameButton(
-          label: s.forgeTab,
-          icon: Icons.handyman,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showEmirForgeScreen(hostContext, initialTab: EmirForgeTab.forge);
-          },
-        ),
-      ],
-      if (building.type == 'embassy' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GameButton(
-          label: s.reinforceTitle,
-          icon: Icons.shield_outlined,
-          variant: GameButtonVariant.green,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showReinforcementScreen(hostContext);
-          },
-        ),
-      ],
-      if (building.type == 'mews' && building.level > 0) ...[
-        const SizedBox(height: 12),
-        GameButton(
-          label: s.petsHuntTitle,
-          icon: Icons.pets,
-          height: 48,
-          onTap: () {
-            Navigator.of(context).pop();
-            showPetsHuntScreen(hostContext);
-          },
-        ),
-      ],
-      const SizedBox(height: 16),
     ];
+
+    Widget? bottomBar;
 
     if (action != null) {
       final now = state.now ?? DateTime.now().toUtc();
@@ -334,16 +355,17 @@ class _BuildingDetails extends StatelessWidget {
       final starterLeft = city.starterSpeedupsFor(left);
 
       children.addAll([
+        const SizedBox(height: 10),
         Text(
           building.level == 0
               ? s.underConstruction
               : '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
+          textAlign: TextAlign.center,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        // The upgrade button stands at the bottom of the sheet; finishing stands up
-        // here, so a second tap on "upgrade" can't land on it.
-        // The guide's arrow stands over the button.
-        SizedBox(height: guided ? 34 : 12),
+        // The upgrade button stands at the bottom; finishing stands up here so a
+        // double-tap on "upgrade" can never land on "finish with gold".
+        SizedBox(height: guided ? 30 : 10),
         if (price == 0)
           GuideSpotlight(
             active: guided,
@@ -352,7 +374,7 @@ class _BuildingDetails extends StatelessWidget {
               label: s.finishFree,
               icon: Icons.bolt,
               variant: GameButtonVariant.green,
-              height: 48,
+              height: 46,
               onTap: state.busy
                   ? null
                   : () => cubit.speedup(action, withGold: false),
@@ -367,7 +389,7 @@ class _BuildingDetails extends StatelessWidget {
                 label: s.beginnerSpeedup(starterLeft),
                 icon: Icons.bolt,
                 variant: GameButtonVariant.green,
-                height: 48,
+                height: 46,
                 onTap: state.busy
                     ? null
                     : () => cubit.speedup(action,
@@ -379,7 +401,7 @@ class _BuildingDetails extends StatelessWidget {
           GameButton(
             label: s.finishGold(price),
             leading: const CurrencyIcon.gold(),
-            height: 48,
+            height: 46,
             onTap: state.busy || city.gold < price
                 ? null
                 : () async {
@@ -396,7 +418,7 @@ class _BuildingDetails extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         Container(
-          height: 14,
+          height: 12,
           decoration: BoxDecoration(
             color: const Color(0xFF0A121B),
             borderRadius: BorderRadius.circular(8),
@@ -406,29 +428,40 @@ class _BuildingDetails extends StatelessWidget {
             borderRadius: BorderRadius.circular(7),
             child: LinearProgressIndicator(
               value: action.progressAt(now),
-              minHeight: 14,
+              minHeight: 12,
               backgroundColor: Colors.transparent,
               color: const Color(0xFF63BD69),
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           s.formatClock(left),
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 22,
+            fontSize: 20,
             fontWeight: FontWeight.w900,
-            color: Color(0xFFF3CF7A),
+            color: Kit2Colors.title,
             shadows: [Shadow(color: Colors.black, blurRadius: 4)],
           ),
         ),
-        const SizedBox(height: 28),
       ]);
     } else if (next == null) {
-      children.add(Text(s.maxLevel,
+      children.addAll([
+        const SizedBox(height: 12),
+        Text(
+          s.maxLevel,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppTheme.gold)));
+          style: const TextStyle(
+            color: Kit2Colors.title,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ]);
+      final secondary = _secondaryActionButton(context, s, guided);
+      if (secondary != null) {
+        bottomBar = _PinnedActionBar(primary: secondary);
+      }
     } else {
       final palaceOk = next.requiresPalace == null ||
           city.palaceLevel >= next.requiresPalace!;
@@ -444,59 +477,428 @@ class _BuildingDetails extends StatelessWidget {
       final prereqsOk = palaceOk && missingBuildings.isEmpty;
       final afford = state.canAfford(next.cost);
       final enabled = prereqsOk && afford && !city.builderBusy && !state.busy;
+      final costEntries =
+          next.cost.entries.where((e) => e.value > 0).toList();
 
       children.addAll([
-        Kit2Section(s.upgradeTo(next.level)),
-        const SizedBox(height: 6),
-        _CostRow(cost: next.cost, state: state),
-        const SizedBox(height: 10),
-        _InfoRow(
-            icon: Icons.schedule,
-            label: s.duration,
-            value: s.clockChange(next.baseSeconds ?? 0, next.seconds)),
-        _InfoRow(
-            icon: Icons.shield,
-            label: s.powerGain,
-            value: AppStrings.ltr('+${s.compactAmount(next.powerGain)}')),
+        Kit2Section(s.upgradeRequired),
         if (!palaceOk)
-          RequirementLine(
+          _PrereqRow(
+            icon: Icons.castle,
             text: s.needsPalace(next.requiresPalace!),
             to: const CityDestination.building('palace'),
           ),
         for (final req in missingBuildings)
-          RequirementLine(
+          _PrereqRow(
+            icon: Icons.domain,
             text: s.needsBuilding(req.key, req.value),
             to: CityDestination.building(req.key),
           ),
         if (prereqsOk && city.builderBusy)
-          RequirementLine(
+          _PrereqRow(
             icon: Icons.construction,
             text: s.buildersBusy,
             to: CityDestination.builder,
           ),
-        if (prereqsOk && !afford)
-          MissingResources(cost: next.cost, state: state),
-        const SizedBox(height: 14),
-        GuideSpotlight(
-          // At the House of Wisdom the step is a research, not an upgrade.
-          active: guided && enabled && building.type != 'house_of_wisdom',
-          circular: false,
-          child: GameButton(
-            label: s.upgrade,
-            icon: Icons.upgrade,
-            height: 48,
-            busy: state.busy,
-            onTap: enabled ? () => cubit.upgrade(building) : null,
+        for (final entry in costEntries)
+          _ResourceRequirementRow(
+            resource: entry.key,
+            requiredAmount: entry.value,
+            availableAmount: state.amountOfType(entry.key),
+          ),
+        const SizedBox(height: 6),
+        Center(
+          child: Text(
+            '${s.duration}: ${s.clockChange(next.baseSeconds ?? 0, next.seconds)}',
+            style: const TextStyle(
+              color: AppTheme.sand,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ]);
+
+      final upgradeBtn = GuideSpotlight(
+        // At the House of Wisdom the step is a research, not an upgrade.
+        active: guided && enabled && building.type != 'house_of_wisdom',
+        circular: false,
+        child: GameButton(
+          label: s.upgrade,
+          icon: Icons.upgrade,
+          variant: GameButtonVariant.green,
+          height: 46,
+          busy: state.busy,
+          onTap: enabled ? () => cubit.upgrade(building) : null,
+        ),
+      );
+      final secondary = _secondaryActionButton(context, s, guided);
+      bottomBar = _PinnedActionBar(
+        primary: upgradeBtn,
+        secondary: secondary,
+      );
+    }
+
+    if (state.actionError != null) {
+      children.addAll([
+        const SizedBox(height: 8),
+        _ErrorLine(
+          text: s.error(
+            state.actionError!.code,
+            network: state.actionError!.isNetwork,
           ),
         ),
       ]);
     }
 
-    return Column(
+    final scrollBody = SingleChildScrollView(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 14, 10),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children: children);
+        children: children,
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: fullScreen ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        if (fullScreen)
+          Expanded(child: scrollBody)
+        else
+          Flexible(child: scrollBody),
+        if (bottomBar != null) bottomBar,
+      ],
+    );
   }
+}
+
+/// Large interior + isometric sprite banner for Screen 31 (design 06 #31).
+class _UpgradeHeroBanner extends StatelessWidget {
+  const _UpgradeHeroBanner({
+    required this.type,
+    required this.level,
+    required this.scaffold,
+  });
+
+  final String type;
+  final int level;
+  final bool scaffold;
+
+  @override
+  Widget build(BuildContext context) {
+    final interior = GameArt.buildingInterior(type);
+    final spritePath = CityIsoLayout.spriteAsset(
+      type,
+      level: level,
+      constructingNew: scaffold,
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 158,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (interior != null)
+              GameAssetImage(
+                assetPath: interior,
+                fit: BoxFit.cover,
+                decodeWidth: MediaQuery.sizeOf(context).width,
+                fallback: const ColoredBox(color: Color(0xFF152236)),
+              )
+            else
+              const ColoredBox(color: Color(0xFF152236)),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x14000000),
+                    Color(0x22000000),
+                    Color(0xCC0A1220),
+                  ],
+                  stops: [0.0, 0.55, 1.0],
+                ),
+              ),
+            ),
+            Center(
+              child: GameAssetImage(
+                assetPath: spritePath,
+                width: 132,
+                height: 132,
+                decodeWidth: 220,
+                fallback: BuildingSprite(
+                  type: type,
+                  scaffold: scaffold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatLine extends StatelessWidget {
+  const _StatLine({
+    required this.label,
+    required this.value,
+    this.accent = false,
+  });
+
+  final String label;
+  final String value;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: AppTheme.sand,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                color: accent ? const Color(0xFF6CD97B) : AppTheme.ivory,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _PrereqRow extends StatelessWidget {
+  const _PrereqRow({
+    required this.icon,
+    required this.text,
+    required this.to,
+  });
+
+  final IconData icon;
+  final String text;
+  final CityDestination to;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 5),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 5, 6, 5),
+        decoration: BoxDecoration(
+          color: const Color(0x40C9504B),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xAAFF7A70), width: 1),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: const Color(0xFFFFB2A8)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  color: Color(0xFFFFD6D1),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            GoButton(to: to),
+          ],
+        ),
+      );
+}
+
+class _ResourceRequirementRow extends StatelessWidget {
+  const _ResourceRequirementRow({
+    required this.resource,
+    required this.requiredAmount,
+    required this.availableAmount,
+  });
+
+  final String resource;
+  final int requiredAmount;
+  final double availableAmount;
+
+  void _showExact(BuildContext context) {
+    final s = AppStrings.of(context);
+    final enough = availableAmount >= requiredAmount;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => GameDialog(
+        title: s.resource(resource),
+        actions: [
+          GameButton(
+            label: s.ok,
+            onTap: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(s.exactCost, style: const TextStyle(color: AppTheme.sand)),
+                Text(
+                  s.exactAmount(requiredAmount),
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.ivory,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(s.exactBalance,
+                    style: const TextStyle(color: AppTheme.sand)),
+                Text(
+                  s.exactAmount(availableAmount.floor()),
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: enough ? AppTheme.ivory : const Color(0xFFFF7A70),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final enough = availableAmount >= requiredAmount;
+    final haveText = s.compactAmount(availableAmount);
+    final needText =
+        s.compactAmount(requiredAmount, rounding: CompactRounding.ceil);
+
+    return GestureDetector(
+      onTap: () => _showExact(context),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 5),
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
+        decoration: BoxDecoration(
+          color: enough ? const Color(0xB80E1A2B) : const Color(0x40C9504B),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: enough ? const Color(0x44D9A441) : const Color(0xAAFF7A70),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            GameAssetImage(
+              assetPath: GameArt.resource(resource),
+              width: 28,
+              height: 28,
+              decodeWidth: 48,
+              fallback: ResourceIcon(resource, size: 22),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      haveText,
+                      style: TextStyle(
+                        color: enough
+                            ? AppTheme.ivory
+                            : const Color(0xFFFF9A90),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Text(
+                      ' / ',
+                      style: TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      needText,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            if (enough)
+              const Icon(
+                Icons.check_circle,
+                size: 20,
+                color: Color(0xFF6CD97B),
+              )
+            else
+              GoButton(to: CityDestination.resource(resource)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PinnedActionBar extends StatelessWidget {
+  const _PinnedActionBar({required this.primary, this.secondary});
+
+  final Widget primary;
+  final Widget? secondary;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
+        decoration: const BoxDecoration(
+          color: Color(0xEB0A1220),
+          border: Border(
+            top: BorderSide(color: Color(0x55D9A441), width: 1),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Expanded(flex: 3, child: primary),
+              if (secondary != null) ...[
+                const SizedBox(width: 8),
+                Expanded(flex: 2, child: secondary!),
+              ],
+            ],
+          ),
+        ),
+      );
 }
 
 // ---------------------------------------------------------------- empty places

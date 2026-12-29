@@ -708,9 +708,9 @@ void main() {
     final tabs = find.byType(Kit2Tabs<ArmyTab>);
     final rect = tester.getRect(tabs);
     for (final label in [
-      ar.trainTroops,
+      ar.tabTrain,
       ar.siegeTab,
-      ar.healTroops,
+      ar.tabHeal,
       ar.armyOverview,
     ]) {
       await tester

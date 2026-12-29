@@ -79,7 +79,7 @@ class _ArmyFullScreenState extends State<_ArmyFullScreen> {
           trailing: city == null ? null : Kit2GoldBalance(gold: city.gold),
           body: Stack(
             children: [
-              if (interior != null)
+              if (interior != null && _tab != ArmyTab.heal)
                 Positioned.fill(
                   child: GameAssetImage(
                     assetPath: interior,
@@ -89,7 +89,26 @@ class _ArmyFullScreenState extends State<_ArmyFullScreen> {
                   ),
                 ),
               Positioned.fill(
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.62)),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: _tab == ArmyTab.heal
+                        ? const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF0E1B2E), Color(0xFF091220)],
+                          )
+                        : const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x28000000),
+                              Color(0x5508101C),
+                              Color(0xEB08101C),
+                            ],
+                            stops: [0.0, 0.42, 0.78],
+                          ),
+                  ),
+                ),
               ),
               ArmySheet(
                 initialTab: _tab,
@@ -141,20 +160,27 @@ class _ArmySheetState extends State<ArmySheet> {
         final city = state.city;
         if (city == null) return const SizedBox(height: 120);
 
+        final bottomBar = switch (_tab) {
+          ArmyTab.train => _buildTrainBottomBar(context, state, city),
+          ArmyTab.siege => _buildSiegeBottomBar(context, state, city),
+          ArmyTab.heal => _buildHealBottomBar(context, state, city),
+          ArmyTab.overview => null,
+        };
+
         final content = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 0),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 0),
               child: Kit2Tabs<ArmyTab>(
                 current: _tab,
                 items: [
                   (value: ArmyTab.overview, label: s.armyOverview, count: 0),
-                  (value: ArmyTab.train, label: s.trainTroops, count: 0),
+                  (value: ArmyTab.train, label: s.tabTrain, count: 0),
                   (value: ArmyTab.siege, label: s.siegeTab, count: 0),
                   (
                     value: ArmyTab.heal,
-                    label: s.healTroops,
+                    label: s.tabHeal,
                     count: city.totalWounded,
                   ),
                 ],
@@ -165,26 +191,26 @@ class _ArmySheetState extends State<ArmySheet> {
                 },
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             if (_tab == ArmyTab.overview) ...[
               Padding(
                 padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
                 child: _buildTotals(s, city),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
             ],
             Expanded(
               child: SingleChildScrollView(
                 // A new tab starts from its top.
                 key: ValueKey(_tab),
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 20),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (city.hungry) ...[
                       _HungryBanner(text: s.hungryWarning),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                     ],
                     switch (_tab) {
                       ArmyTab.overview => _buildOverview(context, state, city),
@@ -193,7 +219,7 @@ class _ArmySheetState extends State<ArmySheet> {
                       ArmyTab.heal => _buildHeal(context, state, city),
                     },
                     if (state.actionError != null) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       _ArmyErrorBox(
                         text: s.error(
                           state.actionError!.code,
@@ -205,6 +231,7 @@ class _ArmySheetState extends State<ArmySheet> {
                 ),
               ),
             ),
+            if (bottomBar != null) bottomBar,
           ],
         );
 
@@ -426,7 +453,6 @@ class _ArmySheetState extends State<ArmySheet> {
     }
 
     final tiers = army.tiers;
-    final selectedTypeInfo = army.typeInfo(_selectedType);
     final selectedTierInfo = army.tierInfo(_selectedTier);
     final batchCap = math.max(1, army.batchCap);
     final count = _trainCount.clamp(1, batchCap);
@@ -437,8 +463,10 @@ class _ArmySheetState extends State<ArmySheet> {
     final seconds = army.trainingSeconds(_selectedTier, count);
     final afford = state.canAfford(cost);
     final trainingBusy = army.trainActions.isNotEmpty;
-    final canTrain =
-        tierUnlocked && !city.hungry && !trainingBusy && afford && !state.busy;
+    final bonus = city.bonuses['training_speed'] ?? 0.0;
+    final boosted = bonus > 0
+        ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+        : seconds;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -449,11 +477,11 @@ class _ArmySheetState extends State<ArmySheet> {
             state: state,
             title: s.trainingInProgress,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
         ],
-        // Selected troop stage on kit2 hero platform (Screen 4).
+        // Large troop on hero platform with camp background visible behind (Screen 4).
         SizedBox(
-          height: 152,
+          height: 158,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -461,8 +489,8 @@ class _ArmySheetState extends State<ArmySheet> {
                 bottom: 0,
                 child: GameAssetImage(
                   assetPath: GameArt.kit2('hero_platform'),
-                  width: 196,
-                  height: 78,
+                  width: 212,
+                  height: 66,
                   decodeWidth: 260,
                   fallback: const SizedBox.shrink(),
                 ),
@@ -471,9 +499,9 @@ class _ArmySheetState extends State<ArmySheet> {
                 top: 0,
                 child: GameAssetImage(
                   assetPath: GameArt.troopTier(_selectedType, _selectedTier),
-                  width: 128,
-                  height: 128,
-                  decodeWidth: 220,
+                  width: 146,
+                  height: 146,
+                  decodeWidth: 240,
                   fallback: Icon(
                     troopIcon(_selectedType),
                     size: 64,
@@ -484,99 +512,57 @@ class _ArmySheetState extends State<ArmySheet> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        // Troop type cards (keep compact on 360px).
+        const SizedBox(height: 4),
+        // Compact troop types row (no wooden frames).
         Row(
           children: [
-            for (final t in types)
+            for (final (i, t) in types.indexed) ...[
+              if (i > 0) const SizedBox(width: 6),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 3),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedType = t.type),
-                    child: GamePanel(
-                      frame: 14,
-                      highlight: _selectedType == t.type,
-                      padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: 6, vertical: 8),
-                      child: Column(
-                        children: [
-                          GameAssetImage(
-                            assetPath:
-                                GameArt.troopTier(t.type, _selectedTier),
-                            width: 44,
-                            height: 44,
-                            decodeWidth: 96,
-                            fallback: Icon(
-                              troopIcon(t.type),
-                              color: _selectedType == t.type
-                                  ? Kit2Colors.title
-                                  : AppTheme.sand,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              s.troop(t.type),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12.5,
-                                color: AppTheme.ivory,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            s.compactAmount(
-                              city.troopCount(t.type, _selectedTier),
-                            ),
-                            style: const TextStyle(
-                              color: AppTheme.sand,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                child: _SlimTypePill(
+                  label: s.troop(t.type),
+                  selected: _selectedType == t.type,
+                  onTap: () => setState(() => _selectedType = t.type),
                 ),
               ),
+            ],
           ],
         ),
-        if (selectedTypeInfo != null &&
-            selectedTypeInfo.beats != null &&
-            selectedTypeInfo.weakTo != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            '${s.beats}: ${s.troop(selectedTypeInfo.beats!)}  ·  ${s.weakTo}: ${s.troop(selectedTypeInfo.weakTo!)}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-          ),
-        ],
-        const SizedBox(height: 12),
-        // Tier selector
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
-            for (final tier in tiers)
-              Builder(
-                builder: (context) {
-                  final unlocked = army.barracksLevel >= tier.barracks;
-                  final selected = _selectedTier == tier.tier;
-                  return GameChip(
-                    label: '${s.tier} ${tier.tier}',
-                    selected: selected,
+        const SizedBox(height: 8),
+        // Single circular tier row (Screen 4).
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final (i, tier) in tiers.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  _CircularTierMedallion(
+                    type: _selectedType,
+                    tier: tier.tier,
+                    selected: _selectedTier == tier.tier,
+                    unlocked: army.barracksLevel >= tier.barracks,
                     onTap: () => setState(() => _selectedTier = tier.tier),
-                    locked: !unlocked,
-                  );
-                },
-              ),
-          ],
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
+        // Selected troop caption ("مشاة · رتبة 1 · عندك 0").
+        Center(
+          child: Text(
+            '${s.troop(_selectedType)} · ${s.tier} $_selectedTier · ${s.youOwnShort(s.compactAmount(city.troopCount(_selectedType, _selectedTier)))}',
+            style: const TextStyle(
+              color: Kit2Colors.title,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         if (!tierUnlocked && selectedTierInfo != null)
           _EmptyNotice(
             icon: Icons.lock_outline,
@@ -584,112 +570,96 @@ class _ArmySheetState extends State<ArmySheet> {
             to: const CityDestination.building('barracks'),
           )
         else ...[
-          // Count selector
-          GamePanel.card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: TroopCountField(
-                            key: const Key('train_count_field'),
-                            label: s.count,
-                            value: count,
-                            min: 1,
-                            max: batchCap,
-                            color: AppTheme.ivory,
-                            fontSize: 14,
-                            onChanged: (v) => setState(() => _trainCount = v),
-                          ),
-                        ),
-                      ),
-                    ),
-                    GameButton(
-                      label: s.max,
-                      height: 36,
-                      onTap: () {
-                        final maxAff = _maxAffordableTrain(
-                          army,
-                          state,
-                          _selectedType,
-                          _selectedTier,
-                          batchCap,
-                        );
-                        setState(() => _trainCount = math.max(1, maxAff));
-                      },
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: count.toDouble(),
-                  min: 1,
-                  max: batchCap.toDouble(),
-                  divisions: math.max(1, batchCap - 1),
-                  activeColor: const Color(0xFFD9A441),
-                  inactiveColor: const Color(0x44D9A441),
-                  onChanged: (v) => setState(() => _trainCount = v.round()),
-                ),
-              ],
+          // Resource cost ItemTiles.
+          _CostTilesRow(cost: cost, state: state),
+          const SizedBox(height: 8),
+          // Inline count + minus / slider / plus + max (no GamePanel).
+          _InlineCountSlider(
+            fieldKey: const Key('train_count_field'),
+            label: s.count,
+            value: count,
+            min: 1,
+            max: batchCap,
+            accentColor: const Color(0xFFD9A441),
+            onChanged: (v) => setState(() => _trainCount = v),
+            onMax: () {
+              final maxAff = _maxAffordableTrain(
+                army,
+                state,
+                _selectedType,
+                _selectedTier,
+                batchCap,
+              );
+              setState(() => _trainCount = math.max(1, maxAff));
+            },
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              '${s.duration}: ${s.clockChange(seconds, boosted)}',
+              style: const TextStyle(
+                color: AppTheme.ivory,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          _ResourceCostWrap(cost: cost, state: state),
-          const SizedBox(height: 10),
-          _UnitCostRow(
-            type: _selectedType,
-            tier: _selectedTier,
-            army: army,
-            speedBonus: city.bonuses['training_speed'] ?? 0,
-          ),
-          _RowFact(
-            icon: Icons.schedule,
-            label: s.duration,
-            value: () {
-              final bonus = city.bonuses['training_speed'] ?? 0.0;
-              final boosted = bonus > 0
-                  ? math.max(1, (seconds / (1.0 + bonus)).ceil())
-                  : seconds;
-              return s.clockChange(seconds, boosted);
-            }(),
-          ),
-          if (selectedTierInfo != null) ...[
-            _RowFact(
-              icon: Icons.shield,
-              label: s.powerGain,
-              value: AppStrings.ltr('+${s.compactAmount(army.troopPower(_selectedTier, count))}'),
+          Center(
+            child: _UnitCostRow(
+              type: _selectedType,
+              tier: _selectedTier,
+              army: army,
+              speedBonus: bonus,
             ),
-            _RowFact(
-              icon: Icons.grass,
-              label: s.upkeep,
-              value:
-                  '${AppStrings.ltr('-${formatFraction(selectedTierInfo.upkeep * count)}')}${s.perHour}',
-            ),
+          ),
+          if (!afford) ...[
+            const SizedBox(height: 4),
+            MissingResources(cost: cost, state: state),
           ],
-          if (!afford) MissingResources(cost: cost, state: state),
-          const SizedBox(height: 14),
-          GuideSpotlight(
-            active: canTrain && GuideStep.waitsAt(city, 'army'),
-            circular: false,
-            child: GameButton(
-              label: s.trainTroops,
-              icon: Icons.military_tech,
-              busy: state.busy,
-              onTap: canTrain
-                  ? () => context.read<CityCubit>().trainTroops(
-                        type: _selectedType,
-                        tier: _selectedTier,
-                        count: count,
-                      )
-                  : null,
-            ),
-          ),
         ],
       ],
+    );
+  }
+
+  Widget? _buildTrainBottomBar(
+    BuildContext context,
+    CityState state,
+    City city,
+  ) {
+    final s = AppStrings.of(context);
+    final army = city.army;
+    if (army.barracksLevel < 1) return null;
+    final selectedTierInfo = army.tierInfo(_selectedTier);
+    final tierUnlocked = selectedTierInfo != null &&
+        army.barracksLevel >= selectedTierInfo.barracks;
+    if (!tierUnlocked) return null;
+
+    final batchCap = math.max(1, army.batchCap);
+    final count = _trainCount.clamp(1, batchCap);
+    final cost = army.trainingCost(_selectedType, _selectedTier, count);
+    final afford = state.canAfford(cost);
+    final trainingBusy = army.trainActions.isNotEmpty;
+    final canTrain = !city.hungry && !trainingBusy && afford && !state.busy;
+
+    return _ArmyBottomBar(
+      primary: GuideSpotlight(
+        active: canTrain && GuideStep.waitsAt(city, 'army'),
+        circular: false,
+        child: GameButton(
+          label: s.trainTroops,
+          icon: Icons.military_tech,
+          variant: GameButtonVariant.green,
+          height: 46,
+          busy: state.busy,
+          onTap: canTrain
+              ? () => context.read<CityCubit>().trainTroops(
+                    type: _selectedType,
+                    tier: _selectedTier,
+                    count: count,
+                  )
+              : null,
+        ),
+      ),
     );
   }
 
@@ -760,8 +730,10 @@ class _ArmySheetState extends State<ArmySheet> {
     final seconds = army.trainingSeconds(_selectedTier, count);
     final afford = state.canAfford(cost);
     final trainingBusy = army.trainActions.isNotEmpty;
-    final canTrain =
-        tierUnlocked && !city.hungry && !trainingBusy && afford && !state.busy;
+    final bonus = city.bonuses['training_speed'] ?? 0.0;
+    final boosted = bonus > 0
+        ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+        : seconds;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -772,73 +744,68 @@ class _ArmySheetState extends State<ArmySheet> {
             state: state,
             title: s.trainingInProgress,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
         ],
-        GamePanel.card(
-          child: Row(
+        SizedBox(
+          height: 158,
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              GameAssetImage(
-                assetPath: GameArt.troopTier('siege', _selectedTier),
-                width: 56,
-                height: 56,
-                fallback: const Icon(Icons.precision_manufacturing,
-                    color: Color(0xFFF3CF7A), size: 28),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${s.siegeTierName(_selectedTier)} · ${s.tier} $_selectedTier',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                        color: AppTheme.ivory,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      s.siegeOutsideTriangle,
-                      style:
-                          const TextStyle(color: AppTheme.sand, fontSize: 11.5),
-                    ),
-                  ],
+              Positioned(
+                bottom: 0,
+                child: GameAssetImage(
+                  assetPath: GameArt.kit2('hero_platform'),
+                  width: 212,
+                  height: 66,
+                  decodeWidth: 260,
+                  fallback: const SizedBox.shrink(),
                 ),
               ),
-              Text(
-                s.compactAmount(city.troopCount('siege', _selectedTier)),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFFF3CF7A),
+              Positioned(
+                top: 0,
+                child: GameAssetImage(
+                  assetPath: GameArt.troopTier('siege', _selectedTier),
+                  width: 146,
+                  height: 146,
+                  decodeWidth: 240,
+                  fallback: const Icon(
+                    Icons.precision_manufacturing,
+                    size: 64,
+                    color: Kit2Colors.title,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (final tier in tiers)
-              Builder(
-                builder: (context) {
-                  final unlocked = army.barracksLevel >= tier.barracks;
-                  final selected = _selectedTier == tier.tier;
-                  return GameChip(
-                    label: s.siegeTierName(tier.tier),
-                    selected: selected,
-                    onTap: () => setState(() => _selectedTier = tier.tier),
-                    locked: !unlocked,
-                  );
-                },
+            for (final (i, tier) in tiers.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              _CircularTierMedallion(
+                type: 'siege',
+                tier: tier.tier,
+                selected: _selectedTier == tier.tier,
+                unlocked: army.barracksLevel >= tier.barracks,
+                onTap: () => setState(() => _selectedTier = tier.tier),
               ),
+            ],
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
+        Center(
+          child: Text(
+            '${s.siegeTierName(_selectedTier)} · ${s.tier} $_selectedTier · ${s.youOwnShort(s.compactAmount(city.troopCount('siege', _selectedTier)))}',
+            style: const TextStyle(
+              color: Kit2Colors.title,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         if (!tierUnlocked && selectedTierInfo != null)
           _EmptyNotice(
             icon: Icons.lock_outline,
@@ -846,98 +813,111 @@ class _ArmySheetState extends State<ArmySheet> {
             to: const CityDestination.building('barracks'),
           )
         else ...[
-          GamePanel.card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: TroopCountField(
-                            key: const Key('train_count_field'),
-                            label: s.count,
-                            value: count,
-                            min: 1,
-                            max: batchCap,
-                            color: AppTheme.ivory,
-                            fontSize: 14,
-                            onChanged: (v) => setState(() => _trainCount = v),
-                          ),
-                        ),
-                      ),
-                    ),
-                    GameButton(
-                      label: s.max,
-                      height: 36,
-                      onTap: () {
-                        final maxAff = _maxAffordableTrain(
-                          army,
-                          state,
-                          'siege',
-                          _selectedTier,
-                          batchCap,
-                        );
-                        setState(() => _trainCount = math.max(1, maxAff));
-                      },
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: count.toDouble(),
-                  min: 1,
-                  max: batchCap.toDouble(),
-                  divisions: math.max(1, batchCap - 1),
-                  activeColor: const Color(0xFFD9A441),
-                  inactiveColor: const Color(0x44D9A441),
-                  onChanged: (v) => setState(() => _trainCount = v.round()),
-                ),
-              ],
+          _CostTilesRow(cost: cost, state: state),
+          const SizedBox(height: 8),
+          _InlineCountSlider(
+            fieldKey: const Key('train_count_field'),
+            label: s.count,
+            value: count,
+            min: 1,
+            max: batchCap,
+            accentColor: const Color(0xFFD9A441),
+            onChanged: (v) => setState(() => _trainCount = v),
+            onMax: () {
+              final maxAff = _maxAffordableTrain(
+                army,
+                state,
+                'siege',
+                _selectedTier,
+                batchCap,
+              );
+              setState(() => _trainCount = math.max(1, maxAff));
+            },
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              '${s.duration}: ${s.clockChange(seconds, boosted)}',
+              style: const TextStyle(
+                color: AppTheme.ivory,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          _ResourceCostWrap(cost: cost, state: state),
-          const SizedBox(height: 10),
-          _UnitCostRow(
-            type: 'siege',
-            tier: _selectedTier,
-            army: army,
-            speedBonus: city.bonuses['training_speed'] ?? 0,
+          Center(
+            child: _UnitCostRow(
+              type: 'siege',
+              tier: _selectedTier,
+              army: army,
+              speedBonus: bonus,
+            ),
           ),
-          _RowFact(
-            icon: Icons.schedule,
-            label: s.duration,
-            value: () {
-              final bonus = city.bonuses['training_speed'] ?? 0.0;
-              final boosted = bonus > 0
-                  ? math.max(1, (seconds / (1.0 + bonus)).ceil())
-                  : seconds;
-              return s.clockChange(seconds, boosted);
-            }(),
-          ),
-          if (!afford) MissingResources(cost: cost, state: state),
-          const SizedBox(height: 14),
-          GameButton(
-            label: s.trainTroops,
-            icon: Icons.precision_manufacturing,
-            busy: state.busy,
-            onTap: canTrain
-                ? () => context.read<CityCubit>().trainTroops(
-                      type: 'siege',
-                      tier: _selectedTier,
-                      count: count,
-                    )
-                : null,
-          ),
+          if (!afford) ...[
+            const SizedBox(height: 4),
+            MissingResources(cost: cost, state: state),
+          ],
         ],
       ],
     );
   }
 
+  Widget? _buildSiegeBottomBar(
+    BuildContext context,
+    CityState state,
+    City city,
+  ) {
+    final s = AppStrings.of(context);
+    final army = city.army;
+    if (army.barracksLevel < 1) return null;
+    final siegeDef = army.typeInfo('siege');
+    final researchLevels = {
+      for (final t in city.research.techs) t.key: t.level,
+    };
+    if (siegeDef != null) {
+      for (final entry in siegeDef.requiresResearch.entries) {
+        if ((researchLevels[entry.key] ?? 0) < entry.value) return null;
+      }
+    }
+    final selectedTierInfo = army.tierInfo(_selectedTier);
+    if (selectedTierInfo == null ||
+        army.barracksLevel < selectedTierInfo.barracks) {
+      return null;
+    }
+    final batchCap = math.max(1, army.batchCap);
+    final count = _trainCount.clamp(1, batchCap);
+    final cost = army.trainingCost('siege', _selectedTier, count);
+    final afford = state.canAfford(cost);
+    final trainingBusy = army.trainActions.isNotEmpty;
+    final canTrain = !city.hungry && !trainingBusy && afford && !state.busy;
+
+    return _ArmyBottomBar(
+      primary: GameButton(
+        label: s.trainTroops,
+        icon: Icons.precision_manufacturing,
+        variant: GameButtonVariant.green,
+        height: 46,
+        busy: state.busy,
+        onTap: canTrain
+            ? () => context.read<CityCubit>().trainTroops(
+                  type: 'siege',
+                  tier: _selectedTier,
+                  count: count,
+                )
+            : null,
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------- Heal
+
+  TroopStack? _resolveSelectedWounded(List<TroopStack> woundedList) {
+    if (woundedList.isEmpty) return null;
+    for (final w in woundedList) {
+      if (w.type == _healType && w.tier == _healTier) return w;
+    }
+    return woundedList.first;
+  }
 
   Widget _buildHeal(BuildContext context, CityState state, City city) {
     final s = AppStrings.of(context);
@@ -953,69 +933,84 @@ class _ArmySheetState extends State<ArmySheet> {
 
     final woundedList = city.troops.where((t) => t.wounded > 0).toList();
     final healBusy = army.healActions.isNotEmpty;
-
-    TroopStack? selected;
-    if (woundedList.isNotEmpty) {
-      for (final w in woundedList) {
-        if (w.type == _healType && w.tier == _healTier) {
-          selected = w;
-          break;
-        }
-      }
-      selected ??= woundedList.first;
+    final selected = _resolveSelectedWounded(woundedList);
+    if (selected != null) {
       _healType = selected.type;
       _healTier = selected.tier;
     }
+    final hospitalImg = GameArt.buildingInterior('hospital');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Hospital capacity bar (Screen 33).
-        GamePanel.card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.local_hospital,
-                      size: 18, color: Kit2Colors.title),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      s.hospitalCapacity,
-                      style: const TextStyle(
-                        color: Kit2Colors.title,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
+        // Hospital capacity bar directly on top of the building image (Screen 33).
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            height: 70,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hospitalImg != null)
+                  GameAssetImage(
+                    assetPath: hospitalImg,
+                    fit: BoxFit.cover,
+                    decodeWidth: MediaQuery.sizeOf(context).width,
+                    fallback: const ColoredBox(color: Color(0xFF142235)),
+                  )
+                else
+                  const ColoredBox(color: Color(0xFF142235)),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x22000000), Color(0xDF0A1220)],
                     ),
                   ),
-                  Text(
-                    '${s.compactAmount(city.totalWounded)} / ${s.compactAmount(army.hospitalCap)}',
-                    style: const TextStyle(
-                      color: AppTheme.ivory,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: army.hospitalCap <= 0
-                      ? 0
-                      : (city.totalWounded / army.hospitalCap).clamp(0.0, 1.0),
-                  minHeight: 10,
-                  backgroundColor: const Color(0xFF0A1220),
-                  color: Kit2Colors.wounded,
                 ),
-              ),
-            ],
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 8,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: army.hospitalCap <= 0
+                              ? 0
+                              : (city.totalWounded / army.hospitalCap)
+                                  .clamp(0.0, 1.0),
+                          minHeight: 8,
+                          backgroundColor: const Color(0xCC0A1220),
+                          color: Kit2Colors.wounded,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Center(
+                        child: Text(
+                          '${s.woundedTroops}: ${s.compactAmount(city.totalWounded)} / ${s.compactAmount(army.hospitalCap)}',
+                          style: const TextStyle(
+                            color: AppTheme.ivory,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                            shadows: [
+                              Shadow(color: Colors.black, blurRadius: 4),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (healBusy) ...[
           _TroopTimerCard(
             action: army.healActions.first,
@@ -1024,7 +1019,7 @@ class _ArmySheetState extends State<ArmySheet> {
                 ? s.repairingInProgress
                 : s.healingInProgress,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
         ],
         if (selected == null)
           _EmptyNotice(
@@ -1032,125 +1027,262 @@ class _ArmySheetState extends State<ArmySheet> {
             text: s.noWounded,
           )
         else ...[
-          if (woundedList.length > 1) ...[
-            _HealAllCard(wounded: woundedList, state: state),
-            const SizedBox(height: 14),
-          ],
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final w in woundedList)
-                GameChip(
-                  label: w.type == 'siege'
-                      ? '${s.siegeTierName(w.tier)} (${s.compactAmount(w.wounded)})'
-                      : '${s.troop(w.type)} ${s.tier} ${w.tier} (${s.compactAmount(w.wounded)})',
-                  selected: w.type == selected.type && w.tier == selected.tier,
-                  onTap: () => setState(() {
-                    _healType = w.type;
-                    _healTier = w.tier;
-                    _healCount = w.wounded;
-                  }),
+          // Each wounded stack in a clean dark row; slider expands ONLY on selected row.
+          for (final w in woundedList)
+            () {
+              final isSelected =
+                  w.type == selected.type && w.tier == selected.tier;
+              final maxW = w.wounded;
+              final count = isSelected ? _healCount.clamp(1, maxW) : maxW;
+              final label = w.type == 'siege'
+                  ? s.siegeTierName(w.tier)
+                  : '${s.troop(w.type)} ${s.tier} ${w.tier}';
+
+              return GestureDetector(
+                onTap: () => setState(() {
+                  _healType = w.type;
+                  _healTier = w.tier;
+                  _healCount = w.wounded;
+                }),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 10, 6),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? const Color(0xDF16263E)
+                        : const Color(0xC00D1829),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isSelected
+                          ? Kit2Colors.line
+                          : const Color(0x44D9A441),
+                      width: isSelected ? 1.4 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: ItemTile(
+                              picture: GameArt.troopTier(w.type, w.tier),
+                              name: label,
+                              rarity: GameArt.gradeRarity(w.tier),
+                              cornerBadge: '${w.tier}',
+                              selected: isSelected,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppTheme.ivory,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                if (isSelected && maxW > 1)
+                                  Row(
+                                    children: [
+                                      _StepIconButton(
+                                        icon: Icons.remove,
+                                        onTap: count > 1
+                                            ? () => setState(
+                                                () => _healCount = count - 1)
+                                            : null,
+                                      ),
+                                      Expanded(
+                                        child: SliderTheme(
+                                          data: SliderTheme.of(context)
+                                              .copyWith(
+                                            trackHeight: 3,
+                                            thumbShape:
+                                                const RoundSliderThumbShape(
+                                                    enabledThumbRadius: 7),
+                                            overlayShape:
+                                                const RoundSliderOverlayShape(
+                                                    overlayRadius: 12),
+                                          ),
+                                          child: Slider(
+                                            value: count.toDouble(),
+                                            min: 1,
+                                            max: maxW.toDouble(),
+                                            divisions: maxW - 1,
+                                            activeColor:
+                                                const Color(0xFF63BD69),
+                                            inactiveColor:
+                                                const Color(0x4463BD69),
+                                            onChanged: (v) => setState(
+                                                () => _healCount = v.round()),
+                                          ),
+                                        ),
+                                      ),
+                                      _StepIconButton(
+                                        icon: Icons.add,
+                                        onTap: count < maxW
+                                            ? () => setState(
+                                                () => _healCount = count + 1)
+                                            : null,
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (isSelected)
+                            TroopCountField(
+                              key: const Key('heal_count_field'),
+                              value: count,
+                              min: 1,
+                              max: maxW,
+                              color: Kit2Colors.title,
+                              fontSize: 12.5,
+                              onChanged: (v) => setState(() => _healCount = v),
+                            )
+                          else
+                            Text(
+                              formatCount(w.wounded),
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
+              );
+            }(),
           Builder(
             builder: (context) {
-              final maxW = selected!.wounded;
+              final maxW = selected.wounded;
               final count = _healCount.clamp(1, maxW);
               final cost =
                   army.healingCost(selected.type, selected.tier, count);
               final seconds = army.healingSeconds(selected.tier, count);
+              final bonus = city.bonuses['healing_speed'] ?? 0.0;
+              final boosted = bonus > 0
+                  ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+                  : seconds;
               final afford = state.canAfford(cost);
-              final canHeal = !healBusy && afford && !state.busy;
+              final totalWounded =
+                  woundedList.fold<int>(0, (sum, w) => sum + w.wounded);
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  GamePanel.card(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: TroopCountField(
-                                    key: const Key('heal_count_field'),
-                                    label: s.count,
-                                    value: count,
-                                    min: 1,
-                                    max: maxW,
-                                    color: AppTheme.ivory,
-                                    fontSize: 14,
-                                    onChanged: (v) =>
-                                        setState(() => _healCount = v),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            GameButton(
-                              label: s.max,
-                              height: 36,
-                              onTap: () => setState(() => _healCount = maxW),
-                            ),
-                          ],
-                        ),
-                        if (maxW > 1)
-                          Slider(
-                            value: count.toDouble(),
-                            min: 1,
-                            max: maxW.toDouble(),
-                            divisions: maxW - 1,
-                            activeColor: const Color(0xFF63BD69),
-                            inactiveColor: const Color(0x4463BD69),
-                            onChanged: (v) =>
-                                setState(() => _healCount = v.round()),
-                          ),
-                      ],
+                  Kit2Section(
+                    woundedList.length > 1
+                        ? '${s.healAll} (${s.compactAmount(totalWounded)})'
+                        : s.cost,
+                  ),
+                  _CostTilesRow(cost: cost, state: state),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: Text(
+                      '${s.duration}: ${s.clockChange(seconds, boosted)}',
+                      style: const TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  _ResourceCostWrap(cost: cost, state: state),
-                  const SizedBox(height: 10),
-                  _RowFact(
-                    icon: Icons.schedule,
-                    label: s.duration,
-                    value: () {
-                      final bonus = city.bonuses['healing_speed'] ?? 0.0;
-                      final boosted = bonus > 0
-                          ? math.max(1, (seconds / (1.0 + bonus)).ceil())
-                          : seconds;
-                      return s.clockChange(seconds, boosted);
-                    }(),
-                  ),
-                  if (!afford) MissingResources(cost: cost, state: state),
-                  const SizedBox(height: 14),
-                  GameButton(
-                    label:
-                        selected.type == 'siege' ? s.repairSiege : s.healTroops,
-                    icon:
-                        selected.type == 'siege' ? Icons.build : Icons.healing,
-                    variant: GameButtonVariant.green,
-                    busy: state.busy,
-                    onTap: canHeal
-                        ? () => context.read<CityCubit>().healTroops(
-                              type: selected!.type,
-                              tier: selected.tier,
-                              count: count,
-                            )
-                        : null,
-                  ),
+                  if (!afford) ...[
+                    const SizedBox(height: 4),
+                    MissingResources(cost: cost, state: state),
+                  ],
                 ],
               );
             },
           ),
         ],
       ],
+    );
+  }
+
+  Widget? _buildHealBottomBar(
+    BuildContext context,
+    CityState state,
+    City city,
+  ) {
+    final s = AppStrings.of(context);
+    final army = city.army;
+    if (army.hospitalLevel < 1) return null;
+    final woundedList = city.troops.where((t) => t.wounded > 0).toList();
+    final selected = _resolveSelectedWounded(woundedList);
+    if (selected == null) return null;
+
+    final healBusy = army.healActions.isNotEmpty;
+    final count = _healCount.clamp(1, selected.wounded);
+    final selCost = army.healingCost(selected.type, selected.tier, count);
+    final canHealSelected =
+        !healBusy && state.canAfford(selCost) && !state.busy;
+
+    if (woundedList.length > 1) {
+      final allCost = <String, int>{};
+      for (final stack in woundedList) {
+        final price = army.healingCost(stack.type, stack.tier, stack.wounded);
+        for (final e in price.entries) {
+          allCost[e.key] = (allCost[e.key] ?? 0) + e.value;
+        }
+      }
+      final canHealAll =
+          !healBusy && state.canAfford(allCost) && !state.busy;
+
+      return _ArmyBottomBar(
+        primary: GameButton(
+          label: s.healAll,
+          icon: Icons.healing,
+          variant: GameButtonVariant.green,
+          height: 46,
+          busy: state.busy,
+          onTap: canHealAll
+              ? () => context.read<CityCubit>().healAllTroops()
+              : null,
+        ),
+        secondary: GameButton(
+          label: selected.type == 'siege' ? s.repairSiege : s.tabHeal,
+          height: 46,
+          onTap: canHealSelected
+              ? () => context.read<CityCubit>().healTroops(
+                    type: selected.type,
+                    tier: selected.tier,
+                    count: count,
+                  )
+              : null,
+        ),
+      );
+    }
+
+    return _ArmyBottomBar(
+      primary: GameButton(
+        label: selected.type == 'siege' ? s.repairSiege : s.healTroops,
+        icon: selected.type == 'siege' ? Icons.build : Icons.healing,
+        variant: GameButtonVariant.green,
+        height: 46,
+        busy: state.busy,
+        onTap: canHealSelected
+            ? () => context.read<CityCubit>().healTroops(
+                  type: selected.type,
+                  tier: selected.tier,
+                  count: count,
+                )
+            : null,
+      ),
     );
   }
 }
@@ -1232,7 +1364,13 @@ class _TroopTimerCard extends StatelessWidget {
     final starterLeft = city.starterSpeedupsFor(left);
     final guided = action.troopType != 'mixed' && GuideStep.waitsAt(city, 'army');
 
-    return GamePanel.card(
+    return Container(
+      padding: const EdgeInsetsDirectional.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xD80D1829),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x66D9A441)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1318,129 +1456,6 @@ class _TroopTimerCard extends StatelessWidget {
   }
 }
 
-/// One button for every wounded stack: the prices and times of each, added up.
-class _HealAllCard extends StatelessWidget {
-  const _HealAllCard({required this.wounded, required this.state});
-
-  final List<TroopStack> wounded;
-  final CityState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final city = state.city!;
-    final army = city.army;
-
-    final cost = <String, int>{};
-    var seconds = 0;
-    var count = 0;
-    for (final stack in wounded) {
-      final price = army.healingCost(stack.type, stack.tier, stack.wounded);
-      for (final e in price.entries) {
-        cost[e.key] = (cost[e.key] ?? 0) + e.value;
-      }
-      seconds += army.healingSeconds(stack.tier, stack.wounded);
-      count += stack.wounded;
-    }
-    final bonus = city.bonuses['healing_speed'] ?? 0.0;
-    final boosted = math.max(1, (seconds / (1.0 + math.max(0, bonus))).ceil());
-    final afford = state.canAfford(cost);
-    final canHeal = army.healActions.isEmpty && afford && !state.busy;
-
-    return GamePanel.card(
-      highlight: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '${s.healAll} (${s.compactAmount(count)})',
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 15,
-              color: Color(0xFFF3CF7A),
-            ),
-          ),
-          Text(
-            s.healAllNote,
-            style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-          ),
-          const SizedBox(height: 10),
-          _ResourceCostWrap(cost: cost, state: state),
-          const SizedBox(height: 8),
-          _RowFact(
-            icon: Icons.schedule,
-            label: s.duration,
-            value: s.formatClock(Duration(seconds: boosted)),
-          ),
-          if (!afford) MissingResources(cost: cost, state: state),
-          const SizedBox(height: 10),
-          GameButton(
-            label: s.healAll,
-            icon: Icons.healing,
-            variant: GameButtonVariant.green,
-            busy: state.busy,
-            onTap: canHeal
-                ? () => context.read<CityCubit>().healAllTroops()
-                : null,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ResourceCostWrap extends StatelessWidget {
-  const _ResourceCostWrap({required this.cost, required this.state});
-
-  final Map<String, int> cost;
-  final CityState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final items = cost.entries.where((e) => e.value > 0).toList();
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final item in items)
-          Builder(
-            builder: (context) {
-              final enough = state.amountOfType(item.key) >= item.value;
-              return Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.ink,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: enough ? AppTheme.line : const Color(0xFFD9534F),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ResourceIcon(item.key),
-                    const SizedBox(width: 6),
-                    Text(
-                      s.compactAmount(item.value,
-                          rounding: CompactRounding.ceil),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color:
-                            enough ? AppTheme.ivory : const Color(0xFFFF7A70),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-      ],
-    );
-  }
-}
-
 /// What a single soldier costs and how long he trains, fractions included.
 class _UnitCostRow extends StatelessWidget {
   const _UnitCostRow({
@@ -1506,41 +1521,6 @@ class _UnitCostRow extends StatelessWidget {
   }
 }
 
-class _RowFact extends StatelessWidget {
-  const _RowFact({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: AppTheme.sand),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(label, style: const TextStyle(color: AppTheme.sand)),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppTheme.ivory,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _HungryBanner extends StatelessWidget {
   const _HungryBanner({required this.text});
 
@@ -1589,11 +1569,17 @@ class _EmptyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GamePanel.card(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      decoration: BoxDecoration(
+        color: const Color(0xCC0D1829),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x55D9A441)),
+      ),
       child: Column(
         children: [
-          Icon(icon, size: 36, color: AppTheme.sand),
-          const SizedBox(height: 8),
+          Icon(icon, size: 32, color: AppTheme.sand),
+          const SizedBox(height: 6),
           Text(
             text,
             textAlign: TextAlign.center,
@@ -1607,6 +1593,403 @@ class _EmptyNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SlimTypePill extends StatelessWidget {
+  const _SlimTypePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 32,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF33496F), Color(0xFF1F2F4E)],
+                  )
+                : const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xCC0D1626), Color(0xCC0A111D)],
+                  ),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? Kit2Colors.line : const Color(0x44D9A441),
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: selected ? Kit2Colors.title : AppTheme.sand,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _CircularTierMedallion extends StatelessWidget {
+  const _CircularTierMedallion({
+    required this.type,
+    required this.tier,
+    required this.selected,
+    required this.unlocked,
+    required this.onTap,
+  });
+
+  final String type;
+  final int tier;
+  final bool selected;
+  final bool unlocked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final size = selected ? 52.0 : 44.0;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${s.tier} $tier',
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 54,
+          height: 54,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: selected
+                        ? const [Color(0xFF3E5984), Color(0xFF15243A)]
+                        : const [Color(0xFF1E2D45), Color(0xFF0C1524)],
+                  ),
+                  border: Border.all(
+                    color: selected
+                        ? const Color(0xFFFFE5A0)
+                        : const Color(0x77D9A441),
+                    width: selected ? 2.2 : 1.2,
+                  ),
+                  boxShadow: selected
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x88E5B84B),
+                            blurRadius: 10,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: ClipOval(
+                  child: Opacity(
+                    opacity: unlocked ? 1.0 : 0.42,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: GameAssetImage(
+                        assetPath: GameArt.troopTier(type, tier),
+                        decodeWidth: 80,
+                        fallback: Icon(
+                          troopIcon(type),
+                          size: 20,
+                          color: Kit2Colors.title,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              PositionedDirectional(
+                top: 0,
+                end: 0,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: unlocked
+                        ? const Color(0xFFE0A93C)
+                        : const Color(0xFF2B384B),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: unlocked
+                          ? const Color(0xFFFFF0C4)
+                          : const Color(0xFF6B7C8E),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: unlocked
+                      ? Text(
+                          '$tier',
+                          style: const TextStyle(
+                            color: Color(0xFF2A1606),
+                            fontSize: 11,
+                            height: 1.1,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.lock,
+                          size: 10,
+                          color: Color(0xFFB5C2CF),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CostTilesRow extends StatelessWidget {
+  const _CostTilesRow({required this.cost, required this.state});
+
+  final Map<String, int> cost;
+  final CityState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final items = cost.entries.where((e) => e.value > 0).toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (i, item) in items.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Builder(
+                builder: (context) {
+                  final enough = state.amountOfType(item.key) >= item.value;
+                  return Container(
+                    width: 56,
+                    height: 56,
+                    decoration: enough
+                        ? null
+                        : BoxDecoration(
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: const Color(0xFFFF6E63),
+                              width: 2,
+                            ),
+                          ),
+                    child: ItemTile(
+                      picture: GameArt.resource(item.key),
+                      name: s.resource(item.key),
+                      rarity: GameArt.resourceRarity(item.key),
+                      top: s.compactAmount(
+                        item.value,
+                        rounding: CompactRounding.ceil,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineCountSlider extends StatelessWidget {
+  const _InlineCountSlider({
+    required this.fieldKey,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.accentColor,
+    required this.onChanged,
+    required this.onMax,
+  });
+
+  final Key fieldKey;
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final Color accentColor;
+  final ValueChanged<int> onChanged;
+  final VoidCallback onMax;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TroopCountField(
+                    key: fieldKey,
+                    label: label,
+                    value: value,
+                    min: min,
+                    max: max,
+                    color: AppTheme.ivory,
+                    fontSize: 13.5,
+                    onChanged: onChanged,
+                  ),
+                ),
+              ),
+            ),
+            GestureDetector(
+              onTap: onMax,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B2B44),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Kit2Colors.line, width: 1),
+                ),
+                child: Text(
+                  s.max,
+                  style: const TextStyle(
+                    color: Kit2Colors.title,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            _StepIconButton(
+              icon: Icons.remove,
+              onTap: value > min ? () => onChanged(value - 1) : null,
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 4,
+                  thumbShape:
+                      const RoundSliderThumbShape(enabledThumbRadius: 8),
+                  overlayShape:
+                      const RoundSliderOverlayShape(overlayRadius: 14),
+                ),
+                child: Slider(
+                  value: value.toDouble(),
+                  min: min.toDouble(),
+                  max: max.toDouble(),
+                  divisions: math.max(1, max - min),
+                  activeColor: accentColor,
+                  inactiveColor: accentColor.withValues(alpha: 0.28),
+                  onChanged: (v) => onChanged(v.round()),
+                ),
+              ),
+            ),
+            _StepIconButton(
+              icon: Icons.add,
+              onTap: value < max ? () => onChanged(value + 1) : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StepIconButton extends StatelessWidget {
+  const _StepIconButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: onTap == null
+                ? const Color(0x55141E2E)
+                : const Color(0xFF1A2A42),
+            border: Border.all(
+              color: onTap == null
+                  ? const Color(0x33D9A441)
+                  : Kit2Colors.line,
+              width: 1,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: onTap == null ? AppTheme.sand : Kit2Colors.title,
+          ),
+        ),
+      );
+}
+
+class _ArmyBottomBar extends StatelessWidget {
+  const _ArmyBottomBar({required this.primary, this.secondary});
+
+  final Widget primary;
+  final Widget? secondary;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 10),
+        decoration: const BoxDecoration(
+          color: Color(0xEB0A1220),
+          border: Border(
+            top: BorderSide(color: Color(0x55D9A441), width: 1),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Expanded(flex: 3, child: primary),
+              if (secondary != null) ...[
+                const SizedBox(width: 8),
+                Expanded(flex: 2, child: secondary!),
+              ],
+            ],
+          ),
+        ),
+      );
 }
 
 class _ArmyErrorBox extends StatelessWidget {
