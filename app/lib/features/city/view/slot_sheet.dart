@@ -271,19 +271,48 @@ class _BuildingDetails extends StatelessWidget {
       ),
       const SizedBox(height: 8),
       // Level transition line ("مستوى 12 ← 13") matching design 06 #31.
+      // Uses a mirrored Material arrow icon because bundled Cairo omits U+2190.
       Center(
-        child: Text(
-          building.level == 0
-              ? s.underConstruction
-              : next != null
-                  ? '${s.level} ${building.level} ${s.arrow} ${next.level}'
-                  : '${s.level} ${building.level} / ${building.maxLevel}',
-          style: const TextStyle(
-            color: Kit2Colors.title,
-            fontSize: 17,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        child: building.level == 0 || next == null
+            ? Text(
+                building.level == 0
+                    ? s.underConstruction
+                    : '${s.level} ${building.level} / ${building.maxLevel}',
+                style: const TextStyle(
+                  color: Kit2Colors.title,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${s.level} ${building.level}',
+                    style: const TextStyle(
+                      color: Kit2Colors.title,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      Icons.arrow_forward,
+                      size: 18,
+                      color: Kit2Colors.title,
+                    ),
+                  ),
+                  Text(
+                    '${next.level}',
+                    style: const TextStyle(
+                      color: Kit2Colors.title,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
       ),
       const SizedBox(height: 6),
       if (building.productionPerHour > 0)

@@ -1001,7 +1001,7 @@ class _IsoOverlayLayer extends StatelessWidget {
             );
           });
 
-          if (action != null && visible) {
+          if (action != null && visible && !(selected != null && onRadialAction != null)) {
             final tPos = pos - const Offset(0, 24);
             final left = action.leftAt(now);
             timers.add(Rect.fromCenter(center: tPos, width: 104, height: 20));
@@ -1038,7 +1038,8 @@ class _IsoOverlayLayer extends StatelessWidget {
             );
           } else if (building != null &&
               ready.contains(building.type) &&
-              visible) {
+              visible &&
+              !(selected != null && onRadialAction != null)) {
             final rPos = pos - const Offset(0, 22);
             timers.add(Rect.fromCenter(center: rPos, width: 58, height: 18));
             extras.add(
