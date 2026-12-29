@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../art/game_art.dart';
 import '../theme/app_theme.dart';
 import 'game_asset_image.dart';
 
@@ -39,7 +40,7 @@ class EmirPortrait extends StatelessWidget {
                     minHeight: width * 4 / 3,
                     maxHeight: width * 4 / 3,
                     child: const GameAssetImage(
-                      assetPath: GameAssetImage.emir,
+                      assetPath: GameArt.emir,
                       fit: BoxFit.cover,
                       fallback: fallback,
                     ),
@@ -49,7 +50,7 @@ class EmirPortrait extends StatelessWidget {
             )
           : const SizedBox.expand(
               child: GameAssetImage(
-                assetPath: GameAssetImage.emir,
+                assetPath: GameArt.emir,
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 fallback: fallback,

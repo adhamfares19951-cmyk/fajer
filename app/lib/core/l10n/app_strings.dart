@@ -969,7 +969,7 @@ class AppStrings {
       'bag_cat_speedup': 'التسريعات',
       'bag_cat_resource_chest': 'صناديق الموارد',
       'bag_cat_shield': 'الدروع',
-      'bag_use': 'استعمال',
+      'bag_use': 'استخدام',
       'bag_pick_timer': 'اختر إجراءً جارياً لتسريعه',
       'bag_no_running_timers': 'لا توجد إجراءات جارية حالياً',
       'bag_confirm_chest': 'فتح الصندوق وإضافة موارده لمدينتك؟',
@@ -1169,6 +1169,56 @@ class AppStrings {
       'err_invalid_client_message_id': 'تعذّر إرسال الرسالة، حاول مجدداً.',
       'err_duplicate_client_message_id': 'تم إرسال هذه الرسالة مسبقاً.',
       // Mail & world map coordinates (Batch 10)
+      'report_title': 'تقرير المعركة',
+      'report_tab_summary': 'الملخص',
+      'report_tab_armies': 'تفاصيل الجيوش',
+      'report_tab_rounds': 'الجولات',
+      'report_won': 'نصر',
+      'report_held': 'صمدت',
+      'report_rally_won': 'نصر الحشد',
+      'report_vs': 'ضد',
+      'report_attack_on': 'الهجوم على {n}',
+      'report_defend_from': 'الدفاع عن المدينة ضد {n}',
+      'report_lost_power': 'القوة المفقودة',
+      'report_army': 'الجيش',
+      'report_killed': 'قتلى العدو',
+      'report_survivors': 'الناجون',
+      'report_loot': 'الغنائم',
+      'report_why_won': 'ليش فزت؟',
+      'report_why_lost': 'ليش خسرت؟',
+      'report_defense': 'الدفاع',
+      'report_won_res': '+{n} مورد',
+      'report_lost_res': 'خسرت {n} مورد',
+      'report_killed_n': 'قتلت {n}',
+      'report_left': 'بقي',
+      'report_hurt': 'جريح',
+      'report_dead': 'قتيل',
+      'report_no_details': 'ما في تفاصيل لهاي المعركة.',
+      'log_title': 'سجل المعارك',
+      'log_select_all': 'اختيار الكل',
+      'log_unselect': 'إلغاء الاختيار',
+      'log_mark_read': 'مقروء',
+      'log_delete_many_title': 'حذف الرسائل',
+      'log_delete_many_body': 'بدك تحذف الرسائل المختارة ({n})؟',
+      'log_delete_unclaimed_many': 'في رسائل مختارة ({n}) فيها جوائز ما استلمتها. الحذف بيضيّعها.',
+      'scout_report_title': 'تقرير الاستطلاع',
+      'scout_success': 'نجح الاستطلاع',
+      'scout_word': 'استطلاع',
+      'scout_army': 'الجيش المدافع',
+      'scout_no_shield': 'ما في درع',
+      'today_at': 'اليوم {n}',
+      'yesterday_at': 'أمس {n}',
+      'yesterday': 'أمس',
+      'just_now': 'الآن',
+      'time_ago': 'قبل {n}',
+      'bag_tab_all': 'الكل',
+      'bag_tab_resource_chest': 'موارد',
+      'bag_tab_speedup': 'تسريع',
+      'bag_tab_shield': 'دروع',
+      'bag_owned': 'عندك {n}',
+      'bag_about_speedup': 'بينقص {n} من بناء أو بحث أو تدريب أو علاج شغّال.',
+      'bag_about_chest': 'بتفتحه وبتنزل موارده على مدينتك.',
+      'bag_about_shield': 'بيحمي مدينتك من الهجوم والاستطلاع {n}. بينكسر إذا هاجمت أو استطلعت.',
       'mail_title': 'البريد',
       'mail_tab_battle': 'المعارك',
       'mail_tab_scout': 'الاستطلاع',
@@ -2428,6 +2478,56 @@ class AppStrings {
       'err_invalid_client_message_id': 'Could not send message, please try again.',
       'err_duplicate_client_message_id': 'This message was already sent.',
       // Mail & world map coordinates (Batch 10)
+      'report_title': 'Battle Report',
+      'report_tab_summary': 'Summary',
+      'report_tab_armies': 'Armies',
+      'report_tab_rounds': 'Rounds',
+      'report_won': 'Victory',
+      'report_held': 'Held',
+      'report_rally_won': 'Rally Victory',
+      'report_vs': 'VS',
+      'report_attack_on': 'Attack on {n}',
+      'report_defend_from': 'Defending the city against {n}',
+      'report_lost_power': 'Power lost',
+      'report_army': 'Army',
+      'report_killed': 'Enemies killed',
+      'report_survivors': 'Survivors',
+      'report_loot': 'Loot',
+      'report_why_won': 'Why did you win?',
+      'report_why_lost': 'Why did you lose?',
+      'report_defense': 'Defense',
+      'report_won_res': '+{n} resources',
+      'report_lost_res': 'Lost {n} resources',
+      'report_killed_n': 'Killed {n}',
+      'report_left': 'Left',
+      'report_hurt': 'Hurt',
+      'report_dead': 'Dead',
+      'report_no_details': 'No details for this battle.',
+      'log_title': 'Battle Log',
+      'log_select_all': 'Select all',
+      'log_unselect': 'Clear selection',
+      'log_mark_read': 'Mark read',
+      'log_delete_many_title': 'Delete letters',
+      'log_delete_many_body': 'Delete the selected letters ({n})?',
+      'log_delete_unclaimed_many': 'Some selected letters ({n}) hold rewards you have not claimed. Deleting loses them.',
+      'scout_report_title': 'Scout Report',
+      'scout_success': 'Scouting succeeded',
+      'scout_word': 'Scouting',
+      'scout_army': 'Defending army',
+      'scout_no_shield': 'No shield',
+      'today_at': 'Today {n}',
+      'yesterday_at': 'Yesterday {n}',
+      'yesterday': 'Yesterday',
+      'just_now': 'Just now',
+      'time_ago': '{n} ago',
+      'bag_tab_all': 'All',
+      'bag_tab_resource_chest': 'Resources',
+      'bag_tab_speedup': 'Speedups',
+      'bag_tab_shield': 'Shields',
+      'bag_owned': 'You own {n}',
+      'bag_about_speedup': 'Takes {n} off a running building, research, training or healing timer.',
+      'bag_about_chest': 'Open it to add its resources to your city.',
+      'bag_about_shield': 'Protects your city from attacks and scouts for {n}. It breaks if you attack or scout.',
       'mail_title': 'Mail',
       'mail_tab_battle': 'Battles',
       'mail_tab_scout': 'Scouting',
@@ -2999,6 +3099,53 @@ class AppStrings {
     if (n == 2) return two;
     final tail = n % 100;
     return tail >= 3 && tail <= 10 ? '$n $few' : '$n $one';
+  }
+
+  /// A length of time in its largest unit, as it is said after "for" or "before".
+  String span(Duration d) {
+    final (n, unit) = d.inDays > 0
+        ? (d.inDays, 'day')
+        : d.inHours > 0
+            ? (d.inHours, 'hour')
+            : (d.inMinutes, 'minute');
+    if (locale.languageCode != 'ar') return '$n $unit${n == 1 ? '' : 's'}';
+    return switch (unit) {
+      'day' => _arabicCount(n, 'يوم', 'يومين', 'أيام'),
+      'hour' => _arabicCount(n, 'ساعة', 'ساعتين', 'ساعات'),
+      _ => _arabicCount(n, 'دقيقة', 'دقيقتين', 'دقائق'),
+    };
+  }
+
+  /// "2 minutes ago".
+  String ago(Duration d) =>
+      d.inMinutes < 1 ? get('just_now') : fill('time_ago', span(d));
+
+  static int _daysBetween(DateTime at, DateTime now) =>
+      DateTime.utc(now.year, now.month, now.day)
+          .difference(DateTime.utc(at.year, at.month, at.day))
+          .inDays;
+
+  static String _hourOf(DateTime at) => ltr(
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}');
+
+  /// Short mark of a list: the hour today, then "yesterday", then days ago.
+  String dayMark(DateTime at, DateTime now) {
+    final local = at.toLocal();
+    return switch (_daysBetween(local, now.toLocal())) {
+      <= 0 => _hourOf(local),
+      1 => get('yesterday'),
+      final days => fill('time_ago', span(Duration(days: days))),
+    };
+  }
+
+  /// "Today 10:42", "Yesterday 10:42", or the date.
+  String dayAndTime(DateTime at, DateTime now) {
+    final local = at.toLocal();
+    return switch (_daysBetween(local, now.toLocal())) {
+      <= 0 => fill('today_at', _hourOf(local)),
+      1 => fill('yesterday_at', _hourOf(local)),
+      _ => ltr('${local.day}/${local.month}/${local.year}'),
+    };
   }
 
   /// Localized duration: `119 يوم 18 ساعة` / `119d 18h` from 24h up; `H:MM:SS` / `M:SS` below.

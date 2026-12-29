@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -61,7 +62,7 @@ Future<void> showArmySheet(
             children: [
               Positioned.fill(
                 child: Image.asset(
-                  GameAssetImage.uiBg(
+                  GameArt.uiBg(
                     initialTab == ArmyTab.heal ? 'hospital' : 'barracks',
                   ),
                   fit: BoxFit.cover,
@@ -333,7 +334,7 @@ class _ArmySheetState extends State<ArmySheet> {
                   children: [
                     GameAssetImage(
                       assetPath:
-                          GameAssetImage.troopTier(stack.type, stack.tier),
+                          GameArt.troopTier(stack.type, stack.tier),
                       width: 60,
                       height: 60,
                       fallback: Icon(troopIcon(stack.type),
@@ -443,7 +444,7 @@ class _ArmySheetState extends State<ArmySheet> {
                         children: [
                           GameAssetImage(
                             assetPath:
-                                GameAssetImage.troopTier(t.type, _selectedTier),
+                                GameArt.troopTier(t.type, _selectedTier),
                             width: 60,
                             height: 60,
                             fallback: Icon(
@@ -715,7 +716,7 @@ class _ArmySheetState extends State<ArmySheet> {
           child: Row(
             children: [
               GameAssetImage(
-                assetPath: GameAssetImage.troopTier('siege', _selectedTier),
+                assetPath: GameArt.troopTier('siege', _selectedTier),
                 width: 56,
                 height: 56,
                 fallback: const Icon(Icons.precision_manufacturing,

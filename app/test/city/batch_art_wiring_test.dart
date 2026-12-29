@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
@@ -34,7 +35,7 @@ void main() {
     final paths = <String>[
       for (final type in ['infantry', 'cavalry', 'archer', 'siege'])
         for (var tier = 1; tier <= 5; tier++)
-          GameAssetImage.troopTier(type, tier),
+          GameArt.troopTier(type, tier),
       for (final key in [
         'victory',
         'defeat',
@@ -45,7 +46,7 @@ void main() {
         'scout',
         'siege',
       ])
-        GameAssetImage.reportBanner(key),
+        GameArt.reportBanner(key),
       for (final b in [
         'palace',
         'house_of_wisdom',
@@ -59,7 +60,7 @@ void main() {
         'mews',
         'wall',
       ])
-        GameAssetImage.buildingInterior(b)!,
+        GameArt.buildingInterior(b)!,
       for (final item in [
         'chest_wheat_small',
         'chest_wood_50k',
@@ -75,7 +76,7 @@ void main() {
         'shield_24h',
         'shield_3d',
       ])
-        GameAssetImage.item(item)!,
+        GameArt.item(item)!,
     ];
 
     for (final p in paths) {
@@ -87,45 +88,45 @@ void main() {
   test('item art mapping, gold frame for 5M chests, and report banner selection',
       () {
     // Chests: small & 50k -> chest_small; 500k -> chest_big; 5m -> chest_big + gold frame
-    expect(GameAssetImage.item('chest_wheat_small'),
+    expect(GameArt.item('chest_wheat_small'),
         'assets/items/chest_small_wheat.webp');
-    expect(GameAssetImage.item('chest_wood_50k'),
+    expect(GameArt.item('chest_wood_50k'),
         'assets/items/chest_small_wood.webp');
-    expect(GameAssetImage.item('chest_resources_500k'),
+    expect(GameArt.item('chest_resources_500k'),
         'assets/items/chest_big_mixed.webp');
-    expect(GameAssetImage.item('chest_iron_5m'),
+    expect(GameArt.item('chest_iron_5m'),
         'assets/items/chest_big_iron.webp');
-    expect(GameAssetImage.isGoldFramedItem('chest_iron_5m'), isTrue);
-    expect(GameAssetImage.isGoldFramedItem('chest_iron_500k'), isFalse);
+    expect(GameArt.isGoldFramedItem('chest_iron_5m'), isTrue);
+    expect(GameArt.isGoldFramedItem('chest_iron_500k'), isFalse);
 
     // Speedups: 5/15 -> bronze, 60 -> silver, bundle -> speedup_bundle
-    expect(GameAssetImage.item('speedup_5m'),
+    expect(GameArt.item('speedup_5m'),
         'assets/items/speedup_bronze.webp');
-    expect(GameAssetImage.item('speedup_15m'),
+    expect(GameArt.item('speedup_15m'),
         'assets/items/speedup_bronze.webp');
-    expect(GameAssetImage.item('speedup_60m'),
+    expect(GameArt.item('speedup_60m'),
         'assets/items/speedup_silver.webp');
-    expect(GameAssetImage.item('speedup_bundle_small'),
+    expect(GameArt.item('speedup_bundle_small'),
         'assets/items/speedup_bundle.webp');
 
     // Shields: 8h bronze, 24h silver, 3d gold
-    expect(GameAssetImage.item('shield_8h'), 'assets/items/shield_bronze.webp');
+    expect(GameArt.item('shield_8h'), 'assets/items/shield_bronze.webp');
     expect(
-        GameAssetImage.item('shield_24h'), 'assets/items/shield_silver.webp');
-    expect(GameAssetImage.item('shield_3d'), 'assets/items/shield_gold.webp');
+        GameArt.item('shield_24h'), 'assets/items/shield_silver.webp');
+    expect(GameArt.item('shield_3d'), 'assets/items/shield_gold.webp');
 
     // Report banners
-    expect(GameAssetImage.reportBannerFor(outcome: 'victory', isScout: true),
+    expect(GameArt.reportBannerFor(outcome: 'victory', isScout: true),
         'assets/reports/report_scout.webp');
-    expect(GameAssetImage.reportBannerFor(outcome: 'victory', isGather: true),
+    expect(GameArt.reportBannerFor(outcome: 'victory', isGather: true),
         'assets/reports/report_gather.webp');
-    expect(GameAssetImage.reportBannerFor(outcome: 'victory', isRally: true),
+    expect(GameArt.reportBannerFor(outcome: 'victory', isRally: true),
         'assets/reports/report_rally.webp');
-    expect(GameAssetImage.reportBannerFor(outcome: 'victory', hasSiege: true),
+    expect(GameArt.reportBannerFor(outcome: 'victory', hasSiege: true),
         'assets/reports/report_siege.webp');
-    expect(GameAssetImage.reportBannerFor(outcome: 'defeat', isDefender: true),
+    expect(GameArt.reportBannerFor(outcome: 'defeat', isDefender: true),
         'assets/reports/report_defense.webp');
-    expect(GameAssetImage.reportBannerFor(outcome: 'draw'),
+    expect(GameArt.reportBannerFor(outcome: 'draw'),
         'assets/reports/report_draw.webp');
   });
 

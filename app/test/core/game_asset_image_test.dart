@@ -1,3 +1,4 @@
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
 import 'package:flutter/material.dart';
@@ -8,22 +9,22 @@ void main() {
       'GameAssetImage falls back cleanly to icon for every missing .webp category',
       (tester) async {
     final cases = <(String, IconData)>[
-      (GameAssetImage.troop('missing_a'), Icons.shield),
-      (GameAssetImage.troop('missing_b'), Icons.gps_fixed),
-      (GameAssetImage.formation('missing'), Icons.bolt),
-      (GameAssetImage.battleReport('missing'), Icons.emoji_events),
-      (GameAssetImage.mapRegion('missing'), Icons.map),
-      (GameAssetImage.mapTile('missing'), Icons.local_fire_department),
-      (GameAssetImage.pet('missing_pet'), Icons.pets),
-      (GameAssetImage.hunt('missing_animal'), Icons.auto_awesome),
-      (GameAssetImage.material('steel'), Icons.hardware),
-      (GameAssetImage.gem('missing'), Icons.diamond),
+      (GameArt.troop('missing_a'), Icons.shield),
+      (GameArt.troop('missing_b'), Icons.gps_fixed),
+      (GameArt.formation('missing'), Icons.bolt),
+      (GameArt.battleReport('missing'), Icons.emoji_events),
+      (GameArt.mapRegion('missing'), Icons.map),
+      (GameArt.mapTile('missing'), Icons.local_fire_department),
+      (GameArt.pet('missing_pet'), Icons.pets),
+      (GameArt.hunt('missing_animal'), Icons.auto_awesome),
+      (GameArt.material('steel'), Icons.hardware),
+      (GameArt.gem('missing'), Icons.diamond),
     ];
 
     // Verify canonical .webp paths match the asset contract.
-    expect(GameAssetImage.troop('archer'), 'assets/battle/troop_archers.webp');
-    expect(GameAssetImage.troop('siege'), 'assets/battle/troop_siege.webp');
-    expect(GameAssetImage.summonSeal, 'assets/icons/summon_seal.webp');
+    expect(GameArt.troop('archer'), 'assets/battle/troop_archers.webp');
+    expect(GameArt.troop('siege'), 'assets/battle/troop_siege.webp');
+    expect(GameArt.summonSeal, 'assets/icons/summon_seal.webp');
 
     await tester.pumpWidget(
       MaterialApp(

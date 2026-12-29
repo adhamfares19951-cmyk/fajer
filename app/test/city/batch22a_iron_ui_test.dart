@@ -1,3 +1,4 @@
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
@@ -121,7 +122,7 @@ void main() {
 
       final assets =
           tester.widgetList<GameAssetImage>(find.byType(GameAssetImage));
-      expect(assets.any((w) => w.assetPath == GameAssetImage.iron), isTrue);
+      expect(assets.any((w) => w.assetPath == GameArt.iron), isTrue);
 
       final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
       expect(

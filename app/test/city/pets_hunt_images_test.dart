@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
@@ -53,9 +54,9 @@ void main() {
 
   test('every pet and hunt picture is in the app', () {
     final paths = [
-      for (final key in _pets) GameAssetImage.pet(key),
+      for (final key in _pets) GameArt.pet(key),
       for (final key in [..._animals, 'hunt_valley_bg'])
-        GameAssetImage.hunt(key),
+        GameArt.hunt(key),
     ];
     for (final path in paths) {
       expect(File(path).existsSync(), isTrue, reason: path);
@@ -65,7 +66,7 @@ void main() {
   testWidgets('each pet card shows its picture', (tester) async {
     await open(tester, PetsHuntTab.pets);
     for (final key in _pets) {
-      expect(art(GameAssetImage.pet(key)), findsOneWidget, reason: key);
+      expect(art(GameArt.pet(key)), findsOneWidget, reason: key);
     }
     expect(find.byIcon(Icons.lock), findsNothing);
   });
@@ -81,7 +82,7 @@ void main() {
     await open(tester, PetsHuntTab.pets);
 
     Finder fadeOver(String key) => find.ancestor(
-        of: art(GameAssetImage.pet(key)),
+        of: art(GameArt.pet(key)),
         matching: find.byWidgetPredicate((w) => w is Opacity && w.opacity < .5));
     expect(find.byIcon(Icons.lock), findsOneWidget);
     expect(fadeOver('saluki'), findsOneWidget);
@@ -109,11 +110,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(art(GameAssetImage.hunt('hunt_valley_bg')), findsOneWidget);
-    final oryx = art(GameAssetImage.hunt('white_oryx'));
+    expect(art(GameArt.hunt('hunt_valley_bg')), findsOneWidget);
+    final oryx = art(GameArt.hunt('white_oryx'));
     expect(oryx, findsOneWidget);
     final field =
-        tester.getRect(art(GameAssetImage.hunt('hunt_valley_bg')));
+        tester.getRect(art(GameArt.hunt('hunt_valley_bg')));
     expect(tester.getRect(oryx).bottom, greaterThan(field.center.dy),
         reason: 'even the top lane has its feet on the grass');
     await tester.tap(oryx);

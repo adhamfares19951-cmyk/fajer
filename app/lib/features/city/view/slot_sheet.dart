@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -697,7 +698,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final interior = GameAssetImage.buildingInterior(type);
+    final interior = GameArt.buildingInterior(type);
 
     if (interior != null && !faded) {
       return Column(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -96,7 +97,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
       'hunt_valley_bg',
       for (final t in rawTargets) '${t['animal']}',
     }) {
-      unawaited(precacheImage(AssetImage(GameAssetImage.hunt(key)), context,
+      unawaited(precacheImage(AssetImage(GameArt.hunt(key)), context,
           onError: (_, __) {}));
     }
 
@@ -447,7 +448,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                       children: [
                         Positioned.fill(
                           child: GameAssetImage(
-                            assetPath: GameAssetImage.hunt('hunt_valley_bg'),
+                            assetPath: GameArt.hunt('hunt_valley_bg'),
                             fit: BoxFit.cover,
                             fallback: const SizedBox.shrink(),
                           ),
@@ -770,7 +771,7 @@ class _HuntAnimal extends StatelessWidget {
               child: Transform.flip(
                 flipX: _facesLeft.contains(animal),
                 child: GameAssetImage(
-                  assetPath: GameAssetImage.hunt(animal),
+                  assetPath: GameArt.hunt(animal),
                   width: width,
                   fallback: Icon(
                     rare ? Icons.auto_awesome : Icons.pets,
@@ -806,7 +807,7 @@ class _PetPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final picture = GameAssetImage(
-      assetPath: GameAssetImage.pet(petKey),
+      assetPath: GameArt.pet(petKey),
       width: 84,
       height: 84,
       fallback: const Icon(Icons.pets, color: AppTheme.sand, size: 40),

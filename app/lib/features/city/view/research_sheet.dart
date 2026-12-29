@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -321,7 +322,7 @@ class _BranchBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       GameAssetImage(
-                        assetPath: GameAssetImage.researchBranch(b),
+                        assetPath: GameArt.researchBranch(b),
                         width: 24,
                         height: 24,
                         fallback: Icon(
@@ -686,7 +687,7 @@ class _TechMedallionNode extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(10),
                       child: GameAssetImage(
-                        assetPath: GameAssetImage.researchTech(tech.key),
+                        assetPath: GameArt.researchTech(tech.key),
                         fit: BoxFit.contain,
                         fallback: Icon(
                           _techIcon(tech.key),

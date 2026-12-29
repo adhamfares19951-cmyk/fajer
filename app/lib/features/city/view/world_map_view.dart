@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
-import '../../../core/widgets/game_asset_image.dart';
+import '../../../core/art/game_art.dart';
 import '../data/city.dart';
 import 'world_map_iso.dart';
 
@@ -181,15 +181,15 @@ class MapSceneItem {
     final (kind, asset) = switch (tile['type']) {
       'resource' => (
           MapItemKind.resource,
-          GameAssetImage.mapTile('${data['resource'] ?? 'wheat'}'),
+          GameArt.mapTile('${data['resource'] ?? 'wheat'}'),
         ),
       'enemy' => (
           MapItemKind.enemy,
-          GameAssetImage.mapEnemy('${data['enemy_key'] ?? 'bandits'}'),
+          GameArt.mapEnemy('${data['enemy_key'] ?? 'bandits'}'),
         ),
       'big_raider_camp' => (
           MapItemKind.enemy,
-          GameAssetImage.mapEnemy('rebel_fortresses'),
+          GameArt.mapEnemy('rebel_fortresses'),
         ),
       _ => (
           MapItemKind.city,

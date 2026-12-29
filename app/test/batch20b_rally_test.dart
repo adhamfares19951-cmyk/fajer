@@ -1,3 +1,4 @@
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:fajr_andalus/core/api/api_client.dart';
 import 'package:fajr_andalus/core/auth/token_storage.dart';
 import 'package:fajr_andalus/core/clock/server_clock.dart';
@@ -318,7 +319,7 @@ void main() {
 
     test('Big Raider Camp reuses existing enemy_caliphs_guard map asset', () {
       expect(
-        GameAssetImage.mapEnemy('rebel_fortresses'),
+        GameArt.mapEnemy('rebel_fortresses'),
         'assets/map/enemy_caliphs_guard.webp',
       );
     });

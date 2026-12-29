@@ -36,6 +36,7 @@ class BattleReportView {
 
   int get myWounded => _num(_mine['wounded_total']).round();
   int get myDead => _num(_mine['dead_total']).round();
+  int get theirDead => _num(_theirs['dead_total']).round();
 
   List<Map<String, dynamic>> get rounds =>
       ((data['round_log'] as List?) ?? const [])

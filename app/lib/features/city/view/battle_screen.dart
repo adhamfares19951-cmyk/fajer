@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -171,7 +172,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                     selected: _formation == f,
                                     onTap: () => setState(() => _formation = f),
                                     leading: GameAssetImage(
-                                      assetPath: GameAssetImage.formation(f),
+                                      assetPath: GameArt.formation(f),
                                       width: 26,
                                       height: 26,
                                       borderRadius: BorderRadius.circular(6),
@@ -185,7 +186,7 @@ class _BattleScreenState extends State<BattleScreen> {
                             // The chosen formation, seen from above
                             Center(
                               child: GameAssetImage(
-                                assetPath: GameAssetImage.formation(_formation),
+                                assetPath: GameArt.formation(_formation),
                                 width: 150,
                                 height: 150,
                                 borderRadius: BorderRadius.circular(14),
@@ -297,7 +298,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                     return GameListCard(
                                       leading: GameAssetImage(
                                         assetPath:
-                                            GameAssetImage.reportBannerFor(
+                                            GameArt.reportBannerFor(
                                           outcome: report.outcome,
                                           isDefender: report.isDefender,
                                         ),
@@ -420,7 +421,7 @@ class _BattlePlaybackDialogState extends State<_BattlePlaybackDialog> {
                   fit: StackFit.expand,
                   children: [
                     GameAssetImage(
-                      assetPath: GameAssetImage.reportBannerFor(
+                      assetPath: GameArt.reportBannerFor(
                         outcome: _report.outcome,
                         isDefender: _report.isDefender,
                       ),

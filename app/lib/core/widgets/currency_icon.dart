@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../art/game_art.dart';
 import '../theme/app_theme.dart';
 import 'game_asset_image.dart';
 
@@ -20,7 +21,7 @@ class CurrencyIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GameAssetImage(
-        assetPath: _dinar ? GameAssetImage.dinar : GameAssetImage.goldCoin,
+        assetPath: _dinar ? GameArt.dinar : GameArt.goldCoin,
         width: size,
         height: size,
         fallback: CustomPaint(
@@ -51,7 +52,7 @@ class ResourceIcon extends StatelessWidget {
         'stone' => Icon(Icons.landscape, size: size, color: color),
         'iron' => size >= 24
             ? GameAssetImage(
-                assetPath: GameAssetImage.iron,
+                assetPath: GameArt.iron,
                 width: size,
                 height: size,
                 fallback: Icon(Icons.hardware, size: size, color: color),

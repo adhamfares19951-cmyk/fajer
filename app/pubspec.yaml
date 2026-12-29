@@ -49,6 +49,16 @@ flutter:
     - assets/icons/sets/
     - assets/icons/emir_skills/
     - assets/icons/research/
+    - assets/icons/menu/
+    - assets/icons/shop/
+    - assets/icons/events/
+    - assets/icons/war/
+    - assets/icons/ranks/
+    - assets/icons/emblems/
+    - assets/icons/achievements/
+    - assets/icons/titles/
     - assets/ui/bg/
     - assets/ui/kit/
+    - assets/ui/kit2/
+    - assets/advisor/
     - assets/audio/

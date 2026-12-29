@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -121,7 +122,7 @@ class HeroPortrait extends StatelessWidget {
       rarity: rarity,
       size: size,
       child: Image.asset(
-        GameAssetImage.hero(heroKey),
+        GameArt.hero(heroKey),
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         filterQuality: FilterQuality.medium,
@@ -203,7 +204,7 @@ class HeroFullPortrait extends StatelessWidget {
           ),
         ),
         child: Image.asset(
-          GameAssetImage.hero(heroKey),
+          GameArt.hero(heroKey),
           fit: BoxFit.contain,
           alignment: Alignment.bottomCenter,
           filterQuality: FilterQuality.medium,
@@ -529,7 +530,7 @@ class _HeroesHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const GameAssetImage(
-                  assetPath: GameAssetImage.summonSeal,
+                  assetPath: GameArt.summonSeal,
                   width: 26,
                   height: 26,
                   fallback:
@@ -976,7 +977,7 @@ class _RecruitView extends StatelessWidget {
           child: Row(
             children: [
               const GameAssetImage(
-                assetPath: GameAssetImage.summonSeal,
+                assetPath: GameArt.summonSeal,
                 width: 32,
                 height: 32,
                 fallback: Icon(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -485,7 +486,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   child: Row(
                     children: [
                       GameAssetImage(
-                        assetPath: GameAssetImage.emirSkill(act.key),
+                        assetPath: GameArt.emirSkill(act.key),
                         width: 34,
                         height: 34,
                         borderRadius: BorderRadius.circular(8),
@@ -569,7 +570,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 child: Row(
                   children: [
                     GameAssetImage(
-                      assetPath: GameAssetImage.emirSkill(node.key),
+                      assetPath: GameArt.emirSkill(node.key),
                       width: 34,
                       height: 34,
                       borderRadius: BorderRadius.circular(8),
@@ -875,7 +876,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   GameAssetImage(
-                                    assetPath: GameAssetImage.material(e.key),
+                                    assetPath: GameArt.material(e.key),
                                     width: 26,
                                     height: 26,
                                     fallback: Icon(_materialIcon(e.key),
@@ -1105,7 +1106,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   child: Row(
                     children: [
                       GameAssetImage(
-                        assetPath: GameAssetImage.material(mat.materialKey),
+                        assetPath: GameArt.material(mat.materialKey),
                         width: 44,
                         height: 44,
                         fallback: Icon(_materialIcon(mat.materialKey),
@@ -1189,7 +1190,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   child: Row(
                     children: [
                       GameAssetImage(
-                        assetPath: GameAssetImage.gem(gem.gemKey),
+                        assetPath: GameArt.gem(gem.gemKey),
                         width: 44,
                         height: 44,
                         fallback: Icon(
@@ -1778,7 +1779,7 @@ class _InventoryItemCard extends StatelessWidget {
                               : Padding(
                                   padding: const EdgeInsets.all(3),
                                   child: GameAssetImage(
-                                    assetPath: GameAssetImage.gem(gem.gemKey),
+                                    assetPath: GameArt.gem(gem.gemKey),
                                     fallback: Icon(Icons.diamond,
                                         size: 15, color: gColor),
                                   ),
@@ -2246,7 +2247,7 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
             if (current != null)
               ListTile(
                 leading: GameAssetImage(
-                  assetPath: GameAssetImage.gem(current.gemKey),
+                  assetPath: GameArt.gem(current.gemKey),
                   width: 36,
                   height: 36,
                   fallback: const Icon(Icons.diamond, color: Color(0xFFF3CF7A)),
@@ -2276,7 +2277,7 @@ void _openSocketPicker(BuildContext context, EmirItemInfo item, int socket) {
               for (final g in gems)
                 ListTile(
                   leading: GameAssetImage(
-                    assetPath: GameAssetImage.gem(g.gemKey),
+                    assetPath: GameArt.gem(g.gemKey),
                     width: 36,
                     height: 36,
                     fallback: Icon(

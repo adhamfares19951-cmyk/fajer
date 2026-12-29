@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/core/widgets/currency_icon.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
@@ -14,9 +15,9 @@ void main() {
 
   test('the coins and the siege gem are in the app', () {
     for (final path in [
-      GameAssetImage.goldCoin,
-      GameAssetImage.dinar,
-      GameAssetImage.gem('obsidian_siege'),
+      GameArt.goldCoin,
+      GameArt.dinar,
+      GameArt.gem('obsidian_siege'),
     ]) {
       expect(File(path).existsSync(), isTrue, reason: path);
     }

@@ -1,3 +1,4 @@
+import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:fajr_andalus/core/widgets/emir_portrait.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:flutter/material.dart';
@@ -10,16 +11,16 @@ void main() {
   // Keys as they are in server/config/game/*.php.
   final paths = [
     for (final k in ['infantry', 'cavalry', 'archer', 'siege'])
-      GameAssetImage.troop(k),
+      GameArt.troop(k),
     for (final k in ['balanced', 'shield_wall', 'spearhead', 'skirmish'])
-      GameAssetImage.formation(k),
+      GameArt.formation(k),
     for (final k in ['victory', 'defeat', 'draw'])
-      GameAssetImage.battleReport(k),
+      GameArt.battleReport(k),
     for (final k in ['cordoba', 'mountains', 'coasts', 'plains'])
-      GameAssetImage.mapRegion(k),
+      GameArt.mapRegion(k),
     for (final k in ['wheat', 'wood', 'stone', 'dinar', 'iron', 'city_castle'])
-      GameAssetImage.mapTile(k),
-    GameAssetImage.iron,
+      GameArt.mapTile(k),
+    GameArt.iron,
     'assets/buildings/iron_mine.webp',
     for (final k in [
       'bandits',
@@ -31,7 +32,7 @@ void main() {
       'ruins_exploration',
       'caravan_events',
     ])
-      GameAssetImage.mapEnemy(k),
+      GameArt.mapEnemy(k),
     for (final k in [
       'map_scroll',
       'hilt',
@@ -40,7 +41,7 @@ void main() {
       'manuscript',
       'bone',
     ])
-      GameAssetImage.material(k),
+      GameArt.material(k),
     for (final k in [
       'ruby_infantry',
       'amber_cavalry',
@@ -50,9 +51,9 @@ void main() {
       'sapphire_scholar',
       'garnet_trainer',
     ])
-      GameAssetImage.gem(k),
-    GameAssetImage.summonSeal,
-    GameAssetImage.emir,
+      GameArt.gem(k),
+    GameArt.summonSeal,
+    GameArt.emir,
   ];
 
   test('every picture the screens ask for is in the app', () async {
@@ -65,8 +66,8 @@ void main() {
   test('each themed enemy has its own picture', () {
     final enemies = paths.where((p) => p.contains('/enemy_')).toSet();
     expect(enemies, hasLength(7));
-    expect(GameAssetImage.mapEnemy('bandits'),
-        GameAssetImage.mapTile('bandit_camp'));
+    expect(GameArt.mapEnemy('bandits'),
+        GameArt.mapTile('bandit_camp'));
   });
 
   testWidgets('the round avatar zooms on the face and stays in its box',

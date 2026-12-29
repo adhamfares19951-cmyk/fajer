@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
-import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/reward.dart';
@@ -46,11 +47,15 @@ class InventoryScreen extends StatefulWidget {
 }
 
 class _InventoryScreenState extends State<InventoryScreen> {
-  static const _categoryOrder = ['speedup', 'resource_chest', 'shield'];
+  static const _categoryOrder = ['resource_chest', 'speedup', 'shield'];
 
   List<BagItem> _items = const [];
   bool _loading = true;
   bool _using = false;
+
+  /// Category shown, or null for everything.
+  String? _tab;
+  String? _selectedKey;
 
   @override
   void initState() {
@@ -223,126 +228,141 @@ class _InventoryScreenState extends State<InventoryScreen> {
         _ => Icons.category_outlined,
       };
 
+  static const _columns = 4;
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final lang = Localizations.localeOf(context).languageCode;
+    final gold = context.select((CityCubit c) => c.state.city?.gold);
+    // Categories this version has no tab for still show under "all".
+    final items = [
+      for (final category in _categoryOrder)
+        ..._items.where((i) => i.category == category),
+      ..._items.where((i) => !_categoryOrder.contains(i.category)),
+    ].where((i) => _tab == null || i.category == _tab).toList();
 
-    final grouped = <String, List<BagItem>>{
-      for (final cat in _categoryOrder) cat: [],
-    };
-    for (final item in _items) {
-      grouped.putIfAbsent(item.category, () => []).add(item);
-    }
-
-    return GameScreenScaffold(
-      bgKey: 'emir',
-      scrimOpacity: 0.5,
-      useSafeArea: false,
-      appBar: AppBar(
-        backgroundColor: AppTheme.panel,
-        foregroundColor: AppTheme.ivory,
-        titleSpacing: 0,
-        centerTitle: true,
-        title: GameTitleRibbon(title: s.bagTitle),
+    return Kit2Screen(
+      title: s.bagTitle,
+      trailing: gold == null ? null : Kit2GoldBalance(gold: gold),
+      tabs: Kit2Tabs<String?>(
+        current: _tab,
+        onChanged: (t) => setState(() => _tab = t),
+        items: [
+          (value: null, label: s.get('bag_tab_all'), count: 0),
+          for (final category in _categoryOrder)
+            (value: category, label: s.get('bag_tab_$category'), count: 0),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
-          : _items.isEmpty
-              ? Center(
-                  child: GamePanel.card(
-                    margin: const EdgeInsets.all(20),
-                    child: Text(
-                      s.bagEmpty,
-                      textAlign: TextAlign.center,
-                      style:
-                          const TextStyle(color: AppTheme.sand, fontSize: 15),
-                    ),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 28),
-                  children: [
-                    for (final entry in grouped.entries)
-                      if (entry.value.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GamePanel.card(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(_categoryIcon(entry.key),
-                                        size: 20, color: AppTheme.gold),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      s.bagCategory(entry.key),
-                                      style: const TextStyle(
-                                        color: AppTheme.gold,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                for (final item in entry.value)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Row(
-                                      children: [
-                                        ItemArtIcon(
-                                          itemKey: item.itemKey,
-                                          size: 46,
-                                          fallbackIcon:
-                                              _categoryIcon(item.category),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                _itemDisplayName(s, item, lang),
-                                                style: const TextStyle(
-                                                  color: AppTheme.ivory,
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 14,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                AppStrings.ltr(
-                                                    '×${s.exactAmount(item.quantity)}'),
-                                                style: const TextStyle(
-                                                  color: Color(0xFFF3CF7A),
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12.5,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        GameButton(
-                                          label: s.bagUse,
-                                          variant: GameButtonVariant.green,
-                                          height: 36,
-                                          busy: _using,
-                                          onTap: _using
-                                              ? null
-                                              : () => _onUseTap(context, item),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+          : items.isEmpty
+              ? Kit2Empty(s.bagEmpty)
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+                  itemCount: (items.length + _columns - 1) ~/ _columns,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, row) {
+                    final inRow =
+                        items.skip(row * _columns).take(_columns).toList();
+                    final open = inRow
+                        .where((i) => i.itemKey == _selectedKey)
+                        .firstOrNull;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TileGrid(
+                          columns: _columns,
+                          children: [
+                            for (final item in inRow) _tile(s, item, lang),
+                          ],
                         ),
-                  ],
+                        if (open != null) _details(context, s, open, lang),
+                      ],
+                    );
+                  },
                 ),
+    );
+  }
+
+  Widget _tile(AppStrings s, BagItem item, String lang) {
+    final badge = GameArt.itemBadge(item.itemKey);
+    return ItemTile(
+      picture: GameArt.item(item.itemKey) ?? '',
+      name: _itemDisplayName(s, item, lang),
+      rarity: GameArt.itemRarity(item.itemKey),
+      top: badge == null ? null : s.itemBadge(badge),
+      bottom: s.compactAmount(item.quantity),
+      selected: item.itemKey == _selectedKey,
+      fallbackIcon: _categoryIcon(item.category),
+      onTap: () => setState(() => _selectedKey =
+          item.itemKey == _selectedKey ? null : item.itemKey),
+    );
+  }
+
+  /// The open item, right under its row: what it does and the button to use it.
+  Widget _details(
+      BuildContext context, AppStrings s, BagItem item, String lang) {
+    final about = switch (item.category) {
+      'speedup' when item.minutes != null => s.fill('bag_about_speedup',
+          s.span(Duration(minutes: item.minutes!))),
+      'shield' when item.hours != null =>
+        s.fill('bag_about_shield', s.span(Duration(hours: item.hours!))),
+      'resource_chest' => s.get('bag_about_chest'),
+      _ => '',
+    };
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B2A48),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0x99D9A441)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _itemDisplayName(s, item, lang),
+                  style: const TextStyle(
+                    color: Kit2Colors.title,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                if (about.isNotEmpty)
+                  Text(
+                    about,
+                    style: const TextStyle(
+                        color: AppTheme.ivory, fontSize: 12.5, height: 1.5),
+                  ),
+                Text(
+                  s.fill('bag_owned', item.quantity),
+                  style: const TextStyle(
+                    color: AppTheme.sand,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 112,
+            child: GameButton(
+              label: s.bagUse,
+              variant: GameButtonVariant.green,
+              height: 44,
+              busy: _using,
+              onTap: _using ? null : () => _onUseTap(context, item),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

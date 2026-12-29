@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../art/game_art.dart';
 import '../audio/game_audio.dart';
 import '../theme/app_theme.dart';
 import '../widgets/game_asset_image.dart';
@@ -44,7 +45,7 @@ class GameScreenScaffold extends StatelessWidget {
         children: [
           // Background art with dark Andalusian gradient fallback.
           Image.asset(
-            GameAssetImage.uiBg(bgKey),
+            GameArt.uiBg(bgKey),
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
             errorBuilder: (_, __, ___) => const DecoratedBox(
@@ -92,7 +93,7 @@ class GameCloseButton extends StatelessWidget {
         width: size,
         height: size,
         child: GameAssetImage(
-          assetPath: GameAssetImage.uiKit('close_button'),
+          assetPath: GameArt.uiKit('close_button'),
           width: size,
           height: size,
           fit: BoxFit.contain,
@@ -150,8 +151,8 @@ class GamePanel extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
-          child: _KitImage(
-            piece: 'panel_frame',
+          child: KitImage(
+            path: GameArt.uiKit('panel_frame'),
             painter: (image) => _PanelPainter(image, frame),
             fallback: DecoratedBox(
               decoration: BoxDecoration(
@@ -686,31 +687,32 @@ class KitSliceImage extends StatelessWidget {
   final Widget fallback;
 
   @override
-  Widget build(BuildContext context) => _KitImage(
-        piece: slice.piece,
+  Widget build(BuildContext context) => KitImage(
+        path: GameArt.uiKit(slice.piece),
         painter: (image) =>
             _KitSlicePainter(image, slice, Directionality.of(context)),
         fallback: fallback,
       );
 }
 
-/// Loads `assets/ui/kit/<piece>.webp` and hands it to [painter].
-class _KitImage extends StatefulWidget {
-  const _KitImage({
-    required this.piece,
+/// Loads the picture at [path] and hands it to [painter].
+class KitImage extends StatefulWidget {
+  const KitImage({
+    super.key,
+    required this.path,
     required this.painter,
     required this.fallback,
   });
 
-  final String piece;
+  final String path;
   final CustomPainter Function(ui.Image image) painter;
   final Widget fallback;
 
   @override
-  State<_KitImage> createState() => _KitImageState();
+  State<KitImage> createState() => _KitImageState();
 }
 
-class _KitImageState extends State<_KitImage> {
+class _KitImageState extends State<KitImage> {
   ImageStream? _stream;
   ImageInfo? _info;
   bool _failed = false;
@@ -730,7 +732,7 @@ class _KitImageState extends State<_KitImage> {
   );
 
   void _resolve() {
-    final stream = AssetImage(GameAssetImage.uiKit(widget.piece))
+    final stream = AssetImage(widget.path)
         .resolve(createLocalImageConfiguration(context));
     if (stream.key == _stream?.key) return;
     _stream?.removeListener(_listener);
@@ -744,9 +746,9 @@ class _KitImageState extends State<_KitImage> {
   }
 
   @override
-  void didUpdateWidget(_KitImage old) {
+  void didUpdateWidget(KitImage old) {
     super.didUpdateWidget(old);
-    if (old.piece != widget.piece) _resolve();
+    if (old.path != widget.path) _resolve();
   }
 
   @override
@@ -1086,7 +1088,7 @@ class GameTabs<T> extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: Image.asset(
-                  GameAssetImage.uiKit(active ? 'tab_active' : 'tab_inactive'),
+                  GameArt.uiKit(active ? 'tab_active' : 'tab_inactive'),
                   fit: BoxFit.fill,
                   filterQuality: FilterQuality.medium,
                   errorBuilder: (_, __, ___) => DecoratedBox(
@@ -1413,7 +1415,7 @@ class RarityFrame extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: Image.asset(
-                GameAssetImage.uiKit(frameKey),
+                GameArt.uiKit(frameKey),
                 fit: BoxFit.fill,
                 filterQuality: FilterQuality.medium,
                 errorBuilder: (_, __, ___) => DecoratedBox(
@@ -1469,7 +1471,7 @@ class GearIcon extends StatelessWidget {
               border: Border.all(color: qualityColor, width: 2),
             ),
             child: GameAssetImage(
-              assetPath: GameAssetImage.gear(slotType),
+              assetPath: GameArt.gear(slotType),
               fit: BoxFit.contain,
               fallback:
                   Icon(fallbackIcon, color: qualityColor, size: size * 0.5),
@@ -1489,7 +1491,7 @@ class GearIcon extends StatelessWidget {
                 ),
                 child: ClipOval(
                   child: GameAssetImage(
-                    assetPath: GameAssetImage.setBadge(setKey!),
+                    assetPath: GameArt.setBadge(setKey!),
                     fit: BoxFit.cover,
                     fallback: const SizedBox.shrink(),
                   ),
