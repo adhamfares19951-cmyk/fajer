@@ -266,6 +266,32 @@ class CityIsoScene extends StatefulWidget {
     return actions;
   }
 
+  /// Returns the radial action key that should receive [GuideSpotlight] for [slot],
+  /// or null if the active tutorial step does not target [slot].
+  static String? guidedRadialAction(
+    City city,
+    CitySlot slot,
+    List<String> actionKeys,
+  ) {
+    final step = GuideStep.of(city);
+    if (step == null || step.ready) return null;
+    final matchesSlot = step.building == slot.type ||
+        (step.hint == 'army' && slot.type == 'barracks');
+    if (!matchesSlot) return null;
+    if (actionKeys.contains('build')) return 'build';
+    if (step.hint == 'research' && actionKeys.contains('research')) {
+      return 'research';
+    }
+    if (step.hint == 'army' && actionKeys.contains('train')) return 'train';
+    if (step.hint == 'heroes' && actionKeys.contains('heroes')) {
+      return 'heroes';
+    }
+    if (actionKeys.contains('speedup')) return 'speedup';
+    if (actionKeys.contains('upgrade')) return 'upgrade';
+    if (actionKeys.contains('details')) return 'details';
+    return null;
+  }
+
   /// Widest zoom: always fills the entire viewport with ZERO empty space outside ground.
   static double minScaleFor(Size viewport) => math
       .max(
@@ -521,11 +547,32 @@ class _CityIsoSceneState extends State<CityIsoScene>
     _tapSlot(hit);
   }
 
+  /// Centers [slot] in the visible city area when it is near any viewport edge.
+  Matrix4 _centerIfNearEdge(Matrix4 view, Size viewport, CitySlot slot) {
+    final screenPt = MatrixUtils.transformPoint(view, slot.center);
+    final top = CityIsoScene.lowestWorldTop(_safeTop);
+    final nearEdge = screenPt.dx < 110.0 ||
+        screenPt.dx > viewport.width - 110.0 ||
+        screenPt.dy < top + 90.0 ||
+        screenPt.dy > _safeBottom - 105.0;
+    if (!nearEdge) return view;
+    final middleY = (top + _safeBottom) / 2;
+    return _viewAt(
+      viewport,
+      view.entry(0, 0),
+      slot.center,
+      Offset(viewport.width / 2, middleY),
+    );
+  }
+
   void _tapSlot(CitySlot slot) {
     HapticFeedback.selectionClick();
     GameAudio.instance.playSfx(GameSfx.buttonClick);
     setState(() => _selected = slot);
-    if (widget.onRadialAction == null) {
+    if (widget.onRadialAction != null && _viewport != null) {
+      _controller.value =
+          _centerIfNearEdge(_controller.value, _viewport!, slot);
+    } else if (widget.onRadialAction == null) {
       widget.onTapSlot(slot);
     }
   }
@@ -557,6 +604,12 @@ class _CityIsoSceneState extends State<CityIsoScene>
               : _followBars(_controller.value, viewport, oldSafeTop);
           if (resized || _guided != guided) {
             target = _showGuided(target, viewport, city);
+          }
+          if (resized &&
+              widget.initialSelectedSlot != null &&
+              widget.onRadialAction != null) {
+            target = _centerIfNearEdge(
+                target, viewport, widget.initialSelectedSlot!);
           }
           _guided = guided;
           if (resized) _controller.value = target;
@@ -1021,11 +1074,14 @@ class _IsoOverlayLayer extends StatelessWidget {
           }
         }
 
-        // Guide arrow pointing to current tutorial target building.
+        final radialOpen = selected != null && onRadialAction != null;
+
+        // Guide arrow pointing to current tutorial target building (hidden while radial
+        // menu is open on that building because GuideSpotlight moves to its radial button).
         final guidedSlot = CityIsoScene.guidedSlot(city);
         final guidedBuilding =
             guidedSlot == null ? null : city.buildingOfType(guidedSlot.type!);
-        final at = guidedSlot == null
+        final at = guidedSlot == null || (radialOpen && selected == guidedSlot)
             ? null
             : CityIsoScene.guideArrowAt(
                 matrix,
@@ -1054,13 +1110,15 @@ class _IsoOverlayLayer extends StatelessWidget {
         }
 
         // Radial buttons around the selected building (Screen 6) — city stays visible.
-        if (selected != null && onRadialAction != null) {
+        if (radialOpen) {
           final sel = selected!;
           final screenPt = MatrixUtils.transformPoint(matrix, sel.center);
           final selBuilding = sel.isPlot
               ? city.buildingOnPlot(sel.plot!)
               : city.buildingOfType(sel.type!);
           final actionKeys = CityIsoScene.radialActionKeys(city, sel);
+          final guidedAction =
+              CityIsoScene.guidedRadialAction(city, sel, actionKeys);
           extras.add(
             _IsoRadialMenu(
               key: const Key('iso_radial_menu'),
@@ -1071,16 +1129,22 @@ class _IsoOverlayLayer extends StatelessWidget {
               safeTop: CityIsoScene.lowestWorldTop(safeTop),
               safeBottom: safeBottom,
               actionKeys: actionKeys,
+              guidedAction: guidedAction,
               onAction: (action) => onRadialAction!(sel, action),
             ),
           );
         }
 
-        final places = layoutLabels(requests, obstacles: timers);
-        final labels = <Widget>[
-          for (final (i, build) in builders.indexed)
-            if (build(places[i]) case final w?) w,
-        ];
+        // Hide all other building names while the radial menu is open.
+        final labels = radialOpen
+            ? const <Widget>[]
+            : () {
+                final places = layoutLabels(requests, obstacles: timers);
+                return <Widget>[
+                  for (final (i, build) in builders.indexed)
+                    if (build(places[i]) case final w?) w,
+                ];
+              }();
 
         return Directionality(
           textDirection: TextDirection.ltr,
@@ -1372,6 +1436,7 @@ class _IsoRadialMenu extends StatelessWidget {
     required this.safeBottom,
     required this.actionKeys,
     required this.onAction,
+    this.guidedAction,
   });
 
   final CitySlot slot;
@@ -1382,6 +1447,7 @@ class _IsoRadialMenu extends StatelessWidget {
   final double safeBottom;
   final List<String> actionKeys;
   final ValueChanged<String> onAction;
+  final String? guidedAction;
 
   String _label(AppStrings s, String key) => switch (key) {
         'details' => s.detailsShort,
@@ -1398,19 +1464,62 @@ class _IsoRadialMenu extends StatelessWidget {
         _ => key,
       };
 
-  String _menuIcon(String key) => switch (key) {
-        'details' => GameArt.menu('search'),
-        'upgrade' || 'build' => GameArt.menu('builder'),
+  static String? radialIconAsset(String key) => switch (key) {
+        'details' => null,
+        'upgrade' => GameArt.war('promote'),
+        'build' => GameArt.menu('builder'),
         'speedup' => GameArt.menu('speedup'),
-        'train' => GameArt.menu('army'),
-        'heal' => GameArt.menu('quests'),
-        'research' => GameArt.menu('events'),
+        'train' => GameArt.itemPicture('speedup_training'),
+        'heal' => GameArt.itemPicture('speedup_healing'),
+        'research' => GameArt.itemPicture('speedup_research'),
         'heroes' => GameArt.menu('heroes'),
-        'forge' => GameArt.menu('bag'),
-        'pets' => GameArt.menu('map'),
-        'reinforce' => GameArt.menu('alliance'),
+        'forge' => GameArt.achievement('forge_master'),
+        'pets' => GameArt.emblem('falcon'),
+        'reinforce' => GameArt.war('defense'),
         _ => GameArt.menu('city'),
       };
+
+  Widget _iconWidget(String key) {
+    if (key == 'details') {
+      return Container(
+        key: const Key('radial_details_i'),
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Kit2Colors.title, width: 1.8),
+        ),
+        child: const Text(
+          'i',
+          style: TextStyle(
+            color: Kit2Colors.title,
+            fontSize: 15,
+            height: 1.0,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      );
+    }
+    final asset = radialIconAsset(key);
+    if (asset == null) {
+      return const Icon(Icons.touch_app, size: 20, color: Kit2Colors.title);
+    }
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: GameAssetImage(
+        assetPath: asset,
+        width: 28,
+        height: 28,
+        decodeWidth: 48,
+        fallback: const Icon(
+          Icons.touch_app,
+          size: 20,
+          color: Kit2Colors.title,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1434,13 +1543,13 @@ class _IsoRadialMenu extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Building name pill just above the button arc (clears side menu).
+        // Building name pill above the building (clears side menu and keeps building visible).
         Positioned(
           left: (cx - 86.0)
               .clamp(70.0, math.max(70.0, viewport.width - 180.0))
               .toDouble(),
-          top: (cy - 34.0)
-              .clamp(safeTop, math.max(safeTop, safeBottom - 104.0))
+          top: (cy - 64.0)
+              .clamp(safeTop, math.max(safeTop, safeBottom - 110.0))
               .toDouble(),
           width: 172,
           child: Center(
@@ -1492,23 +1601,15 @@ class _IsoRadialMenu extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Kit2RoundButton(
-                    size: btnSize,
-                    label: _label(s, key),
-                    onTap: () => onAction(key),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: GameAssetImage(
-                        assetPath: _menuIcon(key),
-                        width: 28,
-                        height: 28,
-                        decodeWidth: 48,
-                        fallback: const Icon(
-                          Icons.touch_app,
-                          size: 20,
-                          color: Kit2Colors.title,
-                        ),
-                      ),
+                  GuideSpotlight(
+                    active: guidedAction == key,
+                    circular: true,
+                    arrowOnTop: true,
+                    child: Kit2RoundButton(
+                      size: btnSize,
+                      label: _label(s, key),
+                      onTap: () => onAction(key),
+                      child: _iconWidget(key),
                     ),
                   ),
                   const SizedBox(height: 2),

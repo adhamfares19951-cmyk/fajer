@@ -1,16 +1,23 @@
+import 'dart:async';
+
 import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:fajr_andalus/core/audio/game_audio.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/theme/app_theme.dart';
 import 'package:fajr_andalus/core/ui/game_kit2.dart';
+import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_badges.dart';
+import 'package:fajr_andalus/features/city/data/city_destination.dart';
+import 'package:fajr_andalus/features/city/data/reward.dart';
 import 'package:fajr_andalus/features/city/view/army_sheet.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
+import 'package:fajr_andalus/features/city/view/city_page.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
+import 'package:fajr_andalus/features/city/view/guide_spotlight.dart';
 import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/city_harness.dart';
 
@@ -405,10 +413,26 @@ void main() {
         tester.widget<IgnorePointer>(find.byKey(const Key('iso_people_layer')));
     expect(peopleLayer.ignoring, isTrue);
 
-    // Radial menu renders Kit2RoundButton ring around barracks and fires action.
+    // Radial menu renders Kit2RoundButton ring around barracks, hides other labels,
+    // centers the off-edge building, uses coded 'i' + Piece 2 icon assets, and fires action.
     expect(find.byKey(const Key('iso_radial_menu')), findsOneWidget);
     expect(find.byKey(const Key('radial_action_train')), findsOneWidget);
     expect(find.byKey(const Key('radial_action_skin')), findsNothing);
+    expect(find.byKey(const Key('radial_details_i')), findsOneWidget);
+    // Other building names (e.g. Market / Palace) are hidden while radial is open.
+    expect(find.text(ar.building('market')), findsNothing);
+    expect(find.text(ar.building('palace')), findsNothing);
+
+    final radialAssets = tester
+        .widgetList<GameAssetImage>(find.descendant(
+          of: find.byKey(const Key('iso_radial_menu')),
+          matching: find.byType(GameAssetImage),
+        ))
+        .map((w) => w.assetPath)
+        .toSet();
+    expect(radialAssets, contains(GameArt.war('promote')));
+    expect(radialAssets, contains(GameArt.itemPicture('speedup_training')));
+
     await tester.tap(find.descendant(
       of: find.byKey(const Key('radial_action_train')),
       matching: find.byType(Kit2RoundButton),
@@ -547,5 +571,95 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'research $locale');
     }
+  });
+
+  testWidgets(
+      'New-player guide leads smoothly from building arrow -> radial GuideSpotlight -> upgrade button',
+      (tester) async {
+    await tester.runAsync(_loadCairoFonts);
+    phone(tester, const Size(360, 640));
+
+    final city = testCity({
+      'palace_level': 1,
+      'resources': [
+        stock('wheat', 50000),
+        stock('wood', 50000),
+        stock('stone', 50000),
+      ],
+      'buildings': [
+        building(1, 'palace', 1, next: {
+          'level': 2,
+          'cost': {'wheat': 100, 'wood': 100},
+          'seconds': 60,
+          'power_gain': 15,
+        }),
+      ],
+      'tutorial': {
+        'active': true,
+        'completed_steps': 0,
+        'total_steps': 10,
+        'current_step': {
+          'key': 'upgrade_palace_2',
+          'target_hint': 'palace',
+          'ready': false,
+          'progress': 1,
+          'target': 2,
+          'reward': {'gold': 20},
+        },
+      },
+    });
+    final cubit = mockCity(city);
+    final rewards = StreamController<Reward>.broadcast();
+    final destinations = StreamController<CityDestination>.broadcast();
+    addTearDown(() async {
+      await rewards.close();
+      await destinations.close();
+    });
+    when(() => cubit.rewards).thenAnswer((_) => rewards.stream);
+    when(() => cubit.destinations).thenAnswer((_) => destinations.stream);
+    when(() => cubit.clearActionError()).thenReturn(null);
+    final palace = city.buildingOfType('palace')!;
+    when(() => cubit.upgrade(palace)).thenAnswer((_) async {});
+
+    await tester.pumpWidget(
+      _realApp(const CityPage(), cubit: cubit, textScale: 1.0),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Step 1: Guide arrow stands on the Palace.
+    final arrow = find.byKey(const Key('guide_building_arrow'));
+    expect(arrow, findsOneWidget);
+    await tester.tap(arrow);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Step 2: Radial menu opens with GuideSpotlight specifically on 'upgrade'.
+    expect(find.byKey(const Key('iso_radial_menu')), findsOneWidget);
+    final upgradeSpotlight = tester.widget<GuideSpotlight>(find.descendant(
+      of: find.byKey(const Key('radial_action_upgrade')),
+      matching: find.byType(GuideSpotlight),
+    ));
+    expect(upgradeSpotlight.active, isTrue);
+    final detailsSpotlight = tester.widget<GuideSpotlight>(find.descendant(
+      of: find.byKey(const Key('radial_action_details')),
+      matching: find.byType(GuideSpotlight),
+    ));
+    expect(detailsSpotlight.active, isFalse);
+
+    // Step 3: Tap highlighted 'upgrade' radial button -> opens Upgrade screen with GuideSpotlight on 'ترقية'.
+    await tester.tap(find.descendant(
+      of: find.byKey(const Key('radial_action_upgrade')),
+      matching: find.byType(Kit2RoundButton),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final upgradeBtn = find.widgetWithText(GameButton, ar.upgrade);
+    expect(upgradeBtn, findsOneWidget);
+    await tester.tap(upgradeBtn);
+    await tester.pump();
+    verify(() => cubit.upgrade(palace)).called(1);
+    expect(tester.takeException(), isNull);
   });
 }
