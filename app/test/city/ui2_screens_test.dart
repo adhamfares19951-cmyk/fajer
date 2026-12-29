@@ -425,6 +425,7 @@ void main() {
 
   testWidgets('CityHud renders icons/menu webp art across bottom, side, and top buttons',
       (tester) async {
+    await tester.runAsync(_loadCairoFonts);
     phone(tester, const Size(360, 640));
     final city = _stage2City(constructingFarm: true);
 
