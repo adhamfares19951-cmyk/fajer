@@ -370,7 +370,6 @@ void main() {
           'available_points': 5,
           'spent_points': 10,
           'reset_at': null,
-          'early_reset_gold': 200,
           'stage_requirements': {'1': 0, '2': 5, '3': 10},
           'nodes': [
             {

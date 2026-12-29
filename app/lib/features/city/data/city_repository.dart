@@ -197,8 +197,8 @@ class CityRepository {
         await _api.post('/city/emir/skills/activate', {'skill_key': skillKey}),
       );
 
-  Future<City> resetEmirSkills({bool useGold = false}) async => _read(
-        await _api.post('/city/emir/skills/reset', {'use_gold': useGold}),
+  Future<City> resetEmirSkills() async => _read(
+        await _api.post('/city/emir/skills/reset'),
       );
 
   Future<Map<String, dynamic>> simulateBattle({

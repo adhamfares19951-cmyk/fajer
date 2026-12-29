@@ -52,8 +52,7 @@ class CityIsoLayout {
   static Offset anchorFor(String? type) =>
       type == 'palace' ? palaceAnchor : standardAnchor;
 
-  static double drawSizeFor(String? type) =>
-      spriteSourceSize * scaleFor(type);
+  static double drawSizeFor(String? type) => spriteSourceSize * scaleFor(type);
 
   static Rect spriteRect(CitySlot slot) {
     final scale = scaleFor(slot.type);
@@ -225,12 +224,20 @@ class CityIsoScene extends StatefulWidget {
   static double startScaleFor(Size viewport, {double? room}) {
     final widest = minScaleFor(viewport);
     var scale = math.max(widest * 1.85, viewport.width / 760.0);
-    if (room != null) scale = math.min(scale, room / _palaceHeight);
+    if (room != null) {
+      scale = math.min(scale, (room - _nameHeight) / _roofToName);
+    }
     return scale.clamp(widest, maxScale).toDouble();
   }
 
-  /// From the roof of the palace to under its name, in world pixels.
-  static const _palaceHeight = 290.0;
+  /// From the roof of the palace down to its name, in world pixels.
+  static const _roofToName = 223.0;
+
+  /// The name of the palace with a little air under it. It doesn't grow with the zoom.
+  static const _nameHeight = 30.0;
+
+  /// Room the whole palace and its name take on the screen at [scale].
+  static double _palaceRoom(double scale) => _roofToName * scale + _nameHeight;
 
   /// The row of small buttons (rankings, mail, settings) under the bars.
   static const _smallButtons = 42.0;
@@ -392,16 +399,35 @@ class _CityIsoSceneState extends State<CityIsoScene>
       );
 
   /// The bars grew or shrank (the guide appeared, opened or closed): a palace that was
-  /// in full view stays in full view.
+  /// in full view stays in full view, its name included, zooming out when it must.
   Matrix4 _followBars(Matrix4 view, Size viewport, double oldSafeTop) {
+    double startScale(double safeTop) => CityIsoScene.startScaleFor(viewport,
+        room: _safeBottom - CityIsoScene.lowestWorldTop(safeTop));
+
     final scale = view.entry(0, 0);
     final top = view.entry(1, 3) + CityIsoLayout.palaceTop * scale;
     if (top < CityIsoScene.lowestWorldTop(oldSafeTop) - 1) return view;
+
+    final untouched = (scale - startScale(oldSafeTop)).abs() < 0.001;
+    final nameInSight =
+        top + CityIsoScene._palaceRoom(scale) <= _safeBottom + 1;
+    final newScale = untouched
+        ? startScale(_safeTop)
+        : nameInSight
+            ? math.min(scale, startScale(_safeTop))
+            : scale;
+    var newTop = top + _safeTop - oldSafeTop;
+    if (untouched || nameInSight) {
+      final lowest = CityIsoScene.lowestWorldTop(_safeTop);
+      newTop = newTop.clamp(lowest,
+          math.max(lowest, _safeBottom - CityIsoScene._palaceRoom(newScale)));
+    }
+    final middle = viewport.width / 2;
     return _viewAt(
       viewport,
-      scale,
-      Offset(0, CityIsoLayout.palaceTop),
-      Offset(view.entry(0, 3), top + _safeTop - oldSafeTop),
+      newScale,
+      Offset((middle - view.entry(0, 3)) / scale, CityIsoLayout.palaceTop),
+      Offset(middle, newTop),
     );
   }
 
@@ -473,7 +499,8 @@ class _CityIsoSceneState extends State<CityIsoScene>
         }
         final sky = CityIsoScene.skyHeight(viewport, safeTop);
 
-        final worldCacheW = (viewport.width * dpr * 1.4).round().clamp(720, 1448);
+        final worldCacheW =
+            (viewport.width * dpr * 1.4).round().clamp(720, 1448);
 
         return Stack(
           children: [
@@ -496,6 +523,15 @@ class _CityIsoSceneState extends State<CityIsoScene>
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 1 - _SkyReflection.height,
+                            height: _SkyReflection.height,
+                            child: IgnorePointer(
+                              child: _SkyReflection(cacheWidth: worldCacheW),
+                            ),
+                          ),
                           // Two pixels under the picture, so no line shows between them.
                           Positioned(
                             left: 0,
@@ -507,15 +543,6 @@ class _CityIsoSceneState extends State<CityIsoScene>
                                 key: Key('iso_sky'),
                                 painter: _IsoSkyPainter(),
                               ),
-                            ),
-                          ),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            top: 1 - _SkyReflection.height,
-                            height: _SkyReflection.height,
-                            child: IgnorePointer(
-                              child: _SkyReflection(cacheWidth: worldCacheW),
                             ),
                           ),
                           Positioned.fill(
@@ -941,7 +968,8 @@ class _IsoOverlayLayer extends StatelessWidget {
 
         return Directionality(
           textDirection: TextDirection.ltr,
-          child: Stack(clipBehavior: Clip.none, children: [...labels, ...extras]),
+          child:
+              Stack(clipBehavior: Clip.none, children: [...labels, ...extras]),
         );
       },
     );
@@ -961,36 +989,22 @@ class _SkyReflection extends StatelessWidget {
   static const _rows = 30.0;
 
   @override
-  Widget build(BuildContext context) => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            Color(0xFFFFFFFF),
-            Color(0xB0FFFFFF),
-            Color(0x38FFFFFF),
-            Color(0x00FFFFFF),
-          ],
-          stops: [0, .35, .7, 1],
-        ).createShader(rect),
-        child: ClipRect(
-          child: Transform.flip(
-            flipY: true,
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: 0,
-              maxHeight: double.infinity,
-              child: SizedBox(
-                width: CityIsoLayout.world.width,
-                height: CityIsoLayout.world.height * height / _rows,
-                child: Image.asset(
-                  CityIsoLayout.worldAsset,
-                  fit: BoxFit.fill,
-                  cacheWidth: cacheWidth,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
+  Widget build(BuildContext context) => ClipRect(
+        child: Transform.flip(
+          flipY: true,
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: SizedBox(
+              width: CityIsoLayout.world.width,
+              height: CityIsoLayout.world.height * height / _rows,
+              child: Image.asset(
+                CityIsoLayout.worldAsset,
+                fit: BoxFit.fill,
+                cacheWidth: cacheWidth,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
             ),
           ),
@@ -1027,34 +1041,67 @@ class _IsoSkyPainter extends CustomPainter {
   /// World pixels from the picture up to the darkest sky.
   static const _fade = 620.0;
 
+  /// How the sky darkens upwards: share of [_fade], and the night color laid over.
+  static const _night = [
+    (0.0, Color(0x001F2B45)),
+    (.3, Color(0x3D2B3654)),
+    (.65, Color(0x9E243050)),
+    (1.0, Color(0xF01A2540)),
+  ];
+
+  static Color _nightAt(double up) {
+    final at = (up / _fade).clamp(0.0, 1.0);
+    final next = _night.indexWhere((n) => n.$1 >= at);
+    if (next <= 0) return _night.first.$2;
+    final (from, a) = _night[next - 1];
+    final (to, b) = _night[next];
+    return Color.lerp(a, b, (at - from) / (to - from))!;
+  }
+
+  /// One pass of colored corners: gradients over each other, or a fade in an offscreen
+  /// layer, make every frame of the city slower.
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(size.width, 0),
-          _edge,
-          [for (var i = 0; i < _edge.length; i++) i / (_edge.length - 1)],
-        ),
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, size.height),
-          Offset(0, size.height - _fade),
-          const [
-            Color(0x001F2B45),
-            Color(0x3D2B3654),
-            Color(0x9E243050),
-            Color(0xF01A2540),
+    const reflection = _SkyReflection.height;
+    // Height over the picture, and how solid the sky is there: it clears over the
+    // reflection of the clouds.
+    final rows = [
+      (size.height, 1.0),
+      (_fade, 1.0),
+      (_fade * .65, 1.0),
+      (_fade * .3, 1.0),
+      (reflection, 1.0),
+      (reflection * .7, .78),
+      (reflection * .35, .31),
+      (0.0, 0.0),
+    ];
+    final columns = _edge.length;
+    final sky = ui.Vertices(
+      ui.VertexMode.triangles,
+      [
+        for (final (up, _) in rows)
+          for (var i = 0; i < columns; i++)
+            Offset(size.width * i / (columns - 1), size.height - up),
+      ],
+      colors: [
+        for (final (up, solid) in rows)
+          for (final color in _edge)
+            Color.alphaBlend(_nightAt(up), color).withValues(alpha: solid),
+      ],
+      indices: [
+        for (var row = 0; row < rows.length - 1; row++)
+          for (var i = 0; i < columns - 1; i++) ...[
+            row * columns + i,
+            row * columns + i + 1,
+            (row + 1) * columns + i,
+            row * columns + i + 1,
+            (row + 1) * columns + i + 1,
+            (row + 1) * columns + i,
           ],
-          const [0, .3, .65, 1],
-        ),
+      ],
     );
+    canvas.drawVertices(sky, BlendMode.dst, Paint());
+    sky.dispose();
   }
 
   @override

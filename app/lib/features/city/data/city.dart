@@ -1288,7 +1288,6 @@ class EmirSkillsInfo extends Equatable {
     this.availablePoints = 0,
     this.spentPoints = 0,
     this.resetAt,
-    this.earlyResetGold = 200,
     this.stageRequirements = const {},
     this.nodes = const [],
     this.active = const [],
@@ -1310,7 +1309,6 @@ class EmirSkillsInfo extends Equatable {
       resetAt: json['reset_at'] == null
           ? null
           : DateTime.parse(json['reset_at'] as String).toUtc(),
-      earlyResetGold: (json['early_reset_gold'] as num?)?.toInt() ?? 200,
       stageRequirements: reqs,
       nodes: ((json['nodes'] as List?) ?? const [])
           .map((e) => EmirSkillNode.fromJson(e as Map<String, dynamic>))
@@ -1324,7 +1322,6 @@ class EmirSkillsInfo extends Equatable {
   final int availablePoints;
   final int spentPoints;
   final DateTime? resetAt;
-  final int earlyResetGold;
   final Map<int, int> stageRequirements;
   final List<EmirSkillNode> nodes;
   final List<EmirActiveSkill> active;
@@ -1341,7 +1338,6 @@ class EmirSkillsInfo extends Equatable {
         availablePoints,
         spentPoints,
         resetAt,
-        earlyResetGold,
         stageRequirements,
         nodes,
         active,

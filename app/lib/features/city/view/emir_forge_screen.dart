@@ -442,24 +442,15 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   ),
                 ),
               ),
-              if (skills.spentPoints > 0)
-                TextButton.icon(
-                  onPressed: state.busy ||
-                          (!freeResetReady && city.gold < skills.earlyResetGold)
-                      ? null
-                      : () => _confirmReset(context, cubit,
-                          gold: freeResetReady ? null : skills.earlyResetGold),
+              // The server only knows the free weekly reset: no button in between.
+              if (skills.spentPoints > 0 && freeResetReady)
+                TextButton(
+                  onPressed:
+                      state.busy ? null : () => _confirmReset(context, cubit),
                   style: TextButton.styleFrom(
-                    foregroundColor: freeResetReady
-                        ? const Color(0xFF8FCB92)
-                        : const Color(0xFFF3CF7A),
+                    foregroundColor: const Color(0xFF8FCB92),
                   ),
-                  icon: freeResetReady ? null : const CurrencyIcon.gold(),
-                  label: Text(
-                    freeResetReady
-                        ? s.resetFree
-                        : s.resetGold(skills.earlyResetGold),
-                  ),
+                  child: Text(s.resetFree),
                 ),
             ],
           ),
@@ -2121,23 +2112,15 @@ class _LoadoutsCard extends StatelessWidget {
 String _neighbourQuality(String quality, int step) => _qualityOrder[
     (_qualityOrder.indexOf(quality) + step).clamp(0, _qualityOrder.length - 1)];
 
-Future<void> _confirmReset(BuildContext context, CityCubit cubit,
-    {required int? gold}) async {
+Future<void> _confirmReset(BuildContext context, CityCubit cubit) async {
   final s = AppStrings.of(context);
-  final sure = gold == null
-      ? await confirmAction(
-          context,
-          title: s.get('reset_skills'),
-          message: '${s.get('reset_confirm')}\n${s.get('reset_confirm_free')}',
-          confirmLabel: s.get('reset'),
-        )
-      : await confirmGoldSpend(
-          context,
-          what: s.get('reset_confirm'),
-          price: gold,
-          balance: cubit.state.city?.gold ?? 0,
-        );
-  if (sure) await cubit.resetEmirSkills(useGold: gold != null);
+  final sure = await confirmAction(
+    context,
+    title: s.get('reset_skills'),
+    message: '${s.get('reset_confirm')}\n${s.get('reset_confirm_free')}',
+    confirmLabel: s.get('reset'),
+  );
+  if (sure) await cubit.resetEmirSkills();
 }
 
 Future<void> _confirmMerge(

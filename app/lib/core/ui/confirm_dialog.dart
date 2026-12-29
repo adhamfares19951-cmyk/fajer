@@ -37,7 +37,8 @@ Future<bool> confirmAction(
   return ok ?? false;
 }
 
-bool _askingForGold = false;
+/// The screen whose gold question is open. A screen that is gone holds nothing back.
+BuildContext? _askingForGold;
 
 /// Asks before gold leaves the wallet, with the price and what stays after it.
 ///
@@ -49,8 +50,8 @@ Future<bool> confirmGoldSpend(
   required int price,
   required int balance,
 }) async {
-  if (_askingForGold) return false;
-  _askingForGold = true;
+  if (_askingForGold?.mounted ?? false) return false;
+  _askingForGold = context;
   var answered = false;
   try {
     final ok = await showDialog<bool>(
@@ -100,7 +101,7 @@ Future<bool> confirmGoldSpend(
     );
     return ok ?? false;
   } finally {
-    _askingForGold = false;
+    _askingForGold = null;
   }
 }
 

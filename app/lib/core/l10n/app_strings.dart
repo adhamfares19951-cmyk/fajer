@@ -527,7 +527,6 @@ class AppStrings {
       'gem_obsidian_siege': 'عقيق الحصار',
       'skill_points_left': 'نقاط متاحة: {n}',
       'reset_free': 'إعادة ضبط مجانية',
-      'reset_gold': 'إعادة ضبط ({n} ذهب)',
       'stage_n': 'المرحلة {n}',
       'activate_skill': 'تفعيل',
       'active_now': 'مفعّل',
@@ -1781,7 +1780,6 @@ class AppStrings {
       'gem_obsidian_siege': 'Siege Obsidian',
       'skill_points_left': 'Available points: {n}',
       'reset_free': 'Free Reset',
-      'reset_gold': 'Reset ({n}g)',
       'stage_n': 'Stage {n}',
       'activate_skill': 'Activate',
       'active_now': 'Active',
@@ -2960,7 +2958,6 @@ class AppStrings {
   String gemGrade(int grade) => fill('gem_grade', grade);
   String gemName(String key) => get('gem_$key');
   String skillPointsLeft(int n) => fill('skill_points_left', n);
-  String resetGold(int gold) => fill('reset_gold', gold);
   String stageLabel(int stage) => fill('stage_n', stage);
   String emirSkillName(String key) => get('es_$key');
   String activeSkillName(String key) => get('as_$key');

@@ -285,8 +285,7 @@ class CityCubit extends Cubit<CityState> {
   Future<void> activateEmirSkill(String skillKey) =>
       _act(() => _repository.activateEmirSkill(skillKey));
 
-  Future<void> resetEmirSkills({bool useGold = false}) =>
-      _act(() => _repository.resetEmirSkills(useGold: useGold));
+  Future<void> resetEmirSkills() => _act(_repository.resetEmirSkills);
 
   Future<Map<String, dynamic>?> simulateBattle({
     required List<Map<String, dynamic>> troops,

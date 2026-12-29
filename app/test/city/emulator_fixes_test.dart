@@ -13,6 +13,8 @@ import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
 import 'package:fajr_andalus/features/city/view/city_page.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
+import 'package:fajr_andalus/features/city/view/emir_forge_screen.dart';
+import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -197,6 +199,42 @@ void main() {
       expect(_palaceTop(tester), greaterThan(before + 10));
       expect(_palaceTop(tester), greaterThanOrEqualTo(_barsBottom(tester)));
     });
+
+    for (final size in const [Size(360, 640), Size(360, 740)]) {
+      testWidgets('the open guide leaves the palace and its name clear: $size',
+          (tester) async {
+        // The phone's status bar, and the 48 pixels real text adds to the open guide.
+        tester.view.padding = const FakeViewPadding(top: 72);
+        await _openCity(
+          tester,
+          _city({
+            'tutorial': _guide('palace'),
+            'actions': [_upgrade()],
+          }),
+          size: size,
+        );
+        final opening = _view(tester).clone();
+        await tester.tap(find.text('0/10'));
+        await _settle(tester);
+        await _settle(tester);
+
+        final name = tester.getRect(find
+            .descendant(
+                of: find.byType(CityScene),
+                matching: find.text(ar.building('palace')))
+            .first);
+        expect(_palaceTop(tester), greaterThanOrEqualTo(_barsBottom(tester)));
+        // Real text is 22 high, and the builder slots start 148 above the edge.
+        expect(name.top + 22, lessThan(size.height - 148));
+
+        // Folding the guide brings the opening view back.
+        await tester.tap(find.text('0/10'));
+        await _settle(tester);
+        await _settle(tester);
+        expect(_view(tester).entry(0, 0), closeTo(opening.entry(0, 0), .001));
+        expect(_view(tester).entry(1, 3), closeTo(opening.entry(1, 3), 1));
+      });
+    }
   });
 
   group('guide arrow', () {
@@ -409,6 +447,182 @@ void main() {
           ar.finishGold(120));
       expect(finish.overlaps(upgrade), isFalse);
     });
+  });
+
+  group('every other place that spends gold', () {
+    final twoHours = {
+      'started_at': testNow.toIso8601String(),
+      'finishes_at': testNow.add(const Duration(hours: 2)).toIso8601String(),
+    };
+    final troop = {
+      'id': 7,
+      'type': 'train',
+      'troop_type': 'infantry',
+      'tier': 1,
+      'count': 10,
+      ...twoHours,
+    };
+
+    setUpAll(() {
+      registerFallbackValue(TroopAction.fromJson(troop));
+      registerFallbackValue(ResearchAction.fromJson(
+          {'id': 8, 'tech_key': 'agriculture', 'to_level': 2, ...twoHours}));
+      registerFallbackValue(ForgeAction.fromJson({
+        'id': 9,
+        'set_key': 'zahra_builders',
+        'slot_type': 'head',
+        'quality': 'green',
+        ...twoHours,
+      }));
+    });
+
+    final places = <String,
+        ({
+      Map<String, dynamic> city,
+      Widget screen,
+      String button,
+      Future<void> Function(MockCityCubit) pay,
+      int left,
+    })>{
+      'army training': (
+        city: {
+          'army': {
+            'barracks_level': 3,
+            'train_actions': [troop]
+          },
+        },
+        screen: const Scaffold(body: ArmySheet(initialTab: ArmyTab.train)),
+        button: ar.finishGold(120),
+        pay: (c) => c.speedupTroop(any(), withGold: true),
+        left: 35524,
+      ),
+      'army healing': (
+        city: {
+          'army': {
+            'hospital_level': 3,
+            'heal_actions': [
+              {...troop, 'type': 'heal'}
+            ]
+          },
+        },
+        screen: const Scaffold(body: ArmySheet(initialTab: ArmyTab.heal)),
+        button: ar.finishGold(120),
+        pay: (c) => c.speedupTroop(any(), withGold: true),
+        left: 35524,
+      ),
+      'research': (
+        city: {
+          'research': {
+            'house_level': 3,
+            'actions': [
+              {'id': 8, 'tech_key': 'agriculture', 'to_level': 2, ...twoHours}
+            ],
+          },
+        },
+        screen: const ResearchTreeScreen(),
+        button: ar.exactAmount(120),
+        pay: (c) => c.speedupResearch(any(), withGold: true),
+        left: 35524,
+      ),
+      'forge': (
+        city: {
+          'forge': {
+            'level': 3,
+            'actions': [
+              {
+                'id': 9,
+                'set_key': 'zahra_builders',
+                'slot_type': 'head',
+                'quality': 'green',
+                ...twoHours,
+              }
+            ],
+          },
+        },
+        screen: const EmirForgeScreen(initialTab: EmirForgeTab.forge),
+        button: ar.finishGold(120),
+        pay: (c) => c.speedupForge(any(), withGold: true),
+        left: 35524,
+      ),
+      'loadout slot': (
+        city: {
+          'emir': {
+            'level': 5,
+            'loadout_slots': 2,
+            'loadout_max_slots': 4,
+            'loadout_unlock_gold': 500,
+          },
+        },
+        screen: const EmirForgeScreen(),
+        button: ar.unlockLoadout(500),
+        pay: (c) => c.unlockLoadout(),
+        left: 35144,
+      ),
+    };
+
+    for (final MapEntry(key: name, value: place) in places.entries) {
+      testWidgets('$name: cancel is free, a double tap pays once',
+          (tester) async {
+        phone(tester, const Size(400, 1600));
+        final cubit = mockCity(_city(place.city));
+        when(() => place.pay(cubit)).thenAnswer((_) async {});
+        await tester.pumpWidget(arabicApp(place.screen, cubit: cubit));
+        await _settle(tester);
+        final button = find.text(place.button);
+        final dialog = find.byType(GameDialog);
+        Finder inDialog(String text) =>
+            find.descendant(of: dialog, matching: find.text(text));
+
+        await tester.tap(button);
+        await _settle(tester);
+        expect(
+            find.descendant(
+                of: find.byKey(const Key('gold_after')),
+                matching: find.text(ar.exactAmount(place.left))),
+            findsOneWidget);
+        await tester.tap(inDialog(ar.cancel));
+        await _settle(tester);
+        expect(dialog, findsNothing);
+        verifyNever(() => place.pay(cubit));
+
+        // Two quick taps on the button, then two on "pay".
+        await tester.tap(button);
+        await tester.tap(button, warnIfMissed: false);
+        await _settle(tester);
+        expect(dialog, findsOneWidget);
+        final pay = inDialog(ar.get('spend_gold_confirm'));
+        await tester.tap(pay);
+        await tester.tap(pay, warnIfMissed: false);
+        await _settle(tester);
+        expect(dialog, findsNothing);
+        verify(() => place.pay(cubit)).called(1);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final ready in [true, false]) {
+      testWidgets('skills reset is free or not offered: ready $ready',
+          (tester) async {
+        phone(tester, const Size(400, 1600));
+        final cubit = mockCity(_city({
+          'emir': {
+            'level': 5,
+            'skills': {
+              'spent_points': 3,
+              'reset_at':
+                  testNow.add(Duration(days: ready ? -1 : 3)).toIso8601String(),
+            },
+          },
+        }));
+        await tester.pumpWidget(arabicApp(
+            const EmirForgeScreen(initialTab: EmirForgeTab.skills),
+            cubit: cubit));
+        await _settle(tester);
+        expect(find.text(ar.skillPointsLeft(0)), findsOneWidget);
+        expect(find.text(ar.resetFree), ready ? findsOneWidget : findsNothing);
+        expect(find.textContaining('200'), findsNothing);
+      });
+    }
   });
 
   group('time and numbers', () {
