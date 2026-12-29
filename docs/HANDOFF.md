@@ -1,8 +1,34 @@
 # ملف التسليم — فرع `art-pack-v1`
 
-## ✅ مكتمل وبانتظار المراجعة: المرحلة 1 من الشكل الجديد + تعديلات المراجعة (فرع `ui-1` فوق `a0c2c84`، بدون دمج)
+## ✅ معتمد (`ui-1` عند `b61a3ae`) — جاهز للمتابعة من جهاز ثاني، والخطوة الجاية `ui-2`
 
-### شو انعمل
+### كيف نكمّل من جهاز ثاني
+1. **سحب الفرعين (`ui-1` للكود و`art-source` للصور فقط — فرع `orphan` لا يُدمج أبداً):**
+   ```bash
+   git fetch origin ui-1 art-source
+   git checkout ui-1
+   ```
+   لإحضار حزمة الصور والتصاميم (`design/01..08-shared-kit-final.jpg`، `app/assets/`، `store/`، `START.md`، ولقطات المراجعة في `review/ui-1/`) إلى المجلد المتجاهَل محلياً `fajr-all/`:
+   ```bash
+   mkdir -p fajr-all/fajr-all
+   git archive origin/art-source | tar -x -C fajr-all/fajr-all
+   ```
+   (أو كـ worktree مؤقت خارج مجلد المستودع: `git worktree add ../fajr-art-source origin/art-source`، بدون دمج أبداً).
+2. **تشغيل اختبار المعاينة الثابت (`360×640` بخط `Cairo` والصور الحقيقية):**
+   الاختبار [ui_preview_render_test.dart](app/test/city/ui_preview_render_test.dart) متجاهَل تلقائياً في `flutter test` العادي، ولا يعمل إلا عند طلبه:
+   ```bash
+   cd app
+   flutter test --dart-define=RENDER_PREVIEW=true test/city/ui_preview_render_test.dart
+   ```
+   يحفظ صور PNG داخل `screenshots/preview/` (المتجاهَل في `.gitignore`). يمكن تغيير مجلد الحفظ عبر `--dart-define=PREVIEW_DIR=...`.
+3. **الخطوة الجاية (`ui-2` فوق `ui-1`، بدون دمج `ui-1` إلا بطلب صاحب المشروع):**
+   - إنشاء فرع `ui-2` فوق آخر `ui-1`:
+     ```bash
+     git checkout -b ui-2 origin/ui-1
+     ```
+   - تنفيذ المرحلة 2 حسب `START.md` و`design/UI-REDESIGN.md`: المدينة والجيش (الشاشات `4` التدريب، `6` الضغط على مبنى، `31` ترقية مبنى، `32` دار الحكمة، `33` المستشفى) مع صور `city_iso/palace_*` و`construction_site` و`people/`.
+
+### ملخص ما انعمل في `ui-1` (معتمد عند `b61a3ae`)
 - **الخط والتراخيص:** اعتماد خط `Cairo` (أوزان `400` و`700` و`900`) لكل اللعبة عبر `AppTheme` وتسجيله في `pubspec.yaml`، مع تسجيل رخصة `OFL.txt` في صفحة التراخيص (`LicenseRegistry` من `AppTheme.registerFontLicenses()`). كما أُصلح تداخل صفَّين في `emir_forge_screen.dart` وتماس صف الندرة والمستوى مع إطار البطاقة الأسطورية في `heroes_screen.dart` عند فحص كل شاشات اللعبة بالخط الحقيقي على عرض `360×640` وبمقياس خط `1.3`.
 - **الصور و`GameArt`:** `app/assets/ui/kit2` (مع `header_strip.webp` وبلاطات `tile_*.webp` الجديدة `256×256`، وحذف `header_bar.webp` و`section_ribbon.webp` لعدم بقاء أي استعمال لهما) و`advisor` و`icons/{menu,shop,events,war,ranks,emblems,achievements,titles}` و`items/chest_royal_open.webp` الجديدة، وتوحيد المسارات في `lib/core/art/game_art.dart`.
 - **العناصر المشتركة (`lib/core/ui/game_kit2.dart`):**
