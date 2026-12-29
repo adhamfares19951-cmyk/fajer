@@ -5,6 +5,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -125,6 +126,7 @@ class HeroPortrait extends StatelessWidget {
         GameArt.hero(heroKey),
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
+        cacheWidth: (size * 2).round().clamp(64, 512),
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => _iconFallback(color),
       ),
@@ -207,6 +209,7 @@ class HeroFullPortrait extends StatelessWidget {
           GameArt.hero(heroKey),
           fit: BoxFit.contain,
           alignment: Alignment.bottomCenter,
+          cacheWidth: (width * 2).round().clamp(64, 512),
           filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) => _iconFallback(color),
         ),
@@ -254,47 +257,38 @@ class _HeroesScreenState extends State<HeroesScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
-    return GameScreenScaffold(
-      bgKey: 'heroes',
-      scrimOpacity: 0.32,
-      body: BlocBuilder<CityCubit, CityState>(
-        builder: (context, state) {
-          final city = state.city;
-          if (city == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return BlocBuilder<CityCubit, CityState>(
+      builder: (context, state) {
+        final city = state.city;
+        if (city == null) {
+          return Kit2Screen(
+            title: s.building('hero_hall'),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
 
-          final heroes = city.heroes;
+        final heroes = city.heroes;
 
-          return Column(
+        return Kit2Screen(
+          title: s.building('hero_hall'),
+          trailing: _SealsPill(count: heroes.recruit.summonSeals),
+          tabs: Kit2Tabs<HeroesTab>(
+            current: _tab,
+            items: [
+              (value: HeroesTab.roster, label: s.heroesTab, count: 0),
+              (value: HeroesTab.recruit, label: s.recruitTab, count: 0),
+            ],
+            onChanged: (t) {
+              context.read<CityCubit>().clearActionError();
+              setState(() => _tab = t);
+            },
+          ),
+          body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _HeroesHeader(
-                title: s.building('hero_hall'),
-                subtitle: heroes.hallLevel > 0
-                    ? '${s.level} ${heroes.hallLevel} · ${s.heroLevelCap(heroes.levelCap)}'
-                    : s.error('no_hero_hall'),
-                summonSeals: heroes.recruit.summonSeals,
-                universalShards: heroes.recruit.universalShards,
-                onClose: () => Navigator.of(context).pop(),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
-                child: GameTabs<HeroesTab>(
-                  current: _tab,
-                  items: [
-                    (HeroesTab.roster, s.heroesTab, Icons.groups),
-                    (HeroesTab.recruit, s.recruitTab, Icons.auto_awesome),
-                  ],
-                  onChanged: (t) {
-                    context.read<CityCubit>().clearActionError();
-                    setState(() => _tab = t);
-                  },
-                ),
-              ),
               if (state.actionError != null)
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 2),
                   child: Container(
                     padding: const EdgeInsetsDirectional.all(10),
                     decoration: BoxDecoration(
@@ -325,21 +319,20 @@ class _HeroesScreenState extends State<HeroesScreen> {
                       ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
   void _openHeroDetail(BuildContext context, String heroKey) {
     final cubit = context.read<CityCubit>()..clearActionError();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BlocProvider.value(
-        value: cubit,
-        child: _HeroDetailSheet(heroKey: heroKey),
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: cubit,
+          child: HeroDetailScreen(heroKey: heroKey),
+        ),
       ),
     );
   }
@@ -445,113 +438,83 @@ class _HeroesScreenState extends State<HeroesScreen> {
   }
 }
 
-// ---------------------------------------------------------------- Header & Tabs
+// ---------------------------------------------------------------- Header Pills
 
-class _HeroesHeader extends StatelessWidget {
-  const _HeroesHeader({
-    required this.title,
-    required this.subtitle,
-    required this.summonSeals,
-    required this.universalShards,
-    required this.onClose,
-  });
+class _SealsPill extends StatelessWidget {
+  const _SealsPill({required this.count});
 
-  final String title;
-  final String subtitle;
-  final int summonSeals;
-  final int universalShards;
-  final VoidCallback onClose;
+  final int count;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0x44D9A441))),
-      ),
-      child: Row(
-        children: [
-          GameCloseButton(onTap: onClose),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              children: [
-                GameTitleRibbon(title: title),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: AppTheme.sand,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF281F3D), Color(0xFF141124)],
+  Widget build(BuildContext context) => Container(
+        height: 28,
+        constraints: const BoxConstraints(maxWidth: 88),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xF20A1220),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x99D9A441)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              const GameAssetImage(
+                assetPath: GameArt.summonSeal,
+                width: 18,
+                height: 18,
+                decodeWidth: 24,
+                fallback:
+                    Icon(Icons.verified, size: 15, color: Color(0xFF63BD69)),
               ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0x99C084FC)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.auto_awesome,
-                    size: 15, color: Color(0xFFD8B4FE)),
-                const SizedBox(width: 4),
-                Text(
-                  '$universalShards',
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                  ),
+              const SizedBox(width: 4),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  color: Kit2Colors.title,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF21344A), Color(0xFF101C2B)],
               ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0x99D9A441)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const GameAssetImage(
-                  assetPath: GameArt.summonSeal,
-                  width: 26,
-                  height: 26,
-                  fallback:
-                      Icon(Icons.verified, size: 16, color: Color(0xFF63BD69)),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '$summonSeals',
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
+}
+
+class _DinarPill extends StatelessWidget {
+  const _DinarPill({required this.amount});
+
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 28,
+        constraints: const BoxConstraints(maxWidth: 92),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xF20A1220),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x99D9A441)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              const CurrencyIcon.dinar(size: 16),
+              const SizedBox(width: 4),
+              Text(
+                AppStrings.of(context).compactAmount(amount),
+                style: const TextStyle(
+                  color: Kit2Colors.title,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 // ---------------------------------------------------------------- Roster Grid
@@ -581,33 +544,34 @@ class _RosterViewState extends State<_RosterView> {
       ('city', s.get('hero_filter_city')),
     ];
 
-    final filtered = widget.heroes.roster.where((h) {
+    int sortHeroes(HeroInfo a, HeroInfo b) {
+      final r = _rarityRank(b.rarity).compareTo(_rarityRank(a.rarity));
+      if (r != 0) return r;
+      if (a.recruited) return b.level.compareTo(a.level);
+      final aRatio = a.recruitShards > 0 ? a.shards / a.recruitShards : 0.0;
+      final bRatio = b.recruitShards > 0 ? b.shards / b.recruitShards : 0.0;
+      return bRatio.compareTo(aRatio);
+    }
+
+    final matching = widget.heroes.roster.where((h) {
       if (_filter == 'all') return true;
       return h.troopType == _filter;
-    }).toList()
-      ..sort((a, b) {
-        if (a.recruited != b.recruited) return a.recruited ? -1 : 1;
-        final r = _rarityRank(b.rarity).compareTo(_rarityRank(a.rarity));
-        if (r != 0) return r;
-        return b.level.compareTo(a.level);
-      });
+    }).toList();
+
+    final owned = matching.where((h) => h.recruited).toList()..sort(sortHeroes);
+    final locked = matching.where((h) => !h.recruited).toList()
+      ..sort(sortHeroes);
 
     return Column(
       children: [
-        // Every filter fits on one row, so none is cut at the screen edge.
         Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
           child: Row(
             children: [
               for (final (key, label) in filters)
                 Expanded(
                   child: _FilterChip(
                     label: label,
-                    count: key == 'all'
-                        ? widget.heroes.roster.length
-                        : widget.heroes.roster
-                            .where((h) => h.troopType == key)
-                            .length,
                     selected: _filter == key,
                     onTap: () => setState(() => _filter = key),
                   ),
@@ -615,23 +579,50 @@ class _RosterViewState extends State<_RosterView> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.7,
-            ),
-            itemCount: filtered.length,
-            itemBuilder: (context, index) => _HeroCard(
-              hero: filtered[index],
-              isHeroOfMonth:
-                  filtered[index].key == widget.heroes.recruit.heroOfTheMonth,
-              onTap: () => widget.onTapHero(filtered[index]),
-            ),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+            children: [
+              if (owned.isNotEmpty)
+                TileGrid(
+                  columns: 4,
+                  gap: 8,
+                  children: [
+                    for (final h in owned)
+                      HeroTile(
+                        heroKey: h.key,
+                        name: s.hero(h.key),
+                        rarity: h.rarity,
+                        level: h.level,
+                        stars: h.stars,
+                        owned: true,
+                        onTap: () => widget.onTapHero(h),
+                      ),
+                  ],
+                ),
+              if (locked.isNotEmpty) ...[
+                if (owned.isNotEmpty) const SizedBox(height: 8),
+                Kit2Section(s.unrecruitedHeroes),
+                const SizedBox(height: 4),
+                TileGrid(
+                  columns: 4,
+                  gap: 8,
+                  children: [
+                    for (final h in locked)
+                      HeroTile(
+                        heroKey: h.key,
+                        name: s.hero(h.key),
+                        rarity: h.rarity,
+                        owned: false,
+                        shardProgress: h.recruitShards > 0
+                            ? h.shards / h.recruitShards
+                            : 0,
+                        onTap: () => widget.onTapHero(h),
+                      ),
+                  ],
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -642,276 +633,52 @@ class _RosterViewState extends State<_RosterView> {
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
     required this.label,
-    required this.count,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final int count;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? const Color(0xFF241704) : AppTheme.ivory;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 42,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFFD9A441) : const Color(0xFF142130),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? const Color(0xFFFFE096) : const Color(0x55D9A441),
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 36,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: selected
+                  ? const [Color(0xFF33496F), Color(0xFF1F2F4E)]
+                  : const [Color(0xFF0D1626), Color(0xFF0A111D)],
+            ),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? Kit2Colors.line : const Color(0x33D9A441),
+            ),
           ),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: selected ? Kit2Colors.title : AppTheme.sand,
               ),
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({
-    required this.hero,
-    required this.isHeroOfMonth,
-    required this.onTap,
-  });
-
-  final HeroInfo hero;
-  final bool isHeroOfMonth;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final frame = _rarityFrame(hero.rarity);
-    final color = _rarityColor(hero.rarity);
-    final canRecruit = !hero.recruited && hero.shards >= hero.recruitShards;
-    final canStarUp = hero.recruited &&
-        hero.nextStarShards != null &&
-        hero.shards >= hero.nextStarShards!;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Opacity(
-        opacity: hero.recruited || canRecruit ? 1.0 : 0.65,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final width = box.maxWidth;
-            final height = box.maxHeight;
-            final opening = RarityFrame.cardOpening(hero.rarity);
-
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                boxShadow: [
-                  if (canRecruit || canStarUp)
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.5),
-                      blurRadius: 12,
-                    ),
-                ],
-              ),
-              child: RarityFrame.card(
-                rarity: hero.rarity,
-                width: width,
-                height: height,
-                foreground: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    opening.left * width,
-                    opening.top * height,
-                    opening.right * width,
-                    opening.bottom * height,
-                  ),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.25),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                      color: frame.first, width: 0.8),
-                                ),
-                                child: Text(
-                                  s.rarity(hero.rarity),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: frame.first,
-                                  ),
-                                ),
-                              ),
-                              if (hero.recruited) ...[
-                                const SizedBox(width: 5),
-                                Text(
-                                  '${s.level} ${hero.level}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFFF3CF7A),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Expanded(
-                        child: Center(
-                          child: LayoutBuilder(
-                            builder: (context, space) => HeroPortrait(
-                              heroKey: hero.key,
-                              heroName: s.hero(hero.key),
-                              rarity: hero.rarity,
-                              specialty: hero.specialty,
-                              size: space.biggest.shortestSide.clamp(0.0, 92.0),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          s.hero(hero.key),
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13.5,
-                            color: AppTheme.ivory,
-                          ),
-                        ),
-                      ),
-                      if (isHeroOfMonth) ...[
-                        const SizedBox(height: 2),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: const Color(0x44F3CF7A),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFFF3CF7A)),
-                          ),
-                          child: Text(
-                            s.heroOfTheMonth,
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFFFF0B8),
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 4),
-                      if (hero.recruited)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (var i = 1; i <= 5; i++)
-                              Icon(
-                                i <= hero.stars
-                                    ? Icons.star
-                                    : Icons.star_border,
-                                size: 14,
-                                color: i <= hero.stars
-                                    ? const Color(0xFFF3CF7A)
-                                    : const Color(0x55CBB88B),
-                              ),
-                          ],
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: canRecruit
-                                ? const Color(0xFF2F6F36)
-                                : const Color(0xFF132030),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: canRecruit
-                                  ? const Color(0xFF8FCB92)
-                                  : const Color(0x55D9A441),
-                            ),
-                          ),
-                          child: Text(
-                            '${hero.shards}/${hero.recruitShards} ${s.heroShards}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.ivory,
-                            ),
-                          ),
-                        ),
-                      if (hero.recruited && hero.nextStarShards != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          '${hero.shards}/${hero.nextStarShards} ${s.heroShards}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: canStarUp
-                                ? const Color(0xFF8FCB92)
-                                : AppTheme.sand,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color.lerp(const Color(0xFF152233), color, 0.25)!,
-                        const Color(0xFF0C1521),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
         ),
       ),
     );
@@ -1198,12 +965,24 @@ class _BannerCard extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------- Hero Detail Modal
+// ---------------------------------------------------------------- Hero Detail Screen
 
-class _HeroDetailSheet extends StatelessWidget {
-  const _HeroDetailSheet({required this.heroKey});
+enum _HeroDetailTab { stats, skills }
+
+/// Full-screen Hero Detail (UI-3 #8): large portrait on `inside_hero_hall`,
+/// Stats/Skills tabs (no lore text on server, no hero gear slots), and pinned
+/// Level Up (green) / Star Up (gold) buttons at the bottom.
+class HeroDetailScreen extends StatefulWidget {
+  const HeroDetailScreen({super.key, required this.heroKey});
 
   final String heroKey;
+
+  @override
+  State<HeroDetailScreen> createState() => _HeroDetailScreenState();
+}
+
+class _HeroDetailScreenState extends State<HeroDetailScreen> {
+  _HeroDetailTab _tab = _HeroDetailTab.stats;
 
   @override
   Widget build(BuildContext context) {
@@ -1212,14 +991,25 @@ class _HeroDetailSheet extends StatelessWidget {
     return BlocBuilder<CityCubit, CityState>(
       builder: (context, state) {
         final city = state.city;
-        if (city == null) return const SizedBox(height: 120);
+        if (city == null) {
+          return Kit2Screen(
+            title: s.hero(widget.heroKey),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
 
         final heroes = city.heroes;
-        final hero = heroes.byKey(heroKey);
-        if (hero == null) return const SizedBox(height: 120);
+        final hero = heroes.byKey(widget.heroKey);
+        if (hero == null) {
+          return Kit2Screen(
+            title: s.hero(widget.heroKey),
+            body: const SizedBox.shrink(),
+          );
+        }
 
         final cubit = context.read<CityCubit>();
         final frame = _rarityFrame(hero.rarity);
+        final color = _rarityColor(hero.rarity);
 
         final canRecruit = !hero.recruited &&
             heroes.hallLevel >= 1 &&
@@ -1238,397 +1028,523 @@ class _HeroDetailSheet extends StatelessWidget {
             hero.shards >= hero.nextStarShards! &&
             !state.busy;
 
-        return Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFA17283B), Color(0xFC0B141E)],
-            ),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(
-              top: BorderSide(color: Color(0xCCD9A441), width: 1.8),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .85,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 18, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 4.5,
-                        decoration: BoxDecoration(
-                          color: const Color(0x99D9A441),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        HeroFullPortrait(
-                          heroKey: hero.key,
-                          heroName: s.hero(hero.key),
-                          rarity: hero.rarity,
-                          specialty: hero.specialty,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.hero(hero.key),
-                                style: TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w900,
-                                  color: frame.first,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${s.rarity(hero.rarity)} · ${s.heroScope(hero.scope)}',
-                                style: const TextStyle(
-                                  color: AppTheme.sand,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  for (var i = 1; i <= 5; i++)
-                                    Icon(
-                                      i <= (hero.recruited ? hero.stars : 0)
-                                          ? Icons.star
-                                          : Icons.star_border,
-                                      size: 16,
-                                      color: const Color(0xFFF3CF7A),
-                                    ),
-                                  if (hero.recruited) ...[
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${s.level} ${hero.level}/${heroes.levelCap}',
-                                      style: const TextStyle(
-                                        color: AppTheme.ivory,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12.5,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    // Stats row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _HeroStatBox(
-                            label: s.heroAttack,
-                            value: '${hero.stats.attack}',
-                            icon: Icons.bolt,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _HeroStatBox(
-                            label: s.heroDefense,
-                            value: '${hero.stats.defense}',
-                            icon: Icons.shield,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _HeroStatBox(
-                            label: s.heroLeadership,
-                            value: '${hero.stats.leadership}',
-                            icon: Icons.groups,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      s.heroSkills,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFF3CF7A),
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final skill in hero.skills)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(bottom: 8),
-                        child: Container(
-                          padding: const EdgeInsetsDirectional.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0E1A28),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: skill.unlocked
-                                  ? const Color(0x88F3CF7A)
-                                  : const Color(0x335B6E82),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: skill.unlocked
-                                      ? const Color(0xFF2D4D32)
-                                      : const Color(0xFF162230),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '★${skill.unlockStar}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 12,
-                                    color: skill.unlocked
-                                        ? const Color(0xFFF3CF7A)
-                                        : AppTheme.sand,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.heroSkill(skill.key),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: skill.unlocked
-                                            ? AppTheme.ivory
-                                            : AppTheme.sand,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${s.stat(skill.stat)} ${AppStrings.ltr('+${(skill.value * 100).toStringAsFixed(1)}%')}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: skill.unlocked
-                                            ? const Color(0xFF8FCB92)
-                                            : const Color(0xFF7B8B9C),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-                    if (heroes.recruit.universalShards > 0 ||
-                        hero.rarity == 'legendary') ...[
-                      Builder(
-                        builder: (_) {
-                          final isLegendary = hero.rarity == 'legendary';
-                          final cap =
-                              heroes.recruit.legendaryUniversalWeeklyCap;
-                          final used =
-                              heroes.recruit.legendaryUniversalWeeklyUsed;
-                          final remaining =
-                              heroes.recruit.legendaryUniversalWeeklyRemaining;
-                          final capReached = isLegendary && remaining <= 0;
-                          final maxBatch = isLegendary
-                              ? (heroes.recruit.universalShards < remaining
-                                  ? heroes.recruit.universalShards
-                                  : remaining)
-                              : heroes.recruit.universalShards;
-                          final canConvert = !state.busy &&
-                              heroes.recruit.universalShards > 0 &&
-                              !capReached;
+        final shardTarget =
+            hero.recruited ? hero.nextStarShards : hero.recruitShards;
 
-                          return Container(
-                            padding: const EdgeInsetsDirectional.all(10),
+        return Kit2Screen(
+          title: s.hero(hero.key),
+          trailing: _DinarPill(amount: state.amountOfType('dinar')),
+          bottom: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            decoration: const BoxDecoration(
+              color: Color(0xF50A1220),
+              border: Border(top: BorderSide(color: Color(0x44D9A441))),
+            ),
+            child: !hero.recruited
+                ? GameButton(
+                    label:
+                        '${s.heroSummon} (${hero.shards}/${hero.recruitShards})',
+                    icon: Icons.person_add,
+                    variant: GameButtonVariant.green,
+                    height: 48,
+                    enabled: canRecruit,
+                    onTap: () => cubit.recruitHero(hero.key),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: GameButton(
+                          label: hero.level >= heroes.levelCap
+                              ? s.heroLevelCap(heroes.levelCap)
+                              : '${s.heroLevelUp} · ${s.compactAmount(hero.levelUpDinar ?? 0, rounding: CompactRounding.ceil)}',
+                          icon: Icons.arrow_upward,
+                          leading: hero.level >= heroes.levelCap
+                              ? null
+                              : const CurrencyIcon.dinar(size: 18),
+                          variant: GameButtonVariant.green,
+                          height: 48,
+                          enabled: canLevelUp,
+                          onTap: () => cubit.levelUpHero(hero.key),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GameButton(
+                          label: hero.nextStarShards == null
+                              ? s.heroMaxStars
+                              : '${s.heroStarUp} (${hero.shards}/${hero.nextStarShards})',
+                          icon: Icons.star,
+                          variant: GameButtonVariant.gold,
+                          height: 48,
+                          enabled: canStarUp,
+                          onTap: () => cubit.starUpHero(hero.key),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Large hero portrait stage on inside_hero_hall
+              SizedBox(
+                height: 214,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    GameAssetImage(
+                      assetPath: GameArt.buildingInterior('hero_hall')!,
+                      fit: BoxFit.cover,
+                      decodeWidth: MediaQuery.sizeOf(context).width,
+                      fallback: const ColoredBox(color: Color(0xFF101C2C)),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x5508101C),
+                            Color(0x1808101C),
+                            Color(0xEB0A1220),
+                          ],
+                          stops: [0.0, 0.45, 1.0],
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      top: 4,
+                      bottom: 24,
+                      child: Center(
+                        child: GameAssetImage(
+                          assetPath: GameArt.hero(hero.key),
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomCenter,
+                          decodeWidth: 260,
+                          fallback: Icon(
+                            _heroEmblem(hero.specialty),
+                            size: 88,
+                            color: frame.first,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Top-start rarity + scope pills
+                    PositionedDirectional(
+                      top: 8,
+                      start: 10,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF171329),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: capReached
-                                    ? const Color(0x99D9534F)
-                                    : const Color(0x77C084FC),
+                              color: color.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: frame.first),
+                            ),
+                            child: Text(
+                              s.rarity(hero.rarity),
+                              style: TextStyle(
+                                color: frame.first,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
                               ),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.auto_awesome,
-                                        size: 18, color: Color(0xFFD8B4FE)),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        '${s.universalShards}: ${heroes.recruit.universalShards}',
-                                        style: const TextStyle(
-                                          color: AppTheme.ivory,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12.5,
-                                        ),
-                                      ),
-                                    ),
-                                    if (heroes.recruit.universalShards > 0)
-                                      TextButton(
-                                        onPressed: canConvert
-                                            ? () => _confirmConvert(
-                                                context, cubit, hero.key, 1)
-                                            : null,
-                                        style: TextButton.styleFrom(
-                                          foregroundColor:
-                                              const Color(0xFFD8B4FE),
-                                          minimumSize: const Size(0, 32),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8),
-                                        ),
-                                        child: const Text('+1'),
-                                      ),
-                                    if (maxBatch > 1)
-                                      TextButton(
-                                        onPressed: canConvert
-                                            ? () => _confirmConvert(context,
-                                                cubit, hero.key, maxBatch)
-                                            : null,
-                                        style: TextButton.styleFrom(
-                                          foregroundColor:
-                                              const Color(0xFFF3CF7A),
-                                          minimumSize: const Size(0, 32),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8),
-                                        ),
-                                        child: Text(
-                                          maxBatch ==
-                                                  heroes.recruit.universalShards
-                                              ? s.all
-                                              : AppStrings.ltr('+$maxBatch'),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                if (isLegendary) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    s
-                                        .get('legendary_weekly_cap_status')
-                                        .replaceAll('{used}', '$used')
-                                        .replaceAll('{cap}', '$cap'),
-                                    style: TextStyle(
-                                      color: capReached
-                                          ? const Color(0xFFFF9A90)
-                                          : AppTheme.sand,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  if (capReached) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      s.get('legendary_weekly_cap_reached'),
-                                      style: const TextStyle(
-                                        color: Color(0xFFFF9A90),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    if (!hero.recruited)
-                      GameButton(
-                        label:
-                            '${s.heroSummon} (${hero.shards}/${hero.recruitShards})',
-                        icon: Icons.person_add,
-                        enabled: canRecruit,
-                        onTap: () => cubit.recruitHero(hero.key),
-                      )
-                    else
-                      Row(
-                        children: [
-                          Expanded(
-                            child: GameButton(
-                              label: hero.level >= heroes.levelCap
-                                  ? s.heroLevelCap(heroes.levelCap)
-                                  : '${s.heroLevelUp} · ${s.compactAmount(hero.levelUpDinar ?? 0, rounding: CompactRounding.ceil)}',
-                              icon: Icons.arrow_upward,
-                              leading: hero.level >= heroes.levelCap
-                                  ? null
-                                  : const CurrencyIcon.dinar(),
-                              enabled: canLevelUp,
-                              onTap: () => cubit.levelUpHero(hero.key),
-                            ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: GameButton(
-                              label: hero.nextStarShards == null
-                                  ? s.heroMaxStars
-                                  : '${s.heroStarUp} (${hero.shards}/${hero.nextStarShards})',
-                              icon: Icons.star,
-                              enabled: canStarUp,
-                              onTap: () => cubit.starUpHero(hero.key),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xB80A1220),
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0x55D9A441)),
+                            ),
+                            child: Text(
+                              s.heroScope(hero.scope),
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    if (heroes.hallLevel < 1)
-                      RequirementLine(
-                        text: s.error('no_hero_hall'),
-                        to: const CityDestination.building('hero_hall'),
-                      )
-                    else if (hero.recruited && hero.levelUpDinar != null)
-                      if (hero.level >= heroes.levelCap)
-                        RequirementLine(
-                          text: s.heroLevelCap(heroes.levelCap),
-                          to: const CityDestination.building('hero_hall'),
-                        )
-                      else
-                        MissingResources(
-                          cost: {'dinar': hero.levelUpDinar!},
-                          state: state,
-                        ),
-                    if (state.actionError != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        s.error(
-                          state.actionError!.code,
-                          network: state.actionError!.isNetwork,
-                        ),
-                        style: const TextStyle(color: Color(0xFFFF9A90)),
+                    ),
+                    // Bottom bar on stage: stars & level
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 6,
+                      child: Row(
+                        children: [
+                          for (var i = 1; i <= 5; i++)
+                            Icon(
+                              i <= (hero.recruited ? hero.stars : 0)
+                                  ? Icons.star
+                                  : Icons.star_border,
+                              size: 18,
+                              color: const Color(0xFFF3CF7A),
+                            ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC0A1220),
+                              borderRadius: BorderRadius.circular(10),
+                              border:
+                                  Border.all(color: const Color(0x88D9A441)),
+                            ),
+                            child: Text(
+                              hero.recruited
+                                  ? '${s.level} ${hero.level}/${heroes.levelCap}'
+                                  : '${hero.shards}/${hero.recruitShards} ${s.heroShards}',
+                              style: const TextStyle(
+                                color: Kit2Colors.title,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: Kit2Tabs<_HeroDetailTab>(
+                  current: _tab,
+                  items: [
+                    (
+                      value: _HeroDetailTab.stats,
+                      label: s.heroStatsTab,
+                      count: 0,
+                    ),
+                    (
+                      value: _HeroDetailTab.skills,
+                      label: s.heroSkills,
+                      count: 0,
+                    ),
+                  ],
+                  onChanged: (t) => setState(() => _tab = t),
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_tab == _HeroDetailTab.stats) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _HeroStatBox(
+                                label: s.heroAttack,
+                                value: '${hero.stats.attack}',
+                                icon: Icons.bolt,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _HeroStatBox(
+                                label: s.heroDefense,
+                                value: '${hero.stats.defense}',
+                                icon: Icons.shield,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _HeroStatBox(
+                                label: s.heroLeadership,
+                                value: '${hero.stats.leadership}',
+                                icon: Icons.groups,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (shardTarget != null && shardTarget > 0) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Text(
+                                s.heroShards,
+                                style: const TextStyle(
+                                  color: AppTheme.sand,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${hero.shards} / $shardTarget',
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(
+                                  color: Kit2Colors.title,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Kit2Bar(
+                            height: 8,
+                            parts: [
+                              (
+                                (hero.shards / shardTarget).clamp(0.0, 1.0),
+                                Kit2Colors.line,
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (heroes.recruit.universalShards > 0 ||
+                            hero.rarity == 'legendary') ...[
+                          const SizedBox(height: 10),
+                          _UniversalShardBox(
+                            hero: hero,
+                            recruit: heroes.recruit,
+                            busy: state.busy,
+                            onConvert: (count) =>
+                                _confirmConvert(context, cubit, hero.key, count),
+                          ),
+                        ],
+                        if (heroes.hallLevel < 1) ...[
+                          const SizedBox(height: 8),
+                          RequirementLine(
+                            text: s.error('no_hero_hall'),
+                            to: const CityDestination.building('hero_hall'),
+                          ),
+                        ] else if (hero.recruited && hero.levelUpDinar != null) ...[
+                          const SizedBox(height: 8),
+                          if (hero.level >= heroes.levelCap)
+                            RequirementLine(
+                              text: s.heroLevelCap(heroes.levelCap),
+                              to: const CityDestination.building('hero_hall'),
+                            )
+                          else
+                            MissingResources(
+                              cost: {'dinar': hero.levelUpDinar!},
+                              state: state,
+                            ),
+                        ],
+                      ] else ...[
+                        for (final skill in hero.skills)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0E1A28),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: skill.unlocked
+                                      ? const Color(0x88D9A441)
+                                      : const Color(0x335B6E82),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: skill.unlocked
+                                          ? const Color(0xFF2D4D32)
+                                          : const Color(0xFF162230),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      '★${skill.unlockStar}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12,
+                                        color: skill.unlocked
+                                            ? Kit2Colors.title
+                                            : AppTheme.sand,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          s.heroSkill(skill.key),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            color: skill.unlocked
+                                                ? AppTheme.ivory
+                                                : AppTheme.sand,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${s.stat(skill.stat)} ${AppStrings.ltr('+${(skill.value * 100).toStringAsFixed(1)}%')}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: skill.unlocked
+                                                ? Kit2Colors.mine
+                                                : const Color(0xFF7B8B9C),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                      if (state.actionError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          s.error(
+                            state.actionError!.code,
+                            network: state.actionError!.isNetwork,
+                          ),
+                          style: const TextStyle(color: Color(0xFFFF9A90)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+}
+
+class _UniversalShardBox extends StatelessWidget {
+  const _UniversalShardBox({
+    required this.hero,
+    required this.recruit,
+    required this.busy,
+    required this.onConvert,
+  });
+
+  final HeroInfo hero;
+  final HeroRecruitInfo recruit;
+  final bool busy;
+  final ValueChanged<int> onConvert;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final isLegendary = hero.rarity == 'legendary';
+    final cap = recruit.legendaryUniversalWeeklyCap;
+    final used = recruit.legendaryUniversalWeeklyUsed;
+    final remaining = recruit.legendaryUniversalWeeklyRemaining;
+    final capReached = isLegendary && remaining <= 0;
+    final maxBatch = isLegendary
+        ? (recruit.universalShards < remaining
+            ? recruit.universalShards
+            : remaining)
+        : recruit.universalShards;
+    final canConvert = !busy && recruit.universalShards > 0 && !capReached;
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171329),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: capReached
+              ? const Color(0x99D9534F)
+              : const Color(0x77C084FC),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome,
+                  size: 18, color: Color(0xFFD8B4FE)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${s.universalShards}: ${recruit.universalShards}',
+                  style: const TextStyle(
+                    color: AppTheme.ivory,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              if (recruit.universalShards > 0)
+                TextButton(
+                  onPressed: canConvert ? () => onConvert(1) : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFD8B4FE),
+                    textStyle: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text('+1'),
+                ),
+              if (maxBatch > 1)
+                TextButton(
+                  onPressed: canConvert ? () => onConvert(maxBatch) : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Kit2Colors.title,
+                    textStyle: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: Text(
+                    maxBatch == recruit.universalShards
+                        ? s.all
+                        : AppStrings.ltr('+$maxBatch'),
+                  ),
+                ),
+            ],
+          ),
+          if (isLegendary) ...[
+            const SizedBox(height: 4),
+            Text(
+              s
+                  .get('legendary_weekly_cap_status')
+                  .replaceAll('{used}', '$used')
+                  .replaceAll('{cap}', '$cap'),
+              style: TextStyle(
+                color: capReached ? const Color(0xFFFF9A90) : AppTheme.sand,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (capReached) ...[
+              const SizedBox(height: 4),
+              Text(
+                s.get('legendary_weekly_cap_reached'),
+                style: const TextStyle(
+                  color: Color(0xFFFF9A90),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1650,26 +1566,29 @@ class _HeroStatBox extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF0E1A28),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0x44D9A441)),
       ),
-      child: Column(
-        children: [
-          Icon(icon, size: 17, color: const Color(0xFFF3CF7A)),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 15,
-              color: AppTheme.ivory,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          children: [
+            Icon(icon, size: 17, color: Kit2Colors.line),
+            const SizedBox(height: 3),
+            Text(
+              value,
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+                color: AppTheme.ivory,
+              ),
             ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(color: AppTheme.sand, fontSize: 11),
-          ),
-        ],
+            Text(
+              label,
+              style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }

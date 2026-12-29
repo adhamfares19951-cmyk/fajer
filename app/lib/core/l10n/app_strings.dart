@@ -287,6 +287,8 @@ class AppStrings {
       'err_research_prereq_missing': 'أكمل الأبحاث المطلوبة أولاً.',
       'heroes_tab': 'أبطالي',
       'recruit_tab': 'الاستدعاء',
+      'unrecruited_heroes': 'أبطال لسا ما جنّدتهم',
+      'hero_stats_tab': 'الخصائص',
       'rarity_common': 'عادي',
       'rarity_rare': 'نادر',
       'rarity_legendary': 'أسطوري',
@@ -1603,6 +1605,8 @@ class AppStrings {
       'err_research_prereq_missing': 'Complete prerequisite research first.',
       'heroes_tab': 'My Heroes',
       'recruit_tab': 'Recruit',
+      'unrecruited_heroes': 'Not Yet Recruited',
+      'hero_stats_tab': 'Stats',
       'rarity_common': 'Common',
       'rarity_rare': 'Rare',
       'rarity_legendary': 'Legendary',
@@ -2740,6 +2744,8 @@ class AppStrings {
   String get researchMax => get('research_max');
   String get heroesTab => get('heroes_tab');
   String get recruitTab => get('recruit_tab');
+  String get unrecruitedHeroes => get('unrecruited_heroes');
+  String get heroStatsTab => get('hero_stats_tab');
   String get heroAttack => get('hero_attack');
   String get heroDefense => get('hero_defense');
   String get heroLeadership => get('hero_leadership');
