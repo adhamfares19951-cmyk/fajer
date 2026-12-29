@@ -62,6 +62,7 @@ class _MailScreenState extends State<MailScreen> {
   MailboxData? _mailbox;
   bool _loading = true;
   bool _acting = false;
+  ({String key, int done, int total})? _bulkProgress;
 
   /// Letters ticked for reading or deleting together.
   final _selected = <int>{};
@@ -245,20 +246,44 @@ class _MailScreenState extends State<MailScreen> {
   /// Everything in this tab, or only what is ticked.
   Future<void> _markRead() async {
     if (_acting) return;
-    setState(() => _acting = true);
+    final ticked = _ticked;
+    final unreadTicked = ticked.where((m) => !m.isRead).toList();
+    if (ticked.isNotEmpty && unreadTicked.isEmpty) {
+      setState(() => _selected.clear());
+      return;
+    }
+    final showProgress = unreadTicked.length > 1;
+    setState(() {
+      _acting = true;
+      _bulkProgress = showProgress
+          ? (key: 'log_reading_progress', done: 0, total: unreadTicked.length)
+          : null;
+    });
     final cubit = context.read<CityCubit>();
     try {
-      final ticked = _ticked;
       if (ticked.isEmpty) {
         await cubit.markAllMailRead(category: _tab.key);
       } else {
-        for (final mail in ticked.where((m) => !m.isRead)) {
-          if (await cubit.markMailRead(mail.id) == null) break;
+        for (var i = 0; i < unreadTicked.length; i++) {
+          if (!mounted) return;
+          if (await cubit.markMailRead(unreadTicked[i].id) == null) break;
+          if (showProgress && mounted) {
+            setState(() => _bulkProgress = (
+                  key: 'log_reading_progress',
+                  done: i + 1,
+                  total: unreadTicked.length,
+                ));
+          }
         }
       }
       if (mounted) await _reload();
     } finally {
-      if (mounted) setState(() => _acting = false);
+      if (mounted) {
+        setState(() {
+          _acting = false;
+          _bulkProgress = null;
+        });
+      }
     }
   }
 
@@ -283,16 +308,35 @@ class _MailScreenState extends State<MailScreen> {
       );
       if (!ok || !mounted) return;
     }
-    setState(() => _acting = true);
+    final showProgress = mails.length > 1;
+    setState(() {
+      _acting = true;
+      _bulkProgress = showProgress
+          ? (key: 'log_deleting_progress', done: 0, total: mails.length)
+          : null;
+    });
     final cubit = context.read<CityCubit>();
     try {
-      for (final mail in mails) {
+      for (var i = 0; i < mails.length; i++) {
+        if (!mounted) return;
         // The first refusal is shown and stops the rest.
-        if (await cubit.deleteMail(mail.id) == null) break;
+        if (await cubit.deleteMail(mails[i].id) == null) break;
+        if (showProgress && mounted) {
+          setState(() => _bulkProgress = (
+                key: 'log_deleting_progress',
+                done: i + 1,
+                total: mails.length,
+              ));
+        }
       }
       if (mounted) await _reload();
     } finally {
-      if (mounted) setState(() => _acting = false);
+      if (mounted) {
+        setState(() {
+          _acting = false;
+          _bulkProgress = null;
+        });
+      }
     }
   }
 
@@ -332,10 +376,13 @@ class _MailScreenState extends State<MailScreen> {
         title: _tab == MailCategory.system ? s.mailTitle : s.get('log_title'),
         tabs: Kit2Tabs<MailCategory>(
           current: _tab,
-          onChanged: (t) => setState(() {
-            _tab = t;
-            _selected.clear();
-          }),
+          onChanged: (t) {
+            if (_acting) return;
+            setState(() {
+              _tab = t;
+              _selected.clear();
+            });
+          },
           items: [
             for (final (tab, label) in [
               (MailCategory.battle, s.mailTabBattle),
@@ -377,6 +424,47 @@ class _MailScreenState extends State<MailScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_bulkProgress case final p?)
+              Padding(
+                key: const ValueKey('mail_bulk_progress'),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF14223A),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0x99D9A441)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        s.fillAll(p.key, {
+                          'done': '${p.done}',
+                          'total': '${p.total}',
+                        }),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Kit2Colors.title,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Kit2Bar(
+                        height: 8,
+                        parts: [
+                          (
+                            p.total == 0 ? 0.0 : p.done / p.total,
+                            Kit2Colors.line,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (unclaimed > 0)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -417,8 +505,15 @@ class _MailScreenState extends State<MailScreen> {
 
   Widget _card(AppStrings s, MailItem mail, DateTime now) {
     final checked = _selected.isEmpty ? null : _selected.contains(mail.id);
-    void onTap() => checked == null ? _openMail(mail) : _toggle(mail);
-    void onLongPress() => _toggle(mail);
+    void onTap() {
+      if (_acting) return;
+      checked == null ? _openMail(mail) : _toggle(mail);
+    }
+
+    void onLongPress() {
+      if (_acting) return;
+      _toggle(mail);
+    }
     final badge = mail.createdAt == null ? null : s.dayMark(mail.createdAt!, now);
 
     switch (mail.category) {

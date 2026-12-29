@@ -5,6 +5,7 @@ import 'package:fajr_andalus/core/api/api_exception.dart';
 import 'package:fajr_andalus/core/auth/token_storage.dart';
 import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/alliance_chat_message.dart';
@@ -12,6 +13,7 @@ import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/mail.dart';
 import 'package:fajr_andalus/features/city/view/alliance_chat_screen.dart';
 import 'package:fajr_andalus/features/city/view/alliance_screen.dart';
+import 'package:fajr_andalus/features/city/view/battle_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:fajr_andalus/features/rally/data/rally_models.dart';
@@ -222,7 +224,7 @@ void main() {
       await _settle(tester);
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(MailScreen), findsOneWidget);
+      expect(find.byType(BattleReportScreen), findsOneWidget);
       expect(find.textContaining('طارق'), findsWidgets);
       expect(find.text(ar.mailReportGone), findsNothing);
       verify(() => cubit.fetchMail(battleReportId: 77)).called(1);
@@ -387,18 +389,17 @@ void main() {
         },
       });
       expect(find.text(ar.rallyYourShare), findsOneWidget);
-      expect(find.text(ar.lootGained), findsNothing);
-      expect(find.text(AppStrings.ltr('+${ar.compactAmount(25000)}')),
-          findsOneWidget);
-      expect(find.text(AppStrings.ltr('+${ar.compactAmount(50000)}')),
-          findsNothing);
+      expect(find.text(ar.get('report_loot')), findsNothing);
+      expect(find.text(ar.compactAmount(25000)), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('mail_rally_total_loot')),
-          matching: find.text(AppStrings.ltr(ar.compactAmount(50000))),
+          matching: find.text(ar.compactAmount(50000)),
         ),
         findsOneWidget,
       );
+      // 50,000 appears only inside the total-loot section, never as the player's share.
+      expect(find.text(ar.compactAmount(50000)), findsOneWidget);
     });
 
     testWidgets('shows the camp reward in full', (tester) async {
@@ -417,11 +418,22 @@ void main() {
           'reward_capped': false,
         },
       });
-      expect(find.text(AppStrings.ltr('+${ar.compactAmount(4000)}')),
-          findsOneWidget);
+      expect(find.text(ar.compactAmount(4000)), findsOneWidget);
       expect(find.text(AppStrings.ltr('+350 XP')), findsOneWidget);
-      expect(find.text('${ar.randomMaterials} ×2'), findsOneWidget);
-      expect(find.text('${ar.randomGems} ×1'), findsOneWidget);
+      final tiles = tester.widgetList<ItemTile>(find.byType(ItemTile)).toList();
+      expect(
+        tiles.any((t) =>
+            t.name ==
+                '${ar.materialName('manuscript')} · ${ar.qualityName('green')}' &&
+            t.bottom == '2'),
+        isTrue,
+      );
+      expect(
+        tiles.any((t) =>
+            t.name.startsWith(ar.gemName('infantry_attack')) &&
+            t.bottom == '1'),
+        isTrue,
+      );
       expect(find.byKey(const ValueKey('mail_rally_reward_capped')),
           findsNothing);
     });
@@ -444,11 +456,11 @@ void main() {
       expect(find.text(ar.rallyYourShare), findsNothing);
     });
 
-    testWidgets('a solo report still says "you looted"', (tester) async {
+    testWidgets('a solo report still says "loot"', (tester) async {
       await openReport(tester, {
         'loot': {'wheat': 700},
       });
-      expect(find.text(ar.lootGained), findsOneWidget);
+      expect(find.text(ar.get('report_loot')), findsOneWidget);
       expect(find.text(ar.rallyYourShare), findsNothing);
     });
   });

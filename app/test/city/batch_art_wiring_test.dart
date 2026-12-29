@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
@@ -124,33 +125,57 @@ void main() {
         'assets/reports/report_rally.webp');
     expect(GameArt.reportBannerFor(outcome: 'victory', hasSiege: true),
         'assets/reports/report_siege.webp');
-    expect(GameArt.reportBannerFor(outcome: 'defeat', isDefender: true),
+    expect(GameArt.reportBannerFor(outcome: 'victory', isDefender: true),
         'assets/reports/report_defense.webp');
+    expect(GameArt.reportBannerFor(outcome: 'defeat', isDefender: true),
+        'assets/reports/report_defeat.webp');
     expect(GameArt.reportBannerFor(outcome: 'draw'),
         'assets/reports/report_draw.webp');
   });
 
-  testWidgets('ItemArtIcon stays a plain monochrome icon below 24px',
+  testWidgets('ItemTile draws rarity tile, item artwork, badges and fallback',
       (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Row(
             children: [
-              ItemArtIcon(itemKey: 'chest_iron_5m', size: 18),
-              ItemArtIcon(itemKey: 'chest_iron_5m', size: 44),
+              SizedBox(
+                width: 72,
+                child: ItemTile(
+                  picture: GameArt.item('chest_iron_5m')!,
+                  name: 'Iron 5M',
+                  rarity: GameArt.itemRarity('chest_iron_5m'),
+                  top: '\u20675 مليون\u2069',
+                  bottom: '2',
+                ),
+              ),
+              const SizedBox(
+                width: 72,
+                child: ItemTile(
+                  picture: '',
+                  name: 'Fallback',
+                  fallbackIcon: Icons.inventory_2_outlined,
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
     await tester.pump();
-    expect(find.byType(GameAssetImage), findsOneWidget);
-    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    expect(find.byType(ItemTile), findsNWidgets(2));
+    final images =
+        tester.widgetList<GameAssetImage>(find.byType(GameAssetImage)).toList();
+    expect(images.any((i) => i.assetPath == GameArt.rarityTile(GameRarity.legendary)),
+        isTrue);
+    expect(images.any((i) => i.assetPath == 'assets/items/chest_big_iron.webp'),
+        isTrue);
     expect(find.text('\u20675 مليون\u2069'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
   });
 
-  testWidgets('InventoryScreen & RewardLines render ItemArtIcon with overlaid badges',
+  testWidgets('InventoryScreen & RewardLines render ItemTile with overlaid badges',
       (tester) async {
     phone(tester, const Size(360, 800));
     final items = const [
@@ -191,7 +216,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(ItemArtIcon), findsNWidgets(4));
+    final bagTiles = tester.widgetList<ItemTile>(find.byType(ItemTile)).toList();
+    expect(bagTiles, hasLength(4));
+    expect(
+      bagTiles.firstWhere((t) => t.picture == 'assets/items/chest_big_iron.webp').rarity,
+      GameRarity.legendary,
+    );
     expect(find.text('\u206750 ألف\u2069'), findsOneWidget);
     expect(find.text('\u20675 مليون\u2069'), findsOneWidget);
     expect(find.text('\u206760 د\u2069'), findsOneWidget);
@@ -210,7 +240,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ItemArtIcon), findsNWidgets(2));
+    expect(find.byType(ItemTile), findsNWidgets(2));
   });
 
   testWidgets('SlotSheet displays interior header banner cleanly on 360px',

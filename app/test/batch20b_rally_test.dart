@@ -3,8 +3,7 @@ import 'package:fajr_andalus/core/api/api_client.dart';
 import 'package:fajr_andalus/core/auth/token_storage.dart';
 import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
-import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
-import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/alliance_chat_message.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
@@ -863,14 +862,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap the battle mail card to open detail dialog
-      await tester.tap(find.byType(GameListCard).first);
+      // Tap the battle mail card to open BattleReportScreen
+      await tester.tap(find.byType(PictureCard).first);
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('mail_defense_line_fighting')),
+        200,
+      );
       expect(find.byKey(const ValueKey('mail_defense_line_fighting')),
           findsOneWidget);
       expect(find.byKey(const ValueKey('mail_defense_line_reserve')),
           findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining(ar.rallyParticipantReportTitle),
+        200,
+      );
       expect(find.textContaining(ar.rallyParticipantReportTitle), findsOneWidget);
     });
   });

@@ -1,4 +1,5 @@
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:flutter/material.dart';
@@ -90,15 +91,35 @@ void main() {
     await tester.pumpWidget(arabicApp(const InventoryScreen(), cubit: cubit));
     await tester.pumpAndSettle();
 
-    expect(find.text(ar.bagCategory('speedup')), findsOneWidget);
-    expect(find.text(ar.bagCategory('resource_chest')), findsOneWidget);
-    expect(find.text(ar.bagCategory('shield')), findsOneWidget);
-    expect(find.text('تسريع 15 دقيقة'), findsOneWidget);
-    expect(find.text('صندوق قمح صغير'), findsOneWidget);
-    expect(find.text('درع حماية 8 ساعات'), findsOneWidget);
+    // Category tabs exist and all three items render as tiles under "All".
+    expect(find.text(ar.get('bag_tab_all')), findsOneWidget);
+    expect(find.text(ar.get('bag_tab_resource_chest')), findsOneWidget);
+    expect(find.text(ar.get('bag_tab_speedup')), findsOneWidget);
+    expect(find.text(ar.get('bag_tab_shield')), findsOneWidget);
 
-    // Tap Use on resource chest (2nd Use button), confirm, verify Congrats dialog.
-    await tester.tap(find.text(ar.bagUse).at(1));
+    final tiles = tester.widgetList<ItemTile>(find.byType(ItemTile)).toList();
+    expect(
+      tiles.map((t) => t.name).toList(),
+      ['صندوق قمح صغير', 'تسريع 15 دقيقة', 'درع حماية 8 ساعات'],
+    );
+
+    // Switching to Speedups tab filters to only speedups.
+    await tester.tap(find.text(ar.get('bag_tab_speedup')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widgetList<ItemTile>(find.byType(ItemTile)).map((t) => t.name),
+      ['تسريع 15 دقيقة'],
+    );
+
+    // Switch back to All, tap the resource chest tile to open details & Use button.
+    await tester.tap(find.text(ar.get('bag_tab_all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate(
+        (w) => w is ItemTile && w.name == 'صندوق قمح صغير'));
+    await tester.pumpAndSettle();
+    expect(find.text('صندوق قمح صغير'), findsOneWidget);
+
+    await tester.tap(find.text(ar.bagUse));
     await tester.pumpAndSettle();
     expect(find.text(ar.bagConfirmChest), findsOneWidget);
 

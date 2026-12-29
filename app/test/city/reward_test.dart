@@ -1,4 +1,4 @@
-import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
 import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:flutter/material.dart';
@@ -53,9 +53,18 @@ void main() {
       (tester) async {
     await open(tester, showRewardDialog);
     expect(find.text(ar.congrats), findsOneWidget);
+    final tiles = tester.widgetList<ItemTile>(find.byType(ItemTile)).toList();
+    expect(tiles, hasLength(5));
+    expect(tiles.any((t) => t.name == ar.resource('wheat') && t.top == '1,500'),
+        isTrue);
+    expect(tiles.any((t) => t.name == ar.gold && t.bottom == '30'), isTrue);
+    expect(tiles.any((t) => t.bottom == '3'), isTrue);
+
+    // Tapping a tile reveals its full localized name under the grid.
+    await tester.tap(find.byWidgetPredicate(
+        (w) => w is ItemTile && w.name == ar.resource('wheat')));
+    await tester.pumpAndSettle();
     expect(find.text(ar.resource('wheat')), findsOneWidget);
-    expect(find.text('\u2066×1,500\u2069'), findsOneWidget);
-    expect(find.text('\u2066×3\u2069'), findsOneWidget);
 
     await tester.tap(find.text(ar.ok));
     await tester.pumpAndSettle();
@@ -67,17 +76,28 @@ void main() {
     await open(tester, showRewardPreview);
     expect(find.text(ar.chestContents), findsOneWidget);
     expect(find.text(ar.congrats), findsNothing);
+    final gemsTile = find.byWidgetPredicate(
+        (w) => w is ItemTile && w.name == ar.randomGems);
+    expect(gemsTile, findsOneWidget);
+    await tester.tap(gemsTile);
+    await tester.pumpAndSettle();
     expect(find.text(ar.randomGems), findsOneWidget);
   });
 
-  testWidgets('reward amounts stay well clear of the carved dialog frame',
+  testWidgets('reward amounts stay well clear of tile and screen edges',
       (tester) async {
     await open(tester, showRewardDialog);
-    final panelRect = tester.getRect(find.byType(GamePanel));
-    final amountRect = tester.getRect(find.text('\u2066×1,500\u2069'));
+    final tileFinder = find.byWidgetPredicate(
+        (w) => w is ItemTile && w.name == ar.resource('wheat'));
+    final tileRect = tester.getRect(tileFinder);
+    final amountRect = tester.getRect(find.text('1,500'));
 
-    // Carved border is ~24dp on each side; amounts must have clear breathing room inside it.
-    expect(amountRect.left - panelRect.left, greaterThanOrEqualTo(36));
-    expect(panelRect.right - amountRect.right, greaterThanOrEqualTo(36));
+    // Amount sits cleanly inside its tile's ornate border, and tiles have screen breathing room.
+    expect(tileRect.left, greaterThanOrEqualTo(24));
+    expect(400 - tileRect.right, greaterThanOrEqualTo(24));
+    expect(amountRect.left, greaterThanOrEqualTo(tileRect.left));
+    expect(amountRect.right, lessThanOrEqualTo(tileRect.right));
+    expect(amountRect.top, greaterThanOrEqualTo(tileRect.top));
+    expect(amountRect.bottom, lessThanOrEqualTo(tileRect.bottom));
   });
 }

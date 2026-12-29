@@ -1,6 +1,7 @@
 import 'package:fajr_andalus/core/art/game_art.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/core/widgets/currency_icon.dart';
 import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
@@ -816,17 +817,24 @@ void main() {
       ];
       final cubit = _recordingCubit(testCity(), inventoryItems: items);
 
-      // Bag in Arabic
+      // Bag in Arabic: every tile carries its localized name and tapping it displays it.
       await tester.pumpWidget(
         arabicApp(cubit: cubit, const InventoryScreen()),
       );
       await tester.pumpAndSettle();
-      expect(find.text('صندوق خشب (50 ألف)'), findsOneWidget);
-      expect(find.text('صندوق حديد (500 ألف)'), findsOneWidget);
-      expect(find.text('صندوق موارد (5 مليون)'), findsOneWidget);
-      expect(find.text('chest_wood_50k'), findsNothing);
-      expect(find.text('chest_iron_500k'), findsNothing);
-      expect(find.text('chest_resources_5m'), findsNothing);
+      for (final (expected, raw) in [
+        ('صندوق خشب (50 ألف)', 'chest_wood_50k'),
+        ('صندوق حديد (500 ألف)', 'chest_iron_500k'),
+        ('صندوق موارد (5 مليون)', 'chest_resources_5m'),
+      ]) {
+        final tile = find.byWidgetPredicate(
+            (w) => w is ItemTile && w.name == expected);
+        expect(tile, findsOneWidget);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(find.text(raw), findsNothing);
+      }
 
       // Bag in English
       await tester.pumpWidget(
@@ -837,10 +845,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Wood Chest (50K)'), findsOneWidget);
-      expect(find.text('Iron Chest (500K)'), findsOneWidget);
-      expect(find.text('Resource Chest (5M)'), findsOneWidget);
-      expect(find.text('chest_wood_50k'), findsNothing);
+      for (final (expected, raw) in [
+        ('Wood Chest (50K)', 'chest_wood_50k'),
+        ('Iron Chest (500K)', 'chest_iron_500k'),
+        ('Resource Chest (5M)', 'chest_resources_5m'),
+      ]) {
+        final tile = find.byWidgetPredicate(
+            (w) => w is ItemTile && w.name == expected);
+        expect(tile, findsOneWidget);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(find.text(raw), findsNothing);
+      }
 
       // RewardDialog lines in Arabic & English
       const reward = Reward([
@@ -853,10 +870,19 @@ void main() {
         arabicApp(const Scaffold(body: RewardLines(reward: reward))),
       );
       await tester.pumpAndSettle();
-      expect(find.text('صندوق خشب (50 ألف)'), findsOneWidget);
-      expect(find.text('صندوق حديد (500 ألف)'), findsOneWidget);
-      expect(find.text('صندوق موارد (5 مليون)'), findsOneWidget);
-      expect(find.text('chest_wood_50k'), findsNothing);
+      for (final (expected, raw) in [
+        ('صندوق خشب (50 ألف)', 'chest_wood_50k'),
+        ('صندوق حديد (500 ألف)', 'chest_iron_500k'),
+        ('صندوق موارد (5 مليون)', 'chest_resources_5m'),
+      ]) {
+        final tile = find.byWidgetPredicate(
+            (w) => w is ItemTile && w.name == expected);
+        expect(tile, findsOneWidget);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(find.text(raw), findsNothing);
+      }
 
       await tester.pumpWidget(
         arabicApp(
@@ -865,10 +891,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Wood Chest (50K)'), findsOneWidget);
-      expect(find.text('Iron Chest (500K)'), findsOneWidget);
-      expect(find.text('Resource Chest (5M)'), findsOneWidget);
-      expect(find.text('chest_wood_50k'), findsNothing);
+      for (final (expected, raw) in [
+        ('Wood Chest (50K)', 'chest_wood_50k'),
+        ('Iron Chest (500K)', 'chest_iron_500k'),
+        ('Resource Chest (5M)', 'chest_resources_5m'),
+      ]) {
+        final tile = find.byWidgetPredicate(
+            (w) => w is ItemTile && w.name == expected);
+        expect(tile, findsOneWidget);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(find.text(raw), findsNothing);
+      }
     });
   });
 }

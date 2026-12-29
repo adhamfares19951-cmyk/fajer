@@ -277,7 +277,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.textContaining('12,267/12,345', skipOffstage: false),
-        findsOneWidget);
+    // Summary groups initial and remaining totals with commas.
+    expect(find.textContaining('12,345'), findsWidgets);
+    expect(find.textContaining('12,267'), findsWidgets);
+    expect(find.textContaining('12345'), findsNothing);
+    expect(find.textContaining('12267'), findsNothing);
+
+    // Armies tab groups each troop stack's count with commas.
+    await tester.tap(find.text(ar.get('report_tab_armies')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('12,267'), findsOneWidget);
+    expect(find.textContaining('12267'), findsNothing);
   });
 }

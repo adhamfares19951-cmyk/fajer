@@ -1,10 +1,12 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/data/mail.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
+import 'package:fajr_andalus/features/city/view/battle_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:fajr_andalus/features/city/view/scout_report_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -150,9 +152,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // All three tabs + Claim All button visible.
-    expect(find.textContaining(ar.mailTabBattle), findsOneWidget);
-    expect(find.textContaining(ar.mailTabScout), findsOneWidget);
-    expect(find.textContaining(ar.mailTabSystem), findsOneWidget);
+    expect(find.text(ar.mailTabBattle), findsOneWidget);
+    expect(find.text(ar.mailTabScout), findsOneWidget);
+    expect(find.text(ar.mailTabSystem), findsOneWidget);
     expect(find.textContaining(ar.mailClaimAll), findsOneWidget);
 
     // Tapping Claim All triggers cubit.claimAllMail.
@@ -160,36 +162,50 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => cubit.claimAllMail(category: any(named: 'category'))).called(1);
 
-    // Open Battle mail -> marks read and shows armies, losses, loot, and short reasons.
+    // Open Battle mail -> marks read and opens BattleReportScreen with armies, losses, loot, and short reasons.
     await tester.tap(find.textContaining('قلعة الشمال').first);
     await tester.pumpAndSettle();
     verify(() => cubit.markMailRead(1)).called(1);
-    expect(find.text(ar.mailBattleReasons), findsOneWidget);
+    expect(find.byType(BattleReportScreen), findsOneWidget);
+    expect(find.text(ar.get('report_why_won')), findsOneWidget);
     expect(find.textContaining('Closure'), findsNothing);
-    expect(find.textContaining('البطل: طارق بن زياد'), findsOneWidget);
     expect(find.textContaining('تفوق نوع الجيش'), findsAtLeastNWidgets(1));
     expect(find.textContaining('تفوق التشكيلة'), findsOneWidget);
     expect(find.textContaining('تفوق الأبطال'), findsOneWidget);
 
-    // Close dialog.
-    await tester.tap(find.text(ar.ok));
+    // Armies tab shows the commanding hero and troop stacks.
+    await tester.tap(find.text(ar.get('report_tab_armies')));
+    await tester.pumpAndSettle();
+    expect(find.text('طارق بن زياد'), findsOneWidget);
+    expect(find.textContaining('Closure'), findsNothing);
+
+    // Go back from BattleReportScreen to MailScreen.
+    await tester.tap(find.byType(Kit2RoundButton).first);
     await tester.pumpAndSettle();
 
-    // Switch to Scout tab.
+    // Switch to Scout tab and open ScoutReportScreen.
     await tester.tap(find.textContaining(ar.mailTabScout));
     await tester.pumpAndSettle();
     expect(find.textContaining('X 260 · Y 240'), findsOneWidget);
+    await tester.tap(find.textContaining('قلعة الشمال').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ScoutReportScreen), findsOneWidget);
+    expect(find.text(ar.mailScoutWatchtowerHint), findsOneWidget);
+    await tester.tap(find.byType(Kit2RoundButton).first);
+    await tester.pumpAndSettle();
 
-    // Switch to System tab and attempt deleting unclaimed mail -> shows confirm dialog.
+    // Switch to System tab, open letter and attempt deleting unclaimed mail -> shows confirm dialog.
     await tester.tap(find.textContaining(ar.mailTabSystem));
     await tester.pumpAndSettle();
     expect(find.text(ar.get('mail_welcome_title')), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.tap(find.text(ar.get('mail_welcome_title')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ar.mailDelete).last);
     await tester.pumpAndSettle();
     expect(find.text(ar.mailDeleteUnclaimedTitle), findsOneWidget);
 
-    await tester.tap(find.text(ar.mailDelete));
+    await tester.tap(find.text(ar.mailDelete).last);
     await tester.pumpAndSettle();
     verify(() => cubit.deleteMail(3)).called(1);
   });

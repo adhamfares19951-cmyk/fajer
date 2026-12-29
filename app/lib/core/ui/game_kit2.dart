@@ -168,51 +168,57 @@ class Kit2Header extends StatelessWidget {
   static const _height = 50.0;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-        child: SizedBox(
-          height: _height,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Positioned.fill(
-                child: _Frame('header_bar',
-                    cap: 140, edge: 40, scale: 85 / _height),
-              ),
-              PositionedDirectional(
-                start: 6,
-                child: Kit2RoundButton(
-                  label: MaterialLocalizations.of(context).backButtonTooltip,
-                  onTap: () => Navigator.of(context).maybePop(),
-                  child: const Icon(Icons.arrow_back_ios_new,
-                      size: 18, color: Kit2Colors.title),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsetsDirectional.only(
-                    start: 60, end: trailing == null ? 60 : 96),
-                child: Semantics(
-                  header: true,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: Kit2Colors.title,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        shadows: _textShadow,
+  Widget build(BuildContext context) {
+    final sideInset = trailing == null ? 58.0 : 100.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      child: SizedBox(
+        height: _height,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            const Positioned.fill(
+              child: _Frame('header_bar',
+                  cap: 140, edge: 40, scale: 85 / _height),
+            ),
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: sideInset),
+                child: Center(
+                  child: Semantics(
+                    header: true,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Kit2Colors.title,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          shadows: _textShadow,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              if (trailing != null) PositionedDirectional(end: 8, child: trailing!),
-            ],
-          ),
+            ),
+            PositionedDirectional(
+              start: 6,
+              child: Kit2RoundButton(
+                label: MaterialLocalizations.of(context).backButtonTooltip,
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const Icon(Icons.arrow_back_ios_new,
+                    size: 18, color: Kit2Colors.title),
+              ),
+            ),
+            if (trailing != null) PositionedDirectional(end: 8, child: trailing!),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// The player's gold, for the far side of a header.
