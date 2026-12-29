@@ -1358,7 +1358,8 @@ class IsoAmbientPainter extends CustomPainter {
       old.hasForge != hasForge;
 }
 
-/// Walking citizens using `assets/people/walk_<role>_<front|back>.webp`.
+/// Walking citizens using `assets/people/walk_<role>_<front|back>.webp` (768x192,
+/// 4 frames of 192x192 played at 6 FPS over the 28-second ambient loop).
 /// Purely decorative (`IgnorePointer`), pauses under `reducedMotion` and off-screen.
 class IsoPeopleLayer extends StatelessWidget {
   const IsoPeopleLayer({
@@ -1370,12 +1371,69 @@ class IsoPeopleLayer extends StatelessWidget {
   final double t;
   final bool reducedMotion;
 
-  static const _walkers = [
-    ('guard', Offset(706, 610), Offset(706, 910), 1.0, 0.0),
-    ('man', Offset(742, 650), Offset(742, 1080), 0.75, 0.3),
-    ('porter', Offset(710, 1040), Offset(710, 1460), 0.65, 0.55),
-    ('woman', Offset(560, 560), Offset(890, 560), 0.7, 0.15),
+  static const int frameCount = 4;
+  static const double fps = 6.0;
+  static const double loopSeconds = 28.0;
+  static const double spriteSize = 34.0;
+
+  /// Integer cycle counts per 28-second loop so walkers never jump on loop wrap.
+  static const walkers = <({
+    String role,
+    Offset start,
+    Offset end,
+    int cycles,
+    double phase,
+  })>[
+    (
+      role: 'guard',
+      start: Offset(690, 620),
+      end: Offset(758, 880),
+      cycles: 1,
+      phase: 0.0,
+    ),
+    (
+      role: 'man',
+      start: Offset(758, 660),
+      end: Offset(690, 920),
+      cycles: 1,
+      phase: 0.35,
+    ),
+    (
+      role: 'porter',
+      start: Offset(706, 1020),
+      end: Offset(740, 1380),
+      cycles: 1,
+      phase: 0.55,
+    ),
+    (
+      role: 'woman',
+      start: Offset(580, 565),
+      end: Offset(868, 565),
+      cycles: 1,
+      phase: 0.15,
+    ),
   ];
+
+  /// Active spritesheet frame (`0..3`) at normalized loop progress [t] (`0..1`).
+  static int frameAt(double t, {int offset = 0}) =>
+      (((t * loopSeconds * fps).floor()) + offset) % frameCount;
+
+  /// Computes walker position, facing, and horizontal flip at loop progress [t].
+  static ({Offset pos, bool back, bool flipX}) poseAt(
+    ({String role, Offset start, Offset end, int cycles, double phase}) w,
+    double t,
+  ) {
+    final cycle = (t * w.cycles + w.phase) % 1.0;
+    final forward = cycle < 0.5;
+    final u = forward ? (cycle * 2.0) : (2.0 - cycle * 2.0);
+    final pos = Offset.lerp(w.start, w.end, u)!;
+    final dir = forward ? 1.0 : -1.0;
+    final dx = (w.end.dx - w.start.dx) * dir;
+    final dy = (w.end.dy - w.start.dy) * dir;
+    final back = dy < -8.0;
+    final flipX = dx > 0.5;
+    return (pos: pos, back: back, flipX: flipX);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1386,40 +1444,57 @@ class IsoPeopleLayer extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final (role, a, b, speed, phase) in _walkers)
-            _buildWalker(role, a, b, speed, phase),
+          for (final (i, w) in walkers.indexed) _buildWalker(w, i),
         ],
       ),
     );
   }
 
   Widget _buildWalker(
-    String role,
-    Offset start,
-    Offset end,
-    double speed,
-    double phase,
+    ({String role, Offset start, Offset end, int cycles, double phase}) w,
+    int index,
   ) {
-    final cycle = (t * speed + phase) % 1.0;
-    final forward = cycle < 0.5;
-    final u = forward ? (cycle * 2.0) : (2.0 - cycle * 2.0);
-    final pos = Offset.lerp(start, end, u)!;
-    final goingDown = (end.dy - start.dy) * (forward ? 1.0 : -1.0) >= 0;
-    final back = !goingDown && (end.dy - start.dy).abs() > 8.0;
-    const size = 40.0;
+    final pose = poseAt(w, t);
+    final frame = frameAt(t, offset: index);
+    final path = GameArt.peopleWalk(w.role, back: pose.back);
+
+    Widget sprite = ClipRect(
+      child: SizedBox(
+        width: spriteSize,
+        height: spriteSize,
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned(
+              left: -frame * spriteSize,
+              top: 0,
+              width: spriteSize * frameCount,
+              height: spriteSize,
+              child: Image.asset(
+                path,
+                width: spriteSize * frameCount,
+                height: spriteSize,
+                fit: BoxFit.fill,
+                cacheWidth: 256,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (pose.flipX) {
+      sprite = Transform.flip(flipX: true, child: sprite);
+    }
 
     return Positioned(
-      left: pos.dx - size / 2,
-      top: pos.dy - size * 0.85,
-      width: size,
-      height: size,
-      child: GameAssetImage(
-        assetPath: GameArt.peopleWalk(role, back: back),
-        width: size,
-        height: size,
-        decodeWidth: 64,
-        fallback: const SizedBox.shrink(),
-      ),
+      left: pose.pos.dx - spriteSize / 2,
+      top: pose.pos.dy - spriteSize * 0.85,
+      width: spriteSize,
+      height: spriteSize,
+      child: sprite,
     );
   }
 }

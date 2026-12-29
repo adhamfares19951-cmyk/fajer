@@ -662,4 +662,29 @@ void main() {
     verify(() => cubit.upgrade(palace)).called(1);
     expect(tester.takeException(), isNull);
   });
+
+  test('IsoPeopleLayer slices 4 frames at 6 FPS, flips X walking right, and wraps seamlessly at 28s',
+      () {
+    expect(IsoPeopleLayer.frameCount, 4);
+    expect(IsoPeopleLayer.fps, 6.0);
+    expect(IsoPeopleLayer.spriteSize, 34.0);
+    // 28s * 6fps = 168 frames -> exact multiple of 4 frames, zero jump on wrap.
+    expect(IsoPeopleLayer.frameAt(0.0), IsoPeopleLayer.frameAt(1.0));
+    expect(IsoPeopleLayer.frameAt(0.0), 0);
+    expect(IsoPeopleLayer.frameAt(1.0 / (28.0 * 6.0)), 1);
+    expect(IsoPeopleLayer.frameAt(2.0 / (28.0 * 6.0)), 2);
+    expect(IsoPeopleLayer.frameAt(3.0 / (28.0 * 6.0)), 3);
+
+    for (final w in IsoPeopleLayer.walkers) {
+      expect(w.cycles, greaterThanOrEqualTo(1));
+      final p0 = IsoPeopleLayer.poseAt(w, 0.0);
+      final p1 = IsoPeopleLayer.poseAt(w, 1.0);
+      expect((p0.pos - p1.pos).distance, lessThan(1e-6), reason: w.role);
+    }
+
+    final woman = IsoPeopleLayer.walkers.firstWhere((w) => w.role == 'woman');
+    // Walking right (first half of cycle) flips horizontally; walking left does not.
+    expect(IsoPeopleLayer.poseAt(woman, 0.0).flipX, isTrue);
+    expect(IsoPeopleLayer.poseAt(woman, 0.5).flipX, isFalse);
+  });
 }
