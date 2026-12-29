@@ -24,7 +24,7 @@ enum EmirForgeTab { emir, skills, forge, inventory }
 
 const _leftSlots = ['head', 'chest', 'weapon', 'gloves'];
 const _rightSlots = ['boots', 'accessory_1', 'accessory_2', 'accessory_3'];
-const _slotTypes = ['head', 'chest', 'weapon', 'gloves', 'boots', 'accessory'];
+const _slotTypes = ['weapon', 'head', 'chest', 'gloves', 'boots', 'accessory'];
 const _qualityOrder = ['grey', 'green', 'blue', 'purple', 'gold'];
 
 IconData _slotIcon(String slot) => switch (slot) {
@@ -84,12 +84,15 @@ class EmirForgeScreen extends StatefulWidget {
 
 class _EmirForgeScreenState extends State<EmirForgeScreen> {
   late EmirForgeTab _tab = widget.initialTab;
-  String _selectedSet = 'zahra_builders';
-  String _selectedSlotType = 'head';
+  String _selectedSlotType = 'weapon';
   String _selectedQuality = 'grey';
-  int? _selectedBaseItemId;
+  bool _canCraftOnly = false;
+  final Map<String, int?> _selectedBaseIds = {};
   String? _selectedSkillKey;
   List<Map<String, dynamic>> _titles = const [];
+  String? _selectedMaterialKey;
+  String? _selectedGemKey;
+  int? _selectedGearId;
 
   @override
   void initState() {
@@ -113,13 +116,15 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
   }
 
   /// Above grey, crafting uses up a piece the player already owns, so it asks first.
-  Future<void> _craft(String? prevQuality) async {
+  Future<void> _craftSet({
+    required String setKey,
+    required String? prevQuality,
+    required int? baseItemId,
+  }) async {
     final s = AppStrings.of(context);
     final cubit = context.read<CityCubit>();
-    final setKey = _selectedSet;
     final slotType = _selectedSlotType;
     final quality = _selectedQuality;
-    final baseItemId = _selectedBaseItemId;
     final sure = prevQuality == null ||
         await confirmAction(
           context,
@@ -874,284 +879,190 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     final forge = city.forge;
     final emir = city.emir;
     final sets = forge.sets;
-    final setInfo =
-        forge.setInfo(_selectedSet) ?? (sets.isEmpty ? null : sets.first);
     final qInfo = forge.qualityInfo(_selectedQuality);
     final prevQuality = _previousQuality(_selectedQuality);
-
-    final matchingBaseItems = prevQuality == null
-        ? const <EmirItemInfo>[]
-        : emir.items
-            .where((i) =>
-                i.setKey == _selectedSet &&
-                i.slotType == _selectedSlotType &&
-                i.quality == prevQuality &&
-                i.equippedSlot == null &&
-                !i.craftingLocked)
-            .toList();
-
-    if (prevQuality == null) {
-      _selectedBaseItemId = null;
-    } else if (matchingBaseItems.isNotEmpty &&
-        !matchingBaseItems.any((i) => i.id == _selectedBaseItemId)) {
-      _selectedBaseItemId = matchingBaseItems.first.id;
-    } else if (matchingBaseItems.isEmpty) {
-      _selectedBaseItemId = null;
-    }
-
-    final hasMaterials = setInfo != null &&
-        setInfo.recipeMaterials.entries.every(
-          (e) => emir.materialQty(e.key, _selectedQuality) >= e.value,
-        );
     final cost = qInfo == null
         ? const <String, int>{}
         : {'stone': qInfo.stone, 'dinar': qInfo.dinar};
     final hasResources = state.canAfford(cost);
-    final hasBase = prevQuality == null || _selectedBaseItemId != null;
-    final canCraft = forge.level >= 1 &&
-        !forge.busy &&
-        qInfo != null &&
-        qInfo.enabled &&
-        hasMaterials &&
-        hasResources &&
-        hasBase &&
-        !state.busy;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (forge.actions.isNotEmpty) ...[
-            _ForgeTimerBanner(action: forge.actions.first, state: state),
-            const SizedBox(height: 12),
-          ],
-          if (forge.level < 1)
-            Container(
-              padding: const EdgeInsets.all(14),
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: _box(),
-              child: RequirementLine(
-                text: s.error('no_forge'),
-                to: const CityDestination.building('forge'),
+    List<EmirItemInfo> baseItemsFor(String setKey) {
+      if (prevQuality == null) return const [];
+      return emir.items
+          .where((i) =>
+              i.setKey == setKey &&
+              i.slotType == _selectedSlotType &&
+              i.quality == prevQuality &&
+              i.equippedSlot == null &&
+              !i.craftingLocked)
+          .toList();
+    }
+
+    bool canCraftSet(GearSetInfo setInfo) {
+      if (forge.level < 1 || forge.busy || qInfo == null || !qInfo.enabled) {
+        return false;
+      }
+      final hasMats = setInfo.recipeMaterials.entries.every(
+        (e) => emir.materialQty(e.key, _selectedQuality) >= e.value,
+      );
+      if (!hasMats || !hasResources) return false;
+      if (prevQuality != null && baseItemsFor(setInfo.key).isEmpty) {
+        return false;
+      }
+      return true;
+    }
+
+    final visibleSets =
+        _canCraftOnly ? sets.where(canCraftSet).toList() : sets;
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        // Top inside_forge banner
+        SizedBox(
+          height: 96,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              GameAssetImage(
+                assetPath: GameArt.buildingInterior('forge')!,
+                fit: BoxFit.cover,
+                decodeWidth: MediaQuery.sizeOf(context).width,
+                fallback: const ColoredBox(color: Color(0xFF161D2B)),
               ),
-            ),
-          // 7 Sets selector
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final set in sets)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: ChoiceChip(
-                      selected: _selectedSet == set.key,
-                      onSelected: (_) => setState(() => _selectedSet = set.key),
-                      backgroundColor: const Color(0xFF0E1A28),
-                      selectedColor: const Color(0xFF284361),
-                      side: BorderSide(
-                        color: _selectedSet == set.key
-                            ? const Color(0xFFF3CF7A)
-                            : const Color(0x44D9A441),
-                      ),
-                      label: Text(
-                        s.setName(set.key),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x5508101C),
+                      Color(0xCC0A1220),
+                    ],
+                  ),
+                ),
+              ),
+              PositionedDirectional(
+                start: 12,
+                bottom: 10,
+                end: 12,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${s.building('forge')} · ${s.level} ${forge.level}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: AppTheme.ivory,
-                          fontWeight: FontWeight.w700,
+                          color: Kit2Colors.title,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                    if (qInfo != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xCC0A1220),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: qualityColor(_selectedQuality),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.schedule,
+                                size: 13, color: Kit2Colors.title),
+                            const SizedBox(width: 4),
+                            Text(
+                              s.formatClock(
+                                  Duration(seconds: qInfo.craftSeconds)),
+                              style: const TextStyle(
+                                color: Kit2Colors.title,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          if (setInfo != null) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsetsDirectional.all(10),
-              decoration: _box(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${s.setName(setInfo.key)} · ${s.enemyName(setInfo.enemy)}',
-                    style: const TextStyle(
-                      color: Color(0xFFF3CF7A),
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                    ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (forge.actions.isNotEmpty) ...[
+                _ForgeTimerBanner(action: forge.actions.first, state: state),
+                const SizedBox(height: 10),
+              ],
+              if (forge.level < 1)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: _box(),
+                  child: RequirementLine(
+                    text: s.error('no_forge'),
+                    to: const CityDestination.building('forge'),
                   ),
-                  const SizedBox(height: 4),
-                  for (final b in setInfo.setBonuses.entries)
-                    Text(
-                      '${s.piecesCount(b.key)}: ${b.value.entries.map((e) => '${s.stat(e.key)} ${AppStrings.ltr('+${(e.value * 100).round()}%')}').join(' · ')}',
-                      style: const TextStyle(
-                        color: Color(0xFF8FCB92),
-                        fontSize: 11.5,
+                ),
+              // Slot tabs: weapon / head / chest / gloves / boots / accessory
+              Row(
+                children: [
+                  for (final st in _slotTypes)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: _CompactChip(
+                          label: s.slotName(st),
+                          selected: _selectedSlotType == st,
+                          onTap: () => setState(() => _selectedSlotType = st),
+                        ),
                       ),
                     ),
                 ],
               ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          // Slot type chips
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final st in _slotTypes)
-                ChoiceChip(
-                  selected: _selectedSlotType == st,
-                  onSelected: (_) => setState(() => _selectedSlotType = st),
-                  backgroundColor: const Color(0xFF0E1A28),
-                  selectedColor: const Color(0xFF284361),
-                  side: BorderSide(
-                    color: _selectedSlotType == st
-                        ? const Color(0xFFF3CF7A)
-                        : const Color(0x44D9A441),
-                  ),
-                  label: Text(
-                    s.slotName(st),
-                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          // Quality selector (grey..gold + disabled red)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final q in forge.qualities)
-                ChoiceChip(
-                  selected: _selectedQuality == q.key,
-                  onSelected: q.enabled
-                      ? (_) => setState(() => _selectedQuality = q.key)
-                      : null,
-                  backgroundColor: const Color(0xFF0E1A28),
-                  selectedColor: qualityColor(q.key).withValues(alpha: 0.35),
-                  side: BorderSide(
-                    color: _selectedQuality == q.key
-                        ? qualityColor(q.key)
-                        : qualityColor(q.key).withValues(alpha: 0.45),
-                  ),
-                  label: Text(
-                    q.enabled
-                        ? s.qualityName(q.key)
-                        : '${s.qualityName(q.key)} (${s.phase2Locked})',
-                    style: TextStyle(
-                      color: q.enabled ? AppTheme.ivory : AppTheme.sand,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Recipe details
-          if (setInfo != null && qInfo != null)
-            Container(
-              padding: const EdgeInsetsDirectional.all(12),
-              decoration: _box(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 8),
+              // Quality selector + "أقدر أصنعها" filter
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (prevQuality != null) ...[
-                    Text(
-                      s.selectBaseItem,
-                      style: const TextStyle(
-                        color: AppTheme.sand,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  for (final q in forge.qualities)
+                    _CompactChip(
+                      label: q.enabled
+                          ? s.qualityName(q.key)
+                          : '${s.qualityName(q.key)} (${s.phase2Locked})',
+                      selected: _selectedQuality == q.key,
+                      accentColor: qualityColor(q.key),
+                      enabled: q.enabled,
+                      onTap: () => setState(() => _selectedQuality = q.key),
                     ),
-                    const SizedBox(height: 6),
-                    if (matchingBaseItems.isEmpty)
-                      Text(
-                        s.noBaseItem,
-                        style: const TextStyle(
-                          color: Color(0xFFFF9A90),
-                          fontSize: 12,
-                        ),
-                      )
-                    else
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final item in matchingBaseItems)
-                            ChoiceChip(
-                              selected: _selectedBaseItemId == item.id,
-                              onSelected: (_) =>
-                                  setState(() => _selectedBaseItemId = item.id),
-                              label: Text(
-                                '${s.qualityName(item.quality)} #${item.id}',
-                                style: const TextStyle(color: AppTheme.ivory),
-                              ),
-                            ),
-                        ],
-                      ),
-                    const SizedBox(height: 10),
-                  ],
-                  // 4 Materials required
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final e in setInfo.recipeMaterials.entries)
-                        Builder(
-                          builder: (context) {
-                            final have =
-                                emir.materialQty(e.key, _selectedQuality);
-                            final ok = have >= e.value;
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: AppTheme.ink,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: ok
-                                      ? qualityColor(_selectedQuality)
-                                      : const Color(0xFFD9534F),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  GameAssetImage(
-                                    assetPath: GameArt.material(e.key),
-                                    width: 26,
-                                    height: 26,
-                                    fallback: Icon(_materialIcon(e.key),
-                                        size: 15,
-                                        color: qualityColor(_selectedQuality)),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    '${s.materialName(e.key)} $have/${e.value}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: ok
-                                          ? AppTheme.ivory
-                                          : const Color(0xFFFF7A70),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                    ],
+                  _CompactChip(
+                    label: s.canCraftOnly,
+                    selected: _canCraftOnly,
+                    accentColor: Kit2Colors.mine,
+                    onTap: () =>
+                        setState(() => _canCraftOnly = !_canCraftOnly),
                   ),
-                  const SizedBox(height: 10),
-                  // Stone + Dinar + Duration
-                  Row(
+                ],
+              ),
+              if (qInfo != null && forge.level >= 1) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: _box(),
+                  child: Row(
                     children: [
                       const ResourceIcon('stone'),
                       const SizedBox(width: 4),
@@ -1159,7 +1070,8 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         s.compactAmount(qInfo.stone,
                             rounding: CompactRounding.ceil),
                         style: TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
                           color: state.amountOfType('stone') >= qInfo.stone
                               ? AppTheme.ivory
                               : const Color(0xFFFF7A70),
@@ -1172,51 +1084,238 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         s.compactAmount(qInfo.dinar,
                             rounding: CompactRounding.ceil),
                         style: TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
                           color: state.amountOfType('dinar') >= qInfo.dinar
                               ? AppTheme.ivory
                               : const Color(0xFFFF7A70),
                         ),
                       ),
                       const Spacer(),
-                      const Icon(Icons.schedule,
-                          size: 15, color: AppTheme.sand),
-                      const SizedBox(width: 4),
-                      Text(
-                        s.formatClock(Duration(seconds: qInfo.craftSeconds)),
-                        style: const TextStyle(
-                          color: Color(0xFFF3CF7A),
-                          fontWeight: FontWeight.w800,
+                      if (qInfo.enabled && qInfo.emirLevel > emir.level)
+                        Text(
+                          s.emirLevelNeeded(qInfo.emirLevel),
+                          style: const TextStyle(
+                            color: Kit2Colors.wounded,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
                     ],
                   ),
-                  if (forge.level >= 1) ...[
-                    if (qInfo.enabled && qInfo.emirLevel > emir.level)
-                      RequirementLine(
-                        icon: Icons.info_outline,
-                        text: s.emirLevelNeeded(qInfo.emirLevel),
-                      ),
-                    if (!hasBase) RequirementLine(text: s.basePieceNeeded),
-                    if (!hasMaterials)
-                      RequirementLine(
-                        text: s.materialsMissing,
-                        to: CityDestination.map,
-                      ),
-                    MissingResources(cost: cost, state: state),
-                  ],
-                  const SizedBox(height: 14),
-                  GameButton(
-                    label: s.craft,
-                    icon: Icons.handyman,
-                    enabled: canCraft,
-                    onTap: () => _craft(prevQuality),
-                  ),
+                ),
+                if (!hasResources) ...[
+                  const SizedBox(height: 4),
+                  MissingResources(cost: cost, state: state),
                 ],
-              ),
-            ),
-        ],
-      ),
+              ],
+              const SizedBox(height: 10),
+              if (visibleSets.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: _box(),
+                  child: Text(
+                    s.materialsMissing,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.sand),
+                  ),
+                )
+              else
+                for (final setInfo in visibleSets)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Builder(
+                      builder: (context) {
+                        final matchingBase = baseItemsFor(setInfo.key);
+                        int? selectedBase = _selectedBaseIds[setInfo.key];
+                        if (prevQuality == null) {
+                          selectedBase = null;
+                        } else if (matchingBase.isNotEmpty &&
+                            !matchingBase.any((i) => i.id == selectedBase)) {
+                          selectedBase = matchingBase.first.id;
+                        } else if (matchingBase.isEmpty) {
+                          selectedBase = null;
+                        }
+                        final craftable = canCraftSet(setInfo) && !state.busy;
+                        return Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0E1A28),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: craftable
+                                  ? Kit2Colors.mine.withValues(alpha: 0.75)
+                                  : const Color(0x44D9A441),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox.square(
+                                    dimension: 56,
+                                    child: ItemTile(
+                                      picture: GameArt.gear(_selectedSlotType),
+                                      name: s.setName(setInfo.key),
+                                      rarity: GameArt.qualityRarity(
+                                          _selectedQuality),
+                                      bottom: s.qualityName(_selectedQuality),
+                                      fallbackIcon:
+                                          _slotIcon(_selectedSlotType),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          s.setName(setInfo.key),
+                                          style: const TextStyle(
+                                            color: Kit2Colors.title,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        for (final b
+                                            in setInfo.setBonuses.entries)
+                                          Text(
+                                            '${s.piecesCount(b.key)}: ${b.value.entries.map((e) => '${s.stat(e.key)} ${AppStrings.ltr('+${(e.value * 100).round()}%')}').join(' · ')}',
+                                            style: const TextStyle(
+                                              color: Kit2Colors.mine,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  SizedBox(
+                                    width: 82,
+                                    child: GameButton(
+                                      label: craftable
+                                          ? s.craft
+                                          : s.forgeMissing,
+                                      variant: craftable
+                                          ? GameButtonVariant.green
+                                          : GameButtonVariant.gold,
+                                      height: 38,
+                                      enabled: craftable,
+                                      onTap: () => _craftSet(
+                                        setKey: setInfo.key,
+                                        prevQuality: prevQuality,
+                                        baseItemId: selectedBase,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final e
+                                      in setInfo.recipeMaterials.entries)
+                                    Builder(
+                                      builder: (_) {
+                                        final have = emir.materialQty(
+                                            e.key, _selectedQuality);
+                                        final ok = have >= e.value;
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 7, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.ink,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: ok
+                                                  ? qualityColor(
+                                                      _selectedQuality)
+                                                  : const Color(0xFFD9534F),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              GameAssetImage(
+                                                assetPath:
+                                                    GameArt.material(e.key),
+                                                width: 20,
+                                                height: 20,
+                                                decodeWidth: 32,
+                                                fallback: Icon(
+                                                  _materialIcon(e.key),
+                                                  size: 14,
+                                                  color: qualityColor(
+                                                      _selectedQuality),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                '$have/${e.value}',
+                                                textDirection:
+                                                    TextDirection.ltr,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: ok
+                                                      ? AppTheme.ivory
+                                                      : const Color(0xFFFF7A70),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                ],
+                              ),
+                              if (prevQuality != null) ...[
+                                const SizedBox(height: 6),
+                                if (matchingBase.isEmpty)
+                                  Text(
+                                    s.noBaseItem,
+                                    style: const TextStyle(
+                                      color: Color(0xFFFF9A90),
+                                      fontSize: 11.5,
+                                    ),
+                                  )
+                                else
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      for (final item in matchingBase)
+                                        _CompactChip(
+                                          label:
+                                              '${s.qualityName(item.quality)} #${item.id}',
+                                          selected: selectedBase == item.id,
+                                          accentColor:
+                                              qualityColor(item.quality),
+                                          onTap: () => setState(() =>
+                                              _selectedBaseIds[setInfo.key] =
+                                                  item.id),
+                                        ),
+                                    ],
+                                  ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1225,7 +1324,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     return idx > 0 ? _qualityOrder[idx - 1] : null;
   }
 
-  // ---------------------------------------------------------------- Tab 3: Inventory
+  // ---------------------------------------------------------------- Tab 4: Inventory
 
   Widget _buildInventoryTab(BuildContext context, CityState state, City city) {
     final s = AppStrings.of(context);
@@ -1239,12 +1338,37 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
     final cubit = context.read<CityCubit>();
     final advisor = GearAdvisor(city);
 
+    final selectedMat = emir.materials.isEmpty
+        ? null
+        : emir.materials.firstWhere(
+            (m) => '${m.materialKey}:${m.quality}' == _selectedMaterialKey,
+            orElse: () => emir.materials.first,
+          );
+    final selectedGem = emir.gems.isEmpty
+        ? null
+        : emir.gems.firstWhere(
+            (g) => '${g.gemKey}:${g.grade}' == _selectedGemKey,
+            orElse: () => emir.gems.first,
+          );
+    final selectedGear = emir.items.isEmpty
+        ? null
+        : emir.items.firstWhere(
+            (i) => i.id == _selectedGearId,
+            orElse: () => emir.items.firstWhere(
+              (i) =>
+                  i.equippedSlot == null &&
+                  !i.craftingLocked &&
+                  advisor.isUpgrade(i),
+              orElse: () => emir.items.first,
+            ),
+          );
+
     return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       children: [
         // Chests card (Starter + Daily), each with a look at what is inside.
         Container(
-          padding: const EdgeInsetsDirectional.all(12),
+          padding: const EdgeInsets.all(10),
           decoration: _box(),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1257,6 +1381,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                       label: s.starterChest,
                       icon: Icons.card_giftcard,
                       variant: GameButtonVariant.green,
+                      height: 40,
                       enabled: !state.busy,
                       onTap: () => cubit.claimStarterChest(),
                     ),
@@ -1268,11 +1393,11 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 child: _ChestColumn(
                   preview: emir.chestPreviews['daily'],
                   button: GameButton(
-                    label: dailyReady
-                        ? s.dailyChest
-                        : s.formatClock(dailyLeft),
+                    label:
+                        dailyReady ? s.dailyChest : s.formatClock(dailyLeft),
                     icon: Icons.inventory_2,
                     variant: GameButtonVariant.green,
+                    height: 40,
                     enabled: dailyReady && !state.busy,
                     onTap: () => cubit.claimDailyChest(),
                   ),
@@ -1281,49 +1406,28 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         // Sub-switch: Materials / Gems / Gear
-        Row(
-          children: [
-            Expanded(
-              child: ChoiceChip(
-                selected: _inventorySegment == 0,
-                onSelected: (_) => setState(() => _inventorySegment = 0),
-                label: Center(
-                  child: Text(
-                    '${s.materialsTab} (${emir.materials.length})',
-                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
-                  ),
-                ),
-              ),
+        Kit2Tabs<int>(
+          current: _inventorySegment,
+          items: [
+            (
+              value: 0,
+              label: '${s.materialsTab} (${emir.materials.length})',
+              count: 0,
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: ChoiceChip(
-                selected: _inventorySegment == 1,
-                onSelected: (_) => setState(() => _inventorySegment = 1),
-                label: Center(
-                  child: Text(
-                    '${s.gemsTab} (${emir.gems.length})',
-                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
-                  ),
-                ),
-              ),
+            (
+              value: 1,
+              label: '${s.gemsTab} (${emir.gems.length})',
+              count: 0,
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: ChoiceChip(
-                selected: _inventorySegment == 2,
-                onSelected: (_) => setState(() => _inventorySegment = 2),
-                label: Center(
-                  child: Text(
-                    '${s.gearTab} (${emir.items.length})',
-                    style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
-                  ),
-                ),
-              ),
+            (
+              value: 2,
+              label: '${s.gearTab} (${emir.items.length})',
+              count: 0,
             ),
           ],
+          onChanged: (seg) => setState(() => _inventorySegment = seg),
         ),
         const SizedBox(height: 10),
         if (_inventorySegment == 0) ...[
@@ -1337,77 +1441,110 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 style: const TextStyle(color: AppTheme.sand),
               ),
             )
-          else
-            for (final mat in emir.materials)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Container(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0E1A28),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: qualityColor(mat.quality).withValues(alpha: 0.7),
-                    ),
+          else ...[
+            TileGrid(
+              columns: 4,
+              gap: 8,
+              children: [
+                for (final mat in emir.materials)
+                  ItemTile(
+                    picture: GameArt.material(mat.materialKey),
+                    name:
+                        '${s.materialName(mat.materialKey)} · ${s.qualityName(mat.quality)}',
+                    rarity: GameArt.qualityRarity(mat.quality),
+                    top: s.qualityName(mat.quality),
+                    bottom: '×${s.compactAmount(mat.quantity)}',
+                    selected: selectedMat != null &&
+                        selectedMat.materialKey == mat.materialKey &&
+                        selectedMat.quality == mat.quality,
+                    fallbackIcon: _materialIcon(mat.materialKey),
+                    onTap: () => setState(() => _selectedMaterialKey =
+                        '${mat.materialKey}:${mat.quality}'),
                   ),
-                  child: Row(
-                    children: [
-                      GameAssetImage(
-                        assetPath: GameArt.material(mat.materialKey),
-                        width: 44,
-                        height: 44,
-                        fallback: Icon(_materialIcon(mat.materialKey),
-                            color: qualityColor(mat.quality), size: 22),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${s.materialName(mat.materialKey)} · ${s.qualityName(mat.quality)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.ivory,
-                              ),
-                            ),
-                            Text(
-                              '×${s.exactAmount(mat.quantity)}',
-                              style: TextStyle(
-                                color: qualityColor(mat.quality),
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (mat.quality != 'gold' && mat.quantity >= 4)
-                        TextButton(
-                          onPressed: state.busy
-                              ? null
-                              : () => _confirmMerge(context, cubit, mat),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFF3CF7A),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          child: Text(s.merge4),
-                        ),
-                      if (mat.quality != 'grey' && mat.quantity >= 1)
-                        TextButton(
-                          onPressed: state.busy
-                              ? null
-                              : () => _confirmSplit(context, cubit, mat),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF8FCB92),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          child: Text(s.split3),
-                        ),
-                    ],
+              ],
+            ),
+            if (selectedMat != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E1A28),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: qualityColor(selectedMat.quality)
+                        .withValues(alpha: 0.75),
                   ),
                 ),
+                child: Row(
+                  children: [
+                    GameAssetImage(
+                      assetPath: GameArt.material(selectedMat.materialKey),
+                      width: 40,
+                      height: 40,
+                      decodeWidth: 64,
+                      fallback: Icon(_materialIcon(selectedMat.materialKey),
+                          color: qualityColor(selectedMat.quality), size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${s.materialName(selectedMat.materialKey)} · ${s.qualityName(selectedMat.quality)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ivory,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            '×${s.exactAmount(selectedMat.quantity)}',
+                            style: TextStyle(
+                              color: qualityColor(selectedMat.quality),
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selectedMat.quality != 'gold' &&
+                        selectedMat.quantity >= 4)
+                      TextButton(
+                        onPressed: state.busy
+                            ? null
+                            : () => _confirmMerge(context, cubit, selectedMat),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Kit2Colors.title,
+                          textStyle: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: Text(s.merge4),
+                      ),
+                    if (selectedMat.quality != 'grey' &&
+                        selectedMat.quantity >= 1)
+                      TextButton(
+                        onPressed: state.busy
+                            ? null
+                            : () => _confirmSplit(context, cubit, selectedMat),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Kit2Colors.mine,
+                          textStyle: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: Text(s.split3),
+                      ),
+                  ],
+                ),
               ),
+            ],
+          ],
         ] else if (_inventorySegment == 1) ...[
           if (emir.gems.isEmpty)
             Container(
@@ -1419,72 +1556,98 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 style: const TextStyle(color: AppTheme.sand),
               ),
             )
-          else
-            for (final gem in emir.gems)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Container(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0E1A28),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: qualityColor(
-                        _qualityOrder[(gem.grade - 1).clamp(0, 4)],
-                      ).withValues(alpha: 0.75),
-                    ),
+          else ...[
+            TileGrid(
+              columns: 4,
+              gap: 8,
+              children: [
+                for (final gem in emir.gems)
+                  ItemTile(
+                    picture: GameArt.gem(gem.gemKey),
+                    name: '${s.gemName(gem.gemKey)} · ${s.gemGrade(gem.grade)}',
+                    rarity: GameArt.gradeRarity(gem.grade),
+                    top: s.gemGrade(gem.grade),
+                    bottom: '×${gem.quantity}',
+                    selected: selectedGem != null &&
+                        selectedGem.gemKey == gem.gemKey &&
+                        selectedGem.grade == gem.grade,
+                    fallbackIcon: Icons.diamond,
+                    onTap: () => setState(
+                        () => _selectedGemKey = '${gem.gemKey}:${gem.grade}'),
                   ),
-                  child: Row(
-                    children: [
-                      GameAssetImage(
-                        assetPath: GameArt.gem(gem.gemKey),
-                        width: 44,
-                        height: 44,
-                        fallback: Icon(
-                          Icons.diamond,
-                          color: qualityColor(
-                            _qualityOrder[(gem.grade - 1).clamp(0, 4)],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${s.gemName(gem.gemKey)} · ${s.gemGrade(gem.grade)} (×${gem.quantity})',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.ivory,
-                                fontSize: 13,
-                              ),
-                            ),
-                            Text(
-                              '${s.stat(gem.stat)} ${AppStrings.ltr('+${(gem.bonus * 100).toStringAsFixed(1)}%')}',
-                              style: const TextStyle(
-                                color: Color(0xFF8FCB92),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (gem.grade < 5 && gem.quantity >= 3)
-                        TextButton(
-                          onPressed: state.busy
-                              ? null
-                              : () => _confirmGemMerge(context, cubit, gem),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFF3CF7A),
-                          ),
-                          child: Text(s.merge3),
-                        ),
-                    ],
+              ],
+            ),
+            if (selectedGem != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E1A28),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: qualityColor(
+                      _qualityOrder[(selectedGem.grade - 1).clamp(0, 4)],
+                    ).withValues(alpha: 0.75),
                   ),
                 ),
+                child: Row(
+                  children: [
+                    GameAssetImage(
+                      assetPath: GameArt.gem(selectedGem.gemKey),
+                      width: 40,
+                      height: 40,
+                      decodeWidth: 64,
+                      fallback: Icon(
+                        Icons.diamond,
+                        color: qualityColor(
+                          _qualityOrder[(selectedGem.grade - 1).clamp(0, 4)],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${s.gemName(selectedGem.gemKey)} · ${s.gemGrade(selectedGem.grade)} (×${selectedGem.quantity})',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ivory,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            '${s.stat(selectedGem.stat)} ${AppStrings.ltr('+${(selectedGem.bonus * 100).toStringAsFixed(1)}%')}',
+                            style: const TextStyle(
+                              color: Kit2Colors.mine,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selectedGem.grade < 5 && selectedGem.quantity >= 3)
+                      TextButton(
+                        onPressed: state.busy
+                            ? null
+                            : () =>
+                                _confirmGemMerge(context, cubit, selectedGem),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Kit2Colors.title,
+                          textStyle: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: Text(s.merge3),
+                      ),
+                  ],
+                ),
               ),
+            ],
+          ],
         ] else ...[
           if (emir.items.isEmpty)
             Container(
@@ -1496,23 +1659,106 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 style: const TextStyle(color: AppTheme.sand),
               ),
             )
-          else
-            for (final item in emir.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _InventoryItemCard(
-                  item: item,
-                  busy: state.busy,
-                  compareTo: item.equippedSlot != null || item.craftingLocked
-                      ? null
-                      : _Comparison(
-                          advisor.wornCounterpart(item),
-                          better: advisor.isUpgrade(item),
-                        ),
-                ),
+          else ...[
+            TileGrid(
+              columns: 4,
+              gap: 8,
+              children: [
+                for (final item in emir.items)
+                  ItemTile(
+                    picture: GameArt.gear(item.slotType),
+                    name:
+                        '${s.setName(item.setKey)} · ${s.slotName(item.slotType)}',
+                    rarity: GameArt.qualityRarity(item.quality),
+                    top: item.equippedSlot != null
+                        ? s.equipped
+                        : (advisor.isUpgrade(item) ? '▲' : null),
+                    bottom: s.slotName(item.slotType),
+                    selected: selectedGear?.id == item.id,
+                    fallbackIcon: _slotIcon(item.slotType),
+                    onTap: () => setState(() => _selectedGearId = item.id),
+                  ),
+              ],
+            ),
+            if (selectedGear != null) ...[
+              const SizedBox(height: 10),
+              _InventoryItemCard(
+                item: selectedGear,
+                busy: state.busy,
+                compareTo: selectedGear.equippedSlot != null ||
+                        selectedGear.craftingLocked
+                    ? null
+                    : _Comparison(
+                        advisor.wornCounterpart(selectedGear),
+                        better: advisor.isUpgrade(selectedGear),
+                      ),
               ),
+            ],
+          ],
         ],
       ],
+    );
+  }
+}
+
+class _CompactChip extends StatelessWidget {
+  const _CompactChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.accentColor,
+    this.enabled = true,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color? accentColor;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = accentColor ?? Kit2Colors.line;
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onTap : null,
+        child: Opacity(
+          opacity: enabled ? 1.0 : 0.45,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected
+                  ? borderColor.withValues(alpha: 0.28)
+                  : const Color(0xFF0D1626),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected
+                    ? borderColor
+                    : borderColor.withValues(alpha: 0.35),
+                width: selected ? 1.4 : 1,
+              ),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: selected ? Kit2Colors.title : AppTheme.ivory,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

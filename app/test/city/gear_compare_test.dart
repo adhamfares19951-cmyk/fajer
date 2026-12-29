@@ -88,7 +88,7 @@ void main() {
     ));
     await tester.pump(const Duration(seconds: 1));
     // Materials, gems, then gear.
-    await tester.tap(find.byType(ChoiceChip).at(2));
+    await tester.tap(find.textContaining(ar.gearTab));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('▲ ${ar.upgradeMark}'), findsWidgets);
     expect(find.textContaining('+3.0%'), findsOneWidget);

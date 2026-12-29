@@ -593,7 +593,7 @@ class _SealsPill extends StatelessWidget {
 class _DinarPill extends StatelessWidget {
   const _DinarPill({required this.amount});
 
-  final int amount;
+  final num amount;
 
   @override
   Widget build(BuildContext context) => Container(

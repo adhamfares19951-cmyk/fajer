@@ -490,6 +490,8 @@ class AppStrings {
       'unequip': 'خلع',
       'equipped': 'مُجهّز',
       'craft': 'تصنيع',
+      'can_craft_only': 'أقدر أصنعها',
+      'forge_missing': 'ناقص',
       'crafting': 'جارٍ التصنيع',
       'dismantle': 'تفكيك (50%)',
       'merge_4': 'دمج \u20664→1\u2069',
@@ -1808,6 +1810,8 @@ class AppStrings {
       'unequip': 'Unequip',
       'equipped': 'Equipped',
       'craft': 'Craft',
+      'can_craft_only': 'Craftable only',
+      'forge_missing': 'Missing',
       'crafting': 'Crafting',
       'dismantle': 'Dismantle (50%)',
       'merge_4': 'Merge 4→1',
@@ -2775,6 +2779,8 @@ class AppStrings {
   String get unequip => get('unequip');
   String get equipped => get('equipped');
   String get craft => get('craft');
+  String get canCraftOnly => get('can_craft_only');
+  String get forgeMissing => get('forge_missing');
   String get crafting => get('crafting');
   String get dismantle => get('dismantle');
   String get merge4 => get('merge_4');
