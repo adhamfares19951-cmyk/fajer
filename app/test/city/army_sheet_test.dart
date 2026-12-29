@@ -1,6 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
-import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/view/army_sheet.dart';
@@ -48,7 +48,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final tabs = find.byType(GameTabs<ArmyTab>);
+    final tabs = find.byType(Kit2Tabs<ArmyTab>);
     final total =
         find.text(AppStrings.of(tester.element(tabs)).totalTroops);
     final tabsBefore = tester.getRect(tabs);

@@ -6,6 +6,7 @@ import 'package:fajr_andalus/core/widgets/game_asset_image.dart';
 import 'package:fajr_andalus/app.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/ui/confirm_dialog.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_destination.dart';
@@ -257,6 +258,12 @@ void main() {
 
       await tester.tap(arrow);
       await _settle(tester);
+      expect(find.byKey(const Key('iso_radial_menu')), findsOneWidget);
+      await tester.tap(find.descendant(
+        of: find.byKey(const Key('radial_action_details')),
+        matching: find.byType(Kit2RoundButton),
+      ));
+      await _settle(tester);
       final sheet = tester.widget<SlotSheet>(find.byType(SlotSheet));
       expect(sheet.slot.type, 'palace');
     });
@@ -285,6 +292,12 @@ void main() {
           }));
       expect(arrow, findsOneWidget);
       await tester.tap(arrow);
+      await _settle(tester);
+      expect(find.byKey(const Key('iso_radial_menu')), findsOneWidget);
+      await tester.tap(find.descendant(
+        of: find.byKey(const Key('radial_action_details')),
+        matching: find.byType(Kit2RoundButton),
+      ));
       await _settle(tester);
       expect(tester.widget<SlotSheet>(find.byType(SlotSheet)).slot.type,
           'house_of_wisdom');
@@ -692,7 +705,7 @@ void main() {
       cubit: cubit,
     ));
     await _settle(tester);
-    final tabs = find.byType(GameTabs<ArmyTab>);
+    final tabs = find.byType(Kit2Tabs<ArmyTab>);
     final rect = tester.getRect(tabs);
     for (final label in [
       ar.trainTroops,

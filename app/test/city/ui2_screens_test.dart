@@ -117,6 +117,7 @@ City _stage2City({int palaceLevel = 15, bool constructingFarm = false}) =>
           {
             'id': 501,
             'building_id': 21,
+            'building_type': 'farm',
             'to_level': 1,
             'started_at': testNow.toIso8601String(),
             'finishes_at': testNow.add(const Duration(minutes: 45)).toIso8601String(),

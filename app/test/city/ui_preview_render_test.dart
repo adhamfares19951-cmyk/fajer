@@ -593,6 +593,7 @@ void main() {
                 {
                   'id': 901,
                   'building_id': 21,
+                  'building_type': 'farm',
                   'to_level': 1,
                   'started_at': now.toIso8601String(),
                   'finishes_at':
