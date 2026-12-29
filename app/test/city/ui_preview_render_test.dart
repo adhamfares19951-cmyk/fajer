@@ -527,6 +527,8 @@ void main() {
             'rules': {
               'builder_queues': palaceLevel >= 10 ? 2 : 1,
               'second_builder_palace_level': 10,
+              'free_finish_seconds': 300,
+              'speedup_gold_per_minute': 1,
             },
             'resources': [
               stock('wheat', 1200000, capacity: 4000000),
