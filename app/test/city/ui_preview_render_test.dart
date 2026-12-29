@@ -769,6 +769,7 @@ void main() {
         City city, {
         CitySlot? selected,
         bool radial = false,
+        Offset? cameraCenter,
       }) =>
           Scaffold(
             body: Stack(
@@ -777,6 +778,7 @@ void main() {
                   child: CityIsoScene(
                     state: CityState(city: city, now: now),
                     initialSelectedSlot: selected,
+                    initialCameraCenter: cameraCenter,
                     onTapSlot: (_) {},
                     onRadialAction: radial ? (_, __) {} : null,
                   ),
@@ -919,6 +921,16 @@ void main() {
         key: key,
       ));
       await _snap(tester, key, 'city_palace_25_people');
+      expect(tester.takeException(), isNull);
+
+      // City courtyard focused around (724, 740) showing walking people on plaza tiles
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        cityWithHud(city25, cameraCenter: const Offset(724, 740)),
+        key: key,
+      ));
+      await tester.pump();
+      await _snap(tester, key, 'city_people');
       expect(tester.takeException(), isNull);
     },
     skip: !_runPreview,

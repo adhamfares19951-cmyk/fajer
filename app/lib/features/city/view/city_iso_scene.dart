@@ -210,6 +210,7 @@ class CityIsoScene extends StatefulWidget {
     required this.onTapSlot,
     this.onRadialAction,
     this.initialSelectedSlot,
+    this.initialCameraCenter,
     this.sideMenuOpen = true,
     this.topInset,
   });
@@ -228,6 +229,9 @@ class CityIsoScene extends StatefulWidget {
 
   /// Optional pre-selected slot (used by preview rendering for Screen 6).
   final CitySlot? initialSelectedSlot;
+
+  /// Optional world coordinate to center the camera on at first layout (for previews).
+  final Offset? initialCameraCenter;
 
   /// Returns only the server-supported radial actions for [slot] in [city].
   /// Unsupported actions (like palace skin picker) are never included.
@@ -610,6 +614,15 @@ class _CityIsoSceneState extends State<CityIsoScene>
               widget.onRadialAction != null) {
             target = _centerIfNearEdge(
                 target, viewport, widget.initialSelectedSlot!);
+          } else if (resized && widget.initialCameraCenter != null) {
+            final top = CityIsoScene.lowestWorldTop(_safeTop);
+            final middleY = (top + _safeBottom) / 2;
+            target = _viewAt(
+              viewport,
+              target.entry(0, 0),
+              widget.initialCameraCenter!,
+              Offset(viewport.width / 2, middleY),
+            );
           }
           _guided = guided;
           if (resized) _controller.value = target;
@@ -1387,15 +1400,15 @@ class IsoPeopleLayer extends StatelessWidget {
   })>[
     (
       role: 'guard',
-      start: Offset(690, 620),
-      end: Offset(758, 880),
+      start: Offset(570, 670),
+      end: Offset(630, 830),
       cycles: 1,
       phase: 0.0,
     ),
     (
       role: 'man',
-      start: Offset(758, 660),
-      end: Offset(690, 920),
+      start: Offset(880, 670),
+      end: Offset(820, 830),
       cycles: 1,
       phase: 0.35,
     ),
@@ -1408,8 +1421,8 @@ class IsoPeopleLayer extends StatelessWidget {
     ),
     (
       role: 'woman',
-      start: Offset(580, 565),
-      end: Offset(868, 565),
+      start: Offset(660, 815),
+      end: Offset(790, 815),
       cycles: 1,
       phase: 0.15,
     ),
