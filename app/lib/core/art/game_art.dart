@@ -186,6 +186,7 @@ abstract final class GameArt {
   static const String emir = 'assets/city/emir_avatar.webp';
 
   static const String summonSeal = 'assets/icons/summon_seal.webp';
+  static const String summonBackground = 'assets/screens/summon_background.webp';
 
   // --- Interface pieces and flat icons (art packs 3 and 4) ---
 

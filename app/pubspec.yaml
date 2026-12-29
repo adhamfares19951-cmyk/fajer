@@ -60,6 +60,7 @@ flutter:
     - assets/ui/bg/
     - assets/ui/kit/
     - assets/ui/kit2/
+    - assets/screens/
     - assets/advisor/
     - assets/people/
     - assets/audio/

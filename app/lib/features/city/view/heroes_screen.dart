@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/art/game_art.dart';
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_kit2.dart';
+import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -338,101 +340,207 @@ class _HeroesScreenState extends State<HeroesScreen> {
   }
 
   void _showPullReveal(BuildContext context, HeroPullResult result) {
+    showHeroPullReveal(context, result);
+  }
+}
+
+/// Full-screen hero summon reveal styled after the unified "congratulations"
+/// reward dialog (UI-3 #12).
+Future<void> showHeroPullReveal(BuildContext context, HeroPullResult result) {
+  GameAudio.instance.playSfx(
+    result.rarity == 'legendary' ? GameSfx.victory : GameSfx.claimResource,
+  );
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: const Color(0xE6060A12),
+    transitionDuration: GameAudio.instance.reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    transitionBuilder: (_, animation, __, child) =>
+        FadeTransition(opacity: animation, child: child),
+    pageBuilder: (_, __, ___) => _HeroPullRevealWindow(result: result),
+  );
+}
+
+class _HeroPullRevealWindow extends StatelessWidget {
+  const _HeroPullRevealWindow({required this.result});
+
+  final HeroPullResult result;
+
+  @override
+  Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final frame = _rarityFrame(result.rarity);
     final color = _rarityColor(result.rarity);
+    final screen = MediaQuery.sizeOf(context);
 
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsetsDirectional.all(22),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFA1B2B40), Color(0xFC0B141E)],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: frame.first, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: 0.55),
-                blurRadius: 28,
-              ),
-            ],
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GameAssetImage(
+            assetPath: GameArt.summonBackground,
+            fit: BoxFit.cover,
+            decodeWidth: screen.width,
+            fallback: const ColoredBox(color: Color(0xFF0A1220)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                result.isDuplicate ? s.duplicateHeroTitle : s.newHeroTitle,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: frame.first,
-                ),
-              ),
-              const SizedBox(height: 16),
-              HeroPortrait(
-                heroKey: result.heroKey,
-                heroName: s.hero(result.heroKey),
-                rarity: result.rarity,
-                specialty: 'all_command',
-                size: 92,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                s.hero(result.heroKey),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                  color: AppTheme.ivory,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: frame.first),
-                ),
-                child: Text(
-                  s.rarity(result.rarity),
-                  style: TextStyle(
-                    color: frame.first,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
+          const ColoredBox(color: Color(0xA6080C14)),
+          const GoldSparksBurst(),
+          SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: OverflowBox(
+                                maxWidth: 440,
+                                maxHeight: 440,
+                                child: Opacity(
+                                  opacity: 0.55,
+                                  child: GameAssetImage(
+                                    assetPath: GameArt.kit2('victory_glow'),
+                                    decodeWidth: 440,
+                                    fallback: const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                GameTitleRibbon(
+                                  title: result.isDuplicate
+                                      ? s.duplicateHeroTitle
+                                      : s.newHeroTitle,
+                                  height: 88,
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  width: 176,
+                                  height: 220,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                        color: frame.first, width: 2),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        color.withValues(alpha: 0.35),
+                                        const Color(0xDD0A1220),
+                                      ],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: color.withValues(alpha: 0.55),
+                                        blurRadius: 24,
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: GameAssetImage(
+                                      assetPath: GameArt.hero(result.heroKey),
+                                      fit: BoxFit.contain,
+                                      alignment: Alignment.bottomCenter,
+                                      decodeWidth: 260,
+                                      fallback: HeroPortrait(
+                                        heroKey: result.heroKey,
+                                        heroName: s.hero(result.heroKey),
+                                        rarity: result.rarity,
+                                        specialty: 'all_command',
+                                        size: 96,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  s.hero(result.heroKey),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppTheme.ivory,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(alpha: 0.28),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: frame.first),
+                                  ),
+                                  child: Text(
+                                    s.rarity(result.rarity),
+                                    style: TextStyle(
+                                      color: frame.first,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                if (result.isDuplicate) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xCC122818),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                          color: Kit2Colors.mine, width: 1.2),
+                                    ),
+                                    child: Text(
+                                      s.shardsGained(result.shardsGained),
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: Kit2Colors.mine,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              if (result.isDuplicate) ...[
-                const SizedBox(height: 10),
-                Text(
-                  s.shardsGained(result.shardsGained),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF8FCB92),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  child: SizedBox(
+                    width: 200,
+                    child: GameButton(
+                      label: s.ok,
+                      variant: GameButtonVariant.green,
+                      height: 50,
+                      onTap: () {
+                        GameAudio.instance.playSfx(GameSfx.dialogClose);
+                        Navigator.of(context).pop();
+                      },
+                    ),
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: GameButton(
-                  label: AppStrings.of(context).get('ok'),
-                  variant: GameButtonVariant.green,
-                  onTap: () => Navigator.of(dialogContext).pop(),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -687,7 +795,7 @@ class _FilterChip extends StatelessWidget {
 
 // ---------------------------------------------------------------- Recruit Tab
 
-class _RecruitView extends StatelessWidget {
+class _RecruitView extends StatefulWidget {
   const _RecruitView({
     required this.state,
     required this.city,
@@ -699,11 +807,30 @@ class _RecruitView extends StatelessWidget {
   final ValueChanged<HeroPullResult> onPullResult;
 
   @override
+  State<_RecruitView> createState() => _RecruitViewState();
+}
+
+class _RecruitViewState extends State<_RecruitView> {
+  String? _selectedBannerKey;
+
+  String _resolvedBannerKey(HeroRecruitInfo recruit) {
+    final keys = recruit.banners.map((b) => b.key).toList();
+    if (_selectedBannerKey != null && keys.contains(_selectedBannerKey)) {
+      return _selectedBannerKey!;
+    }
+    if (GuideStep.waitsAt(widget.city, 'heroes') && keys.contains('basic')) {
+      return 'basic';
+    }
+    if (keys.contains('advanced')) return 'advanced';
+    return keys.isNotEmpty ? keys.first : 'basic';
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final heroes = city.heroes;
+    final heroes = widget.city.heroes;
     final recruit = heroes.recruit;
-    final now = state.now ?? DateTime.now().toUtc();
+    final now = widget.state.now ?? DateTime.now().toUtc();
 
     if (heroes.hallLevel < 1) {
       return Center(
@@ -713,7 +840,7 @@ class _RecruitView extends StatelessWidget {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: const Color(0xFF0E1A28),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0x55D9A441)),
             ),
             child: Column(
@@ -735,88 +862,15 @@ class _RecruitView extends StatelessWidget {
       );
     }
 
-    return ListView(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 24),
-      children: [
-        Container(
-          margin: const EdgeInsetsDirectional.only(bottom: 12),
-          padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0E1A28),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0x6663BD69)),
-          ),
-          child: Row(
-            children: [
-              const GameAssetImage(
-                assetPath: GameArt.summonSeal,
-                width: 32,
-                height: 32,
-                fallback: Icon(
-                  Icons.verified,
-                  size: 18,
-                  color: Color(0xFF63BD69),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  s.summonSealsBalance(recruit.summonSeals),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    color: AppTheme.ivory,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        for (final banner in recruit.banners)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 14),
-            child: _BannerCard(
-              banner: banner,
-              recruit: recruit,
-              city: city,
-              busy: state.busy,
-              now: now,
-              onPull: (free) async {
-                final res = await context
-                    .read<CityCubit>()
-                    .pullHero(banner: banner.key, free: free);
-                if (res != null && context.mounted) {
-                  onPullResult(res);
-                }
-              },
-            ),
-          ),
-      ],
+    if (recruit.banners.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final activeKey = _resolvedBannerKey(recruit);
+    final banner = recruit.banners.firstWhere(
+      (b) => b.key == activeKey,
+      orElse: () => recruit.banners.first,
     );
-  }
-}
-
-class _BannerCard extends StatelessWidget {
-  const _BannerCard({
-    required this.banner,
-    required this.recruit,
-    required this.city,
-    required this.busy,
-    required this.now,
-    required this.onPull,
-  });
-
-  final HeroBannerInfo banner;
-  final HeroRecruitInfo recruit;
-  final City city;
-  final bool busy;
-  final DateTime now;
-  final Future<void> Function(bool free) onPull;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
     final isAdvanced = banner.key == 'advanced';
     final readyAt = recruit.freeReadyAt(banner.key);
     final left = readyAt == null || !readyAt.isAfter(now)
@@ -824,142 +878,329 @@ class _BannerCard extends StatelessWidget {
         : readyAt.difference(now);
     final freeReady = left == Duration.zero;
     final canSeal = recruit.summonSeals >= banner.sealCost;
-    final guided = !isAdvanced && !busy && GuideStep.waitsAt(city, 'heroes');
+    final busy = widget.state.busy;
+    final guided = !isAdvanced && !busy && GuideStep.waitsAt(widget.city, 'heroes');
+    final featuredHeroKey = recruit.heroOfTheMonth;
 
-    return GamePanel(
-      padding: const EdgeInsetsDirectional.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                isAdvanced ? Icons.auto_awesome : Icons.person_add_alt_1,
-                color: const Color(0xFFF3CF7A),
-                size: 24,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  s.bannerName(banner.key),
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFFF3CF7A),
-                  ),
-                ),
-              ),
-              if (isAdvanced && recruit.heroOfTheMonth.isNotEmpty)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0x33F3CF7A),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFF3CF7A)),
-                  ),
-                  child: Text(
-                    '${s.heroOfTheMonth}: ${s.hero(recruit.heroOfTheMonth)}',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFFFF0B8),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          // Odds transparency (CLAUDE.md §8.4)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final entry in banner.odds.entries)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _rarityColor(entry.key).withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: _rarityColor(entry.key).withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Text(
-                    '${s.rarity(entry.key)} ${entry.value}%',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ivory,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (isAdvanced) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text(
-                  s.pityLabel,
-                  style: const TextStyle(
-                    color: AppTheme.sand,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${recruit.advancedPity} / ${recruit.pityThreshold}',
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(
-                    color: Color(0xFFF3CF7A),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12.5,
-                  ),
-                ),
+    Future<void> triggerPull(bool free) async {
+      final res = await context
+          .read<CityCubit>()
+          .pullHero(banner: banner.key, free: free);
+      if (res != null && context.mounted) {
+        widget.onPullResult(res);
+      }
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        GameAssetImage(
+          assetPath: GameArt.summonBackground,
+          fit: BoxFit.cover,
+          decodeWidth: MediaQuery.sizeOf(context).width,
+          fallback: const ColoredBox(color: Color(0xFF0A1220)),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x9908101C),
+                Color(0x1808101C),
+                Color(0xCC0A1220),
+                Color(0xF50A1220),
               ],
+              stops: [0.0, 0.38, 0.72, 1.0],
             ),
-            const SizedBox(height: 5),
-            GameProgressBar(
-              value: recruit.pityThreshold <= 0
-                  ? 0
-                  : recruit.advancedPity / recruit.pityThreshold,
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Banner switcher (basic / advanced)
+            if (recruit.banners.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Row(
+                  children: [
+                    for (final (i, b) in recruit.banners.indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _BannerToggleChip(
+                          label: s.bannerName(b.key),
+                          selected: b.key == banner.key,
+                          onTap: () =>
+                              setState(() => _selectedBannerKey = b.key),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            // Featured Hero of the Month over summon_background
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final heroHeight = (box.maxHeight - 36).clamp(90.0, 260.0);
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (featuredHeroKey.isNotEmpty)
+                        Positioned(
+                          bottom: 24,
+                          child: SizedBox(
+                            height: heroHeight,
+                            child: GameAssetImage(
+                              assetPath: GameArt.hero(featuredHeroKey),
+                              fit: BoxFit.contain,
+                              alignment: Alignment.bottomCenter,
+                              decodeWidth: 280,
+                              fallback: const Icon(
+                                Icons.auto_awesome,
+                                size: 72,
+                                color: Kit2Colors.title,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (featuredHeroKey.isNotEmpty)
+                        Positioned(
+                          bottom: 4,
+                          left: 12,
+                          right: 12,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xD90A1220),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Kit2Colors.line),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${s.heroOfTheMonth}: ${s.hero(featuredHeroKey)}',
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    color: Kit2Colors.title,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            // Always-visible odds + pity info
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xD90B1526),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0x55D9A441)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          s.oddsLabel,
+                          style: const TextStyle(
+                            color: AppTheme.sand,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              for (final entry in banner.odds.entries)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: _rarityColor(entry.key)
+                                        .withValues(alpha: 0.24),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: _rarityColor(entry.key)
+                                          .withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${s.rarity(entry.key)} ${entry.value}%',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.ivory,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.pityLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.sand,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${recruit.advancedPity} / ${recruit.pityThreshold}',
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                            color: Kit2Colors.title,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Kit2Bar(
+                      height: 7,
+                      parts: [
+                        (
+                          recruit.pityThreshold <= 0
+                              ? 0.0
+                              : (recruit.advancedPity / recruit.pityThreshold)
+                                  .clamp(0.0, 1.0),
+                          Kit2Colors.line,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Two buttons ONLY: Free pull (or timer) + Seal pull
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GuideSpotlight(
+                      active: guided && freeReady,
+                      circular: false,
+                      child: GameButton(
+                        label: freeReady ? s.freePull : s.formatClock(left),
+                        icon: Icons.card_giftcard,
+                        variant: GameButtonVariant.green,
+                        height: 48,
+                        enabled: freeReady && !busy,
+                        onTap: () => triggerPull(true),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: GuideSpotlight(
+                      active: guided && !freeReady && canSeal,
+                      circular: false,
+                      child: GameButton(
+                        label: s.pullSeals(banner.sealCost),
+                        leading: const GameAssetImage(
+                          assetPath: GameArt.summonSeal,
+                          width: 20,
+                          height: 20,
+                          decodeWidth: 28,
+                          fallback: Icon(Icons.verified,
+                              size: 18, color: Color(0xFF241704)),
+                        ),
+                        variant: GameButtonVariant.gold,
+                        height: 48,
+                        enabled: canSeal && !busy,
+                        onTap: () => triggerPull(false),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: GuideSpotlight(
-                  active: guided && freeReady,
-                  circular: false,
-                  child: GameButton(
-                    label: freeReady ? s.freePull : s.formatClock(left),
-                    icon: Icons.card_giftcard,
-                    variant: GameButtonVariant.green,
-                    enabled: freeReady && !busy,
-                    onTap: () => onPull(true),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GuideSpotlight(
-                  active: guided && !freeReady && canSeal,
-                  circular: false,
-                  child: GameButton(
-                    label: s.pullSeals(banner.sealCost),
-                    icon: Icons.verified,
-                    enabled: canSeal && !busy,
-                    onTap: () => onPull(false),
-                  ),
-                ),
-              ),
-            ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BannerToggleChip extends StatelessWidget {
+  const _BannerToggleChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: selected
+                  ? const [Color(0xE633496F), Color(0xE61F2F4E)]
+                  : const [Color(0xCC0D1626), Color(0xCC0A111D)],
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? Kit2Colors.line : const Color(0x55D9A441),
+              width: selected ? 1.6 : 1,
+            ),
           ),
-        ],
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: selected ? Kit2Colors.title : AppTheme.sand,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
