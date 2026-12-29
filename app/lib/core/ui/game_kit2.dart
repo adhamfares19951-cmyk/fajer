@@ -146,7 +146,7 @@ class Kit2Screen extends StatelessWidget {
                 Kit2Header(title: title, trailing: trailing),
                 if (tabs != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
                     child: tabs,
                   ),
                 Expanded(child: body),
@@ -158,64 +158,74 @@ class Kit2Screen extends StatelessWidget {
       );
 }
 
-/// Back button, title and balance on `header_bar`.
+/// Back button, title and balance on full-width `header_strip`.
 class Kit2Header extends StatelessWidget {
   const Kit2Header({super.key, required this.title, this.trailing});
 
   final String title;
   final Widget? trailing;
 
-  static const _height = 50.0;
+  static const _height = 52.0;
 
   @override
   Widget build(BuildContext context) {
-    final sideInset = trailing == null ? 58.0 : 100.0;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-      child: SizedBox(
-        height: _height,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Positioned.fill(
-              child: _Frame('header_bar',
-                  cap: 140, edge: 40, scale: 85 / _height),
+    final sideInset = trailing == null ? 60.0 : 104.0;
+    return SizedBox(
+      height: _height,
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: GameAssetImage(
+              assetPath: GameArt.kit2('header_strip'),
+              fit: BoxFit.fill,
+              decodeWidth: MediaQuery.sizeOf(context).width,
+              fallback: const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFF10203B),
+                  border: Border(
+                    top: BorderSide(color: Kit2Colors.line, width: 1.5),
+                    bottom: BorderSide(color: Kit2Colors.line, width: 1.5),
+                  ),
+                ),
+              ),
             ),
-            Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: sideInset),
-                child: Center(
-                  child: Semantics(
-                    header: true,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: Kit2Colors.title,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          shadows: _textShadow,
-                        ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: sideInset),
+              child: Center(
+                child: Semantics(
+                  header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        shadows: _textShadow,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            PositionedDirectional(
-              start: 6,
-              child: Kit2RoundButton(
-                label: MaterialLocalizations.of(context).backButtonTooltip,
-                onTap: () => Navigator.of(context).maybePop(),
-                child: const Icon(Icons.arrow_back_ios_new,
-                    size: 18, color: Kit2Colors.title),
-              ),
+          ),
+          PositionedDirectional(
+            start: 8,
+            child: Kit2RoundButton(
+              label: MaterialLocalizations.of(context).backButtonTooltip,
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const Icon(Icons.arrow_back_ios_new,
+                  size: 18, color: Kit2Colors.title),
             ),
-            if (trailing != null) PositionedDirectional(end: 8, child: trailing!),
-          ],
-        ),
+          ),
+          if (trailing != null) PositionedDirectional(end: 10, child: trailing!),
+        ],
       ),
     );
   }
@@ -347,54 +357,60 @@ class Kit2Tabs<T> extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(tab.value),
         child: Container(
+          // 44dp touch target around a 40dp visual tab.
           height: 44,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: active
-                  ? const [Color(0xFF33496F), Color(0xFF1F2F4E)]
-                  : const [Color(0xFF0D1626), Color(0xFF0A111D)],
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: active
+                    ? const [Color(0xFF33496F), Color(0xFF1F2F4E)]
+                    : const [Color(0xFF0D1626), Color(0xFF0A111D)],
+              ),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(8)),
+              border: Border.all(
+                  color: active ? Kit2Colors.line : const Color(0x33D9A441)),
             ),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-            border: Border.all(
-                color: active ? Kit2Colors.line : const Color(0x33D9A441)),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              children: [
-                Text(
-                  tab.label,
-                  style: TextStyle(
-                    color: active ? Kit2Colors.title : AppTheme.sand,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (tab.count > 0) ...[
-                  const SizedBox(width: 5),
-                  Container(
-                    constraints: const BoxConstraints(minWidth: 18),
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD32F2F),
-                      borderRadius: BorderRadius.circular(9),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  Text(
+                    tab.label,
+                    style: TextStyle(
+                      color: active ? Kit2Colors.title : AppTheme.sand,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
                     ),
-                    child: Text(
-                      tab.count > 99 ? '99+' : '${tab.count}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
+                  ),
+                  if (tab.count > 0) ...[
+                    const SizedBox(width: 5),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 18),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD32F2F),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(
+                        tab.count > 99 ? '99+' : '${tab.count}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -403,45 +419,66 @@ class Kit2Tabs<T> extends StatelessWidget {
   }
 }
 
-/// Title of a section on `section_ribbon`.
+/// Coded gold-accented section bar, 30dp tall.
 class Kit2Section extends StatelessWidget {
   const Kit2Section(this.title, {super.key});
 
   final String title;
 
-  static const _height = 34.0;
+  static const _height = 30.0;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 8),
-        child: SizedBox(
+        padding: const EdgeInsets.only(top: 7, bottom: 5),
+        child: Container(
           height: _height,
-          child: _Frame(
-            'section_ribbon',
-            cap: 125,
-            edge: 25,
-            scale: 53 / _height,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 78),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.centerStart,
+              end: AlignmentDirectional.centerEnd,
+              colors: [
+                Color(0x52D9A441),
+                Color(0x1FD9A441),
+                Color(0x00D9A441),
+              ],
+            ),
+            borderRadius: BorderRadiusDirectional.horizontal(
+              start: Radius.circular(2),
+              end: Radius.circular(4),
+            ),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(
+                width: 4,
+                height: _height,
+                child: ColoredBox(color: Color(0xFFE5B84B)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Semantics(
                   header: true,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: Kit2Colors.title,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        shadows: _textShadow,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Kit2Colors.title,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          shadows: _textShadow,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+            ],
           ),
         ),
       );
@@ -457,6 +494,8 @@ class ItemTile extends StatelessWidget {
     this.rarity = GameRarity.common,
     this.top,
     this.bottom,
+    this.cornerBadge,
+    this.cornerBadgeSemantic,
     this.selected = false,
     this.onTap,
     this.fallbackIcon = Icons.inventory_2_outlined,
@@ -469,82 +508,133 @@ class ItemTile extends StatelessWidget {
   final GameRarity rarity;
   final String? top;
   final String? bottom;
+
+  /// Small gold corner badge (e.g. troop tier), clear of the artwork's top center.
+  final String? cornerBadge;
+  final String? cornerBadgeSemantic;
   final bool selected;
   final VoidCallback? onTap;
   final IconData fallbackIcon;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: onTap != null,
-        selected: selected,
-        label: [name, if (top != null) top, if (bottom != null) bottom]
-            .join(' · '),
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: AspectRatio(
-            aspectRatio: 256 / 249,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                boxShadow: selected
-                    ? const [
-                        BoxShadow(
-                            color: Color(0xE6FFF3C4),
-                            blurRadius: 8,
-                            spreadRadius: 1.5)
-                      ]
-                    : null,
-              ),
-              child: LayoutBuilder(builder: (context, box) {
-                final side = box.maxWidth;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    GameAssetImage(
-                      assetPath: GameArt.rarityTile(rarity),
-                      fit: BoxFit.fill,
-                      decodeWidth: side,
-                      fallback: const DecoratedBox(
-                        decoration: BoxDecoration(color: Color(0xFF1B2A42)),
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(10);
+    return Semantics(
+      button: onTap != null,
+      selected: selected,
+      label: [
+        name,
+        if (cornerBadgeSemantic != null)
+          cornerBadgeSemantic
+        else if (cornerBadge != null)
+          cornerBadge,
+        if (top != null) top,
+        if (bottom != null) bottom,
+      ].join(' · '),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: selected
+                  ? const [
+                      BoxShadow(
+                        color: Color(0xCCFFFFFF),
+                        blurRadius: 10,
+                        spreadRadius: 1.5,
                       ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                          side * .13,
-                          side * (top == null ? .13 : .2),
-                          side * .13,
-                          side * .12),
-                      child: GameAssetImage(
-                        assetPath: picture,
-                        decodeWidth: side,
-                        fallback: Icon(fallbackIcon,
-                            size: side * .4, color: Kit2Colors.title),
+                      BoxShadow(
+                        color: Color(0x66FFE7A3),
+                        blurRadius: 14,
+                        spreadRadius: 1,
                       ),
-                    ),
-                    if (top != null)
-                      Positioned(
-                        top: side * .09,
-                        left: side * .12,
-                        right: side * .12,
-                        child: _TileText(top!, alignment: Alignment.center),
-                      ),
-                    if (bottom != null)
-                      PositionedDirectional(
-                        bottom: side * .1,
-                        start: side * .14,
-                        end: side * .15,
-                        child: _TileText(bottom!,
-                            alignment: AlignmentDirectional.centerEnd),
-                      ),
-                  ],
-                );
-              }),
+                    ]
+                  : null,
             ),
+            foregroundDecoration: selected
+                ? BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(color: Colors.white, width: 2.5),
+                  )
+                : null,
+            child: LayoutBuilder(builder: (context, box) {
+              final side = box.maxWidth;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  GameAssetImage(
+                    assetPath: GameArt.rarityTile(rarity),
+                    fit: BoxFit.fill,
+                    decodeWidth: side,
+                    fallback: const DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0xFF1B2A42)),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      side * .07,
+                      side * (top == null ? .07 : .13),
+                      side * .07,
+                      side * .05,
+                    ),
+                    child: GameAssetImage(
+                      assetPath: picture,
+                      decodeWidth: side,
+                      fallback: Icon(fallbackIcon,
+                          size: side * .4, color: Kit2Colors.title),
+                    ),
+                  ),
+                  if (top != null)
+                    Positioned(
+                      top: side * .07,
+                      left: side * .07,
+                      right: side * .07,
+                      child: _TileText(top!, alignment: Alignment.center),
+                    ),
+                  if (cornerBadge != null)
+                    PositionedDirectional(
+                      top: side * .07,
+                      end: side * .07,
+                      child: Container(
+                        constraints: const BoxConstraints(minWidth: 19),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 1),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0A93C),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          cornerBadge!,
+                          style: const TextStyle(
+                            color: Color(0xFF2A1606),
+                            fontSize: 12,
+                            height: 1.25,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (bottom != null)
+                    PositionedDirectional(
+                      bottom: side * .07,
+                      start: side * .09,
+                      end: side * .09,
+                      child: _TileText(bottom!,
+                          alignment: AlignmentDirectional.centerEnd),
+                    ),
+                ],
+              );
+            }),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _TileText extends StatelessWidget {
@@ -1078,7 +1168,7 @@ class Kit2ActionBar extends StatelessWidget {
                     child: Opacity(
                       opacity: a.onTap == null ? .4 : 1,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [

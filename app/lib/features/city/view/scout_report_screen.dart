@@ -4,7 +4,6 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
-import '../../../core/ui/game_ui_kit.dart';
 import '../data/mail.dart';
 import '../data/reward.dart';
 import 'mail_text.dart';
@@ -41,30 +40,19 @@ class ScoutReportScreen extends StatelessWidget {
 
     return Kit2Screen(
       title: s.get('scout_report_title'),
-      bottom: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: GameButton(
-                label: s.mailDelete,
-                variant: GameButtonVariant.red,
-                onTap: onDelete,
-              ),
-            ),
-            if (onShowOnMap != null) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: GameButton(
-                  label: s.mailViewOnMap,
-                  variant: GameButtonVariant.green,
-                  onTap: onShowOnMap,
-                ),
-              ),
-            ],
-          ],
+      bottom: Kit2ActionBar(actions: [
+        if (onShowOnMap != null)
+          (
+            icon: Icons.public,
+            label: s.mailViewOnMap,
+            onTap: onShowOnMap,
+          ),
+        (
+          icon: Icons.delete_outline,
+          label: s.mailDelete,
+          onTap: onDelete,
         ),
-      ),
+      ]),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -167,7 +155,8 @@ class ScoutReportScreen extends StatelessWidget {
         picture: GameArt.troopTier(type, tier),
         name: s.troop(type),
         rarity: GameArt.gradeRarity(tier),
-        top: '${s.tier} $tier',
+        cornerBadge: '$tier',
+        cornerBadgeSemantic: '${s.tier} $tier',
         bottom: s.compactAmount((count as num?) ?? 0),
         fallbackIcon: Icons.shield,
       );

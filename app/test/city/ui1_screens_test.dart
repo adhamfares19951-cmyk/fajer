@@ -153,11 +153,10 @@ void main() {
   test('every GameArt UI-1 path exists in the app asset bundle', () async {
     final paths = <String>[
       for (final p in [
-        'header_bar',
+        'header_strip',
         'hero_platform',
         'list_card',
         'round_button',
-        'section_ribbon',
         'victory_glow',
         'vs_badge',
       ])

@@ -287,11 +287,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   Widget _tile(AppStrings s, BagItem item, String lang) {
     final badge = GameArt.itemBadge(item.itemKey);
+    final serverTotal = item.category == 'resource_chest'
+        ? item.resources.values.fold<int>(0, (a, b) => a + b)
+        : 0;
+    final topText = badge != null
+        ? s.itemBadge(badge)
+        : serverTotal > 0
+            ? s.compactAmount(serverTotal)
+            : null;
     return ItemTile(
       picture: GameArt.item(item.itemKey) ?? '',
       name: _itemDisplayName(s, item, lang),
       rarity: GameArt.itemRarity(item.itemKey),
-      top: badge == null ? null : s.itemBadge(badge),
+      top: topText,
       bottom: s.compactAmount(item.quantity),
       selected: item.itemKey == _selectedKey,
       fallbackIcon: _categoryIcon(item.category),

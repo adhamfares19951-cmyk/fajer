@@ -1954,15 +1954,28 @@ class _MiniStat extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: const Color(0xFFF3CF7A)),
           const SizedBox(width: 6),
-          Text(label,
-              style: const TextStyle(color: AppTheme.sand, fontSize: 12)),
-          const Spacer(),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AppTheme.ivory,
-              fontWeight: FontWeight.w800,
-              fontSize: 12.5,
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            flex: 0,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: AppTheme.ivory,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+              ),
             ),
           ),
         ],
@@ -1991,34 +2004,43 @@ class _LoadoutsCard extends StatelessWidget {
             children: [
               const Icon(Icons.layers, size: 18, color: Color(0xFFF3CF7A)),
               const SizedBox(width: 6),
-              Text(
-                s.loadoutsTitle,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFFF3CF7A),
+              Expanded(
+                child: Text(
+                  s.loadoutsTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFF3CF7A),
+                  ),
                 ),
               ),
-              const Spacer(),
               if (emir.loadoutSlots < emir.loadoutMaxSlots)
-                TextButton.icon(
-                  onPressed: busy || city.gold < emir.loadoutUnlockGold
-                      ? null
-                      : () async {
-                          final sure = await confirmGoldSpend(
-                            context,
-                            what: s.get('spend_gold_loadout'),
-                            price: emir.loadoutUnlockGold,
-                            balance: city.gold,
-                          );
-                          if (sure) await cubit.unlockLoadout();
-                        },
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFF3CF7A),
-                    minimumSize: const Size(0, 28),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: busy || city.gold < emir.loadoutUnlockGold
+                          ? null
+                          : () async {
+                              final sure = await confirmGoldSpend(
+                                context,
+                                what: s.get('spend_gold_loadout'),
+                                price: emir.loadoutUnlockGold,
+                                balance: city.gold,
+                              );
+                              if (sure) await cubit.unlockLoadout();
+                            },
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFF3CF7A),
+                        minimumSize: const Size(0, 28),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      icon: const CurrencyIcon.gold(),
+                      label: Text(s.unlockLoadout(emir.loadoutUnlockGold)),
+                    ),
                   ),
-                  icon: const CurrencyIcon.gold(),
-                  label: Text(s.unlockLoadout(emir.loadoutUnlockGold)),
                 ),
             ],
           ),

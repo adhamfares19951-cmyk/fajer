@@ -753,39 +753,45 @@ class _HeroCard extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(8),
-                              border:
-                                  Border.all(color: frame.first, width: 0.8),
-                            ),
-                            child: Text(
-                              s.rarity(hero.rarity),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: frame.first,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: frame.first, width: 0.8),
+                                ),
+                                child: Text(
+                                  s.rarity(hero.rarity),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: frame.first,
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (hero.recruited) ...[
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${s.level} ${hero.level}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFF3CF7A),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          if (hero.recruited) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '${s.level} ${hero.level}',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFFF3CF7A),
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Expanded(

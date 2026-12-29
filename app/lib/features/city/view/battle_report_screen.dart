@@ -202,7 +202,7 @@ class _Summary extends StatelessWidget {
         _banner(context, s),
         _VersusStrip(report: report),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -328,7 +328,7 @@ class _Summary extends StatelessWidget {
     final view = report.view;
     final hero = report.mine.heroKey;
     return Kit2Banner(
-      height: 184,
+      height: 150,
       picture: GameArt.reportBannerFor(
         outcome: view.outcome,
         isRally: mail.data['rally_id'] != null,
@@ -338,30 +338,30 @@ class _Summary extends StatelessWidget {
       children: [
         PositionedDirectional(
           start: 0,
-          top: 6,
+          top: 4,
           bottom: 0,
-          width: 168,
+          width: 144,
           child: GameAssetImage(
             assetPath: hero == null ? GameArt.emir : GameArt.hero(hero),
             fit: BoxFit.cover,
             alignment: Alignment.topCenter,
-            decodeWidth: 168,
+            decodeWidth: 144,
             fallback: const SizedBox.shrink(),
           ),
         ),
         PositionedDirectional(
-          start: 160,
+          start: 138,
           end: 12,
-          top: 10,
-          bottom: 14,
+          top: 8,
+          bottom: 10,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Flexible(child: _OutcomeWord(mail.outcomeWord(s), view: view)),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: view.won
                       ? const Color(0xE61C5A30)
@@ -379,13 +379,13 @@ class _Summary extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
-                    height: 1.25,
+                    height: 1.2,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               if (mail.createdAt != null) ...[
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   s.dayAndTime(mail.createdAt!, now),
                   style: const TextStyle(color: AppTheme.ivory, fontSize: 12),
@@ -441,7 +441,7 @@ class _OutcomeWord extends StatelessWidget {
       );
 
   static const _style =
-      TextStyle(fontSize: 44, height: 1.25, fontWeight: FontWeight.w900);
+      TextStyle(fontSize: 38, height: 1.2, fontWeight: FontWeight.w900);
 }
 
 /// Hero, camp or city of one side.
@@ -517,18 +517,18 @@ class _VersusStrip extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Row(
           children: [
             Expanded(child: _side(report.mine)),
             SizedBox.square(
-              dimension: 58,
+              dimension: 52,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   GameAssetImage(
                     assetPath: GameArt.kit2('vs_badge'),
-                    decodeWidth: 58,
+                    decodeWidth: 52,
                     fallback: const CircleAvatar(
                         radius: 20, backgroundColor: Color(0xFF26364F)),
                   ),
@@ -558,7 +558,7 @@ class _VersusStrip extends StatelessWidget {
   }
 
   Widget _side(_Side side) {
-    final portrait = _Portrait(side, size: 50);
+    final portrait = _Portrait(side, size: 46);
     final text = Expanded(
       child: Column(
         crossAxisAlignment:
@@ -652,8 +652,8 @@ class _CompareTable extends StatelessWidget {
       children: [
         for (final (i, row) in rows.indexed)
           Container(
-            constraints: const BoxConstraints(minHeight: 28),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            constraints: const BoxConstraints(minHeight: 23),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
             color: i.isEven ? const Color(0xFF1A2638) : const Color(0xFF0E1826),
             child: Row(
               children: [
@@ -663,7 +663,8 @@ class _CompareTable extends StatelessWidget {
                 ),
                 Text(
                   row.label,
-                  style: const TextStyle(color: AppTheme.sand, fontSize: 13),
+                  style: const TextStyle(
+                      color: AppTheme.sand, fontSize: 12.5, height: 1.15),
                 ),
                 Expanded(
                   child: _number(s, row.them, row.me, row,
@@ -704,7 +705,8 @@ class _CompareTable extends StatelessWidget {
             false => row.more! ? AppTheme.ivory : Kit2Colors.theirs,
             null => AppTheme.ivory,
           },
-          fontSize: 14,
+          fontSize: 13.5,
+          height: 1.15,
           fontWeight: FontWeight.w800,
         ),
       ),

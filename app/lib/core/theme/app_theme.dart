@@ -1,8 +1,23 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Night-blue and gold, the colours of the city mock-up.
 class AppTheme {
   const AppTheme._();
+
+  static const fontFamily = 'Cairo';
+  static bool _licensesRegistered = false;
+
+  /// Registers bundled font licenses (Cairo — SIL OFL 1.1) on Flutter's license page.
+  static void registerFontLicenses() {
+    if (_licensesRegistered) return;
+    _licensesRegistered = true;
+    LicenseRegistry.addLicense(() async* {
+      final license = await rootBundle.loadString('assets/fonts/OFL.txt');
+      yield LicenseEntryWithLineBreaks(const ['Cairo'], license);
+    });
+  }
 
   static const gold = Color(0xFFD9A441);
   static const ink = Color(0xFF14181F);
@@ -25,6 +40,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: scheme,
       scaffoldBackgroundColor: ink,
       cardTheme: CardThemeData(
