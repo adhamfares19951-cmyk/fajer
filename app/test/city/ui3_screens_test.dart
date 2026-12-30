@@ -518,10 +518,12 @@ void main() {
     final cubit = mockCity(_richUi3City(heroGuideStep: true));
     when(() => cubit.pullHero(banner: 'basic', free: true)).thenAnswer(
       (_) async => const HeroPullResult(
+        banner: 'basic',
         heroKey: 'tariq_ibn_ziyad',
         rarity: 'legendary',
         isDuplicate: false,
         shardsGained: 0,
+        advancedPity: 22,
       ),
     );
     when(() => cubit.pullHero(banner: 'advanced', free: false))

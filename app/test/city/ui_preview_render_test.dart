@@ -1532,10 +1532,12 @@ void main() {
                 onPressed: () => showHeroPullReveal(
                   ctx,
                   const HeroPullResult(
+                    banner: 'advanced',
                     heroKey: 'tariq_ibn_ziyad',
                     rarity: 'legendary',
                     isDuplicate: false,
                     shardsGained: 0,
+                    advancedPity: 0,
                   ),
                 ),
                 child: const Text('open'),
