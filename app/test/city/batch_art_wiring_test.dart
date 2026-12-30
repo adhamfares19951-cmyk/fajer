@@ -27,8 +27,8 @@ class _BagCubit extends MockCityCubit {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('map_iso directory MUST NOT be extracted yet', () {
-    expect(Directory('assets/map_iso').existsSync(), isFalse);
+  test('map_iso directory is extracted and wired in ui-5', () {
+    expect(Directory('assets/map_iso').existsSync(), isTrue);
   });
 
   test('all items, troops (T1-T5), reports, and interiors assets load cleanly',
