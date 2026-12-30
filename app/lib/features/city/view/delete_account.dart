@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
-import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 
@@ -46,7 +46,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   @override
   Widget build(BuildContext context) {
     final s = widget.strings;
-    return GameDialog(
+    return Kit2Dialog(
       title: s.deleteAccount,
       actions: [
         ConfirmButtons(
@@ -68,7 +68,16 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             obscureText: true,
             decoration: InputDecoration(
               labelText: s.password,
-              border: const OutlineInputBorder(),
+              filled: true,
+              fillColor: const Color(0xCC09131E),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Kit2Colors.line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Kit2Colors.line),
+              ),
             ),
           ),
         ],

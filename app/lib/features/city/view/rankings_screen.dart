@@ -336,9 +336,14 @@ class _PodiumCard extends StatelessWidget {
         : entry.name;
     final medalKey = 'medal_${entry.rank.clamp(1, 3)}';
     final borderColor = switch (entry.rank) {
-      1 => const Color(0xFFFFD75E),
-      2 => const Color(0xFFD5DCE4),
-      _ => const Color(0xFFD79A63),
+      1 => const Color(0xFFFFD75E), // 1st: Gold
+      2 => const Color(0xFFB57CFF), // 2nd: Purple
+      _ => const Color(0xFF56B4FF), // 3rd: Blue
+    };
+    final glowColor = switch (entry.rank) {
+      1 => const Color(0x66FFD75E),
+      2 => const Color(0x55B57CFF),
+      _ => const Color(0x5556B4FF),
     };
     final avatarSize = isFirst ? 76.0 : 62.0;
 
@@ -358,21 +363,20 @@ class _PodiumCard extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 children: [
                   Container(
+                    key: ValueKey('podium_rank_${entry.rank}'),
                     width: avatarSize,
                     height: avatarSize + 6,
                     margin: const EdgeInsets.only(top: 10),
                     decoration: BoxDecoration(
                       color: const Color(0xFF15253A),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: borderColor, width: 2),
-                      boxShadow: isFirst
-                          ? const [
-                              BoxShadow(
-                                color: Color(0x66FFD75E),
-                                blurRadius: 10,
-                              ),
-                            ]
-                          : null,
+                      border: Border.all(color: borderColor, width: 2.2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: glowColor,
+                          blurRadius: isFirst ? 12 : 8,
+                        ),
+                      ],
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),

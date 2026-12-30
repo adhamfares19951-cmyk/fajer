@@ -601,9 +601,10 @@ class _TechMedallionNode extends StatelessWidget {
             children: [
               // Outer ornate medallion ring
               Container(
+                key: maxed ? ValueKey('tech_completed_${tech.key}') : null,
                 width: 78,
                 height: 78,
-                padding: const EdgeInsets.all(3.5),
+                padding: EdgeInsets.all(maxed ? 4.0 : 3.5),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
@@ -622,10 +623,20 @@ class _TechMedallionNode extends StatelessWidget {
                         color: Color(0x885DA9E9),
                         blurRadius: 16,
                       )
-                    else if (maxed || tech.level > 0)
+                    else if (maxed) ...const [
                       BoxShadow(
-                        color: const Color(0x55D9A441),
-                        blurRadius: maxed ? 14 : 8,
+                        color: Color(0xAAFFD75E),
+                        blurRadius: 16,
+                        spreadRadius: 1.5,
+                      ),
+                      BoxShadow(
+                        color: Color(0x7758C96B),
+                        blurRadius: 22,
+                      ),
+                    ] else if (tech.level > 0)
+                      const BoxShadow(
+                        color: Color(0x55D9A441),
+                        blurRadius: 8,
                       ),
                   ],
                 ),
@@ -685,6 +696,22 @@ class _TechMedallionNode extends StatelessWidget {
                     ),
                     child: const Icon(Icons.lock,
                         size: 12, color: Color(0xFFB5C2CF)),
+                  ),
+                ),
+              // Completed checkmark badge top-end
+              if (maxed && !isResearching)
+                PositionedDirectional(
+                  top: -2,
+                  end: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF2F7D3B),
+                      border: Border.all(color: const Color(0xFFFFF0B8), width: 1.2),
+                    ),
+                    child: const Icon(Icons.check,
+                        size: 12, color: Colors.white),
                   ),
                 ),
               // Active researching badge top-end
@@ -839,9 +866,13 @@ class _ActiveResearchBanner extends StatelessWidget {
     final price = city.rules.speedupPrice(left);
     final starterLeft = city.starterSpeedupsFor(left);
 
-    return GamePanel.card(
-      frame: 15,
-      padding: const EdgeInsetsDirectional.all(17),
+    return Container(
+      padding: const EdgeInsetsDirectional.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xEB102238),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x995DA9E9), width: 1.2),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

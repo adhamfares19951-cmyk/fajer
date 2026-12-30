@@ -403,7 +403,7 @@ class GameChip extends StatelessWidget {
   }
 }
 
-/// Dialog on a [GamePanel] with a ribbon title and kit buttons under the content.
+/// Kit2-styled dialog (no wooden panel) with a title ribbon and kit buttons under the content.
 class GameDialog extends StatelessWidget {
   const GameDialog({
     super.key,
@@ -421,22 +421,34 @@ class GameDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: GameDialogEntrance(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: GamePanel(
-            padding: const EdgeInsetsDirectional.fromSTEB(34, 30, 34, 30),
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 18, 20, 18),
+            decoration: BoxDecoration(
+              color: const Color(0xF5111B2E),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xCCD9A441), width: 1.5),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0xAA000000),
+                  blurRadius: 20,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(child: GameTitleRibbon(title: title)),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   child,
                   for (final action in actions) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     action,
                   ],
                 ],

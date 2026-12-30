@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../reinforcement/view/reinforcement_screen.dart';
 import '../../auth/bloc/auth_cubit.dart';
@@ -387,37 +388,39 @@ class _CityPageState extends State<CityPage> {
 
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.panel,
-        title: Text(city.name, style: const TextStyle(color: AppTheme.gold)),
-        content: Column(
+      builder: (dialogContext) => Kit2Dialog(
+        title: city.name,
+        actions: [
+          GameButton(
+            label: s.settingsTitle,
+            icon: Icons.settings,
+            height: 42,
+            onTap: () {
+              Navigator.of(dialogContext).pop();
+              showSettingsScreen(context);
+            },
+          ),
+          GameButton(
+            label: s.logout,
+            icon: Icons.logout,
+            variant: GameButtonVariant.red,
+            height: 42,
+            onTap: () {
+              Navigator.of(dialogContext).pop();
+              context.read<AuthCubit>().logout();
+            },
+          ),
+        ],
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             fact(s.kingdom, city.kingdomName),
             fact(s.palaceLevel, '${city.palaceLevel}'),
             fact(s.power, NumberFormat.decimalPattern('en').format(city.power)),
-            fact(s.coordinates, 'X ${city.x} · Y ${city.y}'),
+            fact(s.coordinates, s.coords(city.x, city.y)),
             fact(s.gold, s.exactAmount(city.gold)),
           ],
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              showSettingsScreen(context);
-            },
-            icon: const Icon(Icons.settings),
-            label: Text(s.settingsTitle),
-          ),
-          TextButton.icon(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              context.read<AuthCubit>().logout();
-            },
-            icon: const Icon(Icons.logout),
-            label: Text(s.logout),
-          ),
-        ],
       ),
     );
   }

@@ -134,7 +134,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       }
       final picked = await showDialog<_RunningTimerOption>(
         context: context,
-        builder: (dialogContext) => GameDialog(
+        builder: (dialogContext) => Kit2Dialog(
           title: s.bagPickTimer,
           actions: [
             GameButton(
@@ -319,7 +319,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
       'resource_chest' => s.get('bag_about_chest'),
       _ => '',
     };
+    final chestLines = item.category == 'resource_chest'
+        ? [
+            for (final e in item.resources.entries)
+              if (e.value > 0)
+                RewardLine(RewardKind.resource, e.value, key: e.key),
+          ]
+        : const <RewardLine>[];
+
     return Container(
+      key: ValueKey('bag_inline_detail_${item.itemKey}'),
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
       decoration: BoxDecoration(
@@ -327,48 +336,81 @@ class _InventoryScreenState extends State<InventoryScreen> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0x99D9A441)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _itemDisplayName(s, item, lang),
-                  style: const TextStyle(
-                    color: Kit2Colors.title,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _itemDisplayName(s, item, lang),
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    if (about.isNotEmpty)
+                      Text(
+                        about,
+                        style: const TextStyle(
+                            color: AppTheme.ivory,
+                            fontSize: 12.5,
+                            height: 1.5),
+                      ),
+                    Text(
+                      s.fill('bag_owned', item.quantity),
+                      style: const TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
-                if (about.isNotEmpty)
-                  Text(
-                    about,
-                    style: const TextStyle(
-                        color: AppTheme.ivory, fontSize: 12.5, height: 1.5),
-                  ),
-                Text(
-                  s.fill('bag_owned', item.quantity),
-                  style: const TextStyle(
-                    color: AppTheme.sand,
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 112,
+                child: GameButton(
+                  label: s.bagUse,
+                  variant: GameButtonVariant.green,
+                  height: 44,
+                  busy: _using,
+                  onTap: _using ? null : () => _onUseTap(context, item),
+                ),
+              ),
+            ],
+          ),
+          if (chestLines.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: ValueKey('bag_preview_${item.itemKey}'),
+                onPressed: () =>
+                    showRewardPreview(context, Reward(chestLines)),
+                style: TextButton.styleFrom(
+                  foregroundColor: Kit2Colors.title,
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 8, vertical: 4),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
+                icon: const Icon(Icons.visibility_outlined, size: 16),
+                label: Text(s.bagWhatsInside),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 112,
-            child: GameButton(
-              label: s.bagUse,
-              variant: GameButtonVariant.green,
-              height: 44,
-              busy: _using,
-              onTap: _using ? null : () => _onUseTap(context, item),
-            ),
-          ),
+          ],
         ],
       ),
     );

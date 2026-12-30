@@ -917,6 +917,7 @@ class AppStrings {
       'story_caption_2': 'بين الجبال والوديان، تنتظر قلاعك من يبنيها ويجمع حولها الموارد والعلماء.',
       'story_caption_3': 'جنّد الأبطال ودرّب المشاة والفرسان والرماة وآلات الحصار لحماية ثغورك.',
       'story_caption_4': 'عقد التحالفات وقيادة الحشود طريقك إلى مجد الأندلس — الآن يبدأ دورك.',
+      'bag_whats_inside': 'شو جواته؟',
       'vip_perk_header': 'الميزة',
       'vip_auto_help': 'المساعدة التلقائية',
       'vip_frame': 'إطار الصورة',
@@ -2360,6 +2361,7 @@ class AppStrings {
       'story_caption_2': 'Across valleys and hills, your city awaits its builder, scholars, and harvests.',
       'story_caption_3': 'Recruit heroes and train infantry, cavalry, archers, and siege engines to guard the frontier.',
       'story_caption_4': 'Forge alliances and lead rallies to shape the legacy of Al-Andalus — your reign begins now.',
+      'bag_whats_inside': 'What\'s inside?',
       'vip_perk_header': 'Perk',
       'vip_auto_help': 'Auto-help',
       'vip_frame': 'Avatar frame',
@@ -3234,6 +3236,7 @@ class AppStrings {
   String get storyNext => get('story_next');
   String get storyStart => get('story_start');
   String storyCaption(int step) => get('story_caption_${step.clamp(1, 4)}');
+  String get bagWhatsInside => get('bag_whats_inside');
   String get vipPerkHeader => get('vip_perk_header');
   String get vipAutoHelp => get('vip_auto_help');
   String get vipFrame => get('vip_frame');

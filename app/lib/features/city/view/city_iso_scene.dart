@@ -1140,6 +1140,63 @@ class _IsoOverlayLayer extends StatelessWidget {
                 ),
               ),
             );
+          } else if (building != null &&
+              building.level >= 1 &&
+              ((building.type == 'barracks' && city.army.trainActions.isEmpty) ||
+                  (building.type == 'house_of_wisdom' &&
+                      city.research.actions.isEmpty)) &&
+              visible &&
+              !(selected != null && onRadialAction != null)) {
+            final zPos = pos - const Offset(0, 22);
+            timers.add(Rect.fromCenter(center: zPos, width: 52, height: 18));
+            final openAction =
+                building.type == 'barracks' ? 'train' : 'research';
+            extras.add(
+              Positioned(
+                left: zPos.dx - 26,
+                top: zPos.dy - 9,
+                width: 52,
+                child: GestureDetector(
+                  key: ValueKey('sleep_badge_${building.type}'),
+                  onTap: () => onRadialAction != null
+                      ? onRadialAction!(slot, openAction)
+                      : onTapSlot(slot),
+                  child: Container(
+                    height: 18,
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE8132238),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: const Color(0xAA78B6F0),
+                        width: 1,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.bedtime_rounded,
+                          size: 10,
+                          color: Color(0xFF9CC9FF),
+                        ),
+                        SizedBox(width: 2),
+                        Text(
+                          'Zzz',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: Color(0xFFD6EAFF),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
           }
         }
 
