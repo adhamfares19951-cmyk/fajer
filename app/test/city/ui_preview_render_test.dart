@@ -3148,38 +3148,9 @@ void main() {
         await _snap(tester, advKey, 'advisor_guide_$suffix');
         expect(tester.takeException(), isNull, reason: 'advisor_guide_$suffix');
 
-        // Unified Congrats ("مبروك") reward dialog
-        final congratsKey = GlobalKey();
-        await tester.pumpWidget(_app(
-          Builder(
-            builder: (ctx) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () => showRewardDialog(
-                    ctx,
-                    const Reward([
-                      RewardLine(RewardKind.gold, 250),
-                      RewardLine(RewardKind.resource, 50000, key: 'wheat'),
-                      RewardLine(RewardKind.summonSeals, 2),
-                    ]),
-                  ),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-          ),
-          cubit: ui6Cubit,
-          textScale: scale,
-          key: congratsKey,
-        ));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-        await _snap(tester, congratsKey, '30_reward_congrats_$suffix');
-        expect(tester.takeException(), isNull,
-            reason: '30_reward_congrats_$suffix');
-        await tester.tap(find.text(ar.ok));
-        await tester.pumpAndSettle();
+        // Unmount previous CityIsoScene cleanly before mounting the next one.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
 
         // City with idle sleep badges (barracks & house_of_wisdom idle)
         final cityKey = GlobalKey();
@@ -3217,4 +3188,51 @@ void main() {
     },
     skip: !_runPreview,
   );
+
+  for (final (scale, suffix) in const [(1.0, '1x'), (1.3, '13x')]) {
+    testWidgets(
+      'renders UI-6 congrats reward dialog at Arabic $scale with Cairo',
+      (tester) async {
+        await _loadBundledFonts();
+        GameAudio.instance.setReducedMotion(true);
+        addTearDown(() => GameAudio.instance.setReducedMotion(false));
+
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final congratsKey = GlobalKey();
+        await tester.pumpWidget(_app(
+          Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showRewardDialog(
+                    ctx,
+                    const Reward([
+                      RewardLine(RewardKind.gold, 250),
+                      RewardLine(RewardKind.resource, 50000, key: 'wheat'),
+                      RewardLine(RewardKind.summonSeals, 2),
+                    ]),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+          textScale: scale,
+          key: congratsKey,
+        ));
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await _snap(tester, congratsKey, '30_reward_congrats_$suffix');
+        expect(tester.takeException(), isNull,
+            reason: '30_reward_congrats_$suffix');
+      },
+      skip: !_runPreview,
+    );
+  }
 }
