@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/art/game_art.dart';
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
-import '../../../core/ui/game_polish.dart';
 
 /// Full-bleed Kit2 loading screen using `loading_screen.webp` and a rotating gameplay tip.
 ///
@@ -31,7 +31,7 @@ class _GameLoadingScreenState extends State<GameLoadingScreen> {
     _tipIndex = widget.tipIndex ?? (DateTime.now().second ~/ 4);
     if (widget.tipIndex == null) {
       _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (!mounted || GameMotion.isReduced(context)) return;
+        if (!mounted || GameAudio.instance.reducedMotion) return;
         setState(() => _tipIndex++);
       });
     }
@@ -48,10 +48,10 @@ class _GameLoadingScreenState extends State<GameLoadingScreen> {
     final s = AppStrings.of(context);
     final tips = s.loadingTips;
     final tip = tips[_tipIndex % tips.length];
-    final reduced = GameMotion.isReduced(context);
+    final reduced = GameAudio.instance.reducedMotion;
 
     return Scaffold(
-      backgroundColor: Kit2Colors.bgDeep,
+      backgroundColor: Kit2Colors.bottom,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -60,7 +60,7 @@ class _GameLoadingScreenState extends State<GameLoadingScreen> {
             fit: BoxFit.cover,
             cacheWidth: 960,
             errorBuilder: (_, __, ___) =>
-                const ColoredBox(color: Kit2Colors.bgDeep),
+                const ColoredBox(color: Kit2Colors.bottom),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(

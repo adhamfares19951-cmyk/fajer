@@ -589,7 +589,7 @@ class _SettingsGridTile extends StatelessWidget {
                     child: Icon(icon, size: 22, color: iconColor),
                   ),
                   const SizedBox(height: 8),
-                  TwoLineName(label, size: 12),
+                  TwoLineName(label, fontSize: 12),
                 ],
               ),
               if (badge)

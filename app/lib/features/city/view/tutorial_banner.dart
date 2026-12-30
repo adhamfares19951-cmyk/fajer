@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/art/game_art.dart';
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
-import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import 'guide_spotlight.dart';
@@ -113,7 +113,7 @@ class _TutorialBannerState extends State<TutorialBanner> {
       claimedCount: claimedCount,
       ready: ready,
     );
-    final reduced = GameMotion.isReduced(context);
+    final reduced = GameAudio.instance.reducedMotion;
 
     final claimButton = GuideSpotlight(
       active: ready,

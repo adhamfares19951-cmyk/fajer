@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/art/game_art.dart';
+import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
-import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 
 /// Four-slide opening story shown once before founding a city for the first time.
@@ -49,7 +49,7 @@ class _OpeningStoryScreenState extends State<OpeningStoryScreen> {
       return;
     }
     final next = _page + 1;
-    if (GameMotion.isReduced(context)) {
+    if (GameAudio.instance.reducedMotion) {
       _controller.jumpToPage(next);
     } else {
       _controller.animateToPage(
@@ -66,7 +66,7 @@ class _OpeningStoryScreenState extends State<OpeningStoryScreen> {
     final isLast = _page == _pageCount - 1;
 
     return Scaffold(
-      backgroundColor: Kit2Colors.bgDeep,
+      backgroundColor: Kit2Colors.bottom,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -83,7 +83,7 @@ class _OpeningStoryScreenState extends State<OpeningStoryScreen> {
                     fit: BoxFit.cover,
                     cacheWidth: 960,
                     errorBuilder: (_, __, ___) =>
-                        const ColoredBox(color: Kit2Colors.bgDeep),
+                        const ColoredBox(color: Kit2Colors.bottom),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -180,7 +180,7 @@ class _OpeningStoryScreenState extends State<OpeningStoryScreen> {
                           children: [
                             for (var i = 0; i < _pageCount; i++)
                               AnimatedContainer(
-                                duration: GameMotion.isReduced(context)
+                                duration: GameAudio.instance.reducedMotion
                                     ? Duration.zero
                                     : const Duration(milliseconds: 200),
                                 margin:

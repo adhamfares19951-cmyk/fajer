@@ -2,15 +2,20 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/audio/game_audio.dart';
 import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/core/l10n/locale_cubit.dart';
 import 'package:fajr_andalus/core/theme/app_theme.dart';
 import 'package:fajr_andalus/core/ui/game_kit2.dart';
+import 'package:fajr_andalus/features/auth/bloc/auth_cubit.dart';
+import 'package:fajr_andalus/features/auth/view/login_page.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/alliance_chat_message.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/data/mail.dart';
+import 'package:fajr_andalus/features/city/data/player_settings.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
 import 'package:fajr_andalus/features/city/view/alliance_chat_screen.dart';
 import 'package:fajr_andalus/features/city/view/alliance_screen.dart';
@@ -20,6 +25,7 @@ import 'package:fajr_andalus/features/city/view/city_hud.dart';
 import 'package:fajr_andalus/features/city/view/city_iso_scene.dart';
 import 'package:fajr_andalus/features/city/view/city_scene.dart';
 import 'package:fajr_andalus/features/city/view/emir_forge_screen.dart';
+import 'package:fajr_andalus/features/city/view/events_screen.dart';
 import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
@@ -28,7 +34,11 @@ import 'package:fajr_andalus/features/city/view/rankings_screen.dart';
 import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:fajr_andalus/features/city/view/scout_report_screen.dart';
+import 'package:fajr_andalus/features/city/view/settings_screen.dart';
+import 'package:fajr_andalus/features/city/view/shop_vip_screen.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
+import 'package:fajr_andalus/features/onboarding/view/loading_screen.dart';
+import 'package:fajr_andalus/features/onboarding/view/story_screen.dart';
 import 'package:fajr_andalus/features/rally/bloc/war_cubit.dart';
 import 'package:fajr_andalus/features/rally/data/rally_models.dart';
 import 'package:fajr_andalus/features/rally/view/war_screen.dart';
@@ -61,11 +71,15 @@ class _PreviewWarCubit extends MockCubit<WarState> implements WarCubit {}
 class _PreviewReinfCubit extends MockCubit<ReinforcementState>
     implements ReinforcementCubit {}
 
+class _PreviewAuthCubit extends MockCubit<AuthState> implements AuthCubit {}
+
 class _PreviewCubit extends MockCityCubit {
   _PreviewCubit(
     this.mailbox,
     this.bag, {
     this.eventsData,
+    this.shopData,
+    this.settingsData,
     this.petsData,
     this.allianceData,
     this.directoryData,
@@ -75,6 +89,8 @@ class _PreviewCubit extends MockCityCubit {
   final MailboxData mailbox;
   final List<BagItem> bag;
   final Map<String, dynamic>? eventsData;
+  final Map<String, dynamic>? shopData;
+  final PlayerSettings? settingsData;
   final Map<String, dynamic>? petsData;
   final Map<String, dynamic>? allianceData;
   final Map<String, dynamic>? directoryData;
@@ -90,6 +106,20 @@ class _PreviewCubit extends MockCityCubit {
 
   @override
   Future<Map<String, dynamic>> fetchEvents() async => eventsData ?? const {};
+
+  @override
+  Future<Map<String, dynamic>> fetchShop() async => shopData ?? const {};
+
+  @override
+  Future<PlayerSettings> fetchSettings() async =>
+      settingsData ??
+      const PlayerSettings(
+        language: 'ar',
+        notifications: {'attack': true, 'build': true},
+      );
+
+  @override
+  Future<List<BlockedPlayer>> fetchBlockedPlayers() async => const [];
 
   @override
   Future<Map<String, dynamic>> fetchPets() async => petsData ?? const {};
@@ -155,7 +185,14 @@ Future<void> _snap(WidgetTester tester, GlobalKey key, String name) async {
   File('${dir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
 }
 
-Widget _app(Widget child, {CityCubit? cubit, required GlobalKey key}) {
+Widget _app(
+  Widget child, {
+  CityCubit? cubit,
+  AuthCubit? authCubit,
+  LocaleCubit? localeCubit,
+  double textScale = 1.0,
+  required GlobalKey key,
+}) {
   final material = MaterialApp(
     debugShowCheckedModeBanner: false,
     locale: const Locale('ar'),
@@ -167,11 +204,24 @@ Widget _app(Widget child, {CityCubit? cubit, required GlobalKey key}) {
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
+    builder: textScale == 1.0
+        ? null
+        : (context, w) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: w!,
+            ),
     home: child,
   );
-  final wrapped = cubit == null
+  final providers = <BlocProvider>[
+    if (cubit != null) BlocProvider<CityCubit>.value(value: cubit),
+    if (authCubit != null) BlocProvider<AuthCubit>.value(value: authCubit),
+    if (localeCubit != null)
+      BlocProvider<LocaleCubit>.value(value: localeCubit),
+  ];
+  final wrapped = providers.isEmpty
       ? material
-      : BlocProvider<CityCubit>.value(value: cubit, child: material);
+      : MultiBlocProvider(providers: providers, child: material);
   return RepaintBoundary(key: key, child: wrapped);
 }
 
@@ -2572,6 +2622,449 @@ void main() {
       ));
       await _snap(tester, key, 'army_overview');
       expect(tester.takeException(), isNull);
+    },
+    skip: !_runPreview,
+  );
+
+  testWidgets(
+    'renders UI-6 screens at 360x640 Arabic 1.0 and 1.3 with Cairo',
+    (tester) async {
+      await _loadBundledFonts();
+      GameAudio.instance.setReducedMotion(true);
+      addTearDown(() => GameAudio.instance.setReducedMotion(false));
+
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final ui6City = testCity({
+        'name': 'قرطبة',
+        'palace_level': 18,
+        'gold': 4850,
+        'power': 2450000,
+        'buildings': [
+          building(1, 'palace', 18),
+          building(2, 'barracks', 14),
+          building(3, 'house_of_wisdom', 14),
+          building(4, 'hospital', 12),
+          building(5, 'warehouse', 14),
+          building(6, 'wall', 14),
+          building(7, 'forge', 12),
+        ],
+        'research': {
+          'house_level': 14,
+          'actions': [
+            {
+              'id': 9,
+              'tech_key': 'masonry',
+              'to_level': 7,
+              'started_at': '2026-12-29T09:50:00+00:00',
+              'finishes_at': '2026-12-29T12:15:00+00:00',
+            },
+          ],
+          'technologies': [
+            {
+              'key': 'agriculture',
+              'branch': 'economy',
+              'level': 10,
+              'max_level': 10,
+              'effects': {'wheat_production': 0.05},
+              'next': null,
+            },
+            {
+              'key': 'masonry',
+              'branch': 'economy',
+              'level': 6,
+              'max_level': 10,
+              'effects': {'construction_speed': 0.03},
+              'next': {
+                'level': 7,
+                'requires_house': 8,
+                'missing_prereqs': [],
+                'seconds': 7200,
+                'cost': {'wheat': 120000, 'wood': 180000},
+              },
+            },
+            {
+              'key': 'logging',
+              'branch': 'economy',
+              'level': 4,
+              'max_level': 10,
+              'effects': {'wood_production': 0.04},
+              'next': {
+                'level': 5,
+                'requires_house': 6,
+                'missing_prereqs': [],
+                'seconds': 3600,
+                'cost': {'wheat': 60000, 'wood': 90000},
+              },
+            },
+          ],
+        },
+        'tutorial': {
+          'active': true,
+          'claimed_count': 2,
+          'total_steps': 10,
+          'skippable': true,
+          'current_step': {
+            'key': 'train_troops',
+            'ready': false,
+            'target_hint': 'barracks',
+            'reward': {'wheat': 5000, 'gold': 50},
+          },
+        },
+      });
+
+      final ui6Events = <String, dynamic>{
+        'day': '2026-12-29',
+        'daily_quests': {
+          'points': 65,
+          'max_points': 100,
+          'quests': [
+            {
+              'key': 'upgrade_building',
+              'current': 1,
+              'target': 1,
+              'points': 25,
+              'done': true,
+            },
+            {
+              'key': 'train_troops',
+              'current': 40,
+              'target': 100,
+              'points': 20,
+              'done': false,
+            },
+            {
+              'key': 'start_research',
+              'current': 0,
+              'target': 1,
+              'points': 20,
+              'done': false,
+            },
+          ],
+          'chests': [
+            {
+              'threshold': 30,
+              'claimed': true,
+              'ready': false,
+              'reward': {'gold': 50},
+            },
+            {
+              'threshold': 60,
+              'claimed': false,
+              'ready': true,
+              'reward': {
+                'resources': {'wheat': 50000},
+                'gold': 100,
+              },
+            },
+            {
+              'threshold': 100,
+              'claimed': false,
+              'ready': false,
+              'reward': {'summon_seals': 1},
+            },
+          ],
+        },
+        'sign_in': {
+          'streak': 3,
+          'claimed_today': false,
+          'days': [
+            {'day': 1, 'claimed': true, 'reward': {'gold': 50}},
+            {'day': 2, 'claimed': true, 'reward': {'gold': 75}},
+            {
+              'day': 3,
+              'claimed': false,
+              'today': true,
+              'reward': {'gold': 100},
+            },
+          ],
+        },
+        'weekly_race': {
+          'points': 1450,
+          'today_key': 'day_build',
+          'milestones': [
+            {
+              'threshold': 500,
+              'claimed': true,
+              'ready': false,
+              'reward': {'gold': 80},
+            },
+            {
+              'threshold': 1000,
+              'claimed': false,
+              'ready': true,
+              'reward': {'summon_seals': 1},
+            },
+            {
+              'threshold': 2500,
+              'claimed': false,
+              'ready': false,
+              'reward': {'gold': 250},
+            },
+          ],
+        },
+        'seasonal': [
+          {
+            'key': 'ramadan',
+            'active': true,
+            'claimed_today': false,
+            'starts_at': '2026-12-20',
+            'ends_at': '2027-01-19',
+            'daily_gift': {'gold': 100},
+          },
+          {
+            'key': 'eid_al_fitr',
+            'active': false,
+            'claimed_today': false,
+            'starts_at': '2027-01-20',
+            'ends_at': '2027-01-25',
+            'daily_gift': {'gold': 200},
+          },
+        ],
+        'achievements': [
+          {
+            'key': 'palace_10',
+            'current': 10,
+            'target': 10,
+            'ready': true,
+            'claimed': false,
+            'reward': {'gold': 200},
+          },
+        ],
+        'titles': [
+          {'key': 'emir_cordoba', 'unlocked': true, 'equipped': true},
+        ],
+      };
+
+      final ui6Shop = <String, dynamic>{
+        'billing_enabled': true,
+        'products': [
+          {
+            'id': 'monthly_andalus_pass',
+            'category': 'subscription',
+            'price_usd': '4.99',
+            'gold': 300,
+            'daily_gold': 100,
+            'days': 30,
+            'vip_points': 500,
+          },
+          {
+            'id': 'gold_pouch_100',
+            'category': 'gold',
+            'price_usd': '0.99',
+            'gold': 100,
+            'vip_points': 100,
+          },
+          {
+            'id': 'gold_chest_500',
+            'category': 'gold',
+            'price_usd': '4.99',
+            'gold': 550,
+            'vip_points': 500,
+          },
+          {
+            'id': 'speedup_bundle_small',
+            'category': 'bundle',
+            'price_usd': '1.99',
+            'gold': 150,
+            'vip_points': 200,
+          },
+          {
+            'id': 'castle_skin_zahra',
+            'category': 'cosmetic',
+            'price_usd': '9.99',
+            'gold': 0,
+            'vip_points': 800,
+          },
+        ],
+        'vip': {
+          'level': 4,
+          'points': 2150,
+          'daily_claimed': false,
+          'daily_points': 200,
+          'perks': {
+            'free_finish_minutes': 15,
+            'extra_loadouts': 2,
+            'auto_help': true,
+            'frame': 'frame_vip_4',
+          },
+          'next_level': {
+            'level': 5,
+            'points_required': 4000,
+          },
+        },
+        'cosmetics': {
+          'owned_frames': ['frame_vip_4'],
+          'owned_skins': [],
+        },
+      };
+
+      final ui6Bag = const [
+        BagItem(
+          itemKey: 'chest_wheat_50k',
+          category: 'resource_chest',
+          quantity: 6,
+          nameAr: 'صندوق قمح 50 ألف',
+          nameEn: '50K Wheat Chest',
+          resources: {'wheat': 50000},
+        ),
+        BagItem(
+          itemKey: 'chest_iron_50k',
+          category: 'resource_chest',
+          quantity: 2,
+          nameAr: 'صندوق حديد 50 ألف',
+          nameEn: '50K Iron Chest',
+          resources: {'iron': 50000},
+        ),
+        BagItem(
+          itemKey: 'speedup_60m',
+          category: 'speedup',
+          quantity: 9,
+          nameAr: 'تسريع 60 دقيقة',
+          nameEn: '60m Speedup',
+          minutes: 60,
+        ),
+        BagItem(
+          itemKey: 'shield_24h',
+          category: 'shield',
+          quantity: 3,
+          nameAr: 'درع 24 ساعة',
+          nameEn: '24h Shield',
+          hours: 24,
+        ),
+      ];
+
+      final ui6Rankings = RankingBoard(
+        type: 'cities',
+        limit: 50,
+        entries: const [
+          RankingEntry(rank: 1, id: 10, name: 'طارق بن زياد', power: 9850000),
+          RankingEntry(rank: 2, id: 11, name: 'عبد الرحمن الناصر', power: 8420000),
+          RankingEntry(rank: 3, id: 12, name: 'المنصور بن عامر', power: 7910000),
+          RankingEntry(rank: 4, id: 13, name: 'قلعة إشبيلية', power: 6150000),
+          RankingEntry(rank: 5, id: 14, name: 'حصن غرناطة', power: 5400000),
+        ],
+        myEntry: const RankingEntry(
+          rank: 14,
+          id: 1,
+          name: 'قرطبة',
+          power: 2450000,
+          isMine: true,
+        ),
+        myEntryInList: false,
+      );
+
+      final ui6Cubit = _PreviewCubit(
+        MailboxData(
+          items: const [],
+          unread: const MailUnreadCounts(
+            total: 0,
+            system: 0,
+            battle: 0,
+            scout: 0,
+            alliance: 0,
+            rewards: 0,
+          ),
+        ),
+        ui6Bag,
+        eventsData: ui6Events,
+        shopData: ui6Shop,
+        cityRankings: ui6Rankings,
+      );
+      whenListen(
+        ui6Cubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(city: ui6City, now: now),
+      );
+
+      final authCubit = _PreviewAuthCubit();
+      whenListen(
+        authCubit,
+        const Stream<AuthState>.empty(),
+        initialState: const AuthState(status: AuthStatus.unauthenticated),
+      );
+      final localeCubit = LocaleCubit(MemoryLocaleStorage('ar'));
+
+      for (final (scale, suffix) in const [(1.0, '1x'), (1.3, '13x')]) {
+        Future<void> capture(
+          String name,
+          Widget screen, {
+          Future<void> Function()? afterPump,
+        }) async {
+          final key = GlobalKey();
+          await tester.pumpWidget(_app(
+            screen,
+            cubit: ui6Cubit,
+            authCubit: authCubit,
+            localeCubit: localeCubit,
+            textScale: scale,
+            key: key,
+          ));
+          await tester.pumpAndSettle();
+          if (afterPump != null) {
+            await afterPump();
+            await tester.pumpAndSettle();
+          }
+          await _snap(tester, key, '${name}_$suffix');
+          expect(tester.takeException(), isNull, reason: '${name}_$suffix');
+        }
+
+        await capture('25_events', const EventsHubScreen());
+        await capture(
+          '26_event_detail',
+          EventDetailScreen(eventKey: 'weekly_race', initialData: ui6Events),
+        );
+        await capture('27_tasks', const TasksScreen());
+        await capture('28_shop', const ShopVipScreen(initialTab: ShopVipTab.shop));
+        await capture('29_vip', const ShopVipScreen(initialTab: ShopVipTab.vip));
+        await capture('36_settings', const SettingsScreen());
+        await capture('loading_screen', const GameLoadingScreen(tipIndex: 0));
+        await capture('story_intro', OpeningStoryScreen(onFinish: () {}));
+        await capture('auth_login', const LoginPage());
+        await capture(
+          '05_inventory_inline',
+          const InventoryScreen(),
+          afterPump: () async {
+            await tester.tap(find.byType(ItemTile).first);
+          },
+        );
+        await capture('24_rankings_ui6', const RankingsScreen());
+        await capture('32_research_ui6', const Scaffold(body: ResearchSheet()));
+
+        // City with idle sleep badges (barracks & house_of_wisdom idle)
+        final cityKey = GlobalKey();
+        final idleCity = testCity({
+          'name': 'قرطبة',
+          'palace_level': 18,
+          'buildings': [
+            building(1, 'palace', 18),
+            building(2, 'barracks', 14),
+            building(3, 'house_of_wisdom', 14),
+            building(4, 'hospital', 12),
+            building(5, 'forge', 12),
+          ],
+        });
+        await tester.pumpWidget(_app(
+          Scaffold(
+            body: CityIsoScene(
+              state: CityState(city: idleCity, now: now),
+              sideMenuOpen: false,
+              onTapSlot: (_) {},
+              onRadialAction: (_, __) {},
+            ),
+          ),
+          cubit: ui6Cubit,
+          textScale: scale,
+          key: cityKey,
+        ));
+        await _snap(tester, cityKey, 'city_sleep_badges_$suffix');
+        expect(tester.takeException(), isNull,
+            reason: 'city_sleep_badges_$suffix');
+      }
+
+      await localeCubit.close();
     },
     skip: !_runPreview,
   );

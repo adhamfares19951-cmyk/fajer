@@ -34,7 +34,7 @@ class AuthFrame extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Kit2Colors.bgDeep,
+      backgroundColor: Kit2Colors.bottom,
       resizeToAvoidBottomInset: true,
       body: Stack(
         fit: StackFit.expand,
@@ -44,7 +44,7 @@ class AuthFrame extends StatelessWidget {
             fit: BoxFit.cover,
             cacheWidth: 960,
             errorBuilder: (_, __, ___) =>
-                const ColoredBox(color: Kit2Colors.bgDeep),
+                const ColoredBox(color: Kit2Colors.bottom),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(

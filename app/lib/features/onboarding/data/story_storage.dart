@@ -55,8 +55,10 @@ class MemoryStoryStorage implements StoryStorage {
 /// Existing players never see the opening story.
 bool isBrandNewCityForStory(City city) {
   if (city.palaceLevel > 1) return false;
-  final active = (city.tutorial['active'] as bool?) ?? false;
+  final tut = city.tutorial;
+  if (tut == null) return false;
+  final active = (tut['active'] as bool?) ?? false;
   if (!active) return false;
-  final claimed = (city.tutorial['claimed_count'] as num?)?.toInt() ?? 0;
+  final claimed = (tut['claimed_count'] as num?)?.toInt() ?? 0;
   return claimed == 0;
 }
