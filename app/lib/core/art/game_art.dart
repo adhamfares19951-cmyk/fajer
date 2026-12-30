@@ -162,7 +162,9 @@ abstract final class GameArt {
 
   static String gem(String gemKey) => 'assets/icons/gems/$gemKey.webp';
 
-  static String gear(String slotType) => 'assets/icons/gear/$slotType.webp';
+  static String gear(String slotType) => slotType == 'accessory'
+      ? 'assets/icons/gear/accessory_1.webp'
+      : 'assets/icons/gear/$slotType.webp';
 
   static String setBadge(String setKey) => 'assets/icons/sets/$setKey.webp';
 

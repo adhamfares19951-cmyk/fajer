@@ -1602,15 +1602,28 @@ class _HeroDetailScreenState extends State<HeroDetailScreen> {
                                           : const Color(0xFF162230),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: Text(
-                                      '★${skill.unlockStar}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 12,
-                                        color: skill.unlocked
-                                            ? Kit2Colors.title
-                                            : AppTheme.sand,
-                                      ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.star,
+                                          size: 13,
+                                          color: skill.unlocked
+                                              ? Kit2Colors.title
+                                              : AppTheme.sand,
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          '${skill.unlockStar}',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 12,
+                                            color: skill.unlocked
+                                                ? Kit2Colors.title
+                                                : AppTheme.sand,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(width: 10),

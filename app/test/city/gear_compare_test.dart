@@ -75,7 +75,7 @@ void main() {
     ));
     await tester.pump(const Duration(seconds: 1));
     // The head and the two empty accessory places.
-    expect(find.text('▲ ${ar.betterGear}'), findsNWidgets(3));
+    expect(find.text(ar.betterGear), findsNWidgets(3));
     expect(tester.takeException(), isNull);
   });
 
@@ -90,7 +90,7 @@ void main() {
     // Materials, gems, then gear.
     await tester.tap(find.textContaining(ar.gearTab));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('▲ ${ar.upgradeMark}'), findsWidgets);
+    expect(find.text(ar.upgradeMark), findsWidgets);
     expect(find.textContaining('+3.0%'), findsOneWidget);
     expect(find.textContaining('−1.0%'), findsOneWidget);
     expect(tester.takeException(), isNull);

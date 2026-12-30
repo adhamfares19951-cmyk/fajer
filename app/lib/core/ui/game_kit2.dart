@@ -741,7 +741,6 @@ class HeroTile extends StatelessWidget {
       picture: GameArt.hero(heroKey),
       name: name,
       rarity: GameArt.heroRarity(rarity),
-      bottom: owned ? '★' * stars : null,
       onTap: onTap,
       fallbackIcon: Icons.person,
     );
@@ -757,6 +756,30 @@ class HeroTile extends StatelessWidget {
                 start: 10,
                 child: IgnorePointer(
                   child: _TileText('$level', alignment: Alignment.center),
+                ),
+              ),
+            if (owned && stars > 0)
+              PositionedDirectional(
+                bottom: 5,
+                start: 4,
+                end: 4,
+                child: IgnorePointer(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < stars; i++)
+                          const Icon(
+                            Icons.star,
+                            size: 12,
+                            color: Kit2Colors.title,
+                            shadows: _textShadow,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],

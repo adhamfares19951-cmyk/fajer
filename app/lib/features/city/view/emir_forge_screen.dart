@@ -1672,7 +1672,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                     rarity: GameArt.qualityRarity(item.quality),
                     top: item.equippedSlot != null
                         ? s.equipped
-                        : (advisor.isUpgrade(item) ? '▲' : null),
+                        : (advisor.isUpgrade(item) ? s.upgradeMark : null),
                     bottom: s.slotName(item.slotType),
                     selected: selectedGear?.id == item.id,
                     fallbackIcon: _slotIcon(item.slotType),
@@ -1729,9 +1729,8 @@ class _CompactChip extends StatelessWidget {
         child: Opacity(
           opacity: enabled ? 1.0 : 0.45,
           child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            alignment: Alignment.center,
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(
               color: selected
                   ? borderColor.withValues(alpha: 0.28)
@@ -1744,17 +1743,25 @@ class _CompactChip extends StatelessWidget {
                 width: selected ? 1.4 : 1,
               ),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: selected ? Kit2Colors.title : AppTheme.ivory,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: selected ? Kit2Colors.title : AppTheme.ivory,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -2062,7 +2069,7 @@ class _SlotTile extends StatelessWidget {
             child: Opacity(
               opacity: item == null ? 0.65 : 1.0,
               child: ItemTile(
-                picture: GameArt.gear(slotType),
+                picture: GameArt.gear(slot),
                 name: s.slotName(slot),
                 rarity: rarity,
                 bottom: item == null ? null : s.qualityName(item!.quality),
@@ -2085,14 +2092,24 @@ class _SlotTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: Kit2Colors.mine, width: 0.8),
                       ),
-                      child: Text(
-                        '▲ ${s.betterGear}',
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF7BE08A),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.arrow_drop_up,
+                            size: 13,
+                            color: Color(0xFF7BE08A),
+                          ),
+                          Text(
+                            s.betterGear,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF7BE08A),
+                            ),
+                          ),
+                        ],
                       ),
                     )
                   : Text(
@@ -2265,13 +2282,23 @@ class _ComparisonLines extends StatelessWidget {
             style: const TextStyle(color: AppTheme.sand, fontSize: 11.5),
           ),
           if (to.better)
-            Text(
-              '▲ ${s.upgradeMark}',
-              style: const TextStyle(
-                color: Color(0xFF7BE08A),
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.arrow_drop_up,
+                  size: 15,
+                  color: Color(0xFF7BE08A),
+                ),
+                Text(
+                  s.upgradeMark,
+                  style: const TextStyle(
+                    color: Color(0xFF7BE08A),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
             ),
           if (to.worn != null)
             if (change.isEmpty)

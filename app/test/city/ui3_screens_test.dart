@@ -278,14 +278,14 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
           'stage_requirements': {'1': 0, '2': 5, '3': 12},
           'active': [
             {
-              'key': 'rally_horn',
+              'key': 'al_nafir',
               'stage': 1,
               'cooldown_hours': 12,
             },
           ],
           'nodes': [
             {
-              'key': 'swift_builder',
+              'key': 'emir_construction',
               'stage': 1,
               'level': 3,
               'max_level': 5,
@@ -293,7 +293,7 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
               'per_level': 0.02,
             },
             {
-              'key': 'sharp_blades',
+              'key': 'emir_infantry',
               'stage': 1,
               'level': 3,
               'max_level': 5,
@@ -301,15 +301,15 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
               'per_level': 0.015,
             },
             {
-              'key': 'war_logistics',
+              'key': 'emir_cavalry',
               'stage': 2,
               'level': 0,
               'max_level': 5,
-              'stat': 'march_speed',
+              'stat': 'cavalry_attack',
               'per_level': 0.02,
             },
             {
-              'key': 'grand_command',
+              'key': 'emir_all_attack',
               'stage': 3,
               'level': 0,
               'max_level': 5,
@@ -533,7 +533,7 @@ void main() {
     // Skills tab shows Tariq's skills
     await tester.tap(find.text(ar.heroSkills));
     await tester.pump();
-    expect(find.text('★1'), findsOneWidget);
+    expect(find.text(ar.heroSkill('gibraltar_charge')), findsOneWidget);
 
     // Unrecruited hero detail exposes Recruit button (pop Tariq's pushed route first)
     Navigator.of(tester.element(find.byType(HeroDetailScreen))).pop();
@@ -625,8 +625,8 @@ void main() {
           ],
         });
     when(() => cubit.applyLoadout(1)).thenAnswer((_) async {});
-    when(() => cubit.activateEmirSkill('rally_horn')).thenAnswer((_) async {});
-    when(() => cubit.upgradeEmirSkill('swift_builder'))
+    when(() => cubit.activateEmirSkill('al_nafir')).thenAnswer((_) async {});
+    when(() => cubit.upgradeEmirSkill('emir_construction'))
         .thenAnswer((_) async {});
 
     await tester.pumpWidget(arabicApp(
@@ -637,7 +637,7 @@ void main() {
 
     expect(find.byType(GamePanel), findsNothing);
     expect(find.byType(ItemTile), findsNWidgets(8));
-    expect(find.text('▲ ${ar.betterGear}'), findsWidgets);
+    expect(find.text(ar.betterGear), findsWidgets);
     // Title pill from fetchEvents
     expect(find.text(ar.titleName('banner_bearer')), findsOneWidget);
     await tester.tap(find.text(ar.titleName('banner_bearer')));
@@ -679,11 +679,11 @@ void main() {
 
     await tester.tap(find.text(ar.activateSkill));
     await tester.pump();
-    verify(() => cubit.activateEmirSkill('rally_horn')).called(1);
+    verify(() => cubit.activateEmirSkill('al_nafir')).called(1);
 
     await tester.tap(find.text(ar.upgrade));
     await tester.pump();
-    verify(() => cubit.upgradeEmirSkill('swift_builder')).called(1);
+    verify(() => cubit.upgradeEmirSkill('emir_construction')).called(1);
     expect(tester.takeException(), isNull);
   });
 

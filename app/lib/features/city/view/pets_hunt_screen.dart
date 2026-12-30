@@ -602,7 +602,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
       children: [
         // Large pet showcase on inside_mews
         SizedBox(
-          height: 204,
+          height: 162,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -739,22 +739,23 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             children: [
               // Progress bar
               Kit2Bar(
-                height: 8,
+                height: 7,
                 parts: [(progress, unlocked ? Kit2Colors.mine : Kit2Colors.line)],
               ),
-              const SizedBox(height: 10),
-              // Wallet strip
+              const SizedBox(height: 6),
+              // Compact wallet strip
               _walletBanner(
                 s,
                 wallet,
                 (hunt['arrows_remaining'] as num?)?.toInt() ?? 0,
                 (hunt['daily_arrows'] as num?)?.toInt() ?? 20,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               // Skills / bonuses
               Kit2Section(s.heroSkills),
               _card(
                 highlight: active,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -818,13 +819,13 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
               // Pet selector row
               Kit2Section(s.tabPets),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 6,
+                runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: [
                   for (final pet in pets)
@@ -837,15 +838,15 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                         return GestureDetector(
                           onTap: () => setState(() => _selectedPetKey = pKey),
                           child: SizedBox(
-                            width: 64,
+                            width: 60,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(3),
+                                  padding: const EdgeInsets.all(2),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF0E1A28),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: isSelected
                                           ? Colors.white
@@ -858,7 +859,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                                   child: _PetPicture(
                                     petKey: pKey,
                                     locked: !pUnlocked,
-                                    size: 54,
+                                    size: 48,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -963,6 +964,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
     int dailyArrows,
   ) {
     return _card(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
       child: Row(
         children: [
           Expanded(
@@ -992,17 +994,24 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
   }
 
   Widget _miniPill(IconData icon, String label, String value) => Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: AppTheme.gold, size: 18),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(
-              color: Color(0xFFF3CF7A),
-              fontWeight: FontWeight.w900,
-              fontSize: 14,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: AppTheme.gold, size: 15),
+              const SizedBox(width: 4),
+              Text(
+                value,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  color: Color(0xFFF3CF7A),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
           Text(
             label,
@@ -1013,8 +1022,13 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         ],
       );
 
-  Widget _card({required Widget child, bool highlight = false}) => Container(
-        padding: const EdgeInsets.all(12),
+  Widget _card({
+    required Widget child,
+    bool highlight = false,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(12),
+  }) =>
+      Container(
+        padding: padding,
         decoration: BoxDecoration(
           color: const Color(0xFF0E1A28),
           borderRadius: BorderRadius.circular(12),
