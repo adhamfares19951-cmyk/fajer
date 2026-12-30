@@ -2654,12 +2654,15 @@ void main() {
               'finishes_at': '2026-12-29T12:15:00+00:00',
             },
           ],
-          'technologies': [
+          'techs': [
             {
               'key': 'agriculture',
               'branch': 'economy',
               'level': 10,
               'max_level': 10,
+              'house_level': 1,
+              'x': 0,
+              'y': 0,
               'effects': {'wheat_production': 0.05},
               'next': null,
             },
@@ -2668,6 +2671,9 @@ void main() {
               'branch': 'economy',
               'level': 6,
               'max_level': 10,
+              'house_level': 1,
+              'x': 1,
+              'y': 0,
               'effects': {'construction_speed': 0.03},
               'next': {
                 'level': 7,
@@ -2678,10 +2684,13 @@ void main() {
               },
             },
             {
-              'key': 'logging',
+              'key': 'forestry',
               'branch': 'economy',
               'level': 4,
               'max_level': 10,
+              'house_level': 1,
+              'x': 0,
+              'y': 1,
               'effects': {'wood_production': 0.04},
               'next': {
                 'level': 5,
@@ -3036,6 +3045,7 @@ void main() {
             body: CityIsoScene(
               state: CityState(city: idleCity, now: now),
               sideMenuOpen: false,
+              initialCameraCenter: const Offset(950, 410),
               onTapSlot: (_) {},
               onRadialAction: (_, __) {},
             ),

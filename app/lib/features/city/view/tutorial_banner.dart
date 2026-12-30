@@ -225,39 +225,40 @@ class _TutorialBannerState extends State<TutorialBanner> {
             children: [
               headerLine,
               if (_expanded) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        width: 56,
-                        height: 68,
+                        width: 40,
+                        height: 44,
                         decoration: BoxDecoration(
                           color: const Color(0xFF0A1420),
                           border: Border.all(
                               color: accent.withValues(alpha: 0.7), width: 1),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Image.asset(
                           GameArt.advisor(pose),
                           key: ValueKey('tutorial_advisor_expanded_$pose'),
                           fit: BoxFit.cover,
                           alignment: Alignment.topCenter,
-                          cacheWidth: 160,
+                          cacheWidth: 120,
                           errorBuilder: (_, __, ___) => Icon(
                             Icons.person,
                             color: accent,
-                            size: 28,
+                            size: 22,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             s.tutHeader,
@@ -270,14 +271,16 @@ class _TutorialBannerState extends State<TutorialBanner> {
                           const SizedBox(height: 2),
                           Text(
                             s.tutorialStepTitle(key),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppTheme.ivory,
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           if (rewardChips.isNotEmpty) ...[
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             Wrap(
                               spacing: 6,
                               runSpacing: 4,
@@ -289,7 +292,7 @@ class _TutorialBannerState extends State<TutorialBanner> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     if (ready)

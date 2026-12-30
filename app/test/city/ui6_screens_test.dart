@@ -625,12 +625,15 @@ void main() {
               'finishes_at': '2026-12-23T10:20:00+00:00',
             },
           ],
-          'technologies': [
+          'techs': [
             {
               'key': 'agriculture',
               'branch': 'economy',
               'level': 10,
               'max_level': 10,
+              'house_level': 1,
+              'x': 0,
+              'y': 0,
               'effects': {'wheat_production': 0.05},
               'next': null,
             },
@@ -639,6 +642,9 @@ void main() {
               'branch': 'economy',
               'level': 3,
               'max_level': 10,
+              'house_level': 1,
+              'x': 1,
+              'y': 0,
               'effects': {'construction_speed': 0.03},
               'next': {
                 'level': 4,
@@ -686,6 +692,7 @@ void main() {
           building(3, 'house_of_wisdom', 6),
         ],
       });
+      // Focus on barracks to verify its idle Zzz sleep badge & tap action.
       final opened = <String>[];
       await tester.pumpWidget(
         _host(
@@ -693,6 +700,7 @@ void main() {
             body: CityIsoScene(
               state: CityState(city: idleCity, now: testNow),
               sideMenuOpen: false,
+              initialCameraCenter: const Offset(296, 520),
               onTapSlot: (s) => opened.add('slot:${s.type}'),
               onRadialAction: (s, action) => opened.add('${s.type}:$action'),
             ),
@@ -703,14 +711,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       final sleepBarracks = find.byKey(const ValueKey('sleep_badge_barracks'));
-      final sleepWisdom =
-          find.byKey(const ValueKey('sleep_badge_house_of_wisdom'));
       expect(sleepBarracks, findsOneWidget);
-      expect(sleepWisdom, findsOneWidget);
-
       await tester.tap(sleepBarracks);
       await tester.pump();
       expect(opened, contains('barracks:train'));
+
+      // Focus on house_of_wisdom to verify its idle Zzz sleep badge & tap action.
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            body: CityIsoScene(
+              key: const ValueKey('wisdom_scene'),
+              state: CityState(city: idleCity, now: testNow),
+              sideMenuOpen: false,
+              initialCameraCenter: const Offset(991, 385),
+              onTapSlot: (s) => opened.add('slot:${s.type}'),
+              onRadialAction: (s, action) => opened.add('${s.type}:$action'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final sleepWisdom =
+          find.byKey(const ValueKey('sleep_badge_house_of_wisdom'));
+      expect(sleepWisdom, findsOneWidget);
+      await tester.tap(sleepWisdom);
+      await tester.pump();
+      expect(opened, contains('house_of_wisdom:research'));
       expect(tester.takeException(), isNull);
     });
   });
