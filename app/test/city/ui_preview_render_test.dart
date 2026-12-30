@@ -1011,7 +1011,12 @@ void main() {
               'recruit_shards': 10,
               'next_star_shards': 30,
               'level_up_dinar': 4500,
-              'stats': {'attack': 186, 'defense': 142, 'leadership': 168},
+              'stats': {
+                'attack': 186,
+                'defense': 142,
+                'leadership': 168,
+                'power': 6400,
+              },
               'skills': [
                 {
                   'key': 'gibraltar_charge',
@@ -1050,7 +1055,12 @@ void main() {
               'recruit_shards': 10,
               'next_star_shards': 20,
               'level_up_dinar': 3200,
-              'stats': {'attack': 170, 'defense': 128, 'leadership': 150},
+              'stats': {
+                'attack': 170,
+                'defense': 128,
+                'leadership': 150,
+                'power': 5200,
+              },
               'skills': [],
             },
             {
@@ -1067,7 +1077,12 @@ void main() {
               'recruit_shards': 10,
               'next_star_shards': 20,
               'level_up_dinar': 2100,
-              'stats': {'attack': 140, 'defense': 115, 'leadership': 130},
+              'stats': {
+                'attack': 140,
+                'defense': 115,
+                'leadership': 130,
+                'power': 3900,
+              },
               'skills': [],
             },
             {
@@ -1084,7 +1099,12 @@ void main() {
               'recruit_shards': 10,
               'next_star_shards': 20,
               'level_up_dinar': 2600,
-              'stats': {'attack': 162, 'defense': 104, 'leadership': 138},
+              'stats': {
+                'attack': 162,
+                'defense': 104,
+                'leadership': 138,
+                'power': 4600,
+              },
               'skills': [],
             },
             {
@@ -1098,7 +1118,12 @@ void main() {
               'stars': 1,
               'shards': 7,
               'recruit_shards': 10,
-              'stats': {'attack': 120, 'defense': 110, 'leadership': 125},
+              'stats': {
+                'attack': 120,
+                'defense': 110,
+                'leadership': 125,
+                'power': 2800,
+              },
               'skills': [],
             },
             {
@@ -1112,7 +1137,12 @@ void main() {
               'stars': 1,
               'shards': 4,
               'recruit_shards': 10,
-              'stats': {'attack': 80, 'defense': 95, 'leadership': 130},
+              'stats': {
+                'attack': 80,
+                'defense': 95,
+                'leadership': 130,
+                'power': 2200,
+              },
               'skills': [],
             },
             {
@@ -1126,7 +1156,12 @@ void main() {
               'stars': 1,
               'shards': 6,
               'recruit_shards': 10,
-              'stats': {'attack': 65, 'defense': 75, 'leadership': 105},
+              'stats': {
+                'attack': 65,
+                'defense': 75,
+                'leadership': 105,
+                'power': 1600,
+              },
               'skills': [],
             },
             {
@@ -1140,7 +1175,12 @@ void main() {
               'stars': 1,
               'shards': 3,
               'recruit_shards': 10,
-              'stats': {'attack': 55, 'defense': 65, 'leadership': 95},
+              'stats': {
+                'attack': 55,
+                'defense': 65,
+                'leadership': 95,
+                'power': 1400,
+              },
               'skills': [],
             },
           ],

@@ -94,7 +94,12 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'recruit_shards': 10,
             'next_star_shards': 20,
             'level_up_dinar': 1500,
-            'stats': {'attack': 142, 'defense': 118, 'leadership': 136},
+            'stats': {
+              'attack': 142,
+              'defense': 118,
+              'leadership': 136,
+              'power': 4200,
+            },
             'skills': [
               {
                 'key': 'gibraltar_charge',
@@ -126,7 +131,12 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'recruit_shards': 10,
             'next_star_shards': 20,
             'level_up_dinar': 1100,
-            'stats': {'attack': 130, 'defense': 95, 'leadership': 112},
+            'stats': {
+              'attack': 130,
+              'defense': 95,
+              'leadership': 112,
+              'power': 3400,
+            },
             'skills': [
               {
                 'key': 'siege_breaker',
@@ -148,7 +158,12 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'stars': 1,
             'shards': 10,
             'recruit_shards': 10,
-            'stats': {'attack': 120, 'defense': 110, 'leadership': 125},
+            'stats': {
+              'attack': 120,
+              'defense': 110,
+              'leadership': 125,
+              'power': 2800,
+            },
             'skills': [
               {
                 'key': 'zallaqa_thunder',
@@ -170,7 +185,12 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'stars': 1,
             'shards': 4,
             'recruit_shards': 10,
-            'stats': {'attack': 50, 'defense': 60, 'leadership': 90},
+            'stats': {
+              'attack': 50,
+              'defense': 60,
+              'leadership': 90,
+              'power': 1200,
+            },
             'skills': [],
           },
         ],
