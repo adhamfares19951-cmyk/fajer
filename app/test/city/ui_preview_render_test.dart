@@ -2719,9 +2719,9 @@ void main() {
           'total_steps': 10,
           'skippable': true,
           'current_step': {
-            'key': 'build_farm',
+            'key': 'train_first_troops',
             'ready': false,
-            'target_hint': 'farm',
+            'target_hint': 'barracks',
             'reward': {'wheat': 5000, 'gold': 50},
           },
         },
