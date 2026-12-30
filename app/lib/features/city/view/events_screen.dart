@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
@@ -12,7 +13,6 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import '../data/reward.dart';
 import 'guide_spotlight.dart';
-import 'requirement_line.dart';
 import 'reward_dialog.dart';
 
 enum EventsTab { daily, starter, signIn, titles, calendar }
@@ -135,6 +135,9 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
   late EventsHubTab _tab = widget.initialTab;
   Map<String, dynamic>? _data;
   bool _loading = true;
+  bool _hasError = false;
+  String? _errorCode;
+  bool _errorNetwork = false;
 
   @override
   void initState() {
@@ -143,17 +146,56 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _hasError = false;
+    });
     try {
       final res = await context.read<CityCubit>().fetchEvents();
       if (!mounted) return;
       setState(() {
         _data = res;
         _loading = false;
+        _hasError = false;
       });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (_data != null) {
+        setState(() => _loading = false);
+        final s = AppStrings.of(context);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(s.error(e.code, network: e.isNetwork)),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      } else {
+        setState(() {
+          _loading = false;
+          _hasError = true;
+          _errorCode = e.code;
+          _errorNetwork = e.isNetwork;
+        });
+      }
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      if (_data != null) {
+        setState(() => _loading = false);
+        final s = AppStrings.of(context);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(s.error(null, network: true)),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      } else {
+        setState(() {
+          _loading = false;
+          _hasError = true;
+          _errorCode = null;
+          _errorNetwork = true;
+        });
+      }
     }
   }
 
@@ -221,15 +263,21 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
           ],
           onChanged: (t) => setState(() => _tab = t),
         ),
-        body: _loading || _data == null
-            ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.gold),
-              )
-            : switch (_tab) {
-                EventsHubTab.running => _buildRunning(context, s, _data!, resetLeft),
+        body: _data != null
+            ? switch (_tab) {
+                EventsHubTab.running =>
+                  _buildRunning(context, s, _data!, resetLeft),
                 EventsHubTab.upcoming => _buildUpcoming(context, s, _data!),
                 EventsHubTab.calendar => _buildCalendar(context, s, _data!),
-              },
+              }
+            : _hasError
+                ? _LoadErrorState(
+                    message: s.error(_errorCode, network: _errorNetwork),
+                    onRetry: _load,
+                  )
+                : const Center(
+                    child: CircularProgressIndicator(color: AppTheme.gold),
+                  ),
       ),
     );
   }
@@ -271,7 +319,7 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
           picture: GameArt.eventBanner('big_raider'),
           title: s.eventBigRaiderTitle,
           lines: [s.eventBigRaiderSub],
-          badge: s.eventLiveNow,
+          badge: s.eventOnTheMap,
           onTap: () => _openEventDetail(const _EventDescriptor(key: 'big_raider')),
         ),
         for (final ev in seasonal) ...[
@@ -538,7 +586,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final timeBadge = isRace
         ? s.formatClock(resetLeft)
         : isRaider
-            ? s.eventLiveNow
+            ? s.eventOnTheMap
             : (seasonal?['active'] == true ? s.eventLiveNow : s.upcomingBadge);
 
     // Pinned bottom CTA
@@ -963,6 +1011,9 @@ class _TasksScreenState extends State<TasksScreen> {
       : widget.initialTab;
   Map<String, dynamic>? _data;
   bool _loading = true;
+  bool _hasError = false;
+  String? _errorCode;
+  bool _errorNetwork = false;
 
   @override
   void initState() {
@@ -971,17 +1022,56 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _hasError = false;
+    });
     try {
       final res = await context.read<CityCubit>().fetchEvents();
       if (!mounted) return;
       setState(() {
         _data = res;
         _loading = false;
+        _hasError = false;
       });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (_data != null) {
+        setState(() => _loading = false);
+        final s = AppStrings.of(context);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(s.error(e.code, network: e.isNetwork)),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      } else {
+        setState(() {
+          _loading = false;
+          _hasError = true;
+          _errorCode = e.code;
+          _errorNetwork = e.isNetwork;
+        });
+      }
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      if (_data != null) {
+        setState(() => _loading = false);
+        final s = AppStrings.of(context);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(s.error(null, network: true)),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      } else {
+        setState(() {
+          _loading = false;
+          _hasError = true;
+          _errorCode = null;
+          _errorNetwork = true;
+        });
+      }
     }
   }
 
@@ -1022,17 +1112,22 @@ class _TasksScreenState extends State<TasksScreen> {
           ],
           onChanged: (t) => setState(() => _tab = t),
         ),
-        body: _loading || _data == null
-            ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.gold),
-              )
-            : switch (_tab) {
+        body: _data != null
+            ? switch (_tab) {
                 EventsTab.daily => _buildDailyTab(context, _data!),
                 EventsTab.starter => _buildStarterTab(context),
                 EventsTab.signIn => _buildSignInTab(context, _data!),
                 EventsTab.titles || EventsTab.calendar =>
                   _buildAchievementsTitlesTab(context, _data!),
-              },
+              }
+            : _hasError
+                ? _LoadErrorState(
+                    message: s.error(_errorCode, network: _errorNetwork),
+                    onRetry: _load,
+                  )
+                : const Center(
+                    child: CircularProgressIndicator(color: AppTheme.gold),
+                  ),
       ),
     );
   }
@@ -1216,7 +1311,7 @@ class _TasksScreenState extends State<TasksScreen> {
                         GuideSpotlight(
                           active: guided && openChest == null && key == nextQuest,
                           circular: false,
-                          child: GoButton(to: to),
+                          child: _TaskGoButton(to: to),
                         ),
                     ],
                   ),
@@ -1380,7 +1475,7 @@ class _TasksScreenState extends State<TasksScreen> {
               ],
             )
           else
-            GoButton(to: _starterDestination(hint)),
+            _TaskGoButton(to: _starterDestination(hint)),
         ],
       ),
     );
@@ -1402,7 +1497,7 @@ class _TasksScreenState extends State<TasksScreen> {
         GameButton(
           label: canClaim ? '${s.claim} · ${s.dayLabel(nextDay)}' : s.claimed,
           icon: Icons.card_giftcard,
-          variant: GameButtonVariant.green,
+          variant: GameButtonVariant.gold,
           height: 46,
           enabled: canClaim,
           onTap: () async {
@@ -1641,6 +1736,78 @@ class _TasksScreenState extends State<TasksScreen> {
 // ============================================================================
 // Shared Kit2 helpers for Events & Tasks
 // ============================================================================
+
+class _TaskGoButton extends StatelessWidget {
+  const _TaskGoButton({required this.to});
+
+  final CityDestination to;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return SizedBox(
+      width: 82,
+      child: GameButton(
+        label: s.goButton,
+        variant: GameButtonVariant.green,
+        height: 34,
+        onTap: () {
+          context.read<CityCubit>().goTo(to);
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+      ),
+    );
+  }
+}
+
+class _LoadErrorState extends StatelessWidget {
+  const _LoadErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: _Kit2Box(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 36,
+                color: Kit2Colors.title,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppTheme.ivory,
+                  fontSize: 13.5,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              GameButton(
+                key: const ValueKey('load_retry_button'),
+                label: s.retry,
+                icon: Icons.refresh,
+                variant: GameButtonVariant.gold,
+                height: 42,
+                onTap: onRetry,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _MilestoneChest {
   const _MilestoneChest({

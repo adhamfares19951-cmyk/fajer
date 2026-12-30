@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/api/api_exception.dart';
 import 'package:fajr_andalus/core/audio/game_audio.dart';
 import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
@@ -37,6 +38,7 @@ import 'package:fajr_andalus/features/city/view/scout_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/settings_screen.dart';
 import 'package:fajr_andalus/features/city/view/shop_vip_screen.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
+import 'package:fajr_andalus/features/city/view/tutorial_banner.dart';
 import 'package:fajr_andalus/features/onboarding/view/loading_screen.dart';
 import 'package:fajr_andalus/features/onboarding/view/story_screen.dart';
 import 'package:fajr_andalus/features/rally/bloc/war_cubit.dart';
@@ -78,6 +80,7 @@ class _PreviewCubit extends MockCityCubit {
     this.mailbox,
     this.bag, {
     this.eventsData,
+    this.failEvents = false,
     this.shopData,
     this.petsData,
     this.allianceData,
@@ -88,6 +91,7 @@ class _PreviewCubit extends MockCityCubit {
   final MailboxData mailbox;
   final List<BagItem> bag;
   final Map<String, dynamic>? eventsData;
+  final bool failEvents;
   final Map<String, dynamic>? shopData;
   final Map<String, dynamic>? petsData;
   final Map<String, dynamic>? allianceData;
@@ -103,7 +107,12 @@ class _PreviewCubit extends MockCityCubit {
   Future<List<BagItem>> fetchInventory() async => bag;
 
   @override
-  Future<Map<String, dynamic>> fetchEvents() async => eventsData ?? const {};
+  Future<Map<String, dynamic>> fetchEvents() async {
+    if (failEvents) {
+      throw const ApiException(statusCode: 0, isNetwork: true);
+    }
+    return eventsData ?? const {};
+  }
 
   @override
   Future<Map<String, dynamic>> fetchShop() async => shopData ?? const {};
@@ -2771,22 +2780,31 @@ void main() {
           ],
         },
         'sign_in': {
-          'streak': 3,
-          'claimed_today': false,
-          'days': [
-            {'day': 1, 'claimed': true, 'reward': {'gold': 50}},
-            {'day': 2, 'claimed': true, 'reward': {'gold': 75}},
-            {
-              'day': 3,
-              'claimed': false,
-              'today': true,
-              'reward': {'gold': 100},
-            },
+          'streak_day': 3,
+          'can_claim_today': true,
+          'next_day': 4,
+          'rewards': [
+            {'day': 1, 'reward': {'gold': 50}},
+            {'day': 2, 'reward': {'resources': {'wheat': 50000}}},
+            {'day': 3, 'reward': {'gold': 75}},
+            {'day': 4, 'reward': {'gold': 100, 'summon_seals': 1}},
+            {'day': 5, 'reward': {'resources': {'wood': 100000}}},
+            {'day': 6, 'reward': {'gold': 150}},
+            {'day': 7, 'reward': {'gold': 250, 'summon_seals': 2}},
           ],
         },
         'weekly_race': {
           'points': 1450,
           'today_key': 'day_of_march',
+          'schedule': [
+            {'key': 'zahra_architecture', 'is_today': false},
+            {'key': 'toledo_councils', 'is_today': false},
+            {'key': 'cordoba_knights', 'is_today': false},
+            {'key': 'thughur_camps', 'is_today': false},
+            {'key': 'cordoba_market', 'is_today': false},
+            {'key': 'day_of_march', 'is_today': true},
+            {'key': 'grand_citadel', 'is_today': false},
+          ],
           'milestones': [
             {
               'points': 500,
@@ -2828,16 +2846,34 @@ void main() {
         ],
         'achievements': [
           {
-            'key': 'palace_10',
-            'current': 10,
-            'target': 10,
+            'key': 'palace_builder',
+            'current': 5,
+            'target': 5,
             'ready': true,
             'claimed': false,
             'reward': {'gold': 200},
           },
+          {
+            'key': 'lord_of_hosts',
+            'current': 1000,
+            'target': 1000,
+            'ready': false,
+            'claimed': true,
+            'reward': {'gold': 150},
+          },
+          {
+            'key': 'wisdom_seeker',
+            'current': 2,
+            'target': 3,
+            'ready': false,
+            'claimed': false,
+            'reward': {'summon_seals': 1},
+          },
         ],
         'titles': [
-          {'key': 'emir_cordoba', 'unlocked': true, 'equipped': true},
+          {'key': 'architect_of_zahra', 'unlocked': true, 'equipped': true},
+          {'key': 'sword_of_andalus', 'unlocked': true, 'equipped': false},
+          {'key': 'scholar_of_cordoba', 'unlocked': false, 'equipped': false},
         ],
       };
 
@@ -3009,15 +3045,30 @@ void main() {
 
         await capture('25_events', const EventsHubScreen());
         await capture(
+          '25b_calendar',
+          const EventsHubScreen(initialTab: EventsHubTab.calendar),
+        );
+        await capture(
           '26_event_detail',
           EventDetailScreen(eventKey: 'weekly_race', initialData: ui6Events),
         );
         await capture('27_tasks', const TasksScreen());
+        await capture(
+          '27b_sign_in',
+          const TasksScreen(initialTab: EventsTab.signIn),
+        );
+        await capture(
+          '27c_titles',
+          const TasksScreen(initialTab: EventsTab.titles),
+        );
         await capture('28_shop', const ShopVipScreen(initialTab: ShopVipTab.shop));
         await capture('29_vip', const ShopVipScreen(initialTab: ShopVipTab.vip));
         await capture('36_settings', const SettingsScreen());
-        await capture('loading_screen', const GameLoadingScreen(tipIndex: 0));
-        await capture('story_intro', OpeningStoryScreen(onFinish: () {}));
+        await capture('loading_screen', const GameLoadingScreen(tipIndex: 3));
+        await capture(
+          'story_intro',
+          OpeningStoryScreen(initialPage: 3, onFinish: () {}),
+        );
         await capture('auth_login', const LoginPage());
         await capture(
           '05_inventory_inline',
@@ -3028,6 +3079,105 @@ void main() {
         );
         await capture('24_rankings_ui6', const RankingsScreen());
         await capture('32_research_ui6', const ResearchTreeScreen());
+
+        // Error + Retry state (EventsHubScreen on network failure)
+        final failCubit = _PreviewCubit(
+          const MailboxData(
+            mails: [],
+            unread: MailUnreadCounts(),
+            unclaimedCount: 0,
+          ),
+          const [],
+          failEvents: true,
+        );
+        whenListen(
+          failCubit,
+          const Stream<CityState>.empty(),
+          initialState: CityState(city: ui6City, now: now),
+        );
+        final errKey = GlobalKey();
+        await tester.pumpWidget(_app(
+          const EventsHubScreen(),
+          cubit: failCubit,
+          textScale: scale,
+          key: errKey,
+        ));
+        await tester.pumpAndSettle();
+        await _snap(tester, errKey, 'error_retry_$suffix');
+        expect(tester.takeException(), isNull, reason: 'error_retry_$suffix');
+
+        // Advisor expanded inside TutorialBanner over City scene
+        final advKey = GlobalKey();
+        await tester.pumpWidget(_app(
+          Scaffold(
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: CityIsoScene(
+                    state: CityState(city: ui6City, now: now),
+                    sideMenuOpen: false,
+                    onTapSlot: (_) {},
+                    onRadialAction: (_, __) {},
+                  ),
+                ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: TutorialBanner(
+                        tutorial: ui6City.tutorial!,
+                        busy: false,
+                        onClaim: (_) {},
+                        onSkip: () {},
+                        onNavigateHint: (_) {},
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          cubit: ui6Cubit,
+          textScale: scale,
+          key: advKey,
+        ));
+        await tester.pump();
+        await tester.tap(find.byType(TutorialBanner));
+        await tester.pumpAndSettle();
+        await _snap(tester, advKey, 'advisor_guide_$suffix');
+        expect(tester.takeException(), isNull, reason: 'advisor_guide_$suffix');
+
+        // Unified Congrats ("مبروك") reward dialog
+        final congratsKey = GlobalKey();
+        await tester.pumpWidget(_app(
+          Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showRewardDialog(
+                    ctx,
+                    const Reward([
+                      RewardLine(RewardKind.gold, 250),
+                      RewardLine(RewardKind.resource, 50000, key: 'wheat'),
+                      RewardLine(RewardKind.summonSeals, 2),
+                    ]),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+          cubit: ui6Cubit,
+          textScale: scale,
+          key: congratsKey,
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await _snap(tester, congratsKey, '30_reward_congrats_$suffix');
+        expect(tester.takeException(), isNull,
+            reason: '30_reward_congrats_$suffix');
 
         // City with idle sleep badges (barracks & house_of_wisdom idle)
         final cityKey = GlobalKey();

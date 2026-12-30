@@ -907,7 +907,7 @@ class AppStrings {
       'loading_tip_1': 'المشاة يغلبون الفرسان، والفرسان يغلبون الرماة، والرماة يغلبون المشاة.',
       'loading_tip_2': 'آلات الحصار تفتتح المعركة بقصف الصفوف قبل الالتحام، لكن احمِ صفّك الأمامي.',
       'loading_tip_3': 'ارفع القصر إلى المستوى 10 لفتح البنّاء الثاني مجاناً وبشكل دائم.',
-      'loading_tip_4': 'انضم إلى تحالف لتسريع البناء عبر المساعدات والدفاع المشترك بالتعزيزات.',
+      'loading_tip_4': 'انضم إلى حلف لتسريع البناء عبر المساعدات والدفاع المشترك بالتعزيزات.',
       'loading_tip_5': 'رقِّ المستشفى بانتظام لإنقاذ جرحاك في المعارك وتقليل الخسائر.',
       'loading_tip_6': 'الحديد يفتح عند القصر 15؛ استعد ببناء منجمك وجمع عقد الحديد من الخريطة.',
       'story_skip': 'تخطي',
@@ -916,8 +916,9 @@ class AppStrings {
       'story_caption_1': 'عام 711م: أشرقت رايات الفجر على أرض الأندلس وبوابات عهدٍ جديد.',
       'story_caption_2': 'بين الجبال والوديان، تنتظر قلاعك من يبنيها ويجمع حولها الموارد والعلماء.',
       'story_caption_3': 'جنّد الأبطال ودرّب المشاة والفرسان والرماة وآلات الحصار لحماية ثغورك.',
-      'story_caption_4': 'عقد التحالفات وقيادة الحشود طريقك إلى مجد الأندلس — الآن يبدأ دورك.',
+      'story_caption_4': 'عقد الأحلاف وقيادة الحشود طريقك إلى مجد الأندلس — الآن يبدأ دورك.',
       'bag_whats_inside': 'شو جواته؟',
+      'event_on_the_map': 'على الخريطة',
       'vip_perk_header': 'الميزة',
       'vip_auto_help': 'المساعدة التلقائية',
       'vip_frame': 'إطار الصورة',
@@ -2362,6 +2363,7 @@ class AppStrings {
       'story_caption_3': 'Recruit heroes and train infantry, cavalry, archers, and siege engines to guard the frontier.',
       'story_caption_4': 'Forge alliances and lead rallies to shape the legacy of Al-Andalus — your reign begins now.',
       'bag_whats_inside': 'What\'s inside?',
+      'event_on_the_map': 'On the map',
       'vip_perk_header': 'Perk',
       'vip_auto_help': 'Auto-help',
       'vip_frame': 'Avatar frame',
@@ -3237,6 +3239,7 @@ class AppStrings {
   String get storyStart => get('story_start');
   String storyCaption(int step) => get('story_caption_${step.clamp(1, 4)}');
   String get bagWhatsInside => get('bag_whats_inside');
+  String get eventOnTheMap => get('event_on_the_map');
   String get vipPerkHeader => get('vip_perk_header');
   String get vipAutoHelp => get('vip_auto_help');
   String get vipFrame => get('vip_frame');

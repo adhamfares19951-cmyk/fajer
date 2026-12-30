@@ -899,26 +899,38 @@ class _ActiveResearchBanner extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(
+                      s.tech(action.techKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        color: AppTheme.ivory,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
-                            '${s.tech(action.techKey)} · ${s.level} ${action.toLevel}',
+                            '${s.level} ${action.toLevel}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                              color: AppTheme.ivory,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: AppTheme.sand,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Text(
                           s.formatClock(left),
+                          textDirection: TextDirection.ltr,
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
-                            fontSize: 13,
+                            fontSize: 12.5,
                             color: Color(0xFF9BE1FF),
                           ),
                         ),

@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/api/api_exception.dart';
 import 'package:fajr_andalus/core/audio/game_audio.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/l10n/locale_cubit.dart';
@@ -260,7 +261,77 @@ void main() {
       expect(find.text(ar.eventsTabRunning), findsOneWidget);
       expect(find.text(ar.eventsTabUpcoming), findsOneWidget);
       expect(find.text(ar.tabCalendar), findsOneWidget);
+      expect(find.text(ar.eventOnTheMap), findsOneWidget);
       expect(find.byType(PictureCard), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'EventsHubScreen shows error and Retry on load failure, then succeeds on retry, and keeps old data on refresh failure',
+        (tester) async {
+      phone(tester, const Size(360, 640));
+      final cubit = mockCity(testCity());
+      var attempt = 0;
+      when(() => cubit.fetchEvents()).thenAnswer((_) async {
+        attempt++;
+        if (attempt == 1) {
+          throw const ApiException(statusCode: 0, isNetwork: true);
+        }
+        if (attempt == 2) {
+          return _sampleEventsPayload();
+        }
+        throw const ApiException(statusCode: 500, code: 'server_error');
+      });
+
+      await tester.pumpWidget(
+        _host(const EventsHubScreen(), cityCubit: cubit, textScale: 1.3),
+      );
+      await tester.pumpAndSettle();
+
+      // Failed initial load: no infinite spinner, error + Retry shown.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('load_retry_button')), findsOneWidget);
+
+      // Tap Retry -> succeeds and shows event cards.
+      await tester.tap(find.byKey(const ValueKey('load_retry_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('load_retry_button')), findsNothing);
+      expect(find.byType(PictureCard), findsWidgets);
+
+      // Tap Refresh -> fails, but old data remains visible.
+      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.pumpAndSettle();
+      expect(find.byType(PictureCard), findsWidgets);
+      expect(find.byKey(const ValueKey('load_retry_button')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'TasksScreen shows error and Retry on load failure, then succeeds on retry',
+        (tester) async {
+      phone(tester, const Size(360, 640));
+      final cubit = mockCity(testCity());
+      var attempt = 0;
+      when(() => cubit.fetchEvents()).thenAnswer((_) async {
+        attempt++;
+        if (attempt == 1) {
+          throw const ApiException(statusCode: 0, isNetwork: true);
+        }
+        return _sampleEventsPayload();
+      });
+
+      await tester.pumpWidget(
+        _host(const TasksScreen(), cityCubit: cubit, textScale: 1.3),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('load_retry_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('load_retry_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('load_retry_button')), findsNothing);
+      expect(find.text(ar.goButton), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
@@ -331,11 +402,50 @@ void main() {
       expect(find.text(ar.shopFairPlay), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Switch to VIP tab and check comparison table renders cleanly.
+      // Switch to VIP tab: next-level column is hidden when server omits next_level.perks,
+      // while the VIP points progress bar remains visible.
       await tester.tap(find.text(ar.tabVip));
       await tester.pumpAndSettle();
       expect(find.byType(GamePanel), findsNothing);
-      expect(find.text('—'), findsWidgets);
+      expect(find.text('VIP 4'), findsNothing);
+      expect(find.text('1,400 / 3,000'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'ShopVipScreen shows error and Retry on load failure, then succeeds on retry',
+        (tester) async {
+      phone(tester, const Size(360, 640));
+      final cubit = mockCity(testCity());
+      final auth = _MockAuthCubit();
+      whenListen(auth, const Stream<AuthState>.empty(),
+          initialState: const AuthState(status: AuthStatus.authenticated));
+      var attempt = 0;
+      when(() => cubit.fetchShop()).thenAnswer((_) async {
+        attempt++;
+        if (attempt == 1) {
+          throw const ApiException(statusCode: 0, isNetwork: true);
+        }
+        return _sampleShopPayload();
+      });
+
+      await tester.pumpWidget(
+        _host(
+          const ShopVipScreen(initialTab: ShopVipTab.shop),
+          cityCubit: cubit,
+          authCubit: auth,
+          textScale: 1.3,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('load_retry_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('load_retry_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('load_retry_button')), findsNothing);
+      expect(find.text(ar.shopFairPlay), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -386,6 +496,10 @@ void main() {
 
       expect(find.byType(GamePanel), findsNothing);
       expect(find.text(ar.loadingTips.first), findsOneWidget);
+      expect(ar.loadingTips[3], contains('حلف'));
+      expect(ar.loadingTips[3], isNot(contains('تحالف')));
+      expect(ar.storyCaption(4), contains('الأحلاف'));
+      expect(ar.storyCaption(4), isNot(contains('التحالفات')));
       expect(tester.takeException(), isNull);
     });
 

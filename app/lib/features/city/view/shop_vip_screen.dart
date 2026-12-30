@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/art/game_art.dart';
 import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
@@ -45,6 +46,9 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
   late ShopVipTab _tab = widget.initialTab;
   Map<String, dynamic>? _data;
   bool _loading = true;
+  bool _hasError = false;
+  String? _errorCode;
+  bool _errorNetwork = false;
 
   @override
   void initState() {
@@ -53,17 +57,56 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _hasError = false;
+    });
     try {
       final res = await context.read<CityCubit>().fetchShop();
       if (!mounted) return;
       setState(() {
         _data = res;
         _loading = false;
+        _hasError = false;
       });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (_data != null) {
+        setState(() => _loading = false);
+        final s = AppStrings.of(context);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(s.error(e.code, network: e.isNetwork)),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      } else {
+        setState(() {
+          _loading = false;
+          _hasError = true;
+          _errorCode = e.code;
+          _errorNetwork = e.isNetwork;
+        });
+      }
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      if (_data != null) {
+        setState(() => _loading = false);
+        final s = AppStrings.of(context);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(s.error(null, network: true)),
+            backgroundColor: const Color(0xFFB33A2E),
+          ));
+      } else {
+        setState(() {
+          _loading = false;
+          _hasError = true;
+          _errorCode = null;
+          _errorNetwork = true;
+        });
+      }
     }
   }
 
@@ -143,15 +186,59 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
           ],
           onChanged: (t) => setState(() => _tab = t),
         ),
-        body: _loading || _data == null
-            ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.gold),
-              )
-            : switch (_tab) {
+        body: _data != null
+            ? switch (_tab) {
                 ShopVipTab.shop => _buildShopTab(context, _data!),
                 ShopVipTab.vip => _buildVipTab(context, _data!),
                 ShopVipTab.account => _buildAccountTab(context, _data!),
-              },
+              }
+            : _hasError
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E1A28),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0x66D9A441)),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Icon(
+                              Icons.cloud_off_rounded,
+                              size: 36,
+                              color: Kit2Colors.title,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              s.error(_errorCode, network: _errorNetwork),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontSize: 13.5,
+                                height: 1.45,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            GameButton(
+                              key: const ValueKey('load_retry_button'),
+                              label: s.retry,
+                              icon: Icons.refresh,
+                              variant: GameButtonVariant.gold,
+                              height: 42,
+                              onTap: _load,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : const Center(
+                    child: CircularProgressIndicator(color: AppTheme.gold),
+                  ),
       ),
     );
   }
@@ -540,7 +627,7 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Current vs Next VIP comparison table (server data only)
+              // Current vs Next VIP comparison table (hide next column if server omits next_level.perks)
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -548,42 +635,57 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0x44D9A441)),
                 ),
-                child: Column(
-                  children: [
-                    _vipTableRow(
-                      s.vipPerkHeader,
-                      'VIP $level',
-                      nextLvlNum != null ? 'VIP $nextLvlNum' : '—',
-                      header: true,
-                    ),
-                    const Divider(color: Color(0x33D9A441), height: 12),
-                    _vipTableRow(
-                      s.vipFreeFinish,
-                      s.span(Duration(minutes: freeFinishMin)),
-                      nextFreeFinishMin != null
-                          ? s.span(Duration(minutes: nextFreeFinishMin))
-                          : '—',
-                    ),
-                    _vipTableRow(
-                      s.vipExtraLoadouts,
-                      AppStrings.ltr('+$extraLoadouts'),
-                      nextExtraLoadouts != null
-                          ? AppStrings.ltr('+$nextExtraLoadouts')
-                          : '—',
-                    ),
-                    _vipTableRow(
-                      s.vipAutoHelp,
-                      autoHelp ? s.vipYes : s.vipNo,
-                      nextAutoHelp != null
-                          ? (nextAutoHelp ? s.vipYes : s.vipNo)
-                          : '—',
-                    ),
-                    _vipTableRow(
-                      s.vipFrame,
-                      _formatVipFrame(s, frame),
-                      _formatVipFrame(s, nextFrame),
-                    ),
-                  ],
+                child: Builder(
+                  builder: (_) {
+                    final showNext =
+                        nextPerks != null && nextPerks.isNotEmpty;
+                    return Column(
+                      children: [
+                        _vipTableRow(
+                          s.vipPerkHeader,
+                          'VIP $level',
+                          showNext && nextLvlNum != null
+                              ? 'VIP $nextLvlNum'
+                              : null,
+                          header: true,
+                        ),
+                        const Divider(color: Color(0x33D9A441), height: 12),
+                        _vipTableRow(
+                          s.vipFreeFinish,
+                          s.span(Duration(minutes: freeFinishMin)),
+                          showNext
+                              ? (nextFreeFinishMin != null
+                                  ? s.span(
+                                      Duration(minutes: nextFreeFinishMin))
+                                  : '—')
+                              : null,
+                        ),
+                        _vipTableRow(
+                          s.vipExtraLoadouts,
+                          AppStrings.ltr('+$extraLoadouts'),
+                          showNext
+                              ? (nextExtraLoadouts != null
+                                  ? AppStrings.ltr('+$nextExtraLoadouts')
+                                  : '—')
+                              : null,
+                        ),
+                        _vipTableRow(
+                          s.vipAutoHelp,
+                          autoHelp ? s.vipYes : s.vipNo,
+                          showNext
+                              ? (nextAutoHelp != null
+                                  ? (nextAutoHelp ? s.vipYes : s.vipNo)
+                                  : '—')
+                              : null,
+                        ),
+                        _vipTableRow(
+                          s.vipFrame,
+                          _formatVipFrame(s, frame),
+                          showNext ? _formatVipFrame(s, nextFrame) : null,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 10),
@@ -614,7 +716,7 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
   Widget _vipTableRow(
     String label,
     String currentVal,
-    String nextVal, {
+    String? nextVal, {
     bool header = false,
   }) =>
       Padding(
@@ -649,23 +751,24 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 ),
               ),
             ),
-            Expanded(
-              flex: 3,
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    nextVal,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: header ? Kit2Colors.title : Kit2Colors.mine,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
+            if (nextVal != null)
+              Expanded(
+                flex: 3,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      nextVal,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: header ? Kit2Colors.title : Kit2Colors.mine,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       );
