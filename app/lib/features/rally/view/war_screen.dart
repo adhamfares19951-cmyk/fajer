@@ -474,14 +474,18 @@ class _WarScreenState extends State<WarScreen> {
                   child: Row(
                     children: [
                       Flexible(
-                        child: Text(
-                          r.leaderName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Kit2Colors.title,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13.5,
+                        flex: 2,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            r.leaderName,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Kit2Colors.title,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                            ),
                           ),
                         ),
                       ),

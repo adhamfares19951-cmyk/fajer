@@ -1143,7 +1143,7 @@ class AppStrings {
       'war_refresh_failed': 'تعذّر تحديث القائمة. اضغط زر التحديث للمحاولة مجدداً.',
       'mail_report_gone': 'هذا التقرير لم يعد موجوداً في بريدك.',
       'rally_chat_open_war': 'عرض الحشد',
-      'rally_chat_notice_camp': 'حشد جديد ضد معسكر غزاة كبير (مستوى {level}) ({x}, {y}) — الانطلاق خلال {m} د',
+      'rally_chat_notice_camp': 'حشد جديد ضد معسكر غزاة كبير (مستوى\u00A0{level}) ({x}, {y}) — الانطلاق خلال {m} د',
       'rally_chat_notice_city': 'حشد جديد ضد {target} ({x}, {y}) — الانطلاق خلال {m} د',
       'err_reinforce_no_hero': 'لا يمكن إرسال بطل مع تعزيز حليف.',
       'err_reinforce_no_siege': 'لا يمكن إرسال آلات حصار مع تعزيز حليف.',
@@ -2516,7 +2516,7 @@ class AppStrings {
       'war_refresh_failed': 'The list could not be refreshed. Tap refresh to try again.',
       'mail_report_gone': 'This report is no longer in your mailbox.',
       'rally_chat_open_war': 'Open War',
-      'rally_chat_notice_camp': 'New rally vs Big Raider Camp (Lv {level}) ({x}, {y}) — launches in {m}m',
+      'rally_chat_notice_camp': 'New rally vs Big Raider Camp (Lv\u00A0{level}) ({x}, {y}) — launches in {m}m',
       'rally_chat_notice_city': 'New rally vs {target} ({x}, {y}) — launches in {m}m',
       'err_reinforce_no_hero': 'Reinforcements cannot include a hero.',
       'err_reinforce_no_siege': 'Siege engines cannot be sent as reinforcements.',
@@ -3655,14 +3655,15 @@ class AppStrings {
   /// Size mark on an item's picture (`50K`, `60m`, `3d`) in the language of the screen.
   String itemBadge(String badge) {
     if (locale.languageCode != 'ar' || badge.isEmpty) return badge;
-    final number = int.tryParse(badge.substring(0, badge.length - 1));
+    final amount = badge.substring(0, badge.length - 1);
+    final number = num.tryParse(amount);
     if (number == null) return badge;
     final text = switch (badge[badge.length - 1]) {
       'K' => '$number ألف',
       'M' => '$number مليون',
       'm' => '$number د',
       'h' => '$number س',
-      'd' => _arabicCount(number, 'يوم', 'يومان', 'أيام'),
+      'd' => _arabicCount(number.toInt(), 'يوم', 'يومان', 'أيام'),
       _ => null,
     };
     return text == null ? badge : '\u2067$text\u2069';

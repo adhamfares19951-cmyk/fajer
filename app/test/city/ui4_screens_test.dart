@@ -222,6 +222,8 @@ void main() {
       'duration_minutes': 5,
     });
     expect(campNotice, contains(xy));
+    // The bracket and the number stay on one line.
+    expect(campNotice, contains('(مستوى\u00A010)'));
 
     final cityNotice = ar.rallyChatNoticeText(const {
       'target_type': 'city',
@@ -231,6 +233,14 @@ void main() {
       'duration_minutes': 10,
     });
     expect(cityNotice, contains(AppStrings.coords(120, 88)));
+  });
+
+  test('Shop badges with a fraction are written in the language of the screen',
+      () {
+    expect(ar.itemBadge('2.5K'), contains('2.5 ألف'));
+    expect(ar.itemBadge('8h'), contains('8 س'));
+    expect(ar.itemBadge('×3'), '×3');
+    expect(const AppStrings(Locale('en')).itemBadge('2.5K'), '2.5K');
   });
 
   testWidgets('Piece 0: Army overview tab uses game_kit2 with zero GamePanel',

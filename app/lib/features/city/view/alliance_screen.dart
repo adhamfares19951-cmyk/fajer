@@ -1449,14 +1449,17 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Kit2Colors.title,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Kit2Colors.title,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ),
@@ -1957,7 +1960,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                 Expanded(
                                   child: Text(
                                     name,
-                                    maxLines: 1,
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 14,
@@ -2192,7 +2195,9 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                       picture: picture,
                                       name: name,
                                       rarity: rarity,
-                                      top: topBadge,
+                                      top: topBadge == null
+                                          ? null
+                                          : s.itemBadge(topBadge),
                                     ),
                                   ),
                                   const SizedBox(height: 6),
