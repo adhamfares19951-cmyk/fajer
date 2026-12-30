@@ -62,6 +62,7 @@ flutter:
     - assets/ui/bg/
     - assets/ui/kit/
     - assets/ui/kit2/
+    - assets/events/
     - assets/screens/
     - assets/advisor/
     - assets/avatars/

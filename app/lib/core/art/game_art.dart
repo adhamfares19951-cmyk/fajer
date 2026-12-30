@@ -235,6 +235,22 @@ abstract final class GameArt {
 
   static const String summonSeal = 'assets/icons/summon_seal.webp';
   static const String summonBackground = 'assets/screens/summon_background.webp';
+  static const String loadingScreen = 'assets/screens/loading_screen.webp';
+
+  /// Opening story illustrations (`1..4`).
+  static String story(int step) =>
+      'assets/screens/story_${step.clamp(1, 4)}.webp';
+
+  /// Wide event banners (`weekly_race`, `ramadan`, `eid_al_fitr`, `eid_al_adha`, `big_raider`).
+  static String eventBanner(String eventKey) => switch (eventKey) {
+        'weekly_race' => 'assets/events/event_weekly_race.webp',
+        'ramadan' => 'assets/events/event_ramadan.webp',
+        'eid_al_fitr' || 'eid_fitr' => 'assets/events/event_eid_fitr.webp',
+        'eid_al_adha' || 'eid_adha' => 'assets/events/event_eid_adha.webp',
+        'big_raider' || 'big_raider_camp' =>
+          'assets/events/event_big_raider.webp',
+        _ => 'assets/events/event_weekly_race.webp',
+      };
 
   // --- Interface pieces and flat icons (art packs 3 and 4) ---
 
