@@ -17,9 +17,9 @@ void main() {
     expect(WorldMapIso.groundAsset('mountains'), 'assets/map/ground_mountains.webp');
     expect(WorldMapIso.groundAsset('plains'), 'assets/map/ground_plains.webp');
 
-    expect(WorldMapIso.castleAsset(1), 'assets/map/castle_1.webp');
-    expect(WorldMapIso.castleAsset(8), 'assets/map/castle_2.webp');
-    expect(WorldMapIso.castleAsset(16), 'assets/map/castle_3.webp');
+    expect(WorldMapIso.castleAsset(1), 'assets/map_iso/map_castle_1.webp');
+    expect(WorldMapIso.castleAsset(8), 'assets/map_iso/map_castle_2.webp');
+    expect(WorldMapIso.castleAsset(16), 'assets/map_iso/map_castle_3.webp');
 
     final a = WorldMapIso.decoAsset(10, 20, 'plains');
     final b = WorldMapIso.decoAsset(10, 20, 'plains');

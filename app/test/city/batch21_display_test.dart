@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/api/api_exception.dart';
-import 'package:fajr_andalus/core/ui/game_ui_kit.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/mail.dart';
@@ -95,10 +94,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    final send = find.widgetWithText(GameButton,
-        '${ar.dispatchMarch} · ${ar.marchPurpose('attack_pve')}');
-    await tester.ensureVisible(send);
-    await tester.pump();
+    // Always in sight at the foot of the screen.
+    final send = find.byKey(const Key('march_send'));
     await tester.tap(send);
     await tester.pump();
     await tester.pump();

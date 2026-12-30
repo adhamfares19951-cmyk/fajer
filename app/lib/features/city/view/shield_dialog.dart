@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../bloc/city_cubit.dart';
@@ -45,7 +46,7 @@ class ShieldDialog extends StatelessWidget {
     final readyAt = shield.purchaseReadyAt;
     final canBuy = readyAt == null || !readyAt.isAfter(now);
 
-    return GameDialog(
+    return Kit2Dialog(
       title: s.shield,
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../core/art/game_art.dart';
+import '../../../core/theme/app_theme.dart';
 import '../data/city.dart';
 import 'world_map_iso.dart';
+import 'world_map_marches.dart';
 
 /// Pure viewport geometry for the isometric 500×500 world map.
 ///
@@ -146,15 +148,23 @@ class MapSceneItem {
   /// Where the square picture goes, in world units.
   final Rect rect;
 
-  /// Targets are drawn twice as wide as their tile.
-  static const targetSize = WorldMapIso.tileWidth * 2;
-  static const decoSize = WorldMapIso.tileWidth * 1.35;
+  /// Targets keep inside the two tiles the server leaves between them, so the ground
+  /// shows around each one. Cities are a little larger.
+  static const targetSize = WorldMapIso.tileWidth;
+  static const citySize = WorldMapIso.tileWidth * 1.2;
+  static const decoSize = WorldMapIso.tileWidth * 0.85;
 
   /// The pictures stand on an oval whose centre is this far down the image.
-  static const _footing = 0.76;
+  static const _footing = 0.74;
+
+  static double sizeOf(MapItemKind kind) => switch (kind) {
+        MapItemKind.deco => decoSize,
+        MapItemKind.city => citySize,
+        _ => targetSize,
+      };
 
   static Rect _rectFor(int x, int y, MapItemKind kind) {
-    final size = kind == MapItemKind.deco ? decoSize : targetSize;
+    final size = sizeOf(kind);
     final at = WorldMapIso.gridToIso(x.toDouble(), y.toDouble());
     return Rect.fromLTWH(at.dx - size / 2, at.dy - size * _footing, size, size);
   }
@@ -163,9 +173,9 @@ class MapSceneItem {
 
   /// The painted part of the picture, without its empty corners.
   Rect get body => Rect.fromLTRB(
-        rect.left + rect.width * 0.12,
-        rect.top + rect.height * 0.22,
-        rect.right - rect.width * 0.12,
+        rect.left + rect.width * 0.04,
+        rect.top + rect.height * 0.2,
+        rect.right - rect.width * 0.04,
         rect.bottom - rect.height * 0.04,
       );
 
@@ -175,21 +185,23 @@ class MapSceneItem {
 
   bool get isMine => city?['is_mine'] == true;
 
+  bool get isAlly => city?['is_ally'] == true;
+
   static MapSceneItem forTile(Map<String, dynamic> tile) {
     final data = (tile['data'] as Map?) ?? const {};
     final city = tile['city'] as Map?;
     final (kind, asset) = switch (tile['type']) {
       'resource' => (
           MapItemKind.resource,
-          GameArt.mapTile('${data['resource'] ?? 'wheat'}'),
+          GameArt.mapResource('${data['resource'] ?? 'wheat'}'),
         ),
       'enemy' => (
           MapItemKind.enemy,
-          GameArt.mapEnemy('${data['enemy_key'] ?? 'bandits'}'),
+          GameArt.mapFoe('${data['enemy_key'] ?? 'bandits'}'),
         ),
       'big_raider_camp' => (
           MapItemKind.enemy,
-          GameArt.mapEnemy('rebel_fortresses'),
+          GameArt.bigRaiderCamp,
         ),
       _ => (
           MapItemKind.city,
@@ -330,6 +342,7 @@ class MapArtCache extends ChangeNotifier {
         text: TextSpan(
           text: text,
           style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
             fontSize: px,
             height: 1.15,
             fontWeight: FontWeight.w800,
@@ -381,8 +394,9 @@ class WorldMapPainter extends CustomPainter {
     required this.onSelect,
     this.marches = const [],
     this.now,
+    this.clock,
     this.reducedMotion = false,
-  }) : super(repaint: art);
+  }) : super(repaint: clock == null ? art : Listenable.merge([art, clock]));
 
   final MapArtCache art;
   final List<MapSceneItem> scene;
@@ -393,18 +407,27 @@ class WorldMapPainter extends CustomPainter {
   final (int, int)? selected;
   final List<MarchInfo> marches;
   final DateTime? now;
+
+  /// Steps of the walking armies; without it they stand where [now] puts them.
+  final MarchClock? clock;
   final bool reducedMotion;
 
   /// Spoken name of a target, for screen readers.
   final String Function(MapSceneItem item) describe;
   final void Function(MapSceneItem item) onSelect;
 
-  static const _enemy = Color(0xFFF0574A);
-  static const _resource = Color(0xFF5DBB63);
-  static const _gold = Color(0xFFF3CF7A);
+  static const _enemy = Color(0xE68E2323);
+  static const _resource = Color(0xE6101C2A);
+  static const _mine = Color(0xF01F6B34);
+  static const _ally = Color(0xF01F5C9A);
+  static const _other = Color(0xF08E2323);
 
   /// Pictures are decoded no larger than they are ever shown.
   static const _spriteWidth = 384;
+  static const _decoWidth = 256;
+
+  /// Four frames side by side.
+  static const _stripWidth = 768;
 
   Rect _world(Size size) => WorldMapViewport.worldRect(
         viewport: size,
@@ -425,45 +448,105 @@ class WorldMapPainter extends CustomPainter {
     canvas.translate(-world.center.dx, -world.center.dy);
 
     _paintGround(canvas, world);
-    if (selected case (final x, final y)) {
-      _paintSelection(canvas, x, y);
-    }
-    if (marches.isNotEmpty) {
-      _paintMarches(canvas);
+    final time = clock?.now ?? now ?? DateTime.now().toUtc();
+    final walking = [
+      for (final m in marches)
+        if (marchMoves(m)) (m, MarchMotion.of(m, time)),
+    ];
+    for (final (m, motion) in walking) {
+      paintMarchRoute(
+        canvas,
+        march: m,
+        motion: motion,
+        view: world,
+        scale: scale,
+        frame: clock?.frame ?? 0,
+        still: reducedMotion,
+      );
     }
 
-    final sprite = Paint()..filterQuality = FilterQuality.medium;
+    MapSceneItem? chosen;
     final shown = [
       for (final item in scene)
         if (item.rect.overlaps(world)) item,
     ];
     for (final item in shown) {
-      _paintFooting(canvas, item);
-      final image = art.image(item.asset, width: _spriteWidth);
-      if (image != null) {
-        canvas.drawImageRect(
-          image,
-          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-          item.rect,
-          sprite,
-        );
+      if (item.kind != MapItemKind.deco && (item.x, item.y) == selected) {
+        chosen = item;
       }
-      if (item.city?['shielded'] == true) _paintShield(canvas, item);
+      _paintItem(canvas, item);
+    }
+    for (final (m, motion) in walking) {
+      _paintArmy(canvas, m, motion, world);
     }
     canvas.restore();
 
     // Names and levels go last so no picture hides them, and stay readable at any zoom.
     for (final item in shown) {
-      if (item.kind == MapItemKind.deco) continue;
-      final at = size.center(Offset.zero) +
-          (item.ground +
-                  const Offset(0, MapSceneItem.targetSize * 0.23) -
-                  world.center) *
-              scale;
-      item.kind == MapItemKind.city
-          ? _paintRibbon(canvas, at, item)
-          : _paintLevel(canvas, at, item);
+      if (item.kind != MapItemKind.deco) _paintLabel(canvas, size, world, item);
     }
+
+    // The chosen target stays lit while the rest of the map steps back.
+    if (chosen != null) {
+      canvas
+        ..drawRect(Offset.zero & size, Paint()..color = const Color(0x8C05090F))
+        ..save()
+        ..clipRect(Offset.zero & size)
+        ..translate(size.width / 2, size.height / 2)
+        ..scale(scale)
+        ..translate(-world.center.dx, -world.center.dy);
+      _paintItem(canvas, chosen);
+      canvas.restore();
+      _paintLabel(canvas, size, world, chosen);
+    }
+  }
+
+  void _paintItem(Canvas canvas, MapSceneItem item) {
+    final image = art.image(item.asset,
+        width: item.kind == MapItemKind.deco ? _decoWidth : _spriteWidth);
+    if (image != null) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        item.rect,
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    }
+    if (item.city?['shielded'] == true) _paintShield(canvas, item);
+  }
+
+  void _paintArmy(
+      Canvas canvas, MarchInfo march, MarchMotion motion, Rect world) {
+    final at = motion.position;
+    // Feet on the road.
+    const to = Rect.fromLTWH(
+      -marchSpriteSize / 2,
+      -marchSpriteSize * .9,
+      marchSpriteSize,
+      marchSpriteSize,
+    );
+    if (!to.shift(at).overlaps(world)) return;
+    final (:asset, :flip) = marchSprite(march, motion);
+    final strip = art.image(asset, width: _stripWidth);
+    if (strip == null) return;
+    final cell = strip.width / 4;
+    final frame = reducedMotion ? 0 : (clock?.frame ?? 0) % 4;
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy);
+    if (flip) canvas.scale(-1, 1);
+    canvas
+      ..drawOval(
+        Rect.fromCenter(center: Offset.zero, width: 46, height: 16),
+        Paint()..color = const Color(0x59000000),
+      )
+      ..drawImageRect(
+        strip,
+        Rect.fromLTWH(cell * frame, 0, cell, strip.height.toDouble()),
+        to,
+        Paint()..filterQuality = FilterQuality.medium,
+      )
+      ..restore();
   }
 
   void _paintGround(Canvas canvas, Rect world) {
@@ -541,54 +624,6 @@ class WorldMapPainter extends CustomPainter {
         WorldMapIso.gridToIso(x0 - .5, y1 + .5),
       ];
 
-  void _paintSelection(Canvas canvas, int x, int y) {
-    final at = WorldMapIso.gridToIso(x.toDouble(), y.toDouble());
-    const w = WorldMapIso.tileWidth * 1.3;
-    const h = WorldMapIso.tileHeight * 1.3;
-    final path = Path()
-      ..addPolygon([
-        at - const Offset(0, h),
-        at + const Offset(w, 0),
-        at + const Offset(0, h),
-        at - const Offset(w, 0),
-      ], true);
-    canvas
-      ..drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xAAFFE08A)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-      )
-      ..drawPath(path, Paint()..color = const Color(0x55FFE9A8))
-      ..drawPath(
-        path,
-        Paint()
-          ..color = const Color(0xFFFFE9A8)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5,
-      );
-  }
-
-  /// Light red under enemies and green under resources.
-  void _paintFooting(Canvas canvas, MapSceneItem item) {
-    final color = switch (item.kind) {
-      MapItemKind.enemy => _enemy,
-      MapItemKind.resource => _resource,
-      _ => null,
-    };
-    if (color == null) return;
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: item.ground,
-        width: MapSceneItem.targetSize * 1.04,
-        height: MapSceneItem.targetSize * 0.52,
-      ),
-      Paint()
-        ..color = color.withValues(alpha: 0.6)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-    );
-  }
-
   void _paintShield(Canvas canvas, MapSceneItem item) {
     final dome = item.body.inflate(14);
     canvas
@@ -602,148 +637,45 @@ class WorldMapPainter extends CustomPainter {
       );
   }
 
-  double get _labelSize => (17 * scale).clamp(10.0, 15.0);
+  double get _labelSize => (18 * scale).clamp(10.0, 14.0);
 
-  void _paintLevel(Canvas canvas, Offset at, MapSceneItem item) {
-    final color = item.kind == MapItemKind.enemy ? _enemy : _resource;
-    final text = art.label('${item.level}', _labelSize, Colors.white);
-    final box = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: at,
-        width: math.max(text.width + 14, text.height + 6),
-        height: text.height + 3,
-      ),
-      const Radius.circular(20),
-    );
-    canvas
-      ..drawRRect(box, Paint()..color = Color.lerp(color, Colors.black, .42)!)
-      ..drawRRect(
-        box,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
-      );
-    text.paint(canvas, at - Offset(text.width / 2, text.height / 2));
-  }
-
-  /// City name on a ribbon with swallow-tail ends, and its palace level in front of it.
-  void _paintRibbon(Canvas canvas, Offset at, MapSceneItem item) {
-    final mine = item.isMine;
-    final name = art.label(
-      '${item.city?['name'] ?? ''}',
+  /// Level under a target; name and palace level under a city, coloured by whose it is.
+  void _paintLabel(Canvas canvas, Size size, Rect world, MapSceneItem item) {
+    final city = item.kind == MapItemKind.city;
+    final color = switch (item.kind) {
+      MapItemKind.enemy => _enemy,
+      MapItemKind.city when item.isMine => _mine,
+      MapItemKind.city when item.isAlly => _ally,
+      MapItemKind.city => _other,
+      _ => _resource,
+    };
+    final level = art.label(
+      city ? '· ${item.city?['palace_level'] ?? 1}' : '${item.level}',
       _labelSize,
-      mine ? const Color(0xFF2A1C08) : Colors.white,
+      Colors.white,
     );
-    final level =
-        art.label('${item.city?['palace_level'] ?? 1}', _labelSize, _gold);
-    final h = name.height + 5;
-    final half = name.width / 2 + 9;
-    final tail = h * 0.55;
-    final ribbon = Path()
-      ..moveTo(at.dx - half - tail, at.dy - h / 2)
-      ..lineTo(at.dx + half + tail, at.dy - h / 2)
-      ..lineTo(at.dx + half + tail * .4, at.dy)
-      ..lineTo(at.dx + half + tail, at.dy + h / 2)
-      ..lineTo(at.dx - half - tail, at.dy + h / 2)
-      ..lineTo(at.dx - half - tail * .4, at.dy)
-      ..close();
-    canvas
-      ..drawShadow(ribbon, Colors.black, 2, false)
-      ..drawPath(
-        ribbon,
-        Paint()
-          ..color = mine ? const Color(0xFFE2B04A) : const Color(0xFF7E2F2A),
-      )
-      ..drawPath(
-        ribbon,
-        Paint()
-          ..color = mine ? const Color(0xFFFFF0C2) : const Color(0xFFE9B08F)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.1,
-      );
-    name.paint(canvas, at - Offset(name.width / 2, name.height / 2));
-
-    final badge = Offset(at.dx + half + tail + h * .35, at.dy);
-    final radius = math.max(level.width / 2 + 4, h / 2 + 1);
-    canvas
-      ..drawCircle(badge, radius, Paint()..color = const Color(0xFF142536))
-      ..drawCircle(
-        badge,
-        radius,
-        Paint()
-          ..color = _gold
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.3,
-      );
-    level.paint(canvas, badge - Offset(level.width / 2, level.height / 2));
-  }
-
-  void _paintMarches(Canvas canvas) {
-    final current = now ?? DateTime.now().toUtc();
-    for (final m in marches) {
-      // Standing armies (garrisoned, or waiting for a rally to set off) do not move.
-      if (m.isGarrisoned || m.isRallyWaiting) continue;
-      final isReturning = m.status == 'returning';
-      final from = WorldMapIso.gridToIso(m.fromX.toDouble(), m.fromY.toDouble());
-      final to = WorldMapIso.gridToIso(m.toX.toDouble(), m.toY.toDouble());
-      final start = isReturning ? to : from;
-      final end = isReturning ? from : to;
-
-      final lineColor = isReturning
-          ? _resource
-          : (m.purpose == 'reinforce'
-              ? const Color(0xFF4CA8E0)
-              : (m.purpose == 'gather' ? _gold : _enemy));
-
-      // Dashed line from origin to destination.
-      final delta = end - start;
-      final dist = delta.distance;
-      if (dist > 1.0) {
-        final dir = delta / dist;
-        final paint = Paint()
-          ..color = lineColor.withValues(alpha: 0.85)
-          ..strokeWidth = 3.0
-          ..strokeCap = StrokeCap.round;
-        const dash = 14.0;
-        const gap = 10.0;
-        var pos = 0.0;
-        while (pos < dist) {
-          final segEnd = math.min(pos + dash, dist);
-          canvas.drawLine(start + dir * pos, start + dir * segEnd, paint);
-          pos += dash + gap;
-        }
-      }
-
-      // Compute real-time marker progress along the active leg.
-      double progress;
-      if (reducedMotion) {
-        progress = 0.5;
-      } else if (isReturning) {
-        final legStart = m.arrivesAt;
-        final legEnd = m.returnsAt ?? m.arrivesAt;
-        final totalMs = legEnd.difference(legStart).inMilliseconds;
-        final elapsedMs = current.difference(legStart).inMilliseconds;
-        progress = totalMs <= 0 ? 1.0 : (elapsedMs / totalMs).clamp(0.0, 1.0);
-      } else {
-        final totalMs = m.arrivesAt.difference(m.departsAt).inMilliseconds;
-        final elapsedMs = current.difference(m.departsAt).inMilliseconds;
-        progress = totalMs <= 0 ? 1.0 : (elapsedMs / totalMs).clamp(0.0, 1.0);
-      }
-
-      final marker = Offset.lerp(start, end, progress)!;
-      canvas
-        ..drawCircle(marker, 9.0, Paint()..color = const Color(0xEE101C28))
-        ..drawCircle(
-          marker,
-          9.0,
-          Paint()
-            ..color = lineColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2,
-        )
-        ..drawCircle(marker, 3.8, Paint()..color = lineColor);
-    }
+    final name = city
+        ? art.label('${item.city?['name'] ?? ''}', _labelSize, Colors.white)
+        : null;
+    final gap = name == null ? 0.0 : 4.0;
+    final text = level.width + gap + (name?.width ?? 0);
+    final box = Rect.fromCenter(
+      center: size.center(Offset.zero) +
+          (item.ground + Offset(0, item.rect.height * .25) - world.center) *
+              scale +
+          Offset(0, level.height / 2),
+      width: math.max(text + 12, level.height + 8),
+      height: level.height + 4,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(box, const Radius.circular(5)),
+      Paint()..color = color,
+    );
+    // Right to left: the name first, its level after it.
+    final top = box.top + 2;
+    final right = box.center.dx + text / 2;
+    name?.paint(canvas, Offset(right - name.width, top));
+    level.paint(canvas, Offset(box.center.dx - text / 2, top));
   }
 
   @override
@@ -756,7 +688,7 @@ class WorldMapPainter extends CustomPainter {
       old.selected != selected ||
       old.marches != marches ||
       old.reducedMotion != reducedMotion ||
-      (!reducedMotion && marches.isNotEmpty && old.now != now);
+      (clock == null && marches.isNotEmpty && old.now != now);
 
   @override
   SemanticsBuilderCallback get semanticsBuilder => (size) {

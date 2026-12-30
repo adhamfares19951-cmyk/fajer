@@ -1314,6 +1314,134 @@ class Kit2Banner extends StatelessWidget {
       );
 }
 
+const _panel = BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF1B2B47), Color(0xFF0B1322)],
+  ),
+);
+
+/// Small window over a screen: title, content, and its buttons under it.
+class Kit2Dialog extends StatelessWidget {
+  const Kit2Dialog({
+    super.key,
+    required this.title,
+    required this.child,
+    this.actions = const [],
+  });
+
+  final String title;
+  final Widget child;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(20),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          clipBehavior: Clip.antiAlias,
+          decoration: _panel.copyWith(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Kit2Colors.line, width: 1.4),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _PanelTitle(title),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      child,
+                      for (final action in actions) ...[
+                        const SizedBox(height: 12),
+                        action,
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// Window rising from the foot of the screen, for `showModalBottomSheet`.
+class Kit2Sheet extends StatelessWidget {
+  const Kit2Sheet({super.key, required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        clipBehavior: Clip.antiAlias,
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
+        decoration: _panel.copyWith(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          border: Border.all(color: Kit2Colors.line, width: 1.4),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _PanelTitle(title),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                    child: child,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _PanelTitle extends StatelessWidget {
+  const _PanelTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: const BoxDecoration(
+          color: Color(0x66122744),
+          border: Border(bottom: BorderSide(color: Color(0x88D9A441))),
+        ),
+        child: Semantics(
+          header: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Kit2Colors.title,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                shadows: _textShadow,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 /// Nothing here yet, said by the adviser.
 class Kit2Empty extends StatelessWidget {
   const Kit2Empty(this.text, {super.key});

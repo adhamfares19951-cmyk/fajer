@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/emir_portrait.dart';
 import '../bloc/city_cubit.dart';
@@ -70,7 +71,7 @@ Future<String?> _pickReportReason(BuildContext context, String name) {
   final s = AppStrings.of(context);
   return showDialog<String>(
     context: context,
-    builder: (ctx) => GameDialog(
+    builder: (ctx) => Kit2Dialog(
       title: s.get('report_player'),
       actions: [
         for (final reason in _reportReasons)
@@ -139,7 +140,7 @@ class _PlayerProfileDialogState extends State<_PlayerProfileDialog> {
     final error = _error;
     void choose(_ProfileAction action) => Navigator.of(context).pop(action);
 
-    return GameDialog(
+    return Kit2Dialog(
       title: player?.name ?? widget.cityName,
       actions: [
         if (error != null) GameButton(label: s.retry, onTap: _retry),

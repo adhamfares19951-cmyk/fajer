@@ -14,14 +14,14 @@ import '../support/city_harness.dart';
 
 /// `enemy_key` values as the server sends them, with the picture of each.
 const _enemies = {
-  'bandits': 'assets/map/tile_bandit_camp.webp',
+  'bandits': 'assets/map_iso/map_bandit_camp.webp',
   'mountain_raiders': 'assets/map/enemy_murabitun.webp',
   'border_riders': 'assets/map/enemy_muwahhidun.webp',
   'forest_bandits': 'assets/map/enemy_thughur_archers.webp',
-  'coastal_pirates': 'assets/map/enemy_fleet.webp',
-  'rebel_fortresses': 'assets/map/enemy_caliphs_guard.webp',
-  'ruins_exploration': 'assets/map/enemy_zahra_builders.webp',
-  'caravan_events': 'assets/map/enemy_cordoba_scholars.webp',
+  'coastal_pirates': 'assets/map_iso/map_corsair_cove.webp',
+  'rebel_fortresses': 'assets/map_iso/map_mountain_fort.webp',
+  'ruins_exploration': 'assets/map_iso/map_ruins.webp',
+  'caravan_events': 'assets/map_iso/map_caravan.webp',
 };
 
 Map<String, dynamic> _tile(int x, int y, String type,
@@ -105,18 +105,20 @@ void main() {
       final item =
           MapSceneItem.forTile(_tile(1, 1, 'enemy', data: {'enemy_key': key}));
       expect(item.asset, value);
+      expect(File(value).existsSync(), isTrue);
       expect(item.kind, MapItemKind.enemy);
     }
-    for (final res in ['wheat', 'wood', 'stone', 'dinar']) {
+    for (final res in ['wheat', 'wood', 'stone', 'dinar', 'iron']) {
       final item = MapSceneItem.forTile(
           _tile(1, 1, 'resource', data: {'resource': res}));
-      expect(item.asset, 'assets/map/tile_$res.webp');
+      expect(item.asset, 'assets/map_iso/map_$res.webp');
       expect(File(item.asset).existsSync(), isTrue);
     }
     for (final (palace, castle) in [(1, 1), (7, 1), (8, 2), (16, 3)]) {
       final item = MapSceneItem.forTile(
           _tile(1, 1, 'city', city: _city(2, 'أ', palace)));
-      expect(item.asset, 'assets/map/castle_$castle.webp');
+      expect(item.asset, 'assets/map_iso/map_castle_$castle.webp');
+      expect(File(item.asset).existsSync(), isTrue);
     }
     for (final region in ['plains', 'mountains', 'coasts', 'cordoba']) {
       expect(File(WorldMapIso.groundAsset(region)).existsSync(), isTrue);
@@ -148,8 +150,8 @@ void main() {
     // Same seed, same scenery.
     expect([for (final i in build()) (i.x, i.y, i.asset)],
         [for (final i in scene) (i.x, i.y, i.asset)]);
-    // Targets are about twice their tile.
-    expect(MapSceneItem.targetSize, WorldMapIso.tileWidth * 2);
+    // The server leaves two tiles between targets, and none reaches into the next.
+    expect(MapSceneItem.targetSize, lessThanOrEqualTo(WorldMapIso.tileWidth));
   });
 
   testWidgets(
@@ -176,7 +178,7 @@ void main() {
     expect(find.text(ar.get('map_attack')), findsOneWidget);
     expect(find.text(ar.blockPlayer), findsOneWidget);
 
-    await _tapTile(tester, 249, 253);
+    await _tapTile(tester, 254, 254);
     expect(find.text(ar.scout), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -209,7 +211,7 @@ void main() {
     await tester.tap(arrow);
     await tester.pump(const Duration(milliseconds: 400));
     expect(arrow, findsNothing);
-    expect(find.textContaining('${ar.level} 1'), findsOneWidget);
+    expect(find.textContaining('${ar.level}\u00A01'), findsOneWidget);
     final attack = find.text(ar.get('map_attack'));
     expect(
       find.ancestor(of: attack, matching: find.byType(GuideSpotlight)),
@@ -220,7 +222,8 @@ void main() {
     await tester.tap(attack);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining(ar.dispatchMarch), findsOneWidget);
-    expect(find.byKey(const Key('guide_spotlight_active')), findsNWidgets(2));
+    expect(find.byKey(const Key('march_send')), findsOneWidget);
+    // The march is a screen of its own now, so the lit button under it is gone.
+    expect(find.byKey(const Key('guide_spotlight_active')), findsOneWidget);
   });
 }

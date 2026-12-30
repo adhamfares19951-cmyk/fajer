@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/view/world_map_iso.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
@@ -98,15 +99,15 @@ void main() {
     // No directional arrow pad anymore.
     expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
     expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
-    expect(find.text('X 250 · Y 250'), findsOneWidget);
+    expect(find.textContaining(AppStrings.coords(250, 250)), findsOneWidget);
 
     // Free finger drag moves camera and triggers loading visible region.
     await tester.drag(find.byKey(const Key('world_map_canvas')), const Offset(-320, -256));
     await tester.pumpAndSettle();
-    expect(find.text('X 250 · Y 250'), findsNothing);
+    expect(find.textContaining(AppStrings.coords(250, 250)), findsNothing);
 
     // Coordinate jump dialog rejects out-of-range coordinates and jumps to valid ones.
-    await tester.tap(find.text(ar.mapJumpCoords));
+    await tester.tap(find.byKey(const Key('map_coords')));
     await tester.pumpAndSettle();
     expect(find.text(ar.mapJumpTitle), findsOneWidget);
 
@@ -120,12 +121,12 @@ void main() {
     await tester.enterText(find.byKey(const Key('map_coord_y')), '80');
     await tester.tap(find.text(ar.mapJumpGo));
     await tester.pumpAndSettle();
-    expect(find.text('X 100 · Y 80'), findsOneWidget);
+    expect(find.textContaining(AppStrings.coords(100, 80)), findsOneWidget);
     expect(requested, contains((100, 80)));
 
-    // "My City" button returns to (250, 250).
-    await tester.tap(find.textContaining(ar.mapMyCity));
+    // The arrow at the edge returns to (250, 250).
+    await tester.tap(find.byKey(const Key('map_home_arrow')));
     await tester.pumpAndSettle();
-    expect(find.text('X 250 · Y 250'), findsOneWidget);
+    expect(find.textContaining(AppStrings.coords(250, 250)), findsOneWidget);
   });
 }

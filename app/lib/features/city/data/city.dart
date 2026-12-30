@@ -1742,6 +1742,7 @@ class MarchInfo extends Equatable {
     required this.toX,
     required this.toY,
     this.troopsCount = 0,
+    this.mainTroop,
     required this.departsAt,
     required this.arrivesAt,
     this.returnsAt,
@@ -1762,6 +1763,7 @@ class MarchInfo extends Equatable {
         toX: (json['to_x'] as num).toInt(),
         toY: (json['to_y'] as num).toInt(),
         troopsCount: (json['troops_count'] as num?)?.toInt() ?? 0,
+        mainTroop: _mainTroop(json['troops']),
         departsAt: DateTime.parse(json['departs_at'] as String).toUtc(),
         arrivesAt: DateTime.parse(json['arrives_at'] as String).toUtc(),
         returnsAt: json['returns_at'] == null
@@ -1776,6 +1778,21 @@ class MarchInfo extends Equatable {
         canWithdraw: (json['can_withdraw'] as bool?) ?? false,
       );
 
+  /// The troop type with the most soldiers, or null when the server does not list them.
+  static String? _mainTroop(Object? stacks) {
+    if (stacks is! List) return null;
+    final byType = <String, int>{};
+    for (final stack in stacks.whereType<Map>()) {
+      final type = '${stack['type']}';
+      byType[type] =
+          (byType[type] ?? 0) + ((stack['count'] as num?)?.toInt() ?? 0);
+    }
+    return byType.entries.fold<MapEntry<String, int>?>(
+      null,
+      (best, e) => e.value > (best?.value ?? 0) ? e : best,
+    )?.key;
+  }
+
   final int id;
   final String purpose;
   final String status;
@@ -1785,6 +1802,7 @@ class MarchInfo extends Equatable {
   final int toX;
   final int toY;
   final int troopsCount;
+  final String? mainTroop;
   final DateTime departsAt;
   final DateTime arrivesAt;
   final DateTime? returnsAt;
@@ -1824,6 +1842,7 @@ class MarchInfo extends Equatable {
         toX,
         toY,
         troopsCount,
+        mainTroop,
         departsAt,
         arrivesAt,
         returnsAt,

@@ -109,7 +109,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.text(ar.get('map_search_short')));
     await tester.pump();
     await tester.tap(find.text(ar.mapSearchGo));
     await tester.pump();
@@ -149,7 +149,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.byIcon(Icons.star_outline));
+    await tester.tap(find.text(ar.mapFavorites));
     await tester.pumpAndSettle();
 
     expect(find.text('منجم ذهب'), findsOneWidget);

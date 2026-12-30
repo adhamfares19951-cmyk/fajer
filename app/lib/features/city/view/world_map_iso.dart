@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import '../../../core/art/game_art.dart';
+
 /// Pure isometric (2:1 diamond) helpers and asset selectors for World Map v2.
 class WorldMapIso {
   const WorldMapIso._();
@@ -31,12 +33,8 @@ class WorldMapIso {
         _ => 'assets/map/ground_plains.webp',
       };
 
-  /// Player castle artwork based on palace level (`castle_1`, `castle_2`, `castle_3`).
-  static String castleAsset(int palaceLevel) {
-    if (palaceLevel >= 16) return 'assets/map/castle_3.webp';
-    if (palaceLevel >= 8) return 'assets/map/castle_2.webp';
-    return 'assets/map/castle_1.webp';
-  }
+  /// Player castle artwork based on palace level (three sizes).
+  static String castleAsset(int palaceLevel) => GameArt.mapCastle(palaceLevel);
 
   /// Deterministic seeded decoration for empty tiles, themed by region.
   /// Returns `null` when the tile should remain open ground.
@@ -51,28 +49,28 @@ class WorldMapIso {
 
     final pool = switch (region) {
       'mountains' => const [
-          'assets/map/deco_mountain.webp',
-          'assets/map/deco_pine_trees.webp',
-          'assets/map/deco_rocks.webp',
-          'assets/map/deco_hill.webp',
+          'assets/map_iso/deco_mountain.webp',
+          'assets/map_iso/deco_pines.webp',
+          'assets/map_iso/deco_rocks.webp',
+          'assets/map_iso/deco_hill.webp',
         ],
       'coasts' => const [
-          'assets/map/deco_palms.webp',
-          'assets/map/deco_bushes.webp',
-          'assets/map/deco_rocks.webp',
-          'assets/map/deco_ruins.webp',
+          'assets/map_iso/deco_palms.webp',
+          'assets/map_iso/deco_bushes.webp',
+          'assets/map_iso/deco_rocks.webp',
+          'assets/map_iso/deco_ruins.webp',
         ],
       'cordoba' => const [
-          'assets/map/deco_olive_trees.webp',
-          'assets/map/deco_ruins.webp',
-          'assets/map/deco_bushes.webp',
-          'assets/map/deco_hill.webp',
+          'assets/map_iso/deco_olives.webp',
+          'assets/map_iso/deco_ruins.webp',
+          'assets/map_iso/deco_bushes.webp',
+          'assets/map_iso/deco_hill.webp',
         ],
       _ => const [
-          'assets/map/deco_olive_trees.webp',
-          'assets/map/deco_bushes.webp',
-          'assets/map/deco_hill.webp',
-          'assets/map/deco_rocks.webp',
+          'assets/map_iso/deco_olives.webp',
+          'assets/map_iso/deco_bushes.webp',
+          'assets/map_iso/deco_hill.webp',
+          'assets/map_iso/deco_rocks.webp',
         ],
     };
 

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 
 /// Exact soldier count with separators, e.g. 11,000 (never shortened).
@@ -127,7 +128,7 @@ class _TroopCountDialogState extends State<_TroopCountDialog> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return GameDialog(
+    return Kit2Dialog(
       title: s.enterCount,
       actions: [
         GameButton(
