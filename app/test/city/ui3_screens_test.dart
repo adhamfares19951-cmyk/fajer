@@ -43,11 +43,12 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
       ],
       if (heroGuideStep)
         'tutorial': {
-          'completed': false,
-          'skipped': false,
-          'current_step': 'recruit_first_hero',
-          'step_index': 5,
-          'total_steps': 10,
+          'active': true,
+          'current_step': {
+            'key': 'recruit_first_hero',
+            'target_hint': 'heroes',
+            'ready': false,
+          },
         },
       'heroes': {
         'hall_level': 10,
@@ -346,6 +347,15 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'dinar': 1000,
           },
           {
+            'key': 'blue',
+            'rank': 3,
+            'emir_level': 20,
+            'enabled': true,
+            'craft_seconds': 5400,
+            'stone': 6000,
+            'dinar': 3000,
+          },
+          {
             'key': 'red',
             'rank': 6,
             'emir_level': 60,
@@ -485,10 +495,15 @@ void main() {
     await tester.pump();
     expect(find.byType(HeroTile), findsOneWidget);
 
-    // Back to all -> tap Tariq to open full-screen HeroDetailScreen
+    // Back to all -> tap Tariq's HeroTile to open full-screen HeroDetailScreen
     await tester.tap(find.text(ar.get('all')));
     await tester.pump();
-    await tester.tap(find.text(ar.hero('tariq_ibn_ziyad')));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(HeroTile).first,
+        matching: find.byType(ItemTile),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(HeroDetailScreen), findsOneWidget);
@@ -721,7 +736,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
       of: find.byType(GameDialog),
-      matching: find.text(ar.get('merge')),
+      matching: find.widgetWithText(GameButton, ar.get('merge')),
     ));
     await tester.pumpAndSettle();
     verify(() => cubit.mergeMaterial(
