@@ -3178,6 +3178,8 @@ void main() {
         await _snap(tester, congratsKey, '30_reward_congrats_$suffix');
         expect(tester.takeException(), isNull,
             reason: '30_reward_congrats_$suffix');
+        await tester.tap(find.text(ar.ok));
+        await tester.pumpAndSettle();
 
         // City with idle sleep badges (barracks & house_of_wisdom idle)
         final cityKey = GlobalKey();
