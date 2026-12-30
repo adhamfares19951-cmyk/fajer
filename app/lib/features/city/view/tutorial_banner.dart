@@ -196,136 +196,139 @@ class _TutorialBannerState extends State<TutorialBanner> {
 
     final rewardChips = _rewardChips(s, reward);
 
+    final card = Container(
+      margin: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 8, 6),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xEE182C3F), Color(0xEE0F1D2B)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent, width: 1.4),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x88000000),
+              blurRadius: 8,
+              offset: Offset(0, 3)),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          headerLine,
+          if (_expanded) ...[
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 40,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A1420),
+                      border: Border.all(
+                          color: accent.withValues(alpha: 0.7), width: 1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Image.asset(
+                      GameArt.advisor(pose),
+                      key: ValueKey('tutorial_advisor_expanded_$pose'),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      cacheWidth: 120,
+                      errorBuilder: (_, __, ___) => Icon(
+                        Icons.person,
+                        color: accent,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.tutHeader,
+                        style: const TextStyle(
+                          color: Color(0xFFF3CF7A),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        s.tutorialStepTitle(key),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppTheme.ivory,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (rewardChips.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: rewardChips,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                if (ready)
+                  claimButton
+                else
+                  GameButton(
+                    label: s.tutGo,
+                    height: 30,
+                    onTap: () => widget.onNavigateHint(targetHint),
+                  ),
+                const Spacer(),
+                if (skippable)
+                  TextButton(
+                    onPressed: widget.busy
+                        ? null
+                        : () => _confirmSkip(context, s),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.sand,
+                      padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 8),
+                      minimumSize: const Size(0, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(s.tutSkip,
+                        style: const TextStyle(fontSize: 11)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _expanded = !_expanded),
-      child: AnimatedSize(
-        duration:
-            reduced ? Duration.zero : const Duration(milliseconds: 180),
-        alignment: Alignment.topCenter,
-        child: Container(
-          margin: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-          padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 8, 6),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xEE182C3F), Color(0xEE0F1D2B)],
+      child: reduced
+          ? card
+          : AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              alignment: Alignment.topCenter,
+              child: card,
             ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: accent, width: 1.4),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x88000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 3)),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              headerLine,
-              if (_expanded) ...[
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        width: 40,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0A1420),
-                          border: Border.all(
-                              color: accent.withValues(alpha: 0.7), width: 1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Image.asset(
-                          GameArt.advisor(pose),
-                          key: ValueKey('tutorial_advisor_expanded_$pose'),
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          cacheWidth: 120,
-                          errorBuilder: (_, __, ___) => Icon(
-                            Icons.person,
-                            color: accent,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            s.tutHeader,
-                            style: const TextStyle(
-                              color: Color(0xFFF3CF7A),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            s.tutorialStepTitle(key),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.ivory,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (rewardChips.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: rewardChips,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    if (ready)
-                      claimButton
-                    else
-                      GameButton(
-                        label: s.tutGo,
-                        height: 30,
-                        onTap: () => widget.onNavigateHint(targetHint),
-                      ),
-                    const Spacer(),
-                    if (skippable)
-                      TextButton(
-                        onPressed: widget.busy
-                            ? null
-                            : () => _confirmSkip(context, s),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppTheme.sand,
-                          padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: 8),
-                          minimumSize: const Size(0, 30),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(s.tutSkip,
-                            style: const TextStyle(fontSize: 11)),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
