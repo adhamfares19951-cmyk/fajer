@@ -74,6 +74,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
 
   late AllianceSection _section = widget.initialSection;
   int _noAllianceTab = 0;
+  int _membersSort = 0; // 0 = by rank, 1 = by power
 
   // Create form state
   final _searchCtrl = TextEditingController();
@@ -1182,100 +1183,340 @@ class _AllianceScreenState extends State<AllianceScreen> {
     );
   }
 
-  // ---------------------------------------------------------------- Members (upgraded in Piece 2)
+  // ---------------------------------------------------------------- Screen 14: Members
+
+  String? _lastSeenText(BuildContext context, AppStrings s, dynamic raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    final now = context.read<CityCubit>().state.now ?? DateTime.now().toUtc();
+    var diff = now.difference(parsed.toUtc());
+    if (diff < const Duration(minutes: 1)) {
+      diff = const Duration(minutes: 1);
+    }
+    return s.ago(diff);
+  }
 
   Widget _buildMembersScreen(
       BuildContext context, Map<String, dynamic> d, int myRank) {
     final s = AppStrings.of(context);
+    final myHonor = (d['my_honor'] as num?)?.toInt() ?? 0;
     final members = ((d['members'] as List?) ?? const [])
         .map((e) => e as Map<String, dynamic>)
         .toList();
 
+    final byPower = [...members]..sort((a, b) =>
+        ((b['power'] as num?)?.toInt() ?? 0)
+            .compareTo((a['power'] as num?)?.toInt() ?? 0));
+
     return Kit2Screen(
       title: s.tabMembers,
+      trailing: Container(
+        height: 28,
+        constraints: const BoxConstraints(maxWidth: 94),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xF20A1220),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x99D9A441)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              const Icon(Icons.stars, size: 14, color: Kit2Colors.title),
+              const SizedBox(width: 4),
+              Text(
+                formatCount(myHonor),
+                style: const TextStyle(
+                  color: Kit2Colors.title,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      tabs: Kit2Tabs<int>(
+        current: _membersSort,
+        items: [
+          (value: 0, label: s.allianceByRank, count: 0),
+          (value: 1, label: s.allianceByPower, count: 0),
+        ],
+        onChanged: (v) => setState(() => _membersSort = v),
+      ),
       body: Column(
         children: [
           _pinnedErrorBar(),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
-              children: [
-                Kit2Section(
-                  '${s.tabMembers} (${AppStrings.ltr('${members.length}/${d['max_members'] ?? 50}')})',
+            child: _membersSort == 0
+                ? _buildMembersByRank(context, s, d, members, myRank)
+                : _buildMembersByPower(context, s, d, byPower, myRank),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMembersByRank(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> d,
+    List<Map<String, dynamic>> members,
+    int myRank,
+  ) {
+    final groups = <int, List<Map<String, dynamic>>>{};
+    for (final m in members) {
+      final r = ((m['rank'] as num?)?.toInt() ?? 1).clamp(1, 5);
+      groups.putIfAbsent(r, () => []).add(m);
+    }
+    for (final list in groups.values) {
+      list.sort((a, b) => ((b['power'] as num?)?.toInt() ?? 0)
+          .compareTo((a['power'] as num?)?.toInt() ?? 0));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      children: [
+        for (var rank = 5; rank >= 1; rank--)
+          if ((groups[rank] ?? const []).isNotEmpty) ...[
+            _RankGroupHeader(
+              rank: rank,
+              title: 'R$rank ${s.allianceRankTitle(rank)}',
+              count: groups[rank]!.length,
+            ),
+            const SizedBox(height: 6),
+            if (rank == 5 && groups[rank]!.length == 1)
+              _buildMemberCard(context, s, d, groups[rank]!.first, myRank,
+                  wide: true)
+            else
+              LayoutBuilder(
+                builder: (context, box) {
+                  const gap = 8.0;
+                  final cardW = ((box.maxWidth - gap) / 2).floorToDouble();
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final m in groups[rank]!)
+                        SizedBox(
+                          width: cardW,
+                          child: _buildMemberCard(context, s, d, m, myRank),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            const SizedBox(height: 10),
+          ],
+      ],
+    );
+  }
+
+  Widget _buildMembersByPower(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> d,
+    List<Map<String, dynamic>> members,
+    int myRank,
+  ) {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+      itemCount: members.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, i) => _buildMemberCard(
+        context,
+        s,
+        d,
+        members[i],
+        myRank,
+        wide: true,
+        showRankBadge: true,
+      ),
+    );
+  }
+
+  Widget _buildMemberCard(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> d,
+    Map<String, dynamic> m,
+    int myRank, {
+    bool wide = false,
+    bool showRankBadge = false,
+  }) {
+    final rank = ((m['rank'] as num?)?.toInt() ?? 1).clamp(1, 5);
+    final isMe = m['is_me'] == true;
+    final cityId = (m['city_id'] as num?)?.toInt();
+    final name = (m['city_name'] as String?) ?? '';
+    final power = (m['power'] as num?)?.toInt() ?? 0;
+    final palaceLevel = (m['palace_level'] as num?)?.toInt() ?? 1;
+    final lastSeen = _lastSeenText(context, s, m['last_active_at']);
+
+    final (topColor, botColor, borderColor) = switch (rank) {
+      5 => (
+          const Color(0xFF56401A),
+          const Color(0xFF281D0C),
+          const Color(0xFFE5B84B),
+        ),
+      4 => (
+          const Color(0xFF3E2252),
+          const Color(0xFF1E122B),
+          const Color(0xFFA774D6),
+        ),
+      _ => (
+          const Color(0xFF1C3554),
+          const Color(0xFF0E1B2E),
+          const Color(0x995B8BC4),
+        ),
+    };
+
+    void onTapCard() {
+      if (isMe) {
+        if (cityId != null && cityId > 0) {
+          showPlayerProfile(context, cityId: cityId, cityName: name);
+        }
+      } else {
+        _openMemberMenu(m, d, myRank);
+      }
+    }
+
+    return Semantics(
+      button: true,
+      label: name,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTapCard,
+        child: Container(
+          padding: EdgeInsets.all(wide ? 10 : 7),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [topColor, botColor],
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isMe ? Kit2Colors.title : borderColor,
+              width: isMe ? 1.8 : 1.2,
+            ),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: wide ? 54 : 44,
+                  height: wide ? 60 : 52,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GameAssetImage(
+                        assetPath: GameArt.playerAvatar(cityId, isMe: isMe),
+                        fit: BoxFit.cover,
+                        decodeWidth: 112,
+                        fallback: const ColoredBox(
+                          color: Color(0xFF1B2A42),
+                          child: Icon(Icons.person, color: Kit2Colors.title),
+                        ),
+                      ),
+                      if (showRankBadge)
+                        PositionedDirectional(
+                          bottom: 2,
+                          start: 2,
+                          child: GameAssetImage(
+                            assetPath: GameArt.rank('r$rank'),
+                            width: 18,
+                            height: 18,
+                            decodeWidth: 36,
+                            fallback: const SizedBox.shrink(),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                for (final m in members)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Kit2Card(
-                      onTap: () {
-                        final cid = (m['city_id'] as num?)?.toInt();
-                        if (cid != null) {
-                          showPlayerProfile(
-                            context,
-                            cityId: cid,
-                            cityName: '${m['city_name']}',
-                          );
-                        }
-                      },
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      child: Row(
-                        children: [
-                          GameAssetImage(
-                            assetPath: GameArt.rank(
-                                'r${(m['rank'] as num?)?.toInt() ?? 1}'),
-                            width: 34,
-                            height: 34,
-                            decodeWidth: 68,
-                            fallback: Text(
-                              'R${m['rank']}',
-                              style: const TextStyle(
+              ),
+              SizedBox(width: wide ? 10 : 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Kit2Colors.title,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        if (!isMe)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _openMemberMenu(m, d, myRank),
+                            child: const Padding(
+                              padding: EdgeInsets.all(2),
+                              child: Icon(
+                                Icons.more_vert,
+                                size: 16,
                                 color: Kit2Colors.title,
-                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${m['city_name']}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppTheme.ivory,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  '${s.power}: ${formatCount((m['power'] as num?)?.toInt() ?? 0)} · ${s.honorPoints}: ${formatCount((m['honor_points'] as num?)?.toInt() ?? 0)}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppTheme.sand,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (m['is_me'] != true)
-                            IconButton(
-                              tooltip: s.get('member_actions'),
-                              icon: const Icon(Icons.more_vert,
-                                  color: Kit2Colors.title),
-                              onPressed: () => _openMemberMenu(m, d, myRank),
-                            ),
-                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        '${s.power}: ${formatCount(power)}',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: AppTheme.ivory,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        '${s.building('palace')} $palaceLevel',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: AppTheme.sand,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    if (lastSeen != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          lastSeen,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Color(0xFFB7C7DC),
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1769,6 +2010,75 @@ class _SelectablePill extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      );
+}
+
+class _RankGroupHeader extends StatelessWidget {
+  const _RankGroupHeader({
+    required this.rank,
+    required this.title,
+    required this.count,
+  });
+
+  final int rank;
+  final String title;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [
+              Color(0x52D9A441),
+              Color(0x22D9A441),
+              Color(0x110B1526),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0x55D9A441)),
+        ),
+        child: Row(
+          children: [
+            GameAssetImage(
+              assetPath: GameArt.rank('r$rank'),
+              width: 24,
+              height: 24,
+              decodeWidth: 48,
+              fallback: Text(
+                'R$rank',
+                style: const TextStyle(
+                  color: Kit2Colors.title,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Kit2Colors.title,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            Text(
+              '$count',
+              style: const TextStyle(
+                color: Kit2Colors.title,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
         ),
       );
 }

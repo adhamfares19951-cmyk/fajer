@@ -62,6 +62,7 @@ flutter:
     - assets/ui/kit2/
     - assets/screens/
     - assets/advisor/
+    - assets/avatars/
     - assets/people/
     - assets/audio/
     - assets/fonts/OFL.txt
