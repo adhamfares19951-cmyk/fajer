@@ -71,7 +71,11 @@ abstract final class GameArt {
 
   /// Interior header banner (`assets/interiors/inside_<building>.webp`), or null if none.
   static String? buildingInterior(String buildingType) {
-    final mapped = buildingType == 'barracks' ? 'infantry_camp' : buildingType;
+    final mapped = switch (buildingType) {
+      'barracks' => 'infantry_camp',
+      'quarry' => 'warehouse',
+      _ => buildingType,
+    };
     if (!_interiorsAvailable.contains(mapped)) return null;
     return 'assets/interiors/inside_$mapped.webp';
   }

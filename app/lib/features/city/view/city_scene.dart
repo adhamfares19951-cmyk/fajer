@@ -127,9 +127,11 @@ class CityScene extends StatefulWidget {
     this.sideMenuOpen = true,
     this.useIsoCity = kUseIsometricCity,
     this.topInset,
+    this.controller,
   });
 
   final CityState state;
+  final CitySceneController? controller;
 
   /// Labels never show through the HUD's side column, which is shorter when folded.
   final bool sideMenuOpen;
@@ -327,6 +329,7 @@ class _CitySceneState extends State<CityScene>
         onTapSlot: widget.onTapSlot,
         onRadialAction: widget.onRadialAction,
         initialSelectedSlot: widget.initialSelectedSlot,
+        controller: widget.controller,
       );
     }
     final padding = MediaQuery.paddingOf(context);

@@ -310,8 +310,9 @@ class _ArmySheetState extends State<ArmySheet> {
                 : s.healingInProgress,
           ),
         ],
-        const SizedBox(height: 12),
-        GamePanel.card(
+        const SizedBox(height: 10),
+        Kit2Card(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Wrap(
             spacing: 16,
             runSpacing: 6,
@@ -321,9 +322,9 @@ class _ArmySheetState extends State<ArmySheet> {
                 '${s.rallyMarchCapLabel}: ${AppStrings.ltr(s.compactAmount(city.army.marchCap))}',
                 key: const ValueKey('army_march_cap_text'),
                 style: const TextStyle(
-                  color: AppTheme.gold,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
+                  color: Kit2Colors.title,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
                 ),
               ),
               Text(
@@ -332,13 +333,13 @@ class _ArmySheetState extends State<ArmySheet> {
                 style: const TextStyle(
                   color: AppTheme.ivory,
                   fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
+                  fontSize: 13,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         GameButton(
           label: s.battleSim,
           icon: Icons.play_arrow,
@@ -357,13 +358,13 @@ class _ArmySheetState extends State<ArmySheet> {
             );
           },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         if (activeTroops.isEmpty)
-          GamePanel.card(
+          Kit2Card(
             child: Column(
               children: [
                 const Icon(Icons.shield_outlined,
-                    size: 36, color: AppTheme.sand),
+                    size: 36, color: Kit2Colors.title),
                 const SizedBox(height: 8),
                 Text(
                   s.noTroopsYet,
@@ -374,25 +375,35 @@ class _ArmySheetState extends State<ArmySheet> {
                 GameButton(
                   label: s.trainTroops,
                   icon: Icons.military_tech,
+                  variant: GameButtonVariant.green,
                   onTap: () => setState(() => _tab = ArmyTab.train),
                 ),
               ],
             ),
           )
-        else
+        else ...[
+          Kit2Section(s.armyOverview),
           for (final stack in activeTroops)
             Padding(
               padding: const EdgeInsetsDirectional.only(bottom: 8),
-              child: GamePanel.card(
+              child: Kit2Card(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
                   children: [
-                    GameAssetImage(
-                      assetPath:
-                          GameArt.troopTier(stack.type, stack.tier),
-                      width: 60,
-                      height: 60,
-                      fallback: Icon(troopIcon(stack.type),
-                          color: AppTheme.gold, size: 28),
+                    SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: ItemTile(
+                        picture: GameArt.troopTier(stack.type, stack.tier),
+                        name: stack.type == 'siege'
+                            ? s.siegeTierName(stack.tier)
+                            : s.troop(stack.type),
+                        rarity: GameArt.gradeRarity(stack.tier),
+                        cornerBadge: '${stack.tier}',
+                        cornerBadgeSemantic: '${s.tier} ${stack.tier}',
+                        fallbackIcon: troopIcon(stack.type),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -403,6 +414,8 @@ class _ArmySheetState extends State<ArmySheet> {
                             stack.type == 'siege'
                                 ? '${s.siegeTierName(stack.tier)} · ${s.tier} ${stack.tier}'
                                 : '${s.troop(stack.type)} · ${s.tier} ${stack.tier}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               color: AppTheme.ivory,
@@ -412,25 +425,30 @@ class _ArmySheetState extends State<ArmySheet> {
                             Text(
                               '${stack.type == 'siege' ? s.damagedSiege : s.woundedTroops}: ${s.compactAmount(stack.wounded)}',
                               style: const TextStyle(
-                                color: Color(0xFFFF9A90),
+                                color: Kit2Colors.theirs,
                                 fontSize: 12,
                               ),
                             ),
                         ],
                       ),
                     ),
-                    Text(
-                      s.compactAmount(stack.count),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFF3CF7A),
+                    const SizedBox(width: 8),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        s.compactAmount(stack.count),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: Kit2Colors.title,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ),
+        ],
       ],
     );
   }
@@ -1328,38 +1346,39 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GamePanel(
-      frame: 14,
-      padding:
-          const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 14),
-      child: Column(
-        children: [
-          Icon(
-            icon,
-            size: 18,
-            color: highlight ? const Color(0xFFFF7A70) : AppTheme.gold,
-          ),
-          const SizedBox(height: 4),
-          // Shrinks instead of cutting digits at a large device font.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              maxLines: 1,
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 14,
-                color: AppTheme.ivory,
+    return Kit2Card(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: highlight ? Kit2Colors.theirs : Kit2Colors.title,
+            ),
+            const SizedBox(height: 3),
+            // Shrinks instead of cutting digits at a large device font.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: AppTheme.ivory,
+                ),
               ),
             ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppTheme.sand, fontSize: 11),
-          ),
-        ],
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }

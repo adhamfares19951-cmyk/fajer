@@ -323,15 +323,22 @@ void main() {
     testWidgets('the back button closes the building menu, not the game',
         (tester) async {
       await _openCity(tester, _city({'tutorial': _guide('palace')}));
-      // Nothing open: back is left to the system.
-      expect(await tester.binding.handlePopRoute(), isFalse);
+      // Nothing open: asks before leaving the game.
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await _settle(tester);
+      expect(find.text(ar.exitGameMessage), findsOneWidget);
+      await tester.tap(find.text(ar.cancel));
+      await _settle(tester);
+      expect(find.text(ar.exitGameMessage), findsNothing);
 
+      // Building menu open: back closes the menu without asking to exit.
       await tester.tap(arrow);
       await _settle(tester);
       expect(find.byKey(const Key('iso_radial_menu')), findsOneWidget);
       expect(await tester.binding.handlePopRoute(), isTrue);
       await _settle(tester);
       expect(find.byKey(const Key('iso_radial_menu')), findsNothing);
+      expect(find.text(ar.exitGameMessage), findsNothing);
       expect(find.byType(CityPage), findsOneWidget);
     });
 

@@ -202,6 +202,14 @@ class _SpriteAlphaCache {
   }
 }
 
+/// Lets the city page close an open building radial menu before asking to exit.
+class CitySceneController {
+  bool Function()? _closeMenu;
+
+  /// Closes the radial menu if open; returns true if it was closed.
+  bool closeMenu() => _closeMenu?.call() ?? false;
+}
+
 /// Isometric City View using `assets/city_iso/city_world.webp` (1448×1873).
 class CityIsoScene extends StatefulWidget {
   const CityIsoScene({
@@ -213,10 +221,12 @@ class CityIsoScene extends StatefulWidget {
     this.initialCameraCenter,
     this.sideMenuOpen = true,
     this.topInset,
+    this.controller,
   });
 
   final CityState state;
   final bool sideMenuOpen;
+  final CitySceneController? controller;
 
   /// Height of the bars over the city, the new-player guide included, without the
   /// phone's own status bar. Null uses the usual height.
@@ -426,9 +436,27 @@ class _CityIsoSceneState extends State<CityIsoScene>
   void initState() {
     super.initState();
     _selected = widget.initialSelectedSlot;
+    widget.controller?._closeMenu = _closeRadialMenu;
     WidgetsBinding.instance.addObserver(this);
     GameAudio.instance.addListener(_syncAmbientTicker);
     _controller.addListener(_limitSky);
+  }
+
+  bool _closeRadialMenu() {
+    if (_selected == null || widget.onRadialAction == null) return false;
+    setState(() => _selected = null);
+    return true;
+  }
+
+  @override
+  void didUpdateWidget(covariant CityIsoScene oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      if (oldWidget.controller?._closeMenu == _closeRadialMenu) {
+        oldWidget.controller?._closeMenu = null;
+      }
+      widget.controller?._closeMenu = _closeRadialMenu;
+    }
   }
 
   @override
@@ -457,6 +485,9 @@ class _CityIsoSceneState extends State<CityIsoScene>
 
   @override
   void dispose() {
+    if (widget.controller?._closeMenu == _closeRadialMenu) {
+      widget.controller?._closeMenu = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     GameAudio.instance.removeListener(_syncAmbientTicker);
     _ambient.dispose();
@@ -769,7 +800,8 @@ class _CityIsoSceneState extends State<CityIsoScene>
           ],
         );
 
-        // The back button closes the open building menu before it leaves the game.
+        if (widget.controller != null) return scene;
+        // Standalone fallback when mounted without CityPage's PopScope.
         return PopScope(
           canPop: _selected == null || widget.onRadialAction == null,
           onPopInvokedWithResult: (didPop, _) {

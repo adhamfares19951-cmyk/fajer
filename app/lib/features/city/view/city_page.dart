@@ -49,6 +49,8 @@ class _CityPageState extends State<CityPage> {
 
   /// Height of the bars at the top, measured: the guide makes them taller.
   double? _topInset;
+  final _sceneController = CitySceneController();
+  bool _askingExit = false;
 
   late final StreamSubscription<Reward> _rewards;
   late final StreamSubscription<CityDestination> _destinations;
@@ -130,11 +132,35 @@ class _CityPageState extends State<CityPage> {
         onCityInfo: () => _showCityInfo(context, city),
       );
 
+  Future<void> _confirmExitGame(BuildContext context) async {
+    if (_askingExit) return;
+    _askingExit = true;
+    try {
+      final s = AppStrings.of(context);
+      final leave = await confirmAction(
+        context,
+        title: s.exitGameTitle,
+        message: s.exitGameMessage,
+        confirmLabel: s.exitGameConfirm,
+      );
+      if (leave) SystemNavigator.pop();
+    } finally {
+      _askingExit = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_sceneController.closeMenu()) return;
+        _confirmExitGame(context);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: const Color(0xFF465F2A),
@@ -176,6 +202,7 @@ class _CityPageState extends State<CityPage> {
                     state: state,
                     sideMenuOpen: _sideMenuOpen,
                     topInset: _topInset,
+                    controller: _sceneController,
                     onTapSlot: (slot) => showSlotSheet(context, slot),
                     onRadialAction: (slot, action) =>
                         _handleRadialAction(context, state, slot, action),
@@ -225,6 +252,7 @@ class _CityPageState extends State<CityPage> {
           },
         ),
       ),
+    ),
     );
   }
 

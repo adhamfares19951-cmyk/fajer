@@ -859,6 +859,9 @@ class AppStrings {
       'delete_account_warn':
           'سيتم حذف حسابك ومدينتك نهائياً ولا يمكن التراجع. أدخل كلمة المرور للتأكيد.',
       'cancel': 'إلغاء',
+      'exit_game_title': 'الخروج من اللعبة',
+      'exit_game_message': 'بدك تطلع من اللعبة؟',
+      'exit_game_confirm': 'خروج',
       'leave_confirm':
           'بتطلع من [{tag}] {name} وبتخسر نقاط التحالف ({honor}). ما بتقدر تنضم لأي تحالف أو ترجع قبل {hours} ساعة.',
       'leave_confirm_leader':
@@ -2199,6 +2202,9 @@ class AppStrings {
       'delete_account_warn':
           'Your account and city will be permanently deleted. Enter your password to confirm.',
       'cancel': 'Cancel',
+      'exit_game_title': 'Exit Game',
+      'exit_game_message': 'Leave the game?',
+      'exit_game_confirm': 'Exit',
       'leave_confirm':
           "You leave [{tag}] {name} and lose your honor points ({honor}). You can't join any alliance, or come back, for {hours} hours.",
       'leave_confirm_leader':
@@ -2888,6 +2894,9 @@ class AppStrings {
   String get requestJoin => get('request_join');
   String get requestSent => get('request_sent');
   String get leaveAlliance => get('leave_alliance');
+  String get exitGameTitle => get('exit_game_title');
+  String get exitGameMessage => get('exit_game_message');
+  String get exitGameConfirm => get('exit_game_confirm');
   String get tabMembers => get('tab_members');
   String get tabHelp => get('tab_help');
   String get tabAllianceTech => get('tab_alliance_tech');
