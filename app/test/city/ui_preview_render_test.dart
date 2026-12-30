@@ -79,7 +79,6 @@ class _PreviewCubit extends MockCityCubit {
     this.bag, {
     this.eventsData,
     this.shopData,
-    this.settingsData,
     this.petsData,
     this.allianceData,
     this.directoryData,
@@ -90,7 +89,6 @@ class _PreviewCubit extends MockCityCubit {
   final List<BagItem> bag;
   final Map<String, dynamic>? eventsData;
   final Map<String, dynamic>? shopData;
-  final PlayerSettings? settingsData;
   final Map<String, dynamic>? petsData;
   final Map<String, dynamic>? allianceData;
   final Map<String, dynamic>? directoryData;
@@ -111,15 +109,9 @@ class _PreviewCubit extends MockCityCubit {
   Future<Map<String, dynamic>> fetchShop() async => shopData ?? const {};
 
   @override
-  Future<PlayerSettings> fetchSettings() async =>
-      settingsData ??
-      const PlayerSettings(
-        language: 'ar',
+  Future<PlayerSettings> fetchSettings() async => const PlayerSettings(
         notifications: {'attack': true, 'build': true},
       );
-
-  @override
-  Future<List<BlockedPlayer>> fetchBlockedPlayers() async => const [];
 
   @override
   Future<Map<String, dynamic>> fetchPets() async => petsData ?? const {};
@@ -2936,37 +2928,30 @@ void main() {
         ),
       ];
 
-      final ui6Rankings = RankingBoard(
+      const ui6Rankings = RankingBoard(
         type: 'cities',
         limit: 50,
-        entries: const [
+        entries: [
           RankingEntry(rank: 1, id: 10, name: 'طارق بن زياد', power: 9850000),
           RankingEntry(rank: 2, id: 11, name: 'عبد الرحمن الناصر', power: 8420000),
           RankingEntry(rank: 3, id: 12, name: 'المنصور بن عامر', power: 7910000),
           RankingEntry(rank: 4, id: 13, name: 'قلعة إشبيلية', power: 6150000),
           RankingEntry(rank: 5, id: 14, name: 'حصن غرناطة', power: 5400000),
         ],
-        myEntry: const RankingEntry(
+        myEntry: RankingEntry(
           rank: 14,
           id: 1,
           name: 'قرطبة',
           power: 2450000,
           isMine: true,
         ),
-        myEntryInList: false,
       );
 
       final ui6Cubit = _PreviewCubit(
-        MailboxData(
-          items: const [],
-          unread: const MailUnreadCounts(
-            total: 0,
-            system: 0,
-            battle: 0,
-            scout: 0,
-            alliance: 0,
-            rewards: 0,
-          ),
+        const MailboxData(
+          mails: [],
+          unread: MailUnreadCounts(),
+          unclaimedCount: 0,
         ),
         ui6Bag,
         eventsData: ui6Events,
@@ -3031,7 +3016,7 @@ void main() {
           },
         );
         await capture('24_rankings_ui6', const RankingsScreen());
-        await capture('32_research_ui6', const Scaffold(body: ResearchSheet()));
+        await capture('32_research_ui6', const ResearchTreeScreen());
 
         // City with idle sleep badges (barracks & house_of_wisdom idle)
         final cityKey = GlobalKey();

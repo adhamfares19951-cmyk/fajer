@@ -229,7 +229,7 @@ class _PlayerProfileDialogState extends State<_PlayerProfileDialog> {
               ? s.get('profile_no_alliance')
               : '[${player.allianceTag}] ${player.allianceName} · R${player.allianceRank}',
         ),
-        _fact(s.coordinates, s.coords(player.x, player.y)),
+        _fact(s.coordinates, AppStrings.coords(player.x, player.y)),
       ],
     );
   }

@@ -417,7 +417,7 @@ class _CityPageState extends State<CityPage> {
             fact(s.kingdom, city.kingdomName),
             fact(s.palaceLevel, '${city.palaceLevel}'),
             fact(s.power, NumberFormat.decimalPattern('en').format(city.power)),
-            fact(s.coordinates, s.coords(city.x, city.y)),
+            fact(s.coordinates, AppStrings.coords(city.x, city.y)),
             fact(s.gold, s.exactAmount(city.gold)),
           ],
         ),

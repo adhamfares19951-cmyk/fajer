@@ -352,7 +352,6 @@ void main() {
           initialState: const AuthState(status: AuthStatus.authenticated));
       when(() => cubit.fetchSettings()).thenAnswer(
         (_) async => const PlayerSettings(
-          language: 'ar',
           notifications: {'attack': true, 'build': true},
         ),
       );
@@ -568,22 +567,21 @@ void main() {
         (tester) async {
       phone(tester, const Size(360, 640));
       final cubit = mockCity(testCity());
-      final board = RankingBoard(
+      const board = RankingBoard(
         type: 'cities',
         limit: 50,
-        entries: const [
+        entries: [
           RankingEntry(rank: 1, id: 10, name: 'الأول', power: 900000),
           RankingEntry(rank: 2, id: 11, name: 'الثاني', power: 700000),
           RankingEntry(rank: 3, id: 12, name: 'الثالث', power: 500000),
         ],
-        myEntry: const RankingEntry(
+        myEntry: RankingEntry(
           rank: 12,
           id: 1,
           name: 'مدينتي',
           power: 120000,
           isMine: true,
         ),
-        myEntryInList: false,
       );
       when(() => cubit.fetchRankings(type: any(named: 'type')))
           .thenAnswer((_) async => board);
@@ -657,7 +655,7 @@ void main() {
 
       await tester.pumpWidget(
         _host(
-          const Scaffold(body: ResearchSheet()),
+          const ResearchTreeScreen(),
           cityCubit: cubit,
           textScale: 1.3,
         ),
