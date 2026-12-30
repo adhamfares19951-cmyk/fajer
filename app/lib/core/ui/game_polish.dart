@@ -155,34 +155,37 @@ class GoldSparksBurst extends StatefulWidget {
 
 class _GoldSparksBurstState extends State<GoldSparksBurst>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 950),
-  );
+  AnimationController? _controller;
 
   @override
   void initState() {
     super.initState();
     if (!GameAudio.instance.reducedMotion) {
-      _controller.forward();
+      _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 950),
+      )..forward();
     }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (GameAudio.instance.reducedMotion) return const SizedBox.shrink();
+    final controller = _controller;
+    if (GameAudio.instance.reducedMotion || controller == null) {
+      return const SizedBox.shrink();
+    }
     return IgnorePointer(
       child: AnimatedBuilder(
-        animation: _controller,
+        animation: controller,
         builder: (_, __) => CustomPaint(
           painter: _GoldSparksPainter(
-            progress: _controller.value,
+            progress: controller.value,
             count: widget.sparkCount,
           ),
         ),

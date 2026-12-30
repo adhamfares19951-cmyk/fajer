@@ -474,24 +474,29 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
                               fontSize: 13,
                             ),
                           ),
-                          Row(
-                            children: [
-                              Text(
-                                AppStrings.ltr('${ev['starts_at']}'),
-                                style: const TextStyle(
-                                    color: AppTheme.sand, fontSize: 11.5),
-                              ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Icon(Icons.arrow_forward,
-                                    size: 12, color: AppTheme.sand),
-                              ),
-                              Text(
-                                AppStrings.ltr('${ev['ends_at']}'),
-                                style: const TextStyle(
-                                    color: AppTheme.sand, fontSize: 11.5),
-                              ),
-                            ],
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  AppStrings.ltr('${ev['starts_at']}'),
+                                  style: const TextStyle(
+                                      color: AppTheme.sand, fontSize: 11.5),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4),
+                                  child: Icon(Icons.arrow_forward,
+                                      size: 12, color: AppTheme.sand),
+                                ),
+                                Text(
+                                  AppStrings.ltr('${ev['ends_at']}'),
+                                  style: const TextStyle(
+                                      color: AppTheme.sand, fontSize: 11.5),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
