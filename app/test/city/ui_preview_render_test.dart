@@ -2677,8 +2677,9 @@ void main() {
               'effects': {'construction_speed': 0.03},
               'next': {
                 'level': 7,
+                'power_gain': 800,
                 'requires_house': 8,
-                'missing_prereqs': [],
+                'missing_prereqs': {},
                 'seconds': 7200,
                 'cost': {'wheat': 120000, 'wood': 180000},
               },
@@ -2694,8 +2695,9 @@ void main() {
               'effects': {'wood_production': 0.04},
               'next': {
                 'level': 5,
+                'power_gain': 450,
                 'requires_house': 6,
-                'missing_prereqs': [],
+                'missing_prereqs': {},
                 'seconds': 3600,
                 'cost': {'wheat': 60000, 'wood': 90000},
               },

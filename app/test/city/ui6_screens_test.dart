@@ -648,8 +648,9 @@ void main() {
               'effects': {'construction_speed': 0.03},
               'next': {
                 'level': 4,
+                'power_gain': 150,
                 'requires_house': 4,
-                'missing_prereqs': [],
+                'missing_prereqs': {},
                 'seconds': 300,
                 'cost': {'wheat': 1000, 'wood': 1000},
               },
