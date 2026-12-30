@@ -535,9 +535,14 @@ void main() {
     await tester.pump();
     expect(find.text('★1'), findsOneWidget);
 
-    // Unrecruited hero detail exposes Recruit button
+    // Unrecruited hero detail exposes Recruit button (pop Tariq's pushed route first)
+    Navigator.of(tester.element(find.byType(HeroDetailScreen))).pop();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(arabicApp(
-      const HeroDetailScreen(heroKey: 'yusuf_ibn_tashfin'),
+      const HeroDetailScreen(
+        key: ValueKey('yusuf_detail'),
+        heroKey: 'yusuf_ibn_tashfin',
+      ),
       cubit: cubit,
     ));
     await tester.pump();
@@ -591,7 +596,8 @@ void main() {
     verify(() => cubit.pullHero(banner: 'basic', free: true)).called(1);
     expect(find.text(ar.newHeroTitle), findsOneWidget);
     await tester.tap(find.text(ar.ok));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     // Switch to advanced banner and pull with seals
     await tester.tap(find.text(ar.bannerName('advanced')));
@@ -649,9 +655,27 @@ void main() {
     await tester.tap(find.text(ar.skillsTab));
     await tester.pumpAndSettle();
     expect(find.byType(GamePanel), findsNothing);
-    expect(find.text(ar.stageLabel(1)), findsOneWidget);
-    expect(find.text(ar.stageLabel(2)), findsOneWidget);
-    expect(find.text(ar.stageLabel(3)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Kit2Section),
+        matching: find.text(ar.stageLabel(1)),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(Kit2Section),
+        matching: find.text(ar.stageLabel(2)),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(Kit2Section),
+        matching: find.text(ar.stageLabel(3)),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text(ar.activateSkill));
     await tester.pump();
