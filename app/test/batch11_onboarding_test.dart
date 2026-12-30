@@ -161,11 +161,8 @@ void main() {
     await tester.pumpWidget(_wrap(const SettingsScreen(), cubit: cubit));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('إعادة دليل البداية'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.text('المساعدة'));
+    await tester.pumpAndSettle();
     expect(find.text('إعادة دليل البداية'), findsOneWidget);
 
     await tester.tap(find.text('إعادة دليل البداية'));

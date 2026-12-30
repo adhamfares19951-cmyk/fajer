@@ -59,6 +59,8 @@ void main() {
       (tester) async {
     await pump(tester);
     expect(find.text('الإعدادات'), findsOneWidget);
+    await tester.tap(find.text(ar.settingsLanguage));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
@@ -73,6 +75,8 @@ void main() {
     when(() => cubit.unblockPlayer(9)).thenAnswer(
         (_) async => const PlayerSettings(notifications: {'timers': true}));
 
+    await tester.tap(find.text(ar.settingsNotifications));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(ar.notificationName('attacks')));
     await tester.pumpAndSettle();
     verify(() => cubit.setNotification('attacks', true)).called(1);
@@ -80,8 +84,7 @@ void main() {
       tester
           .widgetList<Switch>(find.byType(Switch))
           .map((w) => w.value)
-          .toList()
-          .sublist(3),
+          .toList(),
       [true, true],
     );
   });
@@ -90,6 +93,8 @@ void main() {
     await pump(tester);
     when(() => cubit.unblockPlayer(9)).thenAnswer(
         (_) async => const PlayerSettings(notifications: {'timers': true}));
+    await tester.tap(find.text(ar.settingsBlocked));
+    await tester.pumpAndSettle();
     expect(find.text('طليطلة'), findsOneWidget);
     await tester.tap(find.text(ar.unblockPlayer));
     await tester.pumpAndSettle();
@@ -99,8 +104,11 @@ void main() {
 
   testWidgets('privacy link and delete account are there', (tester) async {
     await pump(tester);
-    expect(find.text(ar.privacyPolicy), findsOneWidget);
+    await tester.tap(find.text(ar.privacyPolicy));
+    await tester.pumpAndSettle();
     expect(find.text(ar.copyLink), findsOneWidget);
+    Navigator.of(tester.element(find.text(ar.copyLink))).pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.text(ar.deleteAccount));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);

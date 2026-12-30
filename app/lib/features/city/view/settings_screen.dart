@@ -8,6 +8,7 @@ import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_cubit.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../auth/bloc/auth_cubit.dart';
@@ -27,7 +28,8 @@ Future<void> showSettingsScreen(BuildContext context) {
   );
 }
 
-/// Language, notifications, blocked players, help, privacy and account.
+/// Settings (UI-6 #36): 3x3 icon grid where each icon opens its section sheet.
+/// Gift code and account linking are omitted because the server has no endpoints.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -52,7 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       settings = await context.read<CityCubit>().fetchSettings();
     } on ApiException {
-      // Language, help and account still work without the server.
+      // Language, audio, help and account still work without the server.
     }
     if (!mounted) return;
     setState(() {
@@ -61,18 +63,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  Future<void> _save(Future<PlayerSettings> Function(CityCubit) change) async {
+  Future<void> _save(
+    Future<PlayerSettings> Function(CityCubit) change, {
+    VoidCallback? onUpdated,
+  }) async {
     if (_saving) return;
     setState(() => _saving = true);
+    onUpdated?.call();
     try {
       final settings = await change(context.read<CityCubit>());
-      if (mounted) setState(() => _settings = settings);
+      if (mounted) {
+        setState(() => _settings = settings);
+        onUpdated?.call();
+      }
     } on ApiException catch (e) {
       if (mounted) {
         _say(AppStrings.of(context).error(e.code, network: e.isNetwork));
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+        onUpdated?.call();
+      }
     }
   }
 
@@ -80,81 +92,150 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
 
+  void _openSheet(
+    BuildContext context, {
+    required String title,
+    required Widget Function(BuildContext sheetCtx, StateSetter sheetSetState)
+        builder,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (innerCtx, sheetSetState) => Kit2Sheet(
+          title: title,
+          child: builder(innerCtx, sheetSetState),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final cityState = context.watch<CityCubit>().state;
+    final tut = cityState.city?.tutorial;
+    final hasResumeGuide =
+        ((tut?['skipped'] as bool?) ?? false) &&
+            !((tut?['completed'] as bool?) ?? false);
 
     return BlocListener<CityCubit, CityState>(
       listenWhen: (a, b) =>
           b.actionError != null && b.actionError != a.actionError,
       listener: (context, state) => _say(s.error(state.actionError!.code,
           network: state.actionError!.isNetwork)),
-      child: GameScreenScaffold(
-        bgKey: 'emir',
-        scrimOpacity: 0.5,
-        useSafeArea: false,
-        appBar: AppBar(
-          backgroundColor: AppTheme.panel,
-          foregroundColor: AppTheme.ivory,
-          titleSpacing: 0,
-          centerTitle: true,
-          title: GameTitleRibbon(title: s.settingsTitle),
-        ),
+      child: Kit2Screen(
+        title: s.settingsTitle,
         body: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 28),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
           children: [
-            _section(s.settingsLanguage, Icons.language, [_languages(context)]),
-            _section(
-                s.settingsAudioMotion, Icons.volume_up_outlined, _audioMotion(s)),
-            _section(s.settingsNotifications, Icons.notifications_outlined,
-                _notifications(s)),
-            _section(s.settingsBlocked, Icons.block, _blocked(s)),
-            _section(s.settingsHelp, Icons.help_outline, [
-              _resumeTutorialTile(context, s),
-              for (final topic in _helpTopics) _helpTile(s, topic),
-            ]),
-            _section(
-                s.settingsAccount, Icons.lock_person_outlined, _account(s)),
+            TileGrid(
+              columns: 3,
+              gap: 10,
+              children: [
+                _SettingsGridTile(
+                  icon: Icons.language,
+                  label: s.settingsLanguage,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsLanguage,
+                    builder: (ctx, _) => _languages(ctx),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.volume_up_outlined,
+                  label: s.settingsMusic,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsAudioMotion,
+                    builder: (_, __) => _audioControls(s),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.motion_photos_off_outlined,
+                  label: s.settingsReducedMotion,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsReducedMotion,
+                    builder: (_, __) => _motionControls(s),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.notifications_outlined,
+                  label: s.settingsNotifications,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsNotifications,
+                    builder: (_, setSheet) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _notifications(s, setSheet),
+                    ),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.block,
+                  label: s.settingsBlocked,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsBlocked,
+                    builder: (_, setSheet) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _blocked(s, setSheet),
+                    ),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.help_outline,
+                  label: s.settingsHelp,
+                  badge: hasResumeGuide,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsHelp,
+                    builder: (ctx, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _resumeTutorialTile(ctx, s),
+                        for (final topic in _helpTopics) _helpTile(ctx, s, topic),
+                      ],
+                    ),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.privacy_tip_outlined,
+                  label: s.privacyPolicy,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.privacyPolicy,
+                    builder: (_, __) => _privacySection(s),
+                  ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.logout,
+                  label: s.logout,
+                  onTap: () {
+                    final auth = context.read<AuthCubit>();
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                    auth.logout();
+                  },
+                ),
+                _SettingsGridTile(
+                  icon: Icons.delete_forever,
+                  label: s.deleteAccount,
+                  danger: true,
+                  onTap: () => deleteAccountFlow(context),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _section(String title, IconData icon, List<Widget> children) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: GamePanel.card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 20, color: AppTheme.gold),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        color: AppTheme.gold,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ...children,
-            ],
-          ),
-        ),
-      );
-
   Widget _languages(BuildContext context) {
     final locales = context.read<LocaleCubit>();
     final current = context.watch<LocaleCubit>().state.languageCode;
-    // Each language is written in itself, so it is found from the other one.
     return Row(
       children: [
         for (final (code, name) in const [
@@ -177,81 +258,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  List<Widget> _audioMotion(AppStrings s) {
+  Widget _audioControls(AppStrings s) {
     final audio = GameAudio.instance;
-    return [
-      ListenableBuilder(
-        listenable: audio,
-        builder: (_, __) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                activeThumbColor: const Color(0xFF63BD69),
-                title: Text(
-                  s.settingsMusic,
-                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
-                ),
-                value: audio.musicEnabled,
-                onChanged: (on) => audio.setMusicEnabled(on),
+    return ListenableBuilder(
+      listenable: audio,
+      builder: (_, __) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeThumbColor: const Color(0xFF63BD69),
+              title: Text(
+                s.settingsMusic,
+                style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
               ),
+              value: audio.musicEnabled,
+              onChanged: (on) => audio.setMusicEnabled(on),
             ),
-            if (audio.musicEnabled)
-              Slider(
-                value: audio.musicVolume,
-                activeColor: AppTheme.gold,
-                inactiveColor: const Color(0x44D9A441),
-                onChanged: (v) => audio.setMusicVolume(v),
-              ),
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                activeThumbColor: const Color(0xFF63BD69),
-                title: Text(
-                  s.settingsSfx,
-                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
-                ),
-                value: audio.sfxEnabled,
-                onChanged: (on) => audio.setSfxEnabled(on),
-              ),
+          ),
+          if (audio.musicEnabled)
+            Slider(
+              value: audio.musicVolume,
+              activeColor: AppTheme.gold,
+              inactiveColor: const Color(0x44D9A441),
+              onChanged: (v) => audio.setMusicVolume(v),
             ),
-            if (audio.sfxEnabled)
-              Slider(
-                value: audio.sfxVolume,
-                activeColor: AppTheme.gold,
-                inactiveColor: const Color(0x44D9A441),
-                onChanged: (v) => audio.setSfxVolume(v),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeThumbColor: const Color(0xFF63BD69),
+              title: Text(
+                s.settingsSfx,
+                style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
               ),
-            Material(
-              type: MaterialType.transparency,
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                activeThumbColor: const Color(0xFF63BD69),
-                title: Text(
-                  s.settingsReducedMotion,
-                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
-                ),
-                subtitle: Text(
-                  s.settingsReducedMotionNote,
-                  style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-                ),
-                value: audio.reducedMotion,
-                onChanged: (on) => audio.setReducedMotion(on),
-              ),
+              value: audio.sfxEnabled,
+              onChanged: (on) => audio.setSfxEnabled(on),
             ),
-          ],
-        ),
+          ),
+          if (audio.sfxEnabled)
+            Slider(
+              value: audio.sfxVolume,
+              activeColor: AppTheme.gold,
+              inactiveColor: const Color(0x44D9A441),
+              onChanged: (v) => audio.setSfxVolume(v),
+            ),
+        ],
       ),
-    ];
+    );
   }
 
-  List<Widget> _notifications(AppStrings s) {
+  Widget _motionControls(AppStrings s) {
+    final audio = GameAudio.instance;
+    return ListenableBuilder(
+      listenable: audio,
+      builder: (_, __) => Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          activeThumbColor: const Color(0xFF63BD69),
+          title: Text(
+            s.settingsReducedMotion,
+            style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
+          ),
+          subtitle: Text(
+            s.settingsReducedMotionNote,
+            style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+          ),
+          value: audio.reducedMotion,
+          onChanged: (on) => audio.setReducedMotion(on),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _notifications(AppStrings s, StateSetter setSheet) {
     final settings = _settings;
     if (settings == null) return [_pending(s)];
     return [
@@ -270,13 +356,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: e.value,
             onChanged: _saving
                 ? null
-                : (on) => _save((c) => c.setNotification(e.key, on)),
+                : (on) => _save(
+                      (c) => c.setNotification(e.key, on),
+                      onUpdated: () => setSheet(() {}),
+                    ),
           ),
         ),
     ];
   }
 
-  List<Widget> _blocked(AppStrings s) {
+  List<Widget> _blocked(AppStrings s, StateSetter setSheet) {
     final settings = _settings;
     if (settings == null) return [_pending(s)];
     return [
@@ -305,7 +394,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 height: 38,
                 onTap: _saving
                     ? null
-                    : () => _save((c) => c.unblockPlayer(player.cityId)),
+                    : () => _save(
+                          (c) => c.unblockPlayer(player.cityId),
+                          onUpdated: () => setSheet(() {}),
+                        ),
               ),
             ],
           ),
@@ -338,7 +430,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _helpTile(AppStrings s, String topic) => Theme(
+  Widget _helpTile(BuildContext context, AppStrings s, String topic) => Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: Material(
           type: MaterialType.transparency,
@@ -372,81 +464,147 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
-  List<Widget> _account(AppStrings s) {
+  Widget _privacySection(AppStrings s) {
     final url = AppConfig.privacyPolicyUrl('');
-    return [
-      Text(
-        s.privacyPolicy,
-        style: const TextStyle(
-          color: AppTheme.ivory,
-          fontWeight: FontWeight.w700,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SelectableText(
+          url,
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(color: AppTheme.sand, fontSize: 12),
         ),
-      ),
-      const SizedBox(height: 4),
-      SelectableText(
-        url,
-        textDirection: TextDirection.ltr,
-        style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-      ),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          onPressed: () async {
+        const SizedBox(height: 8),
+        GameButton(
+          label: s.copyLink,
+          icon: Icons.copy,
+          variant: GameButtonVariant.gold,
+          height: 40,
+          onTap: () async {
             await Clipboard.setData(ClipboardData(text: url));
             if (mounted) _say(s.linkCopied);
           },
-          style: TextButton.styleFrom(foregroundColor: AppTheme.gold),
-          icon: const Icon(Icons.copy, size: 16),
-          label: Text(s.copyLink),
         ),
-      ),
-      const SizedBox(height: 8),
-      GameButton(
-        label: s.logout,
-        icon: Icons.logout,
-        onTap: () {
-          final auth = context.read<AuthCubit>();
-          Navigator.of(context).popUntil((route) => route.isFirst);
-          auth.logout();
-        },
-      ),
-      const SizedBox(height: 14),
-      _note(s.deleteAccountWarn),
-      GameButton(
-        label: s.deleteAccount,
-        icon: Icons.delete_forever,
-        variant: GameButtonVariant.red,
-        onTap: () => deleteAccountFlow(context),
-      ),
-    ];
+      ],
+    );
   }
 
-  Widget _note(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          text,
-          style:
-              const TextStyle(color: AppTheme.sand, fontSize: 12, height: 1.5),
-        ),
-      );
-
-  /// Shown while the server's part is loading, or when it did not answer.
   Widget _pending(AppStrings s) => _loading
-      ? const Center(
-          child: Padding(
-            padding: EdgeInsets.all(8),
-            child: CircularProgressIndicator(color: AppTheme.gold),
+      ? const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: AppTheme.gold),
+            ),
           ),
         )
       : Row(
           children: [
             Expanded(
               child: Text(
-                s.settingsLoadError,
-                style: const TextStyle(color: AppTheme.sand),
+                s.error('network', network: true),
+                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
               ),
             ),
-            GameButton(label: s.retry, height: 38, onTap: _load),
+            TextButton(
+              onPressed: _load,
+              style: TextButton.styleFrom(
+                foregroundColor: Kit2Colors.title,
+                textStyle: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: Text(s.retry),
+            ),
           ],
         );
+
+  Widget _note(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          text,
+          style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+        ),
+      );
+}
+
+class _SettingsGridTile extends StatelessWidget {
+  const _SettingsGridTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+    this.badge = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = danger ? const Color(0x99E05246) : const Color(0x66D9A441);
+    final iconColor = danger ? const Color(0xFFFF8A80) : Kit2Colors.title;
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: danger
+                  ? const [Color(0xFF2E1418), Color(0xFF1A0D10)]
+                  : const [Color(0xFF1A2942), Color(0xFF0E1A2C)],
+            ),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: border, width: 1.2),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF0A1220),
+                      border: Border.all(color: border),
+                    ),
+                    child: Icon(icon, size: 22, color: iconColor),
+                  ),
+                  const SizedBox(height: 8),
+                  TwoLineName(label, size: 12),
+                ],
+              ),
+              if (badge)
+                const PositionedDirectional(
+                  top: -4,
+                  end: 0,
+                  child: CircleAvatar(
+                    radius: 5,
+                    backgroundColor: Color(0xFFE05246),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
