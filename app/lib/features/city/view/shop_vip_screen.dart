@@ -358,11 +358,14 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          GameButton(
-            label: isFake ? s.buyTestButton : s.buyButton,
-            variant: GameButtonVariant.gold,
-            height: 36,
-            onTap: () => _buyProduct(id),
+          SizedBox(
+            width: double.infinity,
+            child: GameButton(
+              label: isFake ? s.buyTestButton : s.buyButton,
+              variant: GameButtonVariant.gold,
+              height: 36,
+              onTap: () => _buyProduct(id),
+            ),
           ),
         ],
       ),
@@ -518,10 +521,9 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 124,
+                      width: 112,
                       child: GameButton(
-                        label:
-                            '${s.vipDailyClaim} (${AppStrings.ltr('+$dailyPts')})',
+                        label: s.claim,
                         variant: GameButtonVariant.green,
                         height: 40,
                         enabled: !dailyClaimed,
@@ -557,8 +559,10 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                     const Divider(color: Color(0x33D9A441), height: 12),
                     _vipTableRow(
                       s.vipFreeFinish,
-                      '$freeFinishMin min',
-                      nextFreeFinishMin != null ? '$nextFreeFinishMin min' : '—',
+                      s.span(Duration(minutes: freeFinishMin)),
+                      nextFreeFinishMin != null
+                          ? s.span(Duration(minutes: nextFreeFinishMin))
+                          : '—',
                     ),
                     _vipTableRow(
                       s.vipExtraLoadouts,
@@ -576,10 +580,8 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                     ),
                     _vipTableRow(
                       s.vipFrame,
-                      frame != null && frame.isNotEmpty ? frame : '—',
-                      nextFrame != null && nextFrame.isNotEmpty
-                          ? nextFrame
-                          : '—',
+                      _formatVipFrame(s, frame),
+                      _formatVipFrame(s, nextFrame),
                     ),
                   ],
                 ),
@@ -599,6 +601,14 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
         ),
       ],
     );
+  }
+
+  String _formatVipFrame(AppStrings s, String? frame) {
+    if (frame == null || frame.isEmpty) return '—';
+    if (frame.startsWith('frame_vip_')) {
+      return AppStrings.ltr('VIP ${frame.substring('frame_vip_'.length)}');
+    }
+    return s.vipYes;
   }
 
   Widget _vipTableRow(
@@ -624,25 +634,35 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             ),
             Expanded(
               flex: 3,
-              child: Text(
-                currentVal,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: header ? Kit2Colors.title : AppTheme.ivory,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    currentVal,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: header ? Kit2Colors.title : AppTheme.ivory,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ),
               ),
             ),
             Expanded(
               flex: 3,
-              child: Text(
-                nextVal,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: header ? Kit2Colors.title : Kit2Colors.mine,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    nextVal,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: header ? Kit2Colors.title : Kit2Colors.mine,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ),
               ),
             ),

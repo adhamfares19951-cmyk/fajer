@@ -780,7 +780,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 const SizedBox(height: 4),
                 Text(
                   s.eventRaceHow2,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppTheme.sand, fontSize: 12),
                 ),

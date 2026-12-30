@@ -78,7 +78,7 @@ Widget _host(
 
 Map<String, dynamic> _sampleEventsPayload() => {
       'day': '2026-12-29',
-      'daily_quests': {
+      'daily': {
         'points': 65,
         'max_points': 100,
         'quests': [
@@ -132,22 +132,22 @@ Map<String, dynamic> _sampleEventsPayload() => {
       },
       'weekly_race': {
         'points': 1250,
-        'today_key': 'day_build',
+        'today_key': 'day_of_march',
         'milestones': [
           {
-            'threshold': 500,
+            'points': 500,
             'claimed': true,
             'ready': false,
             'reward': {'gold': 80},
           },
           {
-            'threshold': 1000,
+            'points': 1000,
             'claimed': false,
             'ready': true,
             'reward': {'summon_seals': 1},
           },
           {
-            'threshold': 2500,
+            'points': 2500,
             'claimed': false,
             'ready': false,
             'reward': {'gold': 250},
@@ -220,8 +220,8 @@ Map<String, dynamic> _sampleShopPayload() => {
         'daily_claimed': false,
         'daily_points': 150,
         'perks': {
-          'free_finish_minutes': 12,
-          'extra_loadouts': 1,
+          'free_finish_seconds': 720,
+          'extra_loadout_slots': 1,
           'auto_help': true,
           'frame': 'frame_vip_3',
         },

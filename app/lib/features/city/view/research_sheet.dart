@@ -293,16 +293,21 @@ class _BranchBar extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        s.branch(b),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: current == b
-                              ? Kit2Colors.title
-                              : AppTheme.sand,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            s.branch(b),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: current == b
+                                  ? Kit2Colors.title
+                                  : AppTheme.sand,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -898,7 +903,7 @@ class _ActiveResearchBanner extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${s.tech(action.techKey)} ${s.arrow} ${s.level} ${action.toLevel}',
+                            '${s.tech(action.techKey)} · ${s.level} ${action.toLevel}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

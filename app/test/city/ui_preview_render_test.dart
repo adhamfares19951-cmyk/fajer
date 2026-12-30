@@ -2720,7 +2720,7 @@ void main() {
 
       final ui6Events = <String, dynamic>{
         'day': '2026-12-29',
-        'daily_quests': {
+        'daily': {
           'points': 65,
           'max_points': 100,
           'quests': [
@@ -2786,22 +2786,22 @@ void main() {
         },
         'weekly_race': {
           'points': 1450,
-          'today_key': 'day_build',
+          'today_key': 'day_of_march',
           'milestones': [
             {
-              'threshold': 500,
+              'points': 500,
               'claimed': true,
               'ready': false,
               'reward': {'gold': 80},
             },
             {
-              'threshold': 1000,
+              'points': 1000,
               'claimed': false,
               'ready': true,
               'reward': {'summon_seals': 1},
             },
             {
-              'threshold': 2500,
+              'points': 2500,
               'claimed': false,
               'ready': false,
               'reward': {'gold': 250},
@@ -2888,8 +2888,8 @@ void main() {
           'daily_claimed': false,
           'daily_points': 200,
           'perks': {
-            'free_finish_minutes': 15,
-            'extra_loadouts': 2,
+            'free_finish_seconds': 900,
+            'extra_loadout_slots': 2,
             'auto_help': true,
             'frame': 'frame_vip_4',
           },
