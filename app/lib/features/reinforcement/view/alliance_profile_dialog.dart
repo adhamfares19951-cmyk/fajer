@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../../city/bloc/city_cubit.dart';
 import '../../city/view/player_profile_dialog.dart';
 import '../bloc/reinforcement_cubit.dart';
@@ -170,13 +173,23 @@ class _AllianceProfileBody extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: const Color(0xFF223347),
-                  child: Icon(
-                    _allianceEmblemIcon(profile.emblem),
-                    color: AppTheme.gold,
-                    size: 24,
+                Container(
+                  width: 52,
+                  height: 52,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A2840),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Kit2Colors.line, width: 1.5),
+                  ),
+                  child: GameAssetImage(
+                    assetPath: GameArt.emblem(profile.emblem),
+                    decodeWidth: 104,
+                    fallback: Icon(
+                      _allianceEmblemIcon(profile.emblem),
+                      color: Kit2Colors.title,
+                      size: 26,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -187,7 +200,7 @@ class _AllianceProfileBody extends StatelessWidget {
                       Text(
                         '${s.power}: ${fmt.format(profile.power)}',
                         style: const TextStyle(
-                          color: Color(0xFFF3CF7A),
+                          color: Kit2Colors.title,
                           fontWeight: FontWeight.w800,
                           fontSize: 13.5,
                         ),
@@ -220,38 +233,45 @@ class _AllianceProfileBody extends StatelessWidget {
                 style: const TextStyle(color: AppTheme.sand, fontSize: 12.5),
               ),
             ],
-            const SizedBox(height: 12),
-            Text(
-              s.tabMembers,
-              style: const TextStyle(
-                color: AppTheme.gold,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
+            Kit2Section(s.tabMembers),
             for (final m in profile.members)
-              InkWell(
-                onTap: () => showPlayerProfile(
-                  context,
-                  cityId: m.cityId,
-                  cityName: m.cityName,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Kit2Card(
+                  onTap: () => showPlayerProfile(
+                    context,
+                    cityId: m.cityId,
+                    cityName: m.cityName,
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1D2E40),
-                          borderRadius: BorderRadius.circular(6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: GameAssetImage(
+                            assetPath: GameArt.playerAvatar(m.cityId),
+                            fit: BoxFit.cover,
+                            decodeWidth: 64,
+                            fallback: const Icon(Icons.person,
+                                size: 18, color: Kit2Colors.title),
+                          ),
                         ),
-                        child: Text(
+                      ),
+                      const SizedBox(width: 8),
+                      GameAssetImage(
+                        assetPath: GameArt.rank('r${m.rank}'),
+                        width: 22,
+                        height: 22,
+                        decodeWidth: 44,
+                        fallback: Text(
                           'R${m.rank}',
                           style: const TextStyle(
-                            color: AppTheme.gold,
+                            color: Kit2Colors.title,
                             fontWeight: FontWeight.w800,
                             fontSize: 11,
                           ),
@@ -266,13 +286,12 @@ class _AllianceProfileBody extends StatelessWidget {
                           style: const TextStyle(
                             color: AppTheme.ivory,
                             fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                       Text(
-                        fmt.format(m.power),
-                        textDirection: TextDirection.ltr,
+                        AppStrings.ltr(fmt.format(m.power)),
                         style: const TextStyle(
                           color: AppTheme.sand,
                           fontSize: 12,

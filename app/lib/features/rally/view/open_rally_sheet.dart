@@ -3,11 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/art/game_art.dart';
 import '../../../core/clock/server_clock.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../city/view/army_sheet.dart';
 import '../../city/view/troop_count_field.dart';
 import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
@@ -259,22 +262,14 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        s.rallyDurationLabel,
-                        style: const TextStyle(
-                          color: AppTheme.gold,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 10),
+                      Kit2Section(s.rallyDurationLabel),
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
                         children: [
                           for (final mins in city.rules.rallyDurationsMinutes)
-                            GameChip(
+                            _Kit2ChoicePill(
                               key: ValueKey('rally_dur_$mins'),
                               label: s.rallyMinutes(mins),
                               selected: _durationMinutes == mins,
@@ -283,16 +278,8 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        s.formation,
-                        style: const TextStyle(
-                          color: AppTheme.gold,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
+                      Kit2Section(s.formation),
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
@@ -303,7 +290,7 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
                             'spearhead',
                             'skirmish',
                           ])
-                            GameChip(
+                            _Kit2ChoicePill(
                               label: s.formationName(f),
                               selected: _formation == f,
                               onTap: () => setState(() => _formation = f),
@@ -380,26 +367,18 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          s.rallyLeaderHeroLabel,
-          style: const TextStyle(
-            color: AppTheme.gold,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
+        Kit2Section(s.rallyLeaderHeroLabel),
         Wrap(
           spacing: 8,
           runSpacing: 6,
           children: [
-            GameChip(
+            _Kit2ChoicePill(
               label: s.noHero,
               selected: _heroId == null,
               onTap: () => setState(() => _heroId = null),
             ),
             for (final h in heroes)
-              GameChip(
+              _Kit2ChoicePill(
                 label: s.hero(h.key),
                 selected: _heroId == h.id,
                 onTap: () => setState(() => _heroId = h.id),
@@ -430,14 +409,28 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
               final maxForRow = stack.count;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: GamePanel.card(
+                child: Kit2Card(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Flexible(
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: ItemTile(
+                              picture:
+                                  GameArt.troopTier(stack.type, stack.tier),
+                              name: s.troop(stack.type),
+                              rarity: GameArt.gradeRarity(stack.tier),
+                              cornerBadge: '${stack.tier}',
+                              fallbackIcon: troopIcon(stack.type),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
                             child: Text(
                               '${s.troop(stack.type)} T${stack.tier}',
                               overflow: TextOverflow.ellipsis,
@@ -462,7 +455,7 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
                         value: current.toDouble().clamp(0, maxForRow.toDouble()),
                         min: 0,
                         max: maxForRow.toDouble(),
-                        activeColor: AppTheme.gold,
+                        activeColor: Kit2Colors.line,
                         onChanged: (v) =>
                             setState(() => _selected[key] = v.round()),
                       ),
@@ -475,4 +468,48 @@ class _OpenRallySheetState extends State<OpenRallySheet> {
       ],
     );
   }
+}
+
+class _Kit2ChoicePill extends StatelessWidget {
+  const _Kit2ChoicePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected
+                  ? const Color(0xFF2B4166)
+                  : const Color(0xCC0D1626),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected ? Kit2Colors.line : const Color(0x55D9A441),
+                width: selected ? 1.6 : 1,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Kit2Colors.title : AppTheme.ivory,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      );
 }

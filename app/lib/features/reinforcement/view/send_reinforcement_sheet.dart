@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../city/view/army_sheet.dart';
 import '../../city/view/troop_count_field.dart';
 import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
@@ -188,7 +191,7 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
                         ),
                       )
                     else if (state.error != null && target == null)
-                      GamePanel.card(
+                      Kit2Card(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -216,29 +219,53 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
                         ),
                       )
                     else if (target != null) ...[
-                      GamePanel.card(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Kit2Card(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              '${s.building('embassy')} (${s.level} ${target.embassyLevel})',
-                              style: const TextStyle(
-                                color: AppTheme.ivory,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${s.building('embassy')} (${s.level} ${target.embassyLevel})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppTheme.ivory,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  AppStrings.ltr(
+                                    '${fmt.format(target.used)} / ${fmt.format(target.capacity)}',
+                                  ),
+                                  style: TextStyle(
+                                    color: target.remaining > 0
+                                        ? Kit2Colors.title
+                                        : Kit2Colors.theirs,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              AppStrings.ltr(
-                                '${fmt.format(target.used)} / ${fmt.format(target.capacity)}',
-                              ),
-                              style: TextStyle(
-                                color: target.remaining > 0
-                                    ? AppTheme.gold
-                                    : const Color(0xFFFF8F85),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
+                            const SizedBox(height: 6),
+                            Kit2Bar(
+                              parts: [
+                                (
+                                  target.capacity > 0
+                                      ? (target.used / target.capacity)
+                                          .clamp(0.0, 1.0)
+                                      : 0.0,
+                                  Kit2Colors.line,
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -287,44 +314,67 @@ class _SendReinforcementSheetState extends State<SendReinforcementSheet> {
                               );
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          '${s.troop(stack.type)} T${stack.tier}',
-                                          style: const TextStyle(
-                                            color: AppTheme.ivory,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 13,
+                                child: Kit2Card(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          SizedBox(
+                                            width: 44,
+                                            height: 44,
+                                            child: ItemTile(
+                                              picture: GameArt.troopTier(
+                                                  stack.type, stack.tier),
+                                              name: s.troop(stack.type),
+                                              rarity: GameArt.gradeRarity(
+                                                  stack.tier),
+                                              cornerBadge: '${stack.tier}',
+                                              fallbackIcon:
+                                                  troopIcon(stack.type),
+                                            ),
                                           ),
-                                        ),
-                                        TroopCountField(
-                                          key: ValueKey('reinforce_count_$key'),
-                                          value: cur,
-                                          max: maxForStack,
-                                          total: stack.count,
-                                          onChanged: (v) => _select(key, v),
-                                        ),
-                                      ],
-                                    ),
-                                    Slider(
-                                      value: cur
-                                          .clamp(0, math.max(1, maxForStack))
-                                          .toDouble(),
-                                      min: 0,
-                                      max: math.max(1, maxForStack).toDouble(),
-                                      activeColor: AppTheme.gold,
-                                      inactiveColor: const Color(0xFF24384D),
-                                      onChanged: maxForStack == 0
-                                          ? null
-                                          : (v) => _select(key, v.round()),
-                                    ),
-                                  ],
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              '${s.troop(stack.type)} T${stack.tier}',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: AppTheme.ivory,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                          TroopCountField(
+                                            key: ValueKey(
+                                                'reinforce_count_$key'),
+                                            value: cur,
+                                            max: maxForStack,
+                                            total: stack.count,
+                                            onChanged: (v) => _select(key, v),
+                                          ),
+                                        ],
+                                      ),
+                                      Slider(
+                                        value: cur
+                                            .clamp(0, math.max(1, maxForStack))
+                                            .toDouble(),
+                                        min: 0,
+                                        max: math
+                                            .max(1, maxForStack)
+                                            .toDouble(),
+                                        activeColor: Kit2Colors.line,
+                                        inactiveColor: const Color(0xFF24384D),
+                                        onChanged: maxForStack == 0
+                                            ? null
+                                            : (v) => _select(key, v.round()),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },

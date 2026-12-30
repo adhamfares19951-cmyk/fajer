@@ -5,11 +5,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/art/game_art.dart';
 import '../../../core/clock/server_clock.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../city/view/army_sheet.dart';
 import '../../city/view/troop_count_field.dart';
 import '../../city/bloc/city_cubit.dart';
 import '../../city/data/city.dart';
@@ -307,7 +310,9 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      GamePanel.card(
+                      Kit2Card(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         child: Wrap(
                           spacing: 12,
                           runSpacing: 6,
@@ -431,14 +436,28 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
               final maxForRow = stack.count;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: GamePanel.card(
+                child: Kit2Card(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Flexible(
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: ItemTile(
+                              picture:
+                                  GameArt.troopTier(stack.type, stack.tier),
+                              name: s.troop(stack.type),
+                              rarity: GameArt.gradeRarity(stack.tier),
+                              cornerBadge: '${stack.tier}',
+                              fallbackIcon: troopIcon(stack.type),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
                             child: Text(
                               '${s.troop(stack.type)} T${stack.tier}',
                               overflow: TextOverflow.ellipsis,
@@ -465,7 +484,7 @@ class _JoinRallySheetState extends State<JoinRallySheet> {
                         value: current.toDouble().clamp(0, maxForRow.toDouble()),
                         min: 0,
                         max: maxForRow.toDouble(),
-                        activeColor: AppTheme.gold,
+                        activeColor: Kit2Colors.line,
                         onChanged: (v) {
                           setState(() => _selected[key] = v.round());
                           _schedulePreview();
