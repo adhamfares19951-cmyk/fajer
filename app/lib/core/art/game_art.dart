@@ -157,6 +157,39 @@ abstract final class GameArt {
         _ => mapTile('bandit_camp'),
       };
 
+  // --- World map (art pack 3): 640px pictures standing on an oval of ground ---
+
+  static String mapIso(String name) => 'assets/map_iso/$name.webp';
+
+  static String mapResource(String resourceKey) => mapIso('map_$resourceKey');
+
+  static const String bigRaiderCamp = 'assets/map_iso/map_raider_big.webp';
+
+  /// Target of a map enemy. Raiders without a picture in the new pack keep their own old
+  /// one, so no two kinds look the same.
+  static String mapFoe(String enemyKey) => switch (enemyKey) {
+        'coastal_pirates' => mapIso('map_corsair_cove'),
+        'rebel_fortresses' => mapIso('map_mountain_fort'),
+        'ruins_exploration' => mapIso('map_ruins'),
+        'caravan_events' => mapIso('map_caravan'),
+        'mountain_raiders' ||
+        'border_riders' ||
+        'forest_bandits' =>
+          mapEnemy(enemyKey),
+        _ => mapIso('map_bandit_camp'),
+      };
+
+  /// Player castle by palace level.
+  static String mapCastle(int palaceLevel) => mapIso(palaceLevel >= 16
+      ? 'map_castle_3'
+      : palaceLevel >= 8
+          ? 'map_castle_2'
+          : 'map_castle_1');
+
+  /// Walking army: a strip of four frames. `front` walks down-left, `back` up-left.
+  static String march(String kind, {required bool back}) =>
+      'assets/march/march_${kind}_${back ? 'back' : 'front'}.webp';
+
   static String pet(String petKey) => 'assets/pets/$petKey.webp';
 
   static String hunt(String key) => 'assets/hunt/$key.webp';

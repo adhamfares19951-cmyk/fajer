@@ -40,6 +40,8 @@ flutter:
     - assets/heroes/
     - assets/battle/
     - assets/map/
+    - assets/map_iso/
+    - assets/march/
     - assets/pets/
     - assets/hunt/
     - assets/icons/

@@ -20,6 +20,33 @@ void main() {
       GameArt.mapRegion(k),
     for (final k in ['wheat', 'wood', 'stone', 'dinar', 'iron', 'city_castle'])
       GameArt.mapTile(k),
+    for (final k in ['wheat', 'wood', 'stone', 'dinar', 'iron'])
+      GameArt.mapResource(k),
+    for (final k in [
+      'bandits',
+      'mountain_raiders',
+      'border_riders',
+      'forest_bandits',
+      'coastal_pirates',
+      'rebel_fortresses',
+      'ruins_exploration',
+      'caravan_events',
+    ])
+      GameArt.mapFoe(k),
+    GameArt.bigRaiderCamp,
+    for (final palace in [1, 8, 16]) GameArt.mapCastle(palace),
+    for (final k in [
+      'infantry',
+      'cavalry',
+      'archer',
+      'siege',
+      'gather',
+      'rally',
+      'scout',
+    ]) ...[
+      GameArt.march(k, back: false),
+      GameArt.march(k, back: true),
+    ],
     GameArt.iron,
     'assets/buildings/iron_mine.webp',
     for (final k in [
