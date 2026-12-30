@@ -1,5 +1,6 @@
 import 'package:fajr_andalus/core/audio/game_audio.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/view/map_curtain.dart';
@@ -9,6 +10,7 @@ import 'package:fajr_andalus/features/city/view/world_map_iso.dart';
 import 'package:fajr_andalus/features/city/view/world_map_marches.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -300,5 +302,26 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('map_curtain')), findsNothing);
     expect(find.text('map'), findsOneWidget);
+  });
+
+  testWidgets('a formation name never breaks inside a word', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final name in [ar.formationName('skirmish'), ar.mapFavorites]) {
+      await tester.pumpWidget(arabicApp(Center(
+        child: SizedBox(width: 40, child: TwoLineName(name, fontSize: 12)),
+      )));
+      await tester.pump();
+      final text = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text(name), matching: find.byType(RichText)));
+      expect(name.contains(' '), isFalse);
+      expect(
+          text
+              .getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: name.length))
+              .map((b) => b.top.round())
+              .toSet(),
+          hasLength(1));
+    }
   });
 }

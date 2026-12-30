@@ -727,8 +727,10 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
         ? null
         : MapHomeArrow.place(
             _screenOf(city.x, city.y),
+            // Half a city past the edge still shows it.
             Rect.fromLTRB(0, _topHeight, _viewport.width,
-                _viewport.height - _bottomHeight),
+                    _viewport.height - _bottomHeight)
+                .inflate(MapSceneItem.citySize / 4),
             Rect.fromLTRB(
               62 + MapHomeArrow.size.width / 2,
               _topHeight + MapHomeArrow.size.height / 2 + 4,

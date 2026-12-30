@@ -829,29 +829,51 @@ class TwoLineName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = MediaQuery.textScalerOf(context).scale(fontSize) * _lineHeight;
+    final scaler = MediaQuery.textScalerOf(context);
+    final line = scaler.scale(fontSize) * _lineHeight;
+    final style = TextStyle(
+      color: color,
+      fontSize: fontSize,
+      height: _lineHeight,
+      fontWeight: fontWeight,
+    );
     return SizedBox(
       height: (line * 2).ceilToDouble(),
       child: LayoutBuilder(
-        builder: (_, box) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: box.maxWidth,
-            child: Text(
-              name,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: color,
-                fontSize: fontSize,
-                height: _lineHeight,
-                fontWeight: fontWeight,
+        builder: (context, box) {
+          // A word wider than the tile gets smaller letters, never a break inside it.
+          final word = _widestWord(context, style, scaler);
+          final fit = word > box.maxWidth ? box.maxWidth / word : 1.0;
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: box.maxWidth,
+              child: Text(
+                name,
+                textAlign: TextAlign.center,
+                style: style.copyWith(fontSize: fontSize * fit),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
+  }
+
+  double _widestWord(BuildContext context, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: name.replaceAll(' ', '\n'),
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    // A pixel to spare, so rounding never pushes the last letter down.
+    final width = painter.width + 1;
+    painter.dispose();
+    return width;
   }
 }
 
