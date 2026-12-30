@@ -392,8 +392,9 @@ class _PodiumCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
+                  PositionedDirectional(
                     top: -2,
+                    end: -8,
                     child: GameAssetImage(
                       assetPath: GameArt.rank(medalKey),
                       width: 28,

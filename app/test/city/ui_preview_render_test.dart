@@ -2,13 +2,18 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/theme/app_theme.dart';
+import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
+import 'package:fajr_andalus/features/city/data/alliance_chat_message.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_badges.dart';
 import 'package:fajr_andalus/features/city/data/mail.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
+import 'package:fajr_andalus/features/city/view/alliance_chat_screen.dart';
+import 'package:fajr_andalus/features/city/view/alliance_screen.dart';
 import 'package:fajr_andalus/features/city/view/army_sheet.dart';
 import 'package:fajr_andalus/features/city/view/battle_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/city_hud.dart';
@@ -19,16 +24,24 @@ import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
 import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
+import 'package:fajr_andalus/features/city/view/rankings_screen.dart';
 import 'package:fajr_andalus/features/city/view/research_sheet.dart';
 import 'package:fajr_andalus/features/city/view/reward_dialog.dart';
 import 'package:fajr_andalus/features/city/view/scout_report_screen.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
+import 'package:fajr_andalus/features/rally/bloc/war_cubit.dart';
+import 'package:fajr_andalus/features/rally/data/rally_models.dart';
+import 'package:fajr_andalus/features/rally/view/war_screen.dart';
+import 'package:fajr_andalus/features/reinforcement/bloc/reinforcement_cubit.dart';
+import 'package:fajr_andalus/features/reinforcement/data/reinforcement_models.dart';
+import 'package:fajr_andalus/features/reinforcement/view/reinforcement_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/city_harness.dart';
 
@@ -43,12 +56,30 @@ const _runPreview = bool.fromEnvironment('RENDER_PREVIEW');
 const _previewDir =
     String.fromEnvironment('PREVIEW_DIR', defaultValue: '../screenshots/preview');
 
+class _PreviewWarCubit extends MockCubit<WarState> implements WarCubit {}
+
+class _PreviewReinfCubit extends MockCubit<ReinforcementState>
+    implements ReinforcementCubit {}
+
 class _PreviewCubit extends MockCityCubit {
-  _PreviewCubit(this.mailbox, this.bag, {this.eventsData, this.petsData});
+  _PreviewCubit(
+    this.mailbox,
+    this.bag, {
+    this.eventsData,
+    this.petsData,
+    this.allianceData,
+    this.directoryData,
+    this.chatPage,
+    this.cityRankings,
+  });
   final MailboxData mailbox;
   final List<BagItem> bag;
   final Map<String, dynamic>? eventsData;
   final Map<String, dynamic>? petsData;
+  final Map<String, dynamic>? allianceData;
+  final Map<String, dynamic>? directoryData;
+  final AllianceChatPage? chatPage;
+  final RankingBoard? cityRankings;
 
   @override
   Future<MailboxData> fetchMail({String? category, int? battleReportId}) async =>
@@ -62,6 +93,34 @@ class _PreviewCubit extends MockCityCubit {
 
   @override
   Future<Map<String, dynamic>> fetchPets() async => petsData ?? const {};
+
+  @override
+  Future<Map<String, dynamic>?> fetchMyAlliance() async => allianceData;
+
+  @override
+  Future<Map<String, dynamic>> fetchAlliances({String? q}) async =>
+      directoryData ?? const {'alliances': [], 'rules': {}};
+
+  @override
+  Future<AllianceChatPage> fetchAllianceChat({
+    int? afterId,
+    int? beforeId,
+    int? limit,
+  }) async =>
+      chatPage ??
+      const AllianceChatPage(
+        messages: [],
+        hasMore: false,
+        nextBeforeId: null,
+        lastScannedId: 0,
+        pollIntervalSeconds: 5,
+        maxLength: 300,
+      );
+
+  @override
+  Future<RankingBoard> fetchRankings({String type = 'cities'}) async =>
+      cityRankings ??
+      RankingBoard(type: type, limit: 50, entries: const []);
 }
 
 Future<void> _loadBundledFonts() async {
@@ -1834,6 +1893,684 @@ void main() {
       await tester.pump();
       await tester.pump();
       await _snap(tester, key, '34_pets_hunt');
+      expect(tester.takeException(), isNull);
+    },
+    skip: !_runPreview,
+  );
+
+  testWidgets(
+    'render UI-4 previews at 360x640 with Cairo font',
+    (tester) async {
+      await _loadBundledFonts();
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final ui4City = testCity({
+        'id': 1,
+        'name': 'مدينة ثائر',
+        'gold': 4850,
+        'alliance': {'id': 1, 'name': 'فرسان الفجر', 'tag': 'FJR', 'rank': 5},
+        'buildings': [
+          building(1, 'palace', 21),
+          building(2, 'barracks', 18),
+          building(3, 'hospital', 15),
+          building(4, 'embassy', 15),
+        ],
+        'troops': [
+          {'type': 'infantry', 'tier': 4, 'count': 25000, 'wounded': 1200},
+          {'type': 'cavalry', 'tier': 4, 'count': 18000, 'wounded': 0},
+          {'type': 'archer', 'tier': 3, 'count': 14000, 'wounded': 400},
+          {'type': 'siege', 'tier': 2, 'count': 2500, 'wounded': 0},
+        ],
+        'army': {
+          'barracks_level': 18,
+          'hospital_level': 15,
+          'hospital_capacity': 40000,
+          'march_cap': 120000,
+          'defense_line_cap': 240000,
+          'upkeep_per_hour': 2450.0,
+          'batch_cap': 5000,
+        },
+      });
+
+      final allianceDetail = <String, dynamic>{
+        'id': 1,
+        'name': 'فرسان الفجر',
+        'tag': 'FJR',
+        'emblem': 'sword',
+        'join_mode': 'open',
+        'power': 3420500,
+        'max_members': 50,
+        'rejoin_cooldown_hours': 24,
+        'my_rank': 5,
+        'my_honor': 12400,
+        'donations_today': 4,
+        'daily_donations_cap': 10,
+        'donations': {
+          'wheat': {'amount': 500, 'xp': 100, 'honor': 50},
+          'wood': {'amount': 500, 'xp': 100, 'honor': 50},
+          'stone': {'amount': 400, 'xp': 120, 'honor': 60},
+          'dinar': {'amount': 300, 'xp': 150, 'honor': 80},
+        },
+        'members': [
+          {
+            'id': 1,
+            'city_id': 1,
+            'city_name': 'ثائر',
+            'power': 82168,
+            'palace_level': 21,
+            'rank': 5,
+            'honor_points': 12400,
+            'is_me': true,
+            'last_active_at': now.subtract(const Duration(minutes: 2)).toIso8601String(),
+          },
+          {
+            'id': 2,
+            'city_id': 12,
+            'city_name': 'أحمد',
+            'power': 78400,
+            'palace_level': 20,
+            'rank': 4,
+            'honor_points': 6200,
+            'is_me': false,
+            'last_active_at': now.subtract(const Duration(minutes: 15)).toIso8601String(),
+          },
+          {
+            'id': 3,
+            'city_id': 13,
+            'city_name': 'سالم',
+            'power': 71050,
+            'palace_level': 20,
+            'rank': 4,
+            'honor_points': 5400,
+            'is_me': false,
+            'last_active_at': now.subtract(const Duration(hours: 3)).toIso8601String(),
+          },
+          {
+            'id': 4,
+            'city_id': 14,
+            'city_name': 'يوسف',
+            'power': 64300,
+            'palace_level': 19,
+            'rank': 3,
+            'honor_points': 3900,
+            'is_me': false,
+            'last_active_at': now.subtract(const Duration(hours: 1)).toIso8601String(),
+          },
+          {
+            'id': 5,
+            'city_id': 15,
+            'city_name': 'نور',
+            'power': 61900,
+            'palace_level': 19,
+            'rank': 3,
+            'honor_points': 3100,
+            'is_me': false,
+            'last_active_at': now.subtract(const Duration(hours: 5)).toIso8601String(),
+          },
+          {
+            'id': 6,
+            'city_id': 16,
+            'city_name': 'خالد',
+            'power': 58200,
+            'palace_level': 18,
+            'rank': 2,
+            'honor_points': 2200,
+            'is_me': false,
+            'last_active_at': now.subtract(const Duration(hours: 6)).toIso8601String(),
+          },
+          {
+            'id': 7,
+            'city_id': 17,
+            'city_name': 'ليث',
+            'power': 55700,
+            'palace_level': 18,
+            'rank': 1,
+            'honor_points': 1400,
+            'is_me': false,
+            'last_active_at': now.subtract(const Duration(days: 1)).toIso8601String(),
+          },
+        ],
+        'requests': const [],
+        'helps': [
+          {
+            'id': 101,
+            'city_name': 'يوسف',
+            'type': 'building_upgrade',
+            'label_key': 'palace',
+            'helps': 6,
+            'max_helps': 10,
+            'can_help': true,
+            'finishes_at': now.add(const Duration(hours: 2)).toIso8601String(),
+          },
+          {
+            'id': 102,
+            'city_name': 'نور',
+            'type': 'research',
+            'label_key': 'infantry_tactics',
+            'helps': 4,
+            'max_helps': 10,
+            'can_help': true,
+            'finishes_at': now.add(const Duration(hours: 1)).toIso8601String(),
+          },
+          {
+            'id': 103,
+            'city_name': 'سالم',
+            'type': 'troop_heal',
+            'label_key': 'cavalry',
+            'helps': 2,
+            'max_helps': 10,
+            'can_help': true,
+            'finishes_at': now.add(const Duration(minutes: 40)).toIso8601String(),
+          },
+        ],
+        'techs': [
+          {
+            'key': 'collective_builders',
+            'level': 4,
+            'max_level': 5,
+            'xp': 1250,
+            'xp_next': 2000,
+            'effects': {'construction_speed': 0.02},
+          },
+          {
+            'key': 'scholars_guild',
+            'level': 3,
+            'max_level': 5,
+            'xp': 700,
+            'xp_next': 1280,
+            'effects': {'research_speed': 0.02},
+          },
+          {
+            'key': 'brotherhood_steel',
+            'level': 3,
+            'max_level': 5,
+            'xp': 450,
+            'xp_next': 1280,
+            'effects': {'all_attack': 0.015},
+          },
+          {
+            'key': 'united_granaries',
+            'level': 2,
+            'max_level': 5,
+            'xp': 640,
+            'xp_next': 800,
+            'effects': {
+              'wheat_production': 0.02,
+              'wood_production': 0.02,
+              'stone_production': 0.02,
+              'dinar_production': 0.02,
+            },
+          },
+        ],
+        'shop': [
+          {'key': 'shield_8h', 'honor': 400, 'reward_type': 'shield'},
+          {'key': 'material_chest', 'honor': 300, 'reward_type': 'materials'},
+          {'key': 'universal_shard', 'honor': 500, 'reward_type': 'universal_shard', 'weekly_cap': 5, 'weekly_bought': 2},
+          {'key': 'summon_seal', 'honor': 400, 'reward_type': 'summon_seal', 'weekly_cap': 2, 'weekly_bought': 1},
+        ],
+        'events': [
+          {
+            'id': 1,
+            'type': 'joined',
+            'actor_name': 'أحمد',
+            'created_at': now.subtract(const Duration(minutes: 5)).toIso8601String(),
+          },
+        ],
+      };
+
+      final chatPage = AllianceChatPage(
+        messages: [
+          AllianceChatMessage(
+            id: 1,
+            allianceId: 1,
+            clientMessageId: 'm1',
+            senderCityId: 12,
+            senderName: 'أحمد',
+            senderRank: 4,
+            body: 'السلام عليكم، في حشد على المعسكر الكبير بعد 5 دقائق',
+            isMine: false,
+            createdAt: now.subtract(const Duration(minutes: 8)),
+          ),
+          AllianceChatMessage(
+            id: 2,
+            allianceId: 1,
+            clientMessageId: 'm2',
+            senderCityId: 14,
+            senderName: 'يوسف',
+            senderRank: 3,
+            body: 'جاهز معي 40 ألف فارس',
+            isMine: false,
+            createdAt: now.subtract(const Duration(minutes: 6)),
+          ),
+          AllianceChatMessage(
+            id: 3,
+            allianceId: 1,
+            clientMessageId: 'm3',
+            senderCityId: 1,
+            senderName: 'ثائر',
+            senderRank: 5,
+            body: 'ممتاز، كلكم انضموا للحشد',
+            isMine: true,
+            createdAt: now.subtract(const Duration(minutes: 4)),
+          ),
+          AllianceChatMessage(
+            id: 4,
+            allianceId: 1,
+            clientMessageId: 'm4',
+            senderCityId: 12,
+            senderName: 'أحمد',
+            senderRank: 4,
+            type: 'rally_open',
+            body: '',
+            meta: const {
+              'rally_id': 7,
+              'leader_name': 'أحمد',
+              'target_type': 'big_raider_camp',
+              'target_label': 'معسكر الغزاة',
+              'target_level': 14,
+              'target_x': 214,
+              'target_y': 146,
+              'duration_minutes': 5,
+            },
+            isMine: false,
+            createdAt: now.subtract(const Duration(minutes: 2)),
+          ),
+        ],
+        hasMore: false,
+        nextBeforeId: null,
+        lastScannedId: 4,
+        pollIntervalSeconds: 5,
+        maxLength: 300,
+      );
+
+      final cityRankings = const RankingBoard(
+        type: 'cities',
+        limit: 50,
+        entries: [
+          RankingEntry(rank: 1, id: 1, name: 'ثائر', power: 82168, isMine: true),
+          RankingEntry(rank: 2, id: 12, name: 'أحمد', power: 78400),
+          RankingEntry(rank: 3, id: 13, name: 'سالم', power: 71050),
+          RankingEntry(rank: 4, id: 14, name: 'يوسف', power: 64300),
+          RankingEntry(rank: 5, id: 15, name: 'نور', power: 61900),
+          RankingEntry(rank: 6, id: 16, name: 'خالد', power: 58200),
+          RankingEntry(rank: 7, id: 17, name: 'ليث', power: 55700),
+        ],
+        myEntry: RankingEntry(
+          rank: 1,
+          id: 1,
+          name: 'ثائر',
+          power: 82168,
+          isMine: true,
+        ),
+      );
+
+      final ui4Cubit = _PreviewCubit(
+        mailbox,
+        bag,
+        allianceData: allianceDetail,
+        chatPage: chatPage,
+        cityRankings: cityRankings,
+      );
+      whenListen(
+        ui4Cubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(city: ui4City, now: now),
+      );
+
+      // 13. Alliance Hub
+      var key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const AllianceScreen(initialSection: AllianceSection.hub),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '13_alliance');
+      expect(tester.takeException(), isNull);
+
+      // 13b. No Alliance (Browse)
+      final noAllianceCubit = _PreviewCubit(
+        mailbox,
+        bag,
+        allianceData: null,
+        directoryData: {
+          'rules': {
+            'create_cost_dinar': 500,
+            'emblems': ['crescent', 'falcon', 'castle', 'sword', 'palm', 'star'],
+          },
+          'alliances': [
+            {
+              'id': 1,
+              'name': 'فرسان الفجر',
+              'tag': 'FJR',
+              'emblem': 'sword',
+              'join_mode': 'open',
+              'power': 3420500,
+              'members_count': 42,
+              'max_members': 50,
+              'requested': false,
+            },
+            {
+              'id': 2,
+              'name': 'صقور قرطبة',
+              'tag': 'QRT',
+              'emblem': 'falcon',
+              'join_mode': 'approval',
+              'power': 2890100,
+              'members_count': 37,
+              'max_members': 50,
+              'requested': false,
+            },
+            {
+              'id': 3,
+              'name': 'حماة الزهراء',
+              'tag': 'ZHR',
+              'emblem': 'castle',
+              'join_mode': 'open',
+              'power': 1940000,
+              'members_count': 28,
+              'max_members': 50,
+              'requested': true,
+            },
+          ],
+        },
+      );
+      whenListen(
+        noAllianceCubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(city: ui4City, now: now),
+      );
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const AllianceScreen(),
+        cubit: noAllianceCubit,
+        key: key,
+      ));
+      await _snap(tester, key, '13b_no_alliance');
+      expect(tester.takeException(), isNull);
+
+      // 14. Alliance Members
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const AllianceScreen(initialSection: AllianceSection.members),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '14_members');
+      expect(tester.takeException(), isNull);
+
+      // 16. Alliance Tech & Donations
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const AllianceScreen(initialSection: AllianceSection.tech),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '16_alliance_tech');
+      expect(tester.takeException(), isNull);
+
+      // 18b. Alliance Help
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const AllianceScreen(initialSection: AllianceSection.help),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '18b_alliance_help');
+      expect(tester.takeException(), isNull);
+
+      // 17. Alliance Chat
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const AllianceChatScreen(
+          allianceName: 'فرسان الفجر',
+          allianceTag: 'FJR',
+          enablePolling: false,
+        ),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '17_alliance_chat');
+      expect(tester.takeException(), isNull);
+
+      // 15. War Hall
+      final warCubit = _PreviewWarCubit();
+      final warOverview = WarOverview(
+        rallies: [
+          RallyInfo(
+            id: 7,
+            leaderCityId: 12,
+            leaderName: 'أحمد',
+            leaderX: 205,
+            leaderY: 138,
+            targetType: 'big_raider_camp',
+            targetX: 214,
+            targetY: 146,
+            targetLabel: 'معسكر الغزاة',
+            targetLevel: 14,
+            formation: 'spearhead',
+            durationMinutes: 5,
+            status: 'gathering',
+            maxTroops: 250000,
+            currentTroops: 180000,
+            participantsCount: 4,
+            maxParticipants: 10,
+            minParticipants: 2,
+            launchesAt: now.add(const Duration(minutes: 4, seconds: 12)),
+            isLeader: false,
+            isParticipant: false,
+            canJoin: true,
+            canWithdraw: false,
+            canCancel: false,
+            participants: [
+              RallyParticipantInfo(
+                id: 1,
+                cityId: 12,
+                cityName: 'أحمد',
+                isLeader: true,
+                status: 'joined',
+                troopsCount: 80000,
+                arrivesAtLeader: now,
+                canKick: false,
+              ),
+              RallyParticipantInfo(
+                id: 2,
+                cityId: 14,
+                cityName: 'يوسف',
+                isLeader: false,
+                status: 'joined',
+                troopsCount: 60000,
+                arrivesAtLeader: now,
+                canKick: false,
+              ),
+              RallyParticipantInfo(
+                id: 3,
+                cityId: 15,
+                cityName: 'نور',
+                isLeader: false,
+                status: 'joined',
+                troopsCount: 40000,
+                arrivesAtLeader: now,
+                canKick: false,
+              ),
+            ],
+          ),
+          RallyInfo(
+            id: 8,
+            leaderCityId: 1,
+            leaderName: 'ثائر',
+            leaderX: 210,
+            leaderY: 140,
+            targetType: 'city',
+            targetCityId: 99,
+            targetX: 212,
+            targetY: 148,
+            targetLabel: 'حصن الريحان',
+            formation: 'balanced',
+            durationMinutes: 10,
+            status: 'gathering',
+            maxTroops: 250000,
+            currentTroops: 90000,
+            participantsCount: 2,
+            maxParticipants: 10,
+            minParticipants: 2,
+            launchesAt: now.add(const Duration(minutes: 11, seconds: 40)),
+            isLeader: true,
+            isParticipant: true,
+            canJoin: false,
+            canWithdraw: false,
+            canCancel: true,
+            participants: [
+              RallyParticipantInfo(
+                id: 4,
+                cityId: 1,
+                cityName: 'ثائر',
+                isLeader: true,
+                status: 'joined',
+                troopsCount: 90000,
+                arrivesAtLeader: now,
+                canKick: false,
+              ),
+            ],
+          ),
+        ],
+        incomingAttacks: [
+          IncomingAttackInfo(
+            kind: 'solo',
+            marchId: 55,
+            attackerName: 'حصن الريحان',
+            targetCityId: 12,
+            targetCityName: 'أحمد',
+            targetX: 205,
+            targetY: 138,
+            arrivesAt: now.add(const Duration(minutes: 6, seconds: 20)),
+            canReinforce: true,
+          ),
+        ],
+        history: const [],
+      );
+      whenListen(
+        warCubit,
+        const Stream<WarState>.empty(),
+        initialState: WarState(overview: warOverview),
+      );
+      when(() => warCubit.load()).thenAnswer((_) async {});
+
+      final clock = ServerClock()..sync(now);
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        RepositoryProvider<ServerClock>.value(
+          value: clock,
+          child: BlocProvider<WarCubit>.value(
+            value: warCubit,
+            child: const WarScreen(),
+          ),
+        ),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '15_war_hall');
+      expect(tester.takeException(), isNull);
+
+      // 18. Reinforcements (Garrisoned with ItemTiles)
+      final reinfCubit = _PreviewReinfCubit();
+      final reinfOverview = ReinforcementOverview(
+        embassyLevel: 15,
+        capacity: 40000,
+        incomingCount: 0,
+        garrisonedCount: 2,
+        usedCapacity: 18000,
+        incoming: const [],
+        garrisoned: [
+          ReinforcementMarch(
+            id: 21,
+            direction: 'garrisoned',
+            status: 'garrisoned',
+            fromCityId: 12,
+            fromCityName: 'أحمد',
+            targetCityId: 1,
+            targetCityName: 'مدينة ثائر',
+            fromX: 205,
+            fromY: 138,
+            toX: 210,
+            toY: 140,
+            troopsCount: 9000,
+            woundedCount: 0,
+            troops: const [
+              ReinforcementTroopStack(type: 'infantry', tier: 4, count: 4000),
+              ReinforcementTroopStack(type: 'archer', tier: 3, count: 3000),
+              ReinforcementTroopStack(type: 'cavalry', tier: 3, count: 2000),
+            ],
+            departsAt: now.subtract(const Duration(hours: 2)),
+            arrivesAt: now.subtract(const Duration(hours: 1)),
+          ),
+          ReinforcementMarch(
+            id: 22,
+            direction: 'garrisoned',
+            status: 'garrisoned',
+            fromCityId: 13,
+            fromCityName: 'سالم',
+            targetCityId: 1,
+            targetCityName: 'مدينة ثائر',
+            fromX: 208,
+            fromY: 142,
+            toX: 210,
+            toY: 140,
+            troopsCount: 9000,
+            woundedCount: 0,
+            troops: const [
+              ReinforcementTroopStack(type: 'infantry', tier: 3, count: 5000),
+              ReinforcementTroopStack(type: 'archer', tier: 2, count: 2500),
+              ReinforcementTroopStack(type: 'cavalry', tier: 2, count: 1500),
+            ],
+            departsAt: now.subtract(const Duration(hours: 4)),
+            arrivesAt: now.subtract(const Duration(hours: 3)),
+          ),
+        ],
+        outgoing: const [],
+      );
+      whenListen(
+        reinfCubit,
+        const Stream<ReinforcementState>.empty(),
+        initialState: ReinforcementState(overview: reinfOverview),
+      );
+      when(() => reinfCubit.load()).thenAnswer((_) async {});
+
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        BlocProvider<ReinforcementCubit>.value(
+          value: reinfCubit,
+          child: const ReinforcementScreen(),
+        ),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '18_reinforcements');
+      expect(tester.takeException(), isNull);
+
+      // 24. Rankings (Emirs Podium + List + Pinned Me)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const RankingsScreen(),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, '24_rankings');
+      expect(tester.takeException(), isNull);
+
+      // Army Overview Tab (Piece 0)
+      key = GlobalKey();
+      await tester.pumpWidget(_app(
+        const Kit2Screen(
+          title: 'الثكنة',
+          trailing: Kit2GoldBalance(gold: 4850),
+          body: ArmySheet(initialTab: ArmyTab.overview, fullScreen: true),
+        ),
+        cubit: ui4Cubit,
+        key: key,
+      ));
+      await _snap(tester, key, 'army_overview');
       expect(tester.takeException(), isNull);
     },
     skip: !_runPreview,

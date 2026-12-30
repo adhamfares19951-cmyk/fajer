@@ -1347,7 +1347,7 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Kit2Card(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1371,11 +1371,13 @@ class _StatCard extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(color: AppTheme.sand, fontSize: 11),
+              ),
             ),
           ],
         ),

@@ -719,6 +719,7 @@ class AppStrings {
       'alliance_open_profile': 'الملف الشخصي',
       'alliance_last_seen': 'آخر ظهور: {n}',
       'you_label': 'أنت',
+      'alliance_all_resources_prod': 'إنتاج الموارد',
       'tab_members': 'الأعضاء',
       'tab_help': 'المساعدة',
       'tab_alliance_tech': 'الأبحاث',
@@ -2086,6 +2087,7 @@ class AppStrings {
       'alliance_open_profile': 'Profile',
       'alliance_last_seen': 'Last seen: {n}',
       'you_label': 'You',
+      'alliance_all_resources_prod': 'Resource production',
       'tab_members': 'Members',
       'tab_help': 'Help',
       'tab_alliance_tech': 'Tech',
@@ -2971,6 +2973,7 @@ class AppStrings {
   String get allianceOpenProfile => get('alliance_open_profile');
   String allianceLastSeen(String ago) => fill('alliance_last_seen', ago);
   String get youLabel => get('you_label');
+  String get allianceAllResourcesProd => get('alliance_all_resources_prod');
   String get exitGameTitle => get('exit_game_title');
   String get exitGameMessage => get('exit_game_message');
   String get exitGameConfirm => get('exit_game_confirm');

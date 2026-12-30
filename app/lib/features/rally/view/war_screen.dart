@@ -463,7 +463,7 @@ class _WarScreenState extends State<WarScreen> {
             )
           : null,
       child: Kit2Card(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -494,15 +494,18 @@ class _WarScreenState extends State<WarScreen> {
                         ),
                       ),
                       Flexible(
-                        flex: 2,
-                        child: Text(
-                          _targetDisplay(r, s),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppTheme.ivory,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13.5,
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            _targetDisplay(r, s),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: AppTheme.ivory,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                            ),
                           ),
                         ),
                       ),

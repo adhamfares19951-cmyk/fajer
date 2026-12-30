@@ -335,14 +335,17 @@ void main() {
       await _settle(tester);
     }
 
-    GamePanel card(WidgetTester tester, int id) => tester
-        .widget<GamePanel>(find.byKey(ValueKey('war_rally_card_$id')));
+    bool isHighlighted(WidgetTester tester, int id) =>
+        tester
+            .widget<Container>(find.byKey(ValueKey('war_rally_card_$id')))
+            .decoration !=
+        null;
 
     testWidgets('an active rally comes first and highlighted', (tester) async {
       await openFromChat(
           tester, _overview(rallies: [_rally(41), _rally(42)]));
-      expect(card(tester, 42).highlight, isTrue);
-      expect(card(tester, 41).highlight, isFalse);
+      expect(isHighlighted(tester, 42), isTrue);
+      expect(isHighlighted(tester, 41), isFalse);
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('war_rally_card_42'))).dy,
         lessThan(tester
@@ -358,7 +361,7 @@ void main() {
         _overview(
             rallies: [_rally(41)], history: [_rally(42, status: 'resolved')]),
       );
-      expect(card(tester, 42).highlight, isTrue);
+      expect(isHighlighted(tester, 42), isTrue);
       expect(find.byKey(const ValueKey('war_rally_card_41')), findsNothing);
     });
 
@@ -588,8 +591,17 @@ void main() {
           findsOneWidget);
       expect(
           find.byKey(const ValueKey('war_min_participants_2')), findsNothing);
-      // The arrow points from the leader to the target in Arabic too.
-      expect(find.text('قائد 1 ← طليطلة'), findsOneWidget);
+      // The arrow icon sits between the leader and the target, reading right to left in Arabic.
+      final card1 = find.byKey(const ValueKey('war_rally_card_1'));
+      final leader = find.descendant(of: card1, matching: find.text('قائد 1'));
+      final target = find.descendant(of: card1, matching: find.text('طليطلة'));
+      expect(leader, findsOneWidget);
+      expect(target, findsOneWidget);
+      expect(
+        find.descendant(of: card1, matching: find.byIcon(Icons.arrow_forward)),
+        findsOneWidget,
+      );
+      expect(tester.getCenter(leader).dx, greaterThan(tester.getCenter(target).dx));
     });
 
     testWidgets('the text of a rally card stays inside its frame',
@@ -599,7 +611,7 @@ void main() {
           _Rallies(overview: _overview(rallies: [_rally(1)])), showWarScreen);
       final card =
           tester.getRect(find.byKey(const ValueKey('war_rally_card_1')));
-      final title = tester.getRect(find.text('قائد 1 ← طليطلة'));
+      final title = tester.getRect(find.text('قائد 1'));
       expect(card.right - title.right, greaterThanOrEqualTo(18));
       expect(title.top - card.top, greaterThanOrEqualTo(18));
     });

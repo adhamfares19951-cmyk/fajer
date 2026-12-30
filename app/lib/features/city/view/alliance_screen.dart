@@ -655,7 +655,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
               children: [
                 // Top alliance banner on ui/bg/alliance (no alliance level — server doesn't have it)
                 ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 120),
+                  constraints: const BoxConstraints(minHeight: 102),
                   child: Stack(
                     children: [
                       Positioned.fill(
@@ -679,10 +679,10 @@ class _AllianceScreenState extends State<AllianceScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                            horizontal: 14, vertical: 8),
                         child: Row(
                           children: [
-                            _EmblemFrame(emblem: emblem, size: 78),
+                            _EmblemFrame(emblem: emblem, size: 68),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -1737,7 +1737,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
     if (entries.length >= 4 &&
         entries.every((e) => e.key.toString().endsWith('_production'))) {
       final val = (entries.first.value as num?) ?? 0;
-      return '${s.stat('wheat_production')} (${s.all}) ${pct(val)}';
+      return '${s.allianceAllResourcesProd} ${pct(val)}';
     }
     return entries.map((e) {
       final statName = s.stat(e.key.toString());
