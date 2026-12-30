@@ -340,7 +340,7 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          TwoLineName(s.productName(id)),
+          TwoLineName(s.productName(id), fontSize: 12),
           const SizedBox(height: 3),
           FittedBox(
             fit: BoxFit.scaleDown,

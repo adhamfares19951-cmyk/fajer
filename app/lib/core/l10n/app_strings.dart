@@ -902,6 +902,21 @@ class AppStrings {
       'vip_comfort_note':
           'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
       'shop_fair_play': 'الشراء بيعطي وقت ومظاهر بس، وما بيعطي قوة',
+      'loading_label': 'جارٍ التحميل...',
+      'loading_tip_prefix': 'نصيحة:',
+      'loading_tip_1': 'المشاة يغلبون الفرسان، والفرسان يغلبون الرماة، والرماة يغلبون المشاة.',
+      'loading_tip_2': 'آلات الحصار تفتتح المعركة بقصف الصفوف قبل الالتحام، لكن احمِ صفّك الأمامي.',
+      'loading_tip_3': 'ارفع القصر إلى المستوى 10 لفتح البنّاء الثاني مجاناً وبشكل دائم.',
+      'loading_tip_4': 'انضم إلى تحالف لتسريع البناء عبر المساعدات والدفاع المشترك بالتعزيزات.',
+      'loading_tip_5': 'رقِّ المستشفى بانتظام لإنقاذ جرحاك في المعارك وتقليل الخسائر.',
+      'loading_tip_6': 'الحديد يفتح عند القصر 15؛ استعد ببناء منجمك وجمع عقد الحديد من الخريطة.',
+      'story_skip': 'تخطي',
+      'story_next': 'التالي',
+      'story_start': 'ابدأ حكمك',
+      'story_caption_1': 'عام 711م: أشرقت رايات الفجر على أرض الأندلس وبوابات عهدٍ جديد.',
+      'story_caption_2': 'بين الجبال والوديان، تنتظر قلاعك من يبنيها ويجمع حولها الموارد والعلماء.',
+      'story_caption_3': 'جنّد الأبطال ودرّب المشاة والفرسان والرماة وآلات الحصار لحماية ثغورك.',
+      'story_caption_4': 'عقد التحالفات وقيادة الحشود طريقك إلى مجد الأندلس — الآن يبدأ دورك.',
       'vip_perk_header': 'الميزة',
       'vip_auto_help': 'المساعدة التلقائية',
       'vip_frame': 'إطار الصورة',
@@ -2330,6 +2345,21 @@ class AppStrings {
       'vip_comfort_note':
           'VIP grants comfort & cosmetics only — never combat power.',
       'shop_fair_play': 'Purchases grant time and cosmetics only, never combat power',
+      'loading_label': 'Loading...',
+      'loading_tip_prefix': 'Tip:',
+      'loading_tip_1': 'Infantry beat Cavalry, Cavalry beat Archers, and Archers beat Infantry.',
+      'loading_tip_2': 'Siege engines strike before melee begins — protect them behind a strong front line.',
+      'loading_tip_3': 'Reach Palace level 10 to unlock your permanent second builder for free.',
+      'loading_tip_4': 'Join an alliance to speed up builds with help and defend together with reinforcements.',
+      'loading_tip_5': 'Upgrade your Hospital regularly so wounded troops recover instead of being lost.',
+      'loading_tip_6': 'Iron unlocks at Palace 15 — build your Iron Mine and gather nodes on the world map.',
+      'story_skip': 'Skip',
+      'story_next': 'Next',
+      'story_start': 'Begin Your Reign',
+      'story_caption_1': '711 AD: Dawn rises over Al-Andalus, opening the gates to a new era.',
+      'story_caption_2': 'Across valleys and hills, your city awaits its builder, scholars, and harvests.',
+      'story_caption_3': 'Recruit heroes and train infantry, cavalry, archers, and siege engines to guard the frontier.',
+      'story_caption_4': 'Forge alliances and lead rallies to shape the legacy of Al-Andalus — your reign begins now.',
       'vip_perk_header': 'Perk',
       'vip_auto_help': 'Auto-help',
       'vip_frame': 'Avatar frame',
@@ -3190,6 +3220,20 @@ class AppStrings {
   String get vipDailyClaim => get('vip_daily_claim');
   String get vipComfortNote => get('vip_comfort_note');
   String get shopFairPlay => get('shop_fair_play');
+  String get loadingLabel => get('loading_label');
+  String get loadingTipPrefix => get('loading_tip_prefix');
+  List<String> get loadingTips => [
+        get('loading_tip_1'),
+        get('loading_tip_2'),
+        get('loading_tip_3'),
+        get('loading_tip_4'),
+        get('loading_tip_5'),
+        get('loading_tip_6'),
+      ];
+  String get storySkip => get('story_skip');
+  String get storyNext => get('story_next');
+  String get storyStart => get('story_start');
+  String storyCaption(int step) => get('story_caption_${step.clamp(1, 4)}');
   String get vipPerkHeader => get('vip_perk_header');
   String get vipAutoHelp => get('vip_auto_help');
   String get vipFrame => get('vip_frame');

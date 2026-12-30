@@ -11,6 +11,7 @@ import 'features/auth/view/register_page.dart';
 import 'features/city/bloc/city_cubit.dart';
 import 'features/city/data/city_repository.dart';
 import 'features/city/view/city_page.dart';
+import 'features/onboarding/view/loading_screen.dart';
 
 /// Routes follow the auth state: unknown → splash, signed out → login, signed in → city.
 GoRouter buildRouter(AuthCubit auth) {
@@ -53,8 +54,7 @@ class _SplashPage extends StatelessWidget {
   const _SplashPage();
 
   @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+  Widget build(BuildContext context) => const GameLoadingScreen();
 }
 
 /// Lets go_router re-check redirects whenever the auth cubit emits.

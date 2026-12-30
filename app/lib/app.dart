@@ -13,6 +13,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/bloc/auth_cubit.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/city/data/city_repository.dart';
+import 'features/onboarding/data/story_storage.dart';
 import 'features/rally/data/rally_repository.dart';
 import 'features/reinforcement/data/reinforcement_repository.dart';
 import 'router.dart';
@@ -22,13 +23,16 @@ class FajrApp extends StatefulWidget {
     super.key,
     TokenStorage? tokenStorage,
     LocaleStorage? localeStorage,
+    StoryStorage? storyStorage,
     GameAudio? audio,
   })  : _tokenStorage = tokenStorage,
         _localeStorage = localeStorage,
+        _storyStorage = storyStorage,
         _audio = audio;
 
   final TokenStorage? _tokenStorage;
   final LocaleStorage? _localeStorage;
+  final StoryStorage? _storyStorage;
   final GameAudio? _audio;
 
   @override
@@ -44,6 +48,7 @@ class _FajrAppState extends State<FajrApp> {
   late final ReinforcementRepository _reinforcementRepository;
   late final AuthCubit _authCubit;
   late final LocaleCubit _localeCubit;
+  late final StoryStorage _storyStorage;
   late final GoRouter _router;
   late final GameAudio _audio;
   bool _ownsAudio = false;
@@ -70,6 +75,7 @@ class _FajrAppState extends State<FajrApp> {
     _localeCubit =
         LocaleCubit(widget._localeStorage ?? const DeviceLocaleStorage())
           ..restore();
+    _storyStorage = widget._storyStorage ?? const DeviceStoryStorage();
     _router = buildRouter(_authCubit);
   }
 
@@ -93,6 +99,7 @@ class _FajrAppState extends State<FajrApp> {
         RepositoryProvider.value(value: _cityRepository),
         RepositoryProvider.value(value: _rallyRepository),
         RepositoryProvider.value(value: _reinforcementRepository),
+        RepositoryProvider<StoryStorage>.value(value: _storyStorage),
       ],
       child: MultiBlocProvider(
         providers: [

@@ -808,12 +808,13 @@ void main() {
           await tester.tap(find.text(ar.noAccount));
           await _settle(tester);
         }
-        final panel = tester.getRect(find.byType(GamePanel).first);
+        expect(find.byType(GamePanel), findsNothing);
+        final card = tester.getRect(find.byKey(const ValueKey('auth_card')));
         for (final field in find.byType(TextFormField).evaluate()) {
           final box = field.renderObject! as RenderBox;
           final left = box.localToGlobal(Offset.zero).dx;
-          expect(left - panel.left, greaterThanOrEqualTo(30));
-          expect(panel.right - left - box.size.width, greaterThanOrEqualTo(30));
+          expect(left - card.left, greaterThanOrEqualTo(16));
+          expect(card.right - left - box.size.width, greaterThanOrEqualTo(16));
         }
         expect(tester.takeException(), isNull);
       });

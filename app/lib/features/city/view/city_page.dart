@@ -11,6 +11,9 @@ import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../reinforcement/view/reinforcement_screen.dart';
 import '../../auth/bloc/auth_cubit.dart';
+import '../../onboarding/data/story_storage.dart';
+import '../../onboarding/view/loading_screen.dart';
+import '../../onboarding/view/story_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_badges.dart';
@@ -51,6 +54,8 @@ class _CityPageState extends State<CityPage> {
   double? _topInset;
   final _sceneController = CitySceneController();
   bool _askingExit = false;
+  bool _storyChecked = false;
+  bool _showingStory = false;
 
   late final StreamSubscription<Reward> _rewards;
   late final StreamSubscription<CityDestination> _destinations;
@@ -149,6 +154,36 @@ class _CityPageState extends State<CityPage> {
     }
   }
 
+  void _maybeCheckOpeningStory(City city) {
+    if (_storyChecked) return;
+    _storyChecked = true;
+    StoryStorage storage;
+    try {
+      storage = context.read<StoryStorage>();
+    } catch (_) {
+      storage = const DeviceStoryStorage();
+    }
+    if (!isBrandNewCityForStory(city)) {
+      unawaited(storage.markSeen());
+      return;
+    }
+    unawaited(storage.hasSeen().then((seen) {
+      if (!mounted || seen) return;
+      setState(() => _showingStory = true);
+    }));
+  }
+
+  void _finishStory() {
+    StoryStorage storage;
+    try {
+      storage = context.read<StoryStorage>();
+    } catch (_) {
+      storage = const DeviceStoryStorage();
+    }
+    unawaited(storage.markSeen());
+    if (mounted) setState(() => _showingStory = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -192,7 +227,13 @@ class _CityPageState extends State<CityPage> {
             }
 
             if (city == null) {
-              return const Center(child: CircularProgressIndicator());
+              return const GameLoadingScreen();
+            }
+
+            _maybeCheckOpeningStory(city);
+
+            if (_showingStory) {
+              return OpeningStoryScreen(onFinish: _finishStory);
             }
 
             return Stack(

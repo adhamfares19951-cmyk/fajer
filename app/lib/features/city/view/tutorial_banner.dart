@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import 'guide_spotlight.dart';
 
-/// Floating, skippable new-player tutorial banner shown over the city HUD (Batch 11).
+/// Floating, skippable new-player tutorial banner shown over the city HUD (Batch 11 / UI-6).
 ///
-/// Collapsed by default to one line (≤ 56dp) so it never hides the city; tapping it
-/// expands the single-sentence hint, small reward preview, Go/Claim, and confirmed Skip.
+/// Collapsed by default to one line (≤ 56dp) with the Advisor's miniature portrait so it
+/// never hides the city or covers the target button; tapping expands the Advisor's full pose
+/// (`welcome` at start, `point` during step, `celebrate` on ready reward), reward chips, and
+/// Go/Claim/Skip controls.
 class TutorialBanner extends StatefulWidget {
   const TutorialBanner({
     super.key,
@@ -22,6 +26,19 @@ class TutorialBanner extends StatefulWidget {
   });
 
   static const collapsedHeight = 48.0;
+
+  /// Picks the advisor pose for the current guide step:
+  /// - `celebrate` when the current step's reward is ready to claim,
+  /// - `welcome` at the beginning of the guide (no claimed steps yet),
+  /// - `point` during active guide steps.
+  static String advisorPoseFor({
+    required int claimedCount,
+    required bool ready,
+  }) {
+    if (ready) return 'celebrate';
+    if (claimedCount == 0) return 'welcome';
+    return 'point';
+  }
 
   final Map<String, dynamic> tutorial;
   final bool busy;
@@ -92,6 +109,11 @@ class _TutorialBannerState extends State<TutorialBanner> {
     final totalSteps = (tutorial['total_steps'] as num?)?.toInt() ?? 10;
     final skippable = (tutorial['skippable'] as bool?) ?? true;
     final accent = ready ? const Color(0xFF63BD69) : AppTheme.gold;
+    final pose = TutorialBanner.advisorPoseFor(
+      claimedCount: claimedCount,
+      ready: ready,
+    );
+    final reduced = GameMotion.isReduced(context);
 
     final claimButton = GuideSpotlight(
       active: ready,
@@ -105,13 +127,34 @@ class _TutorialBannerState extends State<TutorialBanner> {
       ),
     );
 
-    // One compact line: icon · progress chip · title · (claim | chevron).
+    // One compact line: advisor avatar · progress chip · title · (claim | chevron).
     final headerLine = SizedBox(
       height: TutorialBanner.collapsedHeight - 12,
       child: Row(
         children: [
-          Icon(ready ? Icons.check_circle : Icons.explore,
-              color: accent, size: 20),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF0A1420),
+              border: Border.all(color: accent, width: 1.2),
+            ),
+            child: ClipOval(
+              child: Image.asset(
+                GameArt.advisor(pose),
+                key: ValueKey('tutorial_advisor_$pose'),
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                cacheWidth: 96,
+                errorBuilder: (_, __, ___) => Icon(
+                  ready ? Icons.check_circle : Icons.explore,
+                  color: accent,
+                  size: 18,
+                ),
+              ),
+            ),
+          ),
           const SizedBox(width: 6),
           Container(
             padding: const EdgeInsetsDirectional.symmetric(
@@ -157,7 +200,8 @@ class _TutorialBannerState extends State<TutorialBanner> {
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _expanded = !_expanded),
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 180),
+        duration:
+            reduced ? Duration.zero : const Duration(milliseconds: 180),
         alignment: Alignment.topCenter,
         child: Container(
           margin: const EdgeInsetsDirectional.symmetric(horizontal: 10),
@@ -181,32 +225,70 @@ class _TutorialBannerState extends State<TutorialBanner> {
             children: [
               headerLine,
               if (_expanded) ...[
-                const SizedBox(height: 4),
-                Text(
-                  s.tutHeader,
-                  style: const TextStyle(
-                    color: Color(0xFFF3CF7A),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 56,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A1420),
+                          border: Border.all(
+                              color: accent.withValues(alpha: 0.7), width: 1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Image.asset(
+                          GameArt.advisor(pose),
+                          key: ValueKey('tutorial_advisor_expanded_$pose'),
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          cacheWidth: 160,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.person,
+                            color: accent,
+                            size: 28,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            s.tutHeader,
+                            style: const TextStyle(
+                              color: Color(0xFFF3CF7A),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            s.tutorialStepTitle(key),
+                            style: const TextStyle(
+                              color: AppTheme.ivory,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (rewardChips.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: rewardChips,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  s.tutorialStepTitle(key),
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (rewardChips.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: rewardChips,
-                  ),
-                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
