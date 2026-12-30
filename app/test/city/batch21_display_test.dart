@@ -224,6 +224,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
+    // Hub shows grouped power & honor, and Members view shows grouped member stats.
+    expect(find.textContaining('122,679'), findsOneWidget);
+    expect(find.textContaining('122679'), findsNothing);
+    expect(find.textContaining('1,250'), findsWidgets);
+
+    await tester.tap(find.text(ar.tabMembers));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('122,679'), findsOneWidget);
     expect(find.textContaining('122679'), findsNothing);
     expect(find.textContaining('1,250'), findsWidgets);

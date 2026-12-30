@@ -84,6 +84,8 @@ void main() {
     final cubit = await pumpAlliance(tester, _alliance(myRank: 1, others: 1));
     final l = AppStrings.of(tester.element(find.byType(AllianceScreen)));
 
+    await tester.tap(find.text(l.allianceManage));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.exit_to_app));
     await tester.pumpAndSettle();
     expect(find.textContaining('36'), findsOneWidget);
@@ -103,15 +105,19 @@ void main() {
     await pumpAlliance(tester, _alliance(myRank: 5, others: 0));
     final l = AppStrings.of(tester.element(find.byType(AllianceScreen)));
 
+    await tester.tap(find.text(l.allianceManage));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.exit_to_app));
     await tester.pumpAndSettle();
-    expect(find.text(l.get('disband_alliance')), findsNWidgets(2));
+    expect(find.text(l.get('disband_alliance')), findsNWidgets(3));
   });
 
   testWidgets('kicking asks first', (tester) async {
     final cubit = await pumpAlliance(tester, _alliance(myRank: 5, others: 1));
     final l = AppStrings.of(tester.element(find.byType(AllianceScreen)));
 
+    await tester.tap(find.text(l.tabMembers));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
     expect(find.byType(GameDialog), findsOneWidget);

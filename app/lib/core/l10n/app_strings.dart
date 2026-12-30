@@ -694,6 +694,30 @@ class AppStrings {
       'request_join': 'طلب انضمام',
       'request_sent': 'تم الإرسال',
       'leave_alliance': 'مغادرة التحالف',
+      'alliance_manage': 'الإدارة',
+      'alliance_chat_short': 'الدردشة',
+      'alliance_tech_card': 'التقنيات والتبرع',
+      'alliance_help_card': 'مساعدة الحلفاء',
+      'alliance_shop_card': 'متجر الحلف',
+      'alliance_war_card_sub': 'الحشود والدفاع وسجل الحرب',
+      'alliance_reinf_card_sub': 'تعزيزاتك وجنود الحلفاء',
+      'alliance_donations_left': 'بتقدر تتبرع {n} مرة',
+      'alliance_helps_waiting': '{n} طلبات بتستنّى',
+      'alliance_members_ratio': 'الأعضاء: {n}',
+      'alliance_no_events': 'ما في أحداث بعد',
+      'alliance_no_requests': 'ما في طلبات انضمام معلّقة',
+      'alliance_by_rank': 'حسب الرتبة',
+      'alliance_by_power': 'حسب القوة',
+      'alliance_donated_today': 'تبرعت {used} من {cap} اليوم',
+      'alliance_choose_resource': 'اختر المورد للتبرع',
+      'alliance_rank_r5': 'قائد الحلف',
+      'alliance_rank_r4': 'المستشارون',
+      'alliance_rank_r3': 'الفرسان',
+      'alliance_rank_r2': 'المقاتلون',
+      'alliance_rank_r1': 'الجدد',
+      'alliance_weekly_cap': 'الأسبوعي: {n}',
+      'alliance_open_profile': 'الملف الشخصي',
+      'alliance_last_seen': 'آخر ظهور: {n}',
       'tab_members': 'الأعضاء',
       'tab_help': 'المساعدة',
       'tab_alliance_tech': 'الأبحاث',
@@ -2036,6 +2060,30 @@ class AppStrings {
       'request_join': 'Request',
       'request_sent': 'Requested',
       'leave_alliance': 'Leave Alliance',
+      'alliance_manage': 'Manage',
+      'alliance_chat_short': 'Chat',
+      'alliance_tech_card': 'Tech & Donate',
+      'alliance_help_card': 'Alliance Help',
+      'alliance_shop_card': 'Alliance Shop',
+      'alliance_war_card_sub': 'Rallies, defense & war log',
+      'alliance_reinf_card_sub': 'Allied garrisons & marches',
+      'alliance_donations_left': '{n} donations left',
+      'alliance_helps_waiting': '{n} requests waiting',
+      'alliance_members_ratio': 'Members: {n}',
+      'alliance_no_events': 'No events yet',
+      'alliance_no_requests': 'No pending join requests',
+      'alliance_by_rank': 'By Rank',
+      'alliance_by_power': 'By Power',
+      'alliance_donated_today': 'Donated {used} of {cap} today',
+      'alliance_choose_resource': 'Choose resource to donate',
+      'alliance_rank_r5': 'Leader',
+      'alliance_rank_r4': 'Counselors',
+      'alliance_rank_r3': 'Knights',
+      'alliance_rank_r2': 'Warriors',
+      'alliance_rank_r1': 'Recruits',
+      'alliance_weekly_cap': 'Weekly: {n}',
+      'alliance_open_profile': 'Profile',
+      'alliance_last_seen': 'Last seen: {n}',
       'tab_members': 'Members',
       'tab_help': 'Help',
       'tab_alliance_tech': 'Tech',
@@ -2894,6 +2942,32 @@ class AppStrings {
   String get requestJoin => get('request_join');
   String get requestSent => get('request_sent');
   String get leaveAlliance => get('leave_alliance');
+  String get allianceManage => get('alliance_manage');
+  String get allianceChatShort => get('alliance_chat_short');
+  String get allianceTechCard => get('alliance_tech_card');
+  String get allianceHelpCard => get('alliance_help_card');
+  String get allianceShopCard => get('alliance_shop_card');
+  String get allianceWarCardSub => get('alliance_war_card_sub');
+  String get allianceReinfCardSub => get('alliance_reinf_card_sub');
+  String allianceDonationsLeft(int n) =>
+      fill('alliance_donations_left', '$n');
+  String allianceHelpsWaiting(int n) =>
+      fill('alliance_helps_waiting', '$n');
+  String allianceMembersRatio(int count, int max) =>
+      fill('alliance_members_ratio', AppStrings.ltr('$count / $max'));
+  String get allianceNoEvents => get('alliance_no_events');
+  String get allianceNoRequests => get('alliance_no_requests');
+  String get allianceByRank => get('alliance_by_rank');
+  String get allianceByPower => get('alliance_by_power');
+  String allianceDonatedToday(int used, int cap) => get('alliance_donated_today')
+      .replaceAll('{used}', '$used')
+      .replaceAll('{cap}', '$cap');
+  String get allianceChooseResource => get('alliance_choose_resource');
+  String allianceRankTitle(int rank) => get('alliance_rank_r$rank');
+  String allianceWeeklyCap(int bought, int cap) =>
+      fill('alliance_weekly_cap', AppStrings.ltr('$bought/$cap'));
+  String get allianceOpenProfile => get('alliance_open_profile');
+  String allianceLastSeen(String ago) => fill('alliance_last_seen', ago);
   String get exitGameTitle => get('exit_game_title');
   String get exitGameMessage => get('exit_game_message');
   String get exitGameConfirm => get('exit_game_confirm');
