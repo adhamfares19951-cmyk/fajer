@@ -901,6 +901,15 @@ class AppStrings {
       'vip_daily_claim': 'استلام نقاط VIP اليومية',
       'vip_comfort_note':
           'مزايا VIP للراحة والمظاهر فقط — لا تمنح أي قوة قتالية.',
+      'shop_fair_play': 'الشراء بيعطي وقت ومظاهر بس، وما بيعطي قوة',
+      'vip_perk_header': 'الميزة',
+      'vip_auto_help': 'المساعدة التلقائية',
+      'vip_frame': 'إطار الصورة',
+      'vip_yes': 'نعم',
+      'vip_no': 'لا',
+      'vip_max_reached': 'أعلى مستوى',
+      'vip_daily_chest_title': 'صندوق المكانة اليومي',
+      'shop_days_n': '{n} يوم',
       'vip_free_finish': 'إنهاء مجاني للبناء حتى',
       'vip_extra_loadouts': 'خانات أطقم إضافية (راحة)',
       'privacy_policy': 'سياسة الخصوصية',
@@ -2320,6 +2329,15 @@ class AppStrings {
       'vip_daily_claim': 'Claim Daily VIP Points',
       'vip_comfort_note':
           'VIP grants comfort & cosmetics only — never combat power.',
+      'shop_fair_play': 'Purchases grant time and cosmetics only, never combat power',
+      'vip_perk_header': 'Perk',
+      'vip_auto_help': 'Auto-help',
+      'vip_frame': 'Avatar frame',
+      'vip_yes': 'Yes',
+      'vip_no': 'No',
+      'vip_max_reached': 'Max level',
+      'vip_daily_chest_title': 'Daily VIP Chest',
+      'shop_days_n': '{n}d',
       'vip_free_finish': 'Free build finish up to',
       'vip_extra_loadouts': 'Extra loadout slots (comfort)',
       'privacy_policy': 'Privacy Policy',
@@ -3171,6 +3189,15 @@ class AppStrings {
   String get buyButton => get('buy_button');
   String get vipDailyClaim => get('vip_daily_claim');
   String get vipComfortNote => get('vip_comfort_note');
+  String get shopFairPlay => get('shop_fair_play');
+  String get vipPerkHeader => get('vip_perk_header');
+  String get vipAutoHelp => get('vip_auto_help');
+  String get vipFrame => get('vip_frame');
+  String get vipYes => get('vip_yes');
+  String get vipNo => get('vip_no');
+  String get vipMaxReached => get('vip_max_reached');
+  String get vipDailyChestTitle => get('vip_daily_chest_title');
+  String shopDays(int days) => fill('shop_days_n', days);
   String get vipFreeFinish => get('vip_free_finish');
   String get vipExtraLoadouts => get('vip_extra_loadouts');
   String get privacyPolicy => get('privacy_policy');
