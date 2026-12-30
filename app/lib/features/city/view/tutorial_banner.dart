@@ -127,35 +127,37 @@ class _TutorialBannerState extends State<TutorialBanner> {
       ),
     );
 
-    // One compact line: advisor avatar · progress chip · title · (claim | chevron).
+    // One compact line: advisor avatar (collapsed only) · progress chip · title · (claim | chevron).
     final headerLine = SizedBox(
       height: TutorialBanner.collapsedHeight - 12,
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF0A1420),
-              border: Border.all(color: accent, width: 1.2),
-            ),
-            child: ClipOval(
-              child: Image.asset(
-                GameArt.advisor(pose),
-                key: ValueKey('tutorial_advisor_$pose'),
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                cacheWidth: 96,
-                errorBuilder: (_, __, ___) => Icon(
-                  ready ? Icons.check_circle : Icons.explore,
-                  color: accent,
-                  size: 18,
+          if (!_expanded) ...[
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF0A1420),
+                border: Border.all(color: accent, width: 1.2),
+              ),
+              child: ClipOval(
+                child: Image.asset(
+                  GameArt.advisor(pose),
+                  key: ValueKey('tutorial_advisor_$pose'),
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  cacheWidth: 96,
+                  errorBuilder: (_, __, ___) => Icon(
+                    ready ? Icons.check_circle : Icons.explore,
+                    color: accent,
+                    size: 18,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 6),
+            const SizedBox(width: 6),
+          ],
           Container(
             padding: const EdgeInsetsDirectional.symmetric(
                 horizontal: 6, vertical: 1),
