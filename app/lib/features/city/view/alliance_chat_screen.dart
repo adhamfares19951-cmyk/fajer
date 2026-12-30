@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/art/game_art.dart';
 import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../../rally/view/war_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/alliance_chat_message.dart';
@@ -806,28 +809,17 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     final anchoredItems = [..._messages, ..._pending];
     final hasAnyItem = anchoredItems.isNotEmpty || _incomingMessages.isNotEmpty;
 
-    return GameScreenScaffold(
-      bgKey: 'alliance',
-      scrimOpacity: 0.42,
-      useSafeArea: false,
-      appBar: AppBar(
-        backgroundColor: AppTheme.panel,
-        foregroundColor: AppTheme.ivory,
-        titleSpacing: 0,
-        centerTitle: true,
-        title: GameTitleRibbon(
-          title: '${s.get('alliance_chat_title')} · [${widget.allianceTag}]',
-          height: 44,
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _loadInitial,
-          ),
-        ],
+    return Kit2Screen(
+      title: '${s.get('alliance_chat_title')} · [${widget.allianceTag}]',
+      trailing: Kit2RoundButton(
+        label: s.retry,
+        size: 38,
+        onTap: _loading ? null : _loadInitial,
+        child: const Icon(Icons.refresh, size: 18, color: Kit2Colors.title),
       ),
       body: Column(
         children: [
+          if (_bannerText != null) _buildNoticeBanner(),
           Expanded(
             child: Stack(
               children: [
@@ -841,7 +833,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                       child: ElevatedButton.icon(
                         key: const ValueKey('alliance_chat_new_messages_btn'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.gold,
+                          backgroundColor: Kit2Colors.line,
                           foregroundColor: const Color(0xFF0E1621),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -852,7 +844,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                         icon: const Icon(Icons.arrow_downward, size: 16),
                         label: Text(
                           s.get('alliance_chat_new_messages'),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -860,7 +852,6 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
               ],
             ),
           ),
-          if (_bannerText != null) _buildNoticeBanner(),
           if (!_loading && _loadError == null)
             _buildComposer(context, s, charLen, overLimit),
         ],
@@ -920,12 +911,12 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: GamePanel(
+          child: Kit2Card(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.wifi_off, color: AppTheme.gold, size: 36),
+                const Icon(Icons.wifi_off, color: Kit2Colors.title, size: 36),
                 const SizedBox(height: 10),
                 Text(
                   s.get('alliance_chat_load_error'),
@@ -1059,194 +1050,236 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     AllianceChatMessage msg,
   ) {
     final isMine = msg.isMine;
-    final align = isMine ? Alignment.centerRight : Alignment.centerLeft;
     final bgColor = isMine
-        ? const Color(0xFF1F3B4D).withValues(alpha: 0.92)
-        : AppTheme.panel.withValues(alpha: 0.92);
+        ? const Color(0xEB1B4D31)
+        : const Color(0xEB16263D);
     final borderColor = msg.status == AllianceChatDeliveryStatus.failed
         ? const Color(0xFFE06D6D)
-        : (isMine ? AppTheme.gold.withValues(alpha: 0.5) : AppTheme.sand.withValues(alpha: 0.25));
+        : (isMine
+            ? const Color(0xAA4EBE6B)
+            : const Color(0x665B8BC4));
 
     final timeLabel = msg.createdAt != null
         ? '${msg.createdAt!.toLocal().hour.toString().padLeft(2, '0')}:${msg.createdAt!.toLocal().minute.toString().padLeft(2, '0')}'
         : '';
 
-    return Align(
-      alignment: align,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.82,
+    final avatar = GestureDetector(
+      onTap: isMine ? null : () => _openProfile(msg),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isMine ? Kit2Colors.line : const Color(0x995B8BC4),
+            width: 1.4,
+          ),
         ),
-        child: GestureDetector(
-          onLongPress: isMine ? null : () => _openMessageActions(msg),
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: borderColor, width: 1),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: GestureDetector(
-                        key: isMine ? null : ValueKey('chat_sender_${msg.id}'),
-                        onTap: isMine ? null : () => _openProfile(msg),
-                        child: Text(
-                          '${msg.senderName} · R${msg.senderRank}',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: isMine ? AppTheme.gold : AppTheme.sand,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6.5),
+          child: GameAssetImage(
+            assetPath: GameArt.playerAvatar(msg.senderCityId, isMe: isMine),
+            fit: BoxFit.cover,
+            decodeWidth: 72,
+            fallback: const Icon(Icons.person,
+                size: 18, color: Kit2Colors.title),
+          ),
+        ),
+      ),
+    );
+
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.of(context).size.width * 0.74,
+      ),
+      child: GestureDetector(
+        onLongPress: isMine ? null : () => _openMessageActions(msg),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: 1.1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GameAssetImage(
+                    assetPath: GameArt.rank('r${msg.senderRank.clamp(1, 5)}'),
+                    width: 16,
+                    height: 16,
+                    decodeWidth: 32,
+                    fallback: const SizedBox.shrink(),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: GestureDetector(
+                      key: isMine ? null : ValueKey('chat_sender_${msg.id}'),
+                      onTap: isMine ? null : () => _openProfile(msg),
+                      child: Text(
+                        '${msg.senderName} · R${msg.senderRank}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isMine ? Kit2Colors.title : const Color(0xFFE5C46D),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
                         ),
                       ),
                     ),
-                    if (timeLabel.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        timeLabel,
-                        style: TextStyle(
-                          color: AppTheme.sand.withValues(alpha: 0.7),
-                          fontSize: 10,
+                  ),
+                  if (timeLabel.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      timeLabel,
+                      style: TextStyle(
+                        color: AppTheme.sand.withValues(alpha: 0.75),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                  if (!isMine &&
+                      msg.status == AllianceChatDeliveryStatus.sent) ...[
+                    const SizedBox(width: 4),
+                    InkWell(
+                      key: ValueKey('chat_more_${msg.id}'),
+                      onTap: () => _openMessageActions(msg),
+                      child: Icon(
+                        Icons.more_horiz,
+                        size: 16,
+                        color: AppTheme.sand.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                msg.isRallyNotice
+                    ? s.rallyChatNoticeText(msg.meta!)
+                    : msg.body,
+                style: const TextStyle(color: AppTheme.ivory, fontSize: 13.5),
+              ),
+              if (msg.isRallyNotice) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    key: ValueKey('chat_rally_open_${msg.id}'),
+                    onPressed: () => showWarScreen(
+                      context,
+                      rallyId: (msg.meta?['rally_id'] as num?)?.toInt(),
+                    ),
+                    icon: const Icon(Icons.campaign,
+                        size: 15, color: Kit2Colors.title),
+                    label: Text(
+                      s.rallyChatOpenWar,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      minimumSize: const Size(0, 28),
+                    ),
+                  ),
+                ),
+              ],
+              if (msg.status == AllianceChatDeliveryStatus.sending) ...[
+                const SizedBox(height: 4),
+                Text(
+                  s.get('alliance_chat_sending'),
+                  style: TextStyle(
+                    color: AppTheme.sand.withValues(alpha: 0.75),
+                    fontSize: 11,
+                  ),
+                ),
+              ] else if (msg.status == AllianceChatDeliveryStatus.failed) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: Color(0xFFE06D6D),
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      s.get('alliance_chat_send_failed'),
+                      style: const TextStyle(
+                        color: Color(0xFFE06D6D),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (msg.isRetryable)
+                      InkWell(
+                        key: ValueKey('chat_retry_${msg.clientMessageId}'),
+                        onTap: () => _retryPending(msg),
+                        child: Text(
+                          s.get('alliance_chat_retry'),
+                          style: const TextStyle(
+                            color: Kit2Colors.title,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      InkWell(
+                        key: ValueKey('chat_edit_${msg.clientMessageId}'),
+                        onTap: () => _editFailed(msg),
+                        child: Text(
+                          s.get('alliance_chat_edit'),
+                          style: const TextStyle(
+                            color: Kit2Colors.title,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
                       ),
-                    ],
-                    if (!isMine &&
-                        msg.status == AllianceChatDeliveryStatus.sent) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 10),
                       InkWell(
-                        key: ValueKey('chat_more_${msg.id}'),
-                        onTap: () => _openMessageActions(msg),
-                        child: Icon(
-                          Icons.more_horiz,
-                          size: 16,
-                          color: AppTheme.sand.withValues(alpha: 0.8),
+                        key: ValueKey('chat_delete_${msg.clientMessageId}'),
+                        onTap: () => _deleteFailed(msg),
+                        child: Text(
+                          s.get('alliance_chat_delete'),
+                          style: const TextStyle(
+                            color: Color(0xFFE06D6D),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
                       ),
                     ],
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  msg.isRallyNotice
-                      ? s.rallyChatNoticeText(msg.meta!)
-                      : msg.body,
-                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
-                ),
-                if (msg.isRallyNotice) ...[
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      key: ValueKey('chat_rally_open_${msg.id}'),
-                      onPressed: () => showWarScreen(
-                        context,
-                        rallyId: (msg.meta?['rally_id'] as num?)?.toInt(),
-                      ),
-                      icon: const Icon(Icons.campaign,
-                          size: 15, color: AppTheme.gold),
-                      label: Text(
-                        s.rallyChatOpenWar,
-                        style: const TextStyle(
-                          color: AppTheme.gold,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        minimumSize: const Size(0, 28),
-                      ),
-                    ),
-                  ),
-                ],
-                if (msg.status == AllianceChatDeliveryStatus.sending) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    s.get('alliance_chat_sending'),
-                    style: TextStyle(
-                      color: AppTheme.sand.withValues(alpha: 0.75),
-                      fontSize: 11,
-                    ),
-                  ),
-                ] else if (msg.status == AllianceChatDeliveryStatus.failed) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        color: Color(0xFFE06D6D),
-                        size: 14,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        s.get('alliance_chat_send_failed'),
-                        style: const TextStyle(
-                          color: Color(0xFFE06D6D),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (msg.isRetryable)
-                        InkWell(
-                          key: ValueKey('chat_retry_${msg.clientMessageId}'),
-                          onTap: () => _retryPending(msg),
-                          child: Text(
-                            s.get('alliance_chat_retry'),
-                            style: const TextStyle(
-                              color: AppTheme.gold,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        )
-                      else ...[
-                        InkWell(
-                          key: ValueKey('chat_edit_${msg.clientMessageId}'),
-                          onTap: () => _editFailed(msg),
-                          child: Text(
-                            s.get('alliance_chat_edit'),
-                            style: const TextStyle(
-                              color: AppTheme.gold,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        InkWell(
-                          key: ValueKey('chat_delete_${msg.clientMessageId}'),
-                          onTap: () => _deleteFailed(msg),
-                          child: Text(
-                            s.get('alliance_chat_delete'),
-                            style: const TextStyle(
-                              color: Color(0xFFE06D6D),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment:
+            isMine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: isMine
+            ? [bubble, const SizedBox(width: 8), avatar]
+            : [avatar, const SizedBox(width: 8), bubble],
       ),
     );
   }
@@ -1258,7 +1291,10 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     bool overLimit,
   ) {
     return Container(
-      color: AppTheme.panel,
+      decoration: const BoxDecoration(
+        color: Color(0xF50B1524),
+        border: Border(top: BorderSide(color: Color(0x88D9A441))),
+      ),
       padding: EdgeInsets.only(
         left: 10,
         right: 10,
@@ -1283,17 +1319,17 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                       color: AppTheme.sand.withValues(alpha: 0.7),
                     ),
                     filled: true,
-                    fillColor: const Color(0xFF0E1621),
+                    fillColor: const Color(0xFF0A111D),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide(
                         color: overLimit
                             ? const Color(0xFFE06D6D)
-                            : AppTheme.gold.withValues(alpha: 0.35),
+                            : const Color(0x66D9A441),
                       ),
                     ),
                   ),
@@ -1308,7 +1344,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                 icon: Icon(
                   Icons.send,
                   color: charLen > 0 && !overLimit
-                      ? AppTheme.gold
+                      ? Kit2Colors.title
                       : AppTheme.sand.withValues(alpha: 0.35),
                 ),
               ),
@@ -1320,8 +1356,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
               child: Padding(
                 padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
                 child: Text(
-                  '$charLen / $_maxLength',
-                  textDirection: TextDirection.ltr,
+                  AppStrings.ltr('$charLen / $_maxLength'),
                   style: TextStyle(
                     fontSize: 11,
                     color: overLimit

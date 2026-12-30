@@ -718,6 +718,7 @@ class AppStrings {
       'alliance_weekly_cap': 'الأسبوعي: {n}',
       'alliance_open_profile': 'الملف الشخصي',
       'alliance_last_seen': 'آخر ظهور: {n}',
+      'you_label': 'أنت',
       'tab_members': 'الأعضاء',
       'tab_help': 'المساعدة',
       'tab_alliance_tech': 'الأبحاث',
@@ -2084,6 +2085,7 @@ class AppStrings {
       'alliance_weekly_cap': 'Weekly: {n}',
       'alliance_open_profile': 'Profile',
       'alliance_last_seen': 'Last seen: {n}',
+      'you_label': 'You',
       'tab_members': 'Members',
       'tab_help': 'Help',
       'tab_alliance_tech': 'Tech',
@@ -2968,6 +2970,7 @@ class AppStrings {
       fill('alliance_weekly_cap', AppStrings.ltr('$bought/$cap'));
   String get allianceOpenProfile => get('alliance_open_profile');
   String allianceLastSeen(String ago) => fill('alliance_last_seen', ago);
+  String get youLabel => get('you_label');
   String get exitGameTitle => get('exit_game_title');
   String get exitGameMessage => get('exit_game_message');
   String get exitGameConfirm => get('exit_game_confirm');
