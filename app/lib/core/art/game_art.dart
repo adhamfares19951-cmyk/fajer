@@ -192,10 +192,11 @@ abstract final class GameArt {
   static const String emir = 'assets/city/emir_avatar.webp';
 
   /// Stable avatar for any player city: the current player always gets [emir],
-  /// while other players map deterministically by [cityId] to `avatars/avatar_1..8.webp`.
+  /// while other players map deterministically by [cityId] to `avatars/avatar_1..4.webp`
+  /// (`avatar_5..8` are reserved for the future avatar-picker batch).
   static String playerAvatar(int? cityId, {bool isMe = false}) {
     if (isMe) return emir;
-    final idx = ((cityId ?? 0).abs() % 8) + 1;
+    final idx = ((cityId ?? 0).abs() % 4) + 1;
     return 'assets/avatars/avatar_$idx.webp';
   }
 

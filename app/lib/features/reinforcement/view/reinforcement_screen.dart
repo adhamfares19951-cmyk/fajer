@@ -388,8 +388,8 @@ class _ReinforcementList extends StatelessWidget {
       itemBuilder: (_, index) {
         final m = items[index];
         final cityLabel = m.direction == 'outgoing'
-            ? (m.targetCityName ?? '(${m.toX},${m.toY})')
-            : (m.fromCityName ?? '(${m.fromX},${m.fromY})');
+            ? (m.targetCityName ?? AppStrings.coords(m.toX, m.toY))
+            : (m.fromCityName ?? AppStrings.coords(m.fromX, m.fromY));
         final avatarCityId =
             m.direction == 'outgoing' ? m.targetCityId : m.fromCityId;
         final showAction =
@@ -410,6 +410,7 @@ class _ReinforcementList extends StatelessWidget {
                       child: GameAssetImage(
                         assetPath: GameArt.playerAvatar(avatarCityId),
                         fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
                         decodeWidth: 88,
                         fallback: Icon(
                           m.isReturning

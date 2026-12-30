@@ -344,11 +344,13 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     controller: _searchCtrl,
                     style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
                     decoration: InputDecoration(
-                      hintText: '${s.allianceName} / ${s.allianceTag}',
+                      hintText: s.allianceSearchHint,
                       hintStyle: const TextStyle(color: AppTheme.sand),
                       isDense: true,
                       filled: true,
                       fillColor: const Color(0xCC0A1220),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide:
@@ -361,7 +363,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                 const SizedBox(width: 8),
                 GameButton(
                   key: const ValueKey('alliance_search_btn'),
-                  label: s.allianceBrowse,
+                  label: s.searchBtn,
                   icon: Icons.search,
                   height: 40,
                   onTap: () => _load(query: _searchCtrl.text),
@@ -1415,6 +1417,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                       GameAssetImage(
                         assetPath: GameArt.playerAvatar(cityId, isMe: isMe),
                         fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
                         decodeWidth: 112,
                         fallback: const ColoredBox(
                           color: Color(0xFF1B2A42),

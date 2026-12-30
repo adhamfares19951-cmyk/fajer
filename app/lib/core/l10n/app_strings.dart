@@ -167,7 +167,7 @@ class AppStrings {
       'menu_heroes': 'الأبطال',
       'menu_army': 'الجيش',
       'menu_map': 'الخريطة',
-      'menu_alliance': 'التحالف',
+      'menu_alliance': 'الحلف',
       'menu_bag': 'الحقيبة',
       'menu_gifts': 'الهدايا',
       'menu_tasks': 'المهام',
@@ -438,7 +438,7 @@ class AppStrings {
       'err_hero_already_recruited': 'البطل مجنّد بالفعل.',
       'err_hero_not_recruited': 'جنّد البطل أولاً.',
       'err_not_enough_summon_seals':
-          'أختام الاستدعاء غير كافية. اجمعها من المهام والأحداث والصيد والتحالف.',
+          'أختام الاستدعاء غير كافية. اجمعها من المهام والأحداث والصيد والحلف.',
       'err_not_enough_universal_shards': 'البطاقات الشاملة غير كافية.',
       'err_legendary_weekly_cap':
           'وصلت للحد الأسبوعي للبطاقات الشاملة للأبطال الأسطوريين (10/أسبوع).',
@@ -679,12 +679,14 @@ class AppStrings {
       'err_hero_busy': 'هذا البطل يقود حملة أخرى حالياً.',
       'err_invalid_target': 'الهدف غير صالح أو اختفى من الخريطة.',
       'err_cannot_attack_self': 'لا يمكنك مهاجمة مدينتك.',
-      'err_cannot_attack_ally': 'لا يمكنك مهاجمة عضو في تحالفك.',
+      'err_cannot_attack_ally': 'لا يمكنك مهاجمة عضو في حلفك.',
       'err_cannot_scout_self': 'لا يمكنك التجسس على مدينتك.',
-      'alliance_title': 'التحالف',
-      'alliance_browse': 'تصفح التحالفات',
-      'alliance_create': 'إنشاء تحالف',
-      'alliance_name': 'اسم التحالف',
+      'alliance_title': 'الحلف',
+      'alliance_browse': 'تصفح الأحلاف',
+      'search_btn': 'بحث',
+      'alliance_search_hint': 'اسم الحلف أو الاختصار',
+      'alliance_create': 'إنشاء حلف',
+      'alliance_name': 'اسم الحلف',
       'alliance_tag': 'الاختصار (3 حروف)',
       'alliance_emblem': 'الشعار',
       'alliance_join_mode': 'طريقة الانضمام',
@@ -693,7 +695,7 @@ class AppStrings {
       'join_now': 'انضمام',
       'request_join': 'طلب انضمام',
       'request_sent': 'تم الإرسال',
-      'leave_alliance': 'مغادرة التحالف',
+      'leave_alliance': 'مغادرة الحلف',
       'alliance_manage': 'الإدارة',
       'alliance_chat_short': 'الدردشة',
       'alliance_tech_card': 'التقنيات والتبرع',
@@ -724,7 +726,7 @@ class AppStrings {
       'tab_help': 'المساعدة',
       'tab_alliance_tech': 'الأبحاث',
       'tab_alliance_shop': 'المتجر',
-      'honor_points': 'نقاط التحالف',
+      'honor_points': 'نقاط الحلف',
       'help_all': 'مساعدة الكل',
       'help_one': 'مساعدة',
       'no_helps_now': 'لا توجد مؤقّتات تحتاج مساعدة الآن.',
@@ -740,11 +742,11 @@ class AppStrings {
       'donate': 'تبرع',
       'donations_today_label': 'تبرعات اليوم: {used} / {cap}',
       'buy': 'شراء',
-      'no_alliances_found': 'لا توجد تحالفات بعد. أنشئ أول تحالف!',
+      'no_alliances_found': 'لا توجد أحلاف بعد. أنشئ أول حلف!',
       'at_collective_builders': 'البناء الجماعي',
       'at_scholars_guild': 'رابطة العلماء',
       'at_brotherhood_steel': 'أخوّة السلاح',
-      'at_united_granaries': 'مخازن التحالف',
+      'at_united_granaries': 'مخازن الحلف',
       'ashop_shield_8h': 'درع 8 ساعات',
       'ashop_material_chest': 'صندوق 3 مواد',
       'ashop_gem_pouch': 'كيس حجر درجة 1',
@@ -752,30 +754,30 @@ class AppStrings {
       'ashop_summon_seal': 'ختم استدعاء أبطال',
       'ashop_wheat_crate': 'صندوق قمح (2,500)',
       'ashop_dinar_pouch': 'كيس دينار (1,500)',
-      'aev_created': 'أسّس التحالف',
-      'aev_joined': 'انضم إلى التحالف',
-      'aev_left': 'غادر التحالف',
-      'aev_kicked': 'تم طرده من التحالف',
+      'aev_created': 'أسّس الحلف',
+      'aev_joined': 'انضم إلى الحلف',
+      'aev_left': 'غادر الحلف',
+      'aev_kicked': 'تم طرده من الحلف',
       'aev_promoted': 'تم تعديل رتبته',
-      'aev_leader_transferred': 'تسلّم قيادة التحالف',
+      'aev_leader_transferred': 'تسلّم قيادة الحلف',
       'aev_helped': 'ساعد زميلاً في مؤقّته',
-      'aev_donated': 'تبرع لأبحاث التحالف',
-      'aev_tech_leveled': 'ارتقى بمستوى بحث للتحالف',
+      'aev_donated': 'تبرع لأبحاث الحلف',
+      'aev_tech_leveled': 'ارتقى بمستوى بحث للحلف',
       'err_invalid_tag': 'الاختصار يجب أن يكون 3 حروف بالضبط.',
       'err_tag_taken': 'هذا الاختصار مستخدم بالفعل.',
-      'err_name_taken': 'اسم التحالف مستخدم بالفعل.',
-      'err_already_in_alliance': 'أنت بالفعل في تحالف.',
-      'err_not_in_alliance': 'أنت لست في تحالف.',
-      'err_alliance_full': 'التحالف مكتمل العدد.',
+      'err_name_taken': 'اسم الحلف مستخدم بالفعل.',
+      'err_already_in_alliance': 'أنت بالفعل في حلف.',
+      'err_not_in_alliance': 'أنت لست في حلف.',
+      'err_alliance_full': 'الحلف مكتمل العدد.',
       'err_insufficient_rank': 'رتبتك لا تسمح بهذا الإجراء.',
-      'err_not_enough_honor': 'نقاط التحالف غير كافية.',
+      'err_not_enough_honor': 'نقاط الحلف غير كافية.',
       'err_daily_donation_limit': 'وصلت للحد اليومي للتبرع.',
-      'err_tech_max_level': 'وصل بحث التحالف لأعلى مستوى.',
+      'err_tech_max_level': 'وصل بحث الحلف لأعلى مستوى.',
       'err_help_limit_reached': 'وصل هذا المؤقّت للحد الأقصى (10 مساعدات).',
       'err_already_helped': 'لقد ساعدت هذا المؤقّت مسبقاً.',
       'err_weekly_shop_limit': 'وصلت للحد الأسبوعي لشراء هذا العنصر.',
       'err_alliance_cooldown':
-          'يجب الانتظار 24 ساعة بعد الخروج أو الطرد قبل الانضمام لتحالف آخر.',
+          'يجب الانتظار 24 ساعة بعد الخروج أو الطرد قبل الانضمام لحلف آخر.',
       'events_title': 'المهام والأحداث',
       'tab_daily': 'اليومية',
       'tab_sign_in': 'التسجيل',
@@ -785,14 +787,14 @@ class AppStrings {
       'dq_upgrade_building': 'ترقية أو بناء مبنى',
       'dq_train_troops': 'تدريب جنود في الثكنة',
       'dq_start_research': 'بدء بحث في بيت الحكمة',
-      'dq_alliance_action': 'مساعدة أو تبرع للتحالف',
+      'dq_alliance_action': 'مساعدة أو تبرع للحلف',
       'dq_map_march': 'إرسال حملة على الخريطة',
       'ach_palace_builder': 'باني القصر (مستوى 5)',
       'ach_lord_of_hosts': 'قائد الجيوش (1,000 جندي)',
       'ach_wisdom_seeker': 'طالب الحكمة (3 مستويات بحث)',
       'ach_hero_commander': 'جامع الأبطال (بطلان)',
       'ach_forge_master': 'شيخ الصناعة (قطعة عتاد)',
-      'ach_brotherhood_pillar': 'ركن التحالف (الانضمام لتحالف)',
+      'ach_brotherhood_pillar': 'ركن الحلف (الانضمام لحلف)',
       'title_architect_of_zahra': 'معمار الزهراء (+4% بناء)',
       'title_sword_of_andalus': 'سيف الأندلس (+4% هجوم)',
       'title_scholar_of_cordoba': 'عالم قرطبة (+4% بحث)',
@@ -889,14 +891,14 @@ class AppStrings {
       'exit_game_message': 'بدك تطلع من اللعبة؟',
       'exit_game_confirm': 'خروج',
       'leave_confirm':
-          'بتطلع من [{tag}] {name} وبتخسر نقاط التحالف ({honor}). ما بتقدر تنضم لأي تحالف أو ترجع قبل {hours} ساعة.',
+          'بتطلع من [{tag}] {name} وبتخسر نقاط الحلف ({honor}). ما بتقدر تنضم لأي حلف أو ترجع قبل {hours} ساعة.',
       'leave_confirm_leader':
           'أنت القائد: القيادة بتنتقل تلقائياً لأعلى عضو رتبة.',
-      'disband_alliance': 'حل التحالف',
+      'disband_alliance': 'حل الحلف',
       'disband_confirm':
-          'أنت آخر عضو: خروجك بيحل [{tag}] {name} نهائياً، وبتضيع أبحاثه ونقاطك ({honor}). ما بتقدر تنضم لتحالف أو تأسس واحد قبل {hours} ساعة.',
+          'أنت آخر عضو: خروجك بيحل [{tag}] {name} نهائياً، وبتضيع أبحاثه ونقاطك ({honor}). ما بتقدر تنضم لحلف أو تأسس واحد قبل {hours} ساعة.',
       'kick_confirm':
-          'بيطلع {name} من التحالف وبيخسر نقاطه، وما بيقدر ينضم لأي تحالف قبل {hours} ساعة.',
+          'بيطلع {name} من الحلف وبيخسر نقاطه، وما بيقدر ينضم لأي حلف قبل {hours} ساعة.',
       'transfer_confirm':
           '{name} بيصير القائد (R5) وأنت بتصير R4. ما بترجعلك القيادة إلا إذا هو نقلها.',
       'dismantle_confirm':
@@ -960,7 +962,7 @@ class AppStrings {
       'src_pets': 'الحيوانات الأندلسية',
       'src_titles': 'الألقاب',
       'src_buffs': 'التأثيرات المؤقتة',
-      'src_alliance': 'تقنيات التحالف',
+      'src_alliance': 'تقنيات الحلف',
       'report_attacked': 'هجومك',
       'report_defended': 'دفاعك عن مدينتك',
       'loot_gained': 'غنمت',
@@ -1063,7 +1065,7 @@ class AppStrings {
       'reinforce_ally_battle_losses': 'خسائر تعزيزك لمدينة',
       'scout_reinforcement_troops': 'جنود تعزيز حليف',
       'alliance_leader_label': 'القائد',
-      'alliance_joined_success': 'تم الانضمام إلى التحالف',
+      'alliance_joined_success': 'تم الانضمام إلى الحلف',
       // Batch 20b: Rallies, War screen, Defense Line, Big Raider Camp
       'err_too_far_for_rally': 'جيشك أبعد من أن يصل قبل انطلاق الحشد.',
       'err_target_palace_too_low': 'قصر الهدف أقل من قصرك بـ 5 مستويات أو أكثر.',
@@ -1076,22 +1078,22 @@ class AppStrings {
       'formation': 'التشكيلة',
       'rally_min_participants': 'إذا قلّ عدد المشاركين عن {n} عند الانطلاق، يُلغى الحشد.',
       'err_already_joined': 'لقد انضممت إلى هذا الحشد مسبقاً.',
-      'err_not_same_alliance': 'هذا الإجراء متاح لأعضاء نفس التحالف فقط.',
+      'err_not_same_alliance': 'هذا الإجراء متاح لأعضاء نفس الحلف فقط.',
       'err_not_rally_leader': 'فقط قائد الحشد يمكنه تنفيذ هذا الإجراء.',
       'err_not_rally_participant': 'أنت لست مشاركاً نشطاً في هذا الحشد.',
       'err_leader_must_cancel': 'على قائد الحشد إلغاء الحشد بدلاً من الانسحاب.',
       'err_invalid_rally_duration': 'مدة الحشد غير صالحة.',
-      'err_rally_only_target': 'معسكر الغزاة الكبير لا يُهاجم إلا بحشد تحالف.',
+      'err_rally_only_target': 'معسكر الغزاة الكبير لا يُهاجم إلا بحشد حلف.',
       'err_rally_march_cannot_recall': 'استخدم الانسحاب أو إلغاء الحشد قبل الانطلاق.',
       'war_screen_title': 'الحروب والحشود',
       'war_tab_rallies': 'الحشود',
       'war_tab_defense': 'الدفاع',
       'war_tab_history': 'السجل',
       'war_empty_rallies': 'لا توجد حشود جارية حالياً.',
-      'war_empty_defense': 'لا توجد هجمات قادمة على مدن التحالف.',
+      'war_empty_defense': 'لا توجد هجمات قادمة على مدن الحلف.',
       'war_empty_history': 'لا توجد حشود سابقة في السجل.',
-      'war_no_alliance_msg': 'يجب أن تنضم إلى تحالف أولاً لمتابعة الحروب والحشود.',
-      'war_join_alliance_btn': 'الانضمام إلى تحالف',
+      'war_no_alliance_msg': 'يجب أن تنضم إلى حلف أولاً لمتابعة الحروب والحشود.',
+      'war_join_alliance_btn': 'الانضمام إلى حلف',
       'war_incoming_rally': 'حشد قادم',
       'war_incoming_solo': 'هجوم فردي',
       'war_target_label': 'الهدف',
@@ -1150,7 +1152,7 @@ class AppStrings {
       'err_reinforce_capacity_exceeded': 'تجاوزت سعة دار السفراء المتاحة لدى الحليف.',
       'err_not_garrisoned': 'هذا الجيش غير مرابط في مدينتك حالياً.',
       'err_already_returned': 'عاد هذا الجيش بالفعل.',
-      'err_different_kingdom': 'هذا التحالف في مملكة أخرى.',
+      'err_different_kingdom': 'هذا الحلف في مملكة أخرى.',
       'settings_audio_motion': 'الصوت والحركة',
       'settings_music': 'الموسيقى',
       'settings_sfx': 'المؤثرات الصوتية',
@@ -1161,7 +1163,7 @@ class AppStrings {
           'اختيارك محفوظ، والإشعارات رح توصلك لما نشغّلها بالنسخة الجاية.',
       'settings_blocked': 'قائمة الحظر',
       'settings_blocked_note':
-          'اللاعب المحظور ما بتظهرلك رسائله بالدردشة ولا طلباته للانضمام لتحالفك.',
+          'اللاعب المحظور ما بتظهرلك رسائله بالدردشة ولا طلباته للانضمام لحلفك.',
       'settings_no_blocked': 'ما حظرت حدا.',
       'settings_help': 'المساعدة',
       'settings_account': 'الحساب والخصوصية',
@@ -1171,12 +1173,12 @@ class AppStrings {
       'block_player': 'حظر',
       'unblock_player': 'فك الحظر',
       'block_player_ask':
-          'بدك تحظر «{n}»؟ ما رح تشوف رسائله بالدردشة ولا طلباته للانضمام لتحالفك.',
+          'بدك تحظر «{n}»؟ ما رح تشوف رسائله بالدردشة ولا طلباته للانضمام لحلفك.',
       'player_blocked': 'انحظر «{n}»',
       'notify_timers': 'خلص البناء أو التدريب أو البحث',
       'notify_attacks': 'هجوم جاي على مدينتك',
       'notify_gifts': 'الهدايا والصناديق الجاهزة',
-      'notify_alliance': 'أخبار التحالف وطلبات المساعدة',
+      'notify_alliance': 'أخبار الحلف وطلبات المساعدة',
       'help_city_title': 'البناء والموارد',
       'help_city_body':
           'المزارع والمناشر والمحاجر بتنتج لحالها كل ساعة، والمخزن هو اللي بيحدد كم بتقدر تجمع. طوّر القصر عشان تفتح مباني وأراضي جديدة، لأن ما في مبنى بيعلى فوق مستواه.',
@@ -1189,14 +1191,14 @@ class AppStrings {
       'help_gear_title': 'عتاد الأمير',
       'help_gear_body':
           'المواد بتجي من صندوقك اليومي ومن أعداء الخريطة. اصنع القطعة الرمادية من دار الصناعة، وبعدها ارفعها جودة ورا جودة. قطع الطقم الواحد بتعطي مكافأة زيادة.',
-      'help_map_title': 'الخريطة والتحالف',
+      'help_map_title': 'الخريطة والحلف',
       'help_map_body':
-          'ابعث جيشك يجمع موارد أو يقاتل قطاع الطرق، وكل هجوم عليهم بياخد 10 همة. انضم لتحالف عشان يقصّروا وقت بنائك، والدرع بيحمي مدينتك من الهجوم.',
+          'ابعث جيشك يجمع موارد أو يقاتل قطاع الطرق، وكل هجوم عليهم بياخد 10 همة. انضم لحلف عشان يقصّروا وقت بنائك، والدرع بيحمي مدينتك من الهجوم.',
       'err_unknown_player': 'ما لقينا هاللاعب.',
       'err_cannot_block_self': 'ما بتقدر تحظر حالك.',
       'err_block_list_full': 'قائمة الحظر مليانة، شيل حدا منها أول.',
       // Alliance chat (Batch 15a)
-      'alliance_chat_title': 'دردشة التحالف',
+      'alliance_chat_title': 'دردشة الحلف',
       'alliance_chat_empty': 'ما في رسائل بعد. ابدأ المحادثة مع حلفائك!',
       'alliance_chat_load_error': 'تعذّر تحميل الدردشة.',
       'alliance_chat_retry': 'إعادة المحاولة',
@@ -1211,10 +1213,10 @@ class AppStrings {
       'alliance_chat_report': 'إبلاغ عن الرسالة',
       'alliance_chat_report_ask': 'هل تريد الإبلاغ عن رسالة «{n}» للمراجعة؟',
       'alliance_chat_reported': 'تم إرسال البلاغ للمراجعة.',
-      'alliance_chat_kicked': 'لم تعد عضواً في هذا التحالف.',
+      'alliance_chat_kicked': 'لم تعد عضواً في هذا الحلف.',
       'player_profile': 'الملف',
       'profile_emir_level': 'مستوى الأمير',
-      'profile_no_alliance': 'بدون تحالف',
+      'profile_no_alliance': 'بدون حلف',
       'player_unblocked': 'تم فك الحظر عن «{n}».',
       'report_player': 'إبلاغ عن اللاعب',
       'report_player_why': 'شو سبب الإبلاغ عن «{n}»؟',
@@ -1379,7 +1381,7 @@ class AppStrings {
       'sq_d1_heroes_2': 'جنّد بطلين في دار الأبطال',
       'sq_d2_palace_4': 'ارفع القصر إلى المستوى 4',
       'sq_d2_build_hospital': 'ابنِ دار الشفاء',
-      'sq_d2_join_or_create_alliance': 'انضم أو أنشئ تحالفاً',
+      'sq_d2_join_or_create_alliance': 'انضم أو أنشئ حلفاً',
       'sq_d2_research_2': 'أكمل مستويين من الأبحاث',
       'sq_d3_palace_5': 'ارفع القصر إلى المستوى 5',
       'sq_d3_hero_level_5': 'ارفع مستوى أي بطل إلى 5',
@@ -2051,6 +2053,8 @@ class AppStrings {
       'err_cannot_scout_self': 'Cannot scout your own city.',
       'alliance_title': 'Alliance',
       'alliance_browse': 'Browse',
+      'search_btn': 'Search',
+      'alliance_search_hint': 'Alliance name or tag',
       'alliance_create': 'Create Alliance',
       'alliance_name': 'Alliance Name',
       'alliance_tag': 'Tag (3 letters)',
@@ -2935,6 +2939,8 @@ class AppStrings {
   String itemName(String key) => get(key);
   String get allianceTitle => get('alliance_title');
   String get allianceBrowse => get('alliance_browse');
+  String get searchBtn => get('search_btn');
+  String get allianceSearchHint => get('alliance_search_hint');
   String get allianceCreate => get('alliance_create');
   String get allianceName => get('alliance_name');
   String get allianceTag => get('alliance_tag');
@@ -3538,10 +3544,12 @@ class AppStrings {
     final x = (meta['target_x'] as num?)?.toInt() ?? 0;
     final y = (meta['target_y'] as num?)?.toInt() ?? 0;
     final mins = (meta['duration_minutes'] as num?)?.toInt() ?? 5;
+    final xy = coords(x, y);
     if (targetType == 'big_raider_camp') {
       final level = (meta['target_level'] as num?)?.toInt() ?? 1;
       return get('rally_chat_notice_camp')
           .replaceAll('{level}', '$level')
+          .replaceAll('({x}, {y})', xy)
           .replaceAll('{x}', '$x')
           .replaceAll('{y}', '$y')
           .replaceAll('{m}', '$mins');
@@ -3549,6 +3557,7 @@ class AppStrings {
     final target = (meta['target_city_name'] as String?) ?? '';
     return get('rally_chat_notice_city')
         .replaceAll('{target}', target)
+        .replaceAll('({x}, {y})', xy)
         .replaceAll('{x}', '$x')
         .replaceAll('{y}', '$y')
         .replaceAll('{m}', '$mins');
@@ -3639,6 +3648,9 @@ class AppStrings {
         ? text
         : '\u2067\u2066$number\u2069 ${text.substring(word.start)}\u2069';
   }
+
+  /// Formats map coordinates `(x, y)` left-to-right without line breaking inside.
+  static String coords(int x, int y) => ltr('\u200E($x,\u00A0\u200E$y)\u200E');
 
   /// Size mark on an item's picture (`50K`, `60m`, `3d`) in the language of the screen.
   String itemBadge(String badge) {

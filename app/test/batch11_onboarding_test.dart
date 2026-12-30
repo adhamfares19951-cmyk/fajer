@@ -231,7 +231,7 @@ void main() {
     expect(find.text('مهام البداية (أول 3 أيام)'), findsOneWidget);
     expect(find.text('ارفع القصر إلى المستوى 3'), findsOneWidget);
     expect(find.text('روح'), findsOneWidget);
-    expect(find.text('انضم أو أنشئ تحالفاً'), findsOneWidget);
+    expect(find.text('انضم أو أنشئ حلفاً'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
   });
 

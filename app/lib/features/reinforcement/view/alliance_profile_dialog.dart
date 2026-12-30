@@ -256,6 +256,7 @@ class _AllianceProfileBody extends StatelessWidget {
                           child: GameAssetImage(
                             assetPath: GameArt.playerAvatar(m.cityId),
                             fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
                             decodeWidth: 64,
                             fallback: const Icon(Icons.person,
                                 size: 18, color: Kit2Colors.title),

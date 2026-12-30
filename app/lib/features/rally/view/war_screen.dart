@@ -566,7 +566,7 @@ class _WarScreenState extends State<WarScreen> {
                         runSpacing: 2,
                         children: [
                           Text(
-                            '${s.rallyStatusLabel(r.status)} · ${AppStrings.ltr('(${r.targetX}, ${r.targetY})')}',
+                            '${s.rallyStatusLabel(r.status)} · ${AppStrings.coords(r.targetX, r.targetY)}',
                             style: const TextStyle(
                                 color: AppTheme.sand, fontSize: 11.5),
                           ),
@@ -741,7 +741,7 @@ class _WarScreenState extends State<WarScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${s.warTargetLabel}: ${inc.targetCityName} ${AppStrings.ltr('(${inc.targetX}, ${inc.targetY})')}',
+                      '${s.warTargetLabel}: ${inc.targetCityName} ${AppStrings.coords(inc.targetX, inc.targetY)}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -907,6 +907,7 @@ class _PortraitSquare extends StatelessWidget {
           child: GameAssetImage(
             assetPath: assetPath,
             fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
             decodeWidth: size * 2,
             fallback: const Icon(Icons.shield, color: Kit2Colors.title),
           ),

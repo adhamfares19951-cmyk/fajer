@@ -1069,6 +1069,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
         width: 36,
         height: 36,
         decoration: BoxDecoration(
+          color: const Color(0xFF132238),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isMine ? Kit2Colors.line : const Color(0x995B8BC4),
@@ -1080,6 +1081,7 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
           child: GameAssetImage(
             assetPath: GameArt.playerAvatar(msg.senderCityId, isMe: isMine),
             fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
             decodeWidth: 72,
             fallback: const Icon(Icons.person,
                 size: 18, color: Kit2Colors.title),

@@ -384,6 +384,7 @@ class _PodiumCard extends StatelessWidget {
                                 isMe: entry.isMine,
                               ),
                         fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
                         decodeWidth: 160,
                         fallback: Icon(
                           isAlliance ? Icons.shield : Icons.person,
@@ -524,14 +525,20 @@ class _PinnedMyRankBar extends StatelessWidget {
                     child: SizedBox(
                       width: 34,
                       height: 34,
-                      child: GameAssetImage(
-                        assetPath: isAlliance
-                            ? GameArt.menu('alliance')
-                            : GameArt.playerAvatar(entry.id, isMe: true),
-                        fit: BoxFit.cover,
-                        decodeWidth: 68,
-                        fallback: const Icon(Icons.person,
-                            size: 18, color: Kit2Colors.title),
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF132238),
+                        ),
+                        child: GameAssetImage(
+                          assetPath: isAlliance
+                              ? GameArt.menu('alliance')
+                              : GameArt.playerAvatar(entry.id, isMe: true),
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          decodeWidth: 68,
+                          fallback: const Icon(Icons.person,
+                              size: 18, color: Kit2Colors.title),
+                        ),
                       ),
                     ),
                   ),
@@ -617,16 +624,20 @@ class _RankingRow extends StatelessWidget {
               child: SizedBox(
                 width: 36,
                 height: 36,
-                child: GameAssetImage(
-                  assetPath: isAlliance
-                      ? GameArt.menu('alliance')
-                      : GameArt.playerAvatar(entry.id, isMe: entry.isMine),
-                  fit: BoxFit.cover,
-                  decodeWidth: 72,
-                  fallback: Icon(
-                    isAlliance ? Icons.shield : Icons.person,
-                    size: 18,
-                    color: Kit2Colors.title,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(color: Color(0xFF132238)),
+                  child: GameAssetImage(
+                    assetPath: isAlliance
+                        ? GameArt.menu('alliance')
+                        : GameArt.playerAvatar(entry.id, isMe: entry.isMine),
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    decodeWidth: 72,
+                    fallback: Icon(
+                      isAlliance ? Icons.shield : Icons.person,
+                      size: 18,
+                      color: Kit2Colors.title,
+                    ),
                   ),
                 ),
               ),

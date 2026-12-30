@@ -171,10 +171,29 @@ void main() {
       'assets/interiors/inside_warehouse.webp',
     );
     expect(GameArt.playerAvatar(12, isMe: true), GameArt.emir);
-    final a1 = GameArt.playerAvatar(12);
-    final a2 = GameArt.playerAvatar(12);
-    expect(a1, a2);
-    expect(a1, startsWith('assets/avatars/avatar_'));
+    expect(GameArt.playerAvatar(null, isMe: true), GameArt.emir);
+
+    // Other players use only avatar_1..4 (avatar_5..8 wait for avatar picker),
+    // and the same cityId always resolves to the same portrait.
+    final allowed = {
+      'assets/avatars/avatar_1.webp',
+      'assets/avatars/avatar_2.webp',
+      'assets/avatars/avatar_3.webp',
+      'assets/avatars/avatar_4.webp',
+    };
+    final seen = <String>{};
+    for (var id = -5; id <= 50; id++) {
+      final first = GameArt.playerAvatar(id);
+      final second = GameArt.playerAvatar(id);
+      expect(first, second, reason: 'cityId $id must be deterministic');
+      expect(
+        allowed.contains(first),
+        isTrue,
+        reason: 'cityId $id returned unexpected portrait: $first',
+      );
+      seen.add(first);
+    }
+    expect(seen, equals(allowed));
     for (var i = 1; i <= 8; i++) {
       expect(
         File('assets/avatars/avatar_$i.webp').existsSync(),
@@ -182,6 +201,36 @@ void main() {
         reason: 'avatar_$i.webp must exist',
       );
     }
+  });
+
+  test('Coordinates helper keeps (x, y) LTR and unbreakable in chat & war cards',
+      () {
+    final xy = AppStrings.coords(214, 146);
+    expect(xy.startsWith('\u2066'), isTrue);
+    expect(xy.endsWith('\u2069'), isTrue);
+    expect(xy.contains('214'), isTrue);
+    expect(xy.contains('146'), isTrue);
+    expect(xy.indexOf('214'), lessThan(xy.indexOf('146')));
+    expect(xy.contains('\u00A0'), isTrue);
+    expect(xy.contains(' '), isFalse);
+
+    final campNotice = ar.rallyChatNoticeText(const {
+      'target_type': 'big_raider_camp',
+      'target_level': 10,
+      'target_x': 214,
+      'target_y': 146,
+      'duration_minutes': 5,
+    });
+    expect(campNotice, contains(xy));
+
+    final cityNotice = ar.rallyChatNoticeText(const {
+      'target_type': 'city',
+      'target_city_name': 'قرطبة',
+      'target_x': 120,
+      'target_y': 88,
+      'duration_minutes': 10,
+    });
+    expect(cityNotice, contains(AppStrings.coords(120, 88)));
   });
 
   testWidgets('Piece 0: Army overview tab uses game_kit2 with zero GamePanel',
@@ -391,6 +440,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GamePanel), findsNothing);
     expect(find.byType(TabBar), findsNothing);
+    expect(find.text(ar.searchBtn), findsOneWidget);
 
     await tester.tap(find.text(ar.joinNow));
     await tester.pumpAndSettle();
@@ -490,6 +540,7 @@ void main() {
     expect(find.byType(GamePanel), findsNothing);
     expect(find.byType(TabBar), findsNothing);
     expect(find.byType(Kit2Tabs<int>), findsOneWidget);
+    expect(find.textContaining(AppStrings.coords(15, 15)), findsOneWidget);
 
     // Kick participant confirmation
     await tester.tap(find.byKey(const ValueKey('kick_participant_9')));

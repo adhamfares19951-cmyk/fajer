@@ -80,7 +80,7 @@ void main() {
     answer(_json({'is_mine': true, 'alliance': null, 'title_key': null}));
     await open(tester);
 
-    expect(find.text('بدون تحالف'), findsOneWidget);
+    expect(find.text('بدون حلف'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile_report_btn')), findsNothing);
     expect(find.byKey(const ValueKey('profile_block_btn')), findsNothing);
   });
