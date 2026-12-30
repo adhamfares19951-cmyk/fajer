@@ -243,6 +243,58 @@ Future<void> showHeroesScreen(
   );
 }
 
+/// A hero standing on a background: the sides and the bottom of the picture fade out, so
+/// the place where it was cut does not show.
+class SoftEdgeHero extends StatelessWidget {
+  const SoftEdgeHero({
+    super.key,
+    required this.heroKey,
+    required this.decodeWidth,
+    required this.fallback,
+  });
+
+  final String heroKey;
+  final double decodeWidth;
+  final Widget fallback;
+
+  static const _sides = LinearGradient(
+    colors: [
+      Colors.transparent,
+      Colors.black,
+      Colors.black,
+      Colors.transparent,
+    ],
+    stops: [0, .16, .84, 1],
+  );
+  static const _bottom = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Colors.black, Colors.black, Colors.transparent],
+    stops: [0, .72, 1],
+  );
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+        // The shape of the pictures, so the fade starts at their own edges.
+        aspectRatio: 3 / 4,
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: _bottom.createShader,
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: _sides.createShader,
+            child: GameAssetImage(
+              assetPath: GameArt.hero(heroKey),
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomCenter,
+              decodeWidth: decodeWidth,
+              fallback: fallback,
+            ),
+          ),
+        ),
+      );
+}
+
 class HeroesScreen extends StatefulWidget {
   const HeroesScreen({super.key, this.initialTab = HeroesTab.roster});
 
@@ -951,10 +1003,8 @@ class _RecruitViewState extends State<_RecruitView> {
                           bottom: 24,
                           child: SizedBox(
                             height: heroHeight,
-                            child: GameAssetImage(
-                              assetPath: GameArt.hero(featuredHeroKey),
-                              fit: BoxFit.contain,
-                              alignment: Alignment.bottomCenter,
+                            child: SoftEdgeHero(
+                              heroKey: featuredHeroKey,
                               decodeWidth: 280,
                               fallback: const Icon(
                                 Icons.auto_awesome,
@@ -1357,10 +1407,8 @@ class _HeroDetailScreenState extends State<HeroDetailScreen> {
                       top: 4,
                       bottom: 24,
                       child: Center(
-                        child: GameAssetImage(
-                          assetPath: GameArt.hero(hero.key),
-                          fit: BoxFit.contain,
-                          alignment: Alignment.bottomCenter,
+                        child: SoftEdgeHero(
+                          heroKey: hero.key,
                           decodeWidth: 260,
                           fallback: Icon(
                             _heroEmblem(hero.specialty),
@@ -1739,37 +1787,19 @@ class _UniversalShardBox extends StatelessWidget {
                 ),
               ),
               if (recruit.universalShards > 0)
-                TextButton(
+                _ConvertButton(
+                  label: AppStrings.ltr('+1'),
                   onPressed: canConvert ? () => onConvert(1) : null,
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFD8B4FE),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    minimumSize: const Size(0, 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: const Text('+1'),
                 ),
-              if (maxBatch > 1)
-                TextButton(
+              if (maxBatch > 1) ...[
+                const SizedBox(width: 8),
+                _ConvertButton(
+                  label: maxBatch == recruit.universalShards
+                      ? s.all
+                      : AppStrings.ltr('+$maxBatch'),
                   onPressed: canConvert ? () => onConvert(maxBatch) : null,
-                  style: TextButton.styleFrom(
-                    foregroundColor: Kit2Colors.title,
-                    textStyle: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    minimumSize: const Size(0, 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: Text(
-                    maxBatch == recruit.universalShards
-                        ? s.all
-                        : AppStrings.ltr('+$maxBatch'),
-                  ),
                 ),
+              ],
             ],
           ),
           if (isLegendary) ...[
@@ -1801,6 +1831,42 @@ class _UniversalShardBox extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ConvertButton extends StatelessWidget {
+  const _ConvertButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Kit2Colors.title,
+          disabledForegroundColor: AppTheme.sand,
+          backgroundColor: const Color(0xFF2A2050),
+          side: BorderSide(
+            color: onPressed == null
+                ? const Color(0x55D9A441)
+                : Kit2Colors.line,
+            width: 1.4,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+          ),
+          minimumSize: const Size(52, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
+        child: Text(label),
+      );
 }
 
 class _HeroStatBox extends StatelessWidget {

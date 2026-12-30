@@ -224,7 +224,8 @@ class Kit2Header extends StatelessWidget {
                   size: 18, color: Kit2Colors.title),
             ),
           ),
-          if (trailing != null) PositionedDirectional(end: 10, child: trailing!),
+          if (trailing != null)
+            PositionedDirectional(end: 10, child: trailing!),
         ],
       ),
     );
@@ -693,7 +694,8 @@ class TileGrid extends StatelessWidget {
             children: [
               // Rounded down so a full row never wraps.
               for (final child in children)
-                SizedBox(width: (width * 100).floorToDouble() / 100, child: child),
+                SizedBox(
+                    width: (width * 100).floorToDouble() / 100, child: child),
             ],
           );
         },
@@ -741,65 +743,114 @@ class HeroTile extends StatelessWidget {
       picture: GameArt.hero(heroKey),
       name: name,
       rarity: GameArt.heroRarity(rarity),
-      onTap: onTap,
       fallbackIcon: Icons.person,
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Stack(
+    // One button for the whole tile, the name included.
+    return Semantics(
+      button: onTap != null,
+      label: owned ? '$name · $level' : name,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            owned ? tile : ColorFiltered(colorFilter: _grey, child: tile),
-            if (owned)
-              PositionedDirectional(
-                top: 8,
-                start: 10,
-                child: IgnorePointer(
-                  child: _TileText('$level', alignment: Alignment.center),
-                ),
-              ),
-            if (owned && stars > 0)
-              PositionedDirectional(
-                bottom: 5,
-                start: 4,
-                end: 4,
-                child: IgnorePointer(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < stars; i++)
-                          const Icon(
-                            Icons.star,
-                            size: 12,
-                            color: Kit2Colors.title,
-                            shadows: _textShadow,
-                          ),
-                      ],
+            Stack(
+              children: [
+                owned ? tile : ColorFiltered(colorFilter: _grey, child: tile),
+                if (owned)
+                  PositionedDirectional(
+                    top: 8,
+                    start: 10,
+                    child: IgnorePointer(
+                      child: _TileText('$level', alignment: Alignment.center),
                     ),
                   ),
-                ),
-              ),
+                if (owned && stars > 0)
+                  PositionedDirectional(
+                    bottom: 5,
+                    start: 4,
+                    end: 4,
+                    child: IgnorePointer(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < stars; i++)
+                              const Icon(
+                                Icons.star,
+                                size: 12,
+                                color: Kit2Colors.title,
+                                shadows: _textShadow,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            TwoLineName(name, fontSize: 12, fontWeight: FontWeight.w700),
+            if (!owned) ...[
+              const SizedBox(height: 3),
+              Kit2Bar(parts: [
+                (shardProgress.clamp(0, 1).toDouble(), Kit2Colors.line)
+              ]),
+            ],
           ],
         ),
-        const SizedBox(height: 3),
-        Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppTheme.ivory,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
+/// A name under a picture. It may take two lines, and always keeps the height of two so
+/// the tiles of a row stay level; a longer one shrinks instead of being cut.
+class TwoLineName extends StatelessWidget {
+  const TwoLineName(
+    this.name, {
+    super.key,
+    required this.fontSize,
+    this.color = AppTheme.ivory,
+    this.fontWeight = FontWeight.w800,
+  });
+
+  final String name;
+  final double fontSize;
+  final Color color;
+  final FontWeight fontWeight;
+
+  static const _lineHeight = 1.3;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = MediaQuery.textScalerOf(context).scale(fontSize) * _lineHeight;
+    return SizedBox(
+      height: (line * 2).ceilToDouble(),
+      child: LayoutBuilder(
+        builder: (_, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: box.maxWidth,
+            child: Text(
+              name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: color,
+                fontSize: fontSize,
+                height: _lineHeight,
+                fontWeight: fontWeight,
+              ),
+            ),
           ),
         ),
-        if (!owned) ...[
-          const SizedBox(height: 3),
-          Kit2Bar(parts: [(shardProgress.clamp(0, 1).toDouble(), Kit2Colors.line)]),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -1287,8 +1338,7 @@ class Kit2Empty extends StatelessWidget {
                   child: Text(
                     text,
                     textAlign: TextAlign.center,
-                    style:
-                        const TextStyle(color: AppTheme.ivory, fontSize: 14),
+                    style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
                   ),
                 ),
               ),

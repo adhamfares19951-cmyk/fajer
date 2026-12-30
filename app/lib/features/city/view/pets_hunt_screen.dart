@@ -863,18 +863,12 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                Text(
+                                TwoLineName(
                                   s.petName(pKey),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Kit2Colors.title
-                                        : AppTheme.ivory,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                  fontSize: 10.5,
+                                  color: isSelected
+                                      ? Kit2Colors.title
+                                      : AppTheme.ivory,
                                 ),
                               ],
                             ),

@@ -30,14 +30,20 @@ Future<void> _loadCairoFont() async {
   await cairo.load();
 }
 
-City _richUi3City({bool heroGuideStep = false}) => testCity({
+City _richUi3City({
+  bool heroGuideStep = false,
+  int forgeLevel = 8,
+  bool forgeBusy = false,
+  int stone = 500000,
+}) =>
+    testCity({
       'gold': 25000,
       'power': 1425000,
       'palace_level': 18,
       'resources': [
         stock('wheat', 900000, capacity: 4000000),
         stock('wood', 800000, capacity: 4000000),
-        stock('stone', 500000, capacity: 4000000),
+        stock('stone', stone, capacity: 4000000),
         stock('dinar', 250000, capacity: 4000000),
         stock('iron', 120000, capacity: 4000000),
       ],
@@ -103,17 +109,24 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             },
             'skills': [
               {
-                'key': 'gibraltar_charge',
+                'key': 'burn_the_ships',
                 'stat': 'infantry_attack',
-                'value': 0.12,
+                'value': 0.14,
                 'unlock_star': 1,
                 'unlocked': true,
               },
               {
-                'key': 'iron_discipline',
-                'stat': 'infantry_defense',
-                'value': 0.08,
-                'unlock_star': 4,
+                'key': 'jabal_tariq',
+                'stat': 'all_defense',
+                'value': 0.06,
+                'unlock_star': 3,
+                'unlocked': true,
+              },
+              {
+                'key': 'conqueror_andalus',
+                'stat': 'all_attack',
+                'value': 0.05,
+                'unlock_star': 5,
                 'unlocked': false,
               },
             ],
@@ -140,19 +153,33 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             },
             'skills': [
               {
-                'key': 'siege_breaker',
+                'key': 'marrakesh_siege',
                 'stat': 'siege_attack',
-                'value': 0.10,
+                'value': 0.12,
                 'unlock_star': 1,
                 'unlocked': true,
+              },
+              {
+                'key': 'almohad_engines',
+                'stat': 'siege_defense',
+                'value': 0.06,
+                'unlock_star': 3,
+                'unlocked': false,
+              },
+              {
+                'key': 'wall_shatterer',
+                'stat': 'siege_attack',
+                'value': 0.05,
+                'unlock_star': 5,
+                'unlocked': false,
               },
             ],
           },
           {
             'key': 'yusuf_ibn_tashfin',
-            'rarity': 'legendary',
-            'troop_type': 'cavalry',
-            'specialty': 'cavalry_attack',
+            'rarity': 'rare',
+            'troop_type': 'infantry',
+            'specialty': 'infantry_defense',
             'scope': 'march',
             'recruited': false,
             'level': 1,
@@ -167,17 +194,31 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             },
             'skills': [
               {
-                'key': 'zallaqa_thunder',
-                'stat': 'cavalry_attack',
-                'value': 0.12,
+                'key': 'zallaqa_shield',
+                'stat': 'infantry_defense',
+                'value': 0.07,
                 'unlock_star': 1,
+                'unlocked': false,
+              },
+              {
+                'key': 'desert_resolve',
+                'stat': 'wall_defense',
+                'value': 0.06,
+                'unlock_star': 3,
+                'unlocked': false,
+              },
+              {
+                'key': 'iron_discipline',
+                'stat': 'all_defense',
+                'value': 0.05,
+                'unlock_star': 5,
                 'unlocked': false,
               },
             ],
           },
           {
             'key': 'ziryab',
-            'rarity': 'rare',
+            'rarity': 'common',
             'troop_type': 'city',
             'specialty': 'economy',
             'scope': 'city',
@@ -192,7 +233,29 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
               'leadership': 90,
               'power': 1200,
             },
-            'skills': [],
+            'skills': [
+              {
+                'key': 'cordoba_court',
+                'stat': 'dinar_production',
+                'value': 0.05,
+                'unlock_star': 1,
+                'unlocked': false,
+              },
+              {
+                'key': 'andalusian_harvest',
+                'stat': 'wheat_production',
+                'value': 0.05,
+                'unlock_star': 3,
+                'unlocked': false,
+              },
+              {
+                'key': 'patron_of_arts',
+                'stat': 'dinar_production',
+                'value': 0.04,
+                'unlock_star': 5,
+                'unlocked': false,
+              },
+            ],
           },
         ],
       },
@@ -220,7 +283,10 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'slot_type': 'weapon',
             'quality': 'green',
             'equipped_slot': 'weapon',
-            'stats': {'construction_speed': 0.05},
+            'stats': {
+              'construction_speed': 0.0224,
+              'warehouse_capacity': 0.024,
+            },
             'power': 420,
             'gems': [],
           },
@@ -230,7 +296,10 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'slot_type': 'head',
             'quality': 'grey',
             'equipped_slot': 'head',
-            'stats': {'construction_speed': 0.02},
+            'stats': {
+              'construction_speed': 0.015,
+              'stone_production': 0.012,
+            },
             'power': 180,
             'gems': [],
           },
@@ -240,7 +309,10 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'slot_type': 'head',
             'quality': 'blue',
             'equipped_slot': null,
-            'stats': {'construction_speed': 0.06},
+            'stats': {
+              'construction_speed': 0.036,
+              'stone_production': 0.0288,
+            },
             'power': 680,
             'gems': [],
           },
@@ -250,7 +322,10 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
             'slot_type': 'weapon',
             'quality': 'grey',
             'equipped_slot': null,
-            'stats': {'construction_speed': 0.02},
+            'stats': {
+              'construction_speed': 0.014,
+              'warehouse_capacity': 0.015,
+            },
             'power': 160,
             'gems': [],
           },
@@ -258,12 +333,16 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
         'materials': [
           {'material_key': 'lantern', 'quality': 'grey', 'quantity': 8},
           {'material_key': 'map_scroll', 'quality': 'grey', 'quantity': 6},
+          {'material_key': 'manuscript', 'quality': 'grey', 'quantity': 3},
+          {'material_key': 'bone', 'quality': 'grey', 'quantity': 3},
           {'material_key': 'lantern', 'quality': 'green', 'quantity': 5},
           {'material_key': 'map_scroll', 'quality': 'green', 'quantity': 5},
+          {'material_key': 'manuscript', 'quality': 'green', 'quantity': 3},
+          {'material_key': 'bone', 'quality': 'green', 'quantity': 3},
         ],
         'gems': [
           {
-            'gem_key': 'ruby',
+            'gem_key': 'ruby_infantry',
             'grade': 2,
             'quantity': 4,
             'stat': 'infantry_attack',
@@ -320,13 +399,24 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
         },
       },
       'forge': {
-        'level': 8,
+        'level': forgeLevel,
         'queues': 1,
         'merge_ratio': 4,
         'split_ratio': 3,
         'dismantle_return': 0.5,
         'gem_merge_ratio': 3,
-        'actions': [],
+        'actions': [
+          if (forgeBusy)
+            {
+              'id': 71,
+              'set_key': 'zahra_builders',
+              'slot_type': 'boots',
+              'quality': 'grey',
+              'started_at': testNow.toIso8601String(),
+              'finishes_at':
+                  testNow.add(const Duration(minutes: 5)).toIso8601String(),
+            },
+        ],
         'qualities': [
           {
             'key': 'grey',
@@ -369,18 +459,31 @@ City _richUi3City({bool heroGuideStep = false}) => testCity({
           {
             'key': 'zahra_builders',
             'enemy': 'ruins_exploration',
-            'recipe_materials': {'lantern': 2, 'map_scroll': 2},
+            'recipe_materials': {
+              'manuscript': 1,
+              'lantern': 1,
+              'bone': 1,
+              'map_scroll': 1,
+            },
             'set_bonuses': {
-              '2': {'construction_speed': 0.05},
-              '4': {'research_speed': 0.08},
+              '2': {'construction_speed': 0.04},
+              '4': {'stone_production': 0.05, 'wood_production': 0.05},
+              '6': {'construction_speed': 0.08},
             },
           },
           {
             'key': 'murabitun',
             'enemy': 'mountain_raiders',
-            'recipe_materials': {'hilt': 4, 'fang': 4},
+            'recipe_materials': {
+              'hilt': 1,
+              'bone': 1,
+              'fang': 1,
+              'map_scroll': 1,
+            },
             'set_bonuses': {
-              '2': {'infantry_attack': 0.06},
+              '2': {'all_defense': 0.03},
+              '4': {'infantry_attack': 0.04},
+              '6': {'all_defense': 0.06, 'wall_defense': 0.05},
             },
           },
         ],
@@ -428,8 +531,8 @@ Map<String, dynamic> _petsPayload() => {
           'max_level': 60,
           'shards': 10,
           'recruit_shards': 10,
-          'stat': 'gathering_speed',
-          'bonuses': {'gathering_speed': 0.03},
+          'stat': 'gather_speed',
+          'bonuses': {'gather_speed': 0.001},
         },
       ],
       'shop': [
@@ -521,7 +624,7 @@ void main() {
     verify(() => cubit.starUpHero('tariq_ibn_ziyad')).called(1);
 
     // Universal shard conversion asks confirmation before calling cubit
-    await tester.tap(find.text('+1'));
+    await tester.tap(find.text(AppStrings.ltr('+1')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(ar.get('convert')));
     await tester.pumpAndSettle();
@@ -533,7 +636,7 @@ void main() {
     // Skills tab shows Tariq's skills
     await tester.tap(find.text(ar.heroSkills));
     await tester.pump();
-    expect(find.text(ar.heroSkill('gibraltar_charge')), findsOneWidget);
+    expect(find.text(ar.heroSkill('burn_the_ships')), findsOneWidget);
 
     // Unrecruited hero detail exposes Recruit button (pop Tariq's pushed route first)
     Navigator.of(tester.element(find.byType(HeroDetailScreen))).pop();
@@ -768,6 +871,150 @@ void main() {
           quality: 'grey',
         )).called(1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Screen 7: tapping the hero name opens the detail once, names stay level',
+      (tester) async {
+    phone(tester, const Size(360, 800));
+    final cubit = mockCity(_richUi3City());
+    await tester.pumpWidget(arabicApp(const HeroesScreen(), cubit: cubit));
+    await tester.pump();
+
+    final heights = tester
+        .widgetList(find.byType(HeroTile))
+        .map((w) => tester.getSize(find.descendant(
+              of: find.byWidget(w),
+              matching: find.byType(TwoLineName),
+            )))
+        .map((size) => size.height)
+        .toSet();
+    expect(heights, hasLength(1));
+
+    await tester.tap(find.text(ar.hero('abd_al_mumin_ibn_ali')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<HeroDetailScreen>(find.byType(HeroDetailScreen)).heroKey,
+      'abd_al_mumin_ibn_ali',
+    );
+
+    // One tap opened one screen: going back lands on the grid.
+    Navigator.of(tester.element(find.byType(HeroDetailScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(HeroDetailScreen, skipOffstage: false), findsNothing);
+
+    // The picture still opens it too, once.
+    await tester.tap(find.descendant(
+      of: find.byType(HeroTile).first,
+      matching: find.byType(ItemTile),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(HeroDetailScreen, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('Screen 8: shard conversion buttons are framed and 44 high',
+      (tester) async {
+    phone(tester, const Size(360, 800));
+    await tester.pumpWidget(arabicApp(
+      const HeroDetailScreen(heroKey: 'tariq_ibn_ziyad'),
+      cubit: mockCity(_richUi3City()),
+    ));
+    await tester.pump();
+    for (final label in [AppStrings.ltr('+1'), ar.get('all')]) {
+      final button = find.widgetWithText(OutlinedButton, label);
+      expect(button, findsOneWidget, reason: label);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      expect(tester.getSize(button).width, greaterThanOrEqualTo(44));
+    }
+  });
+
+  group('Screen 10: the set button says why', () {
+    Future<void> open(WidgetTester tester, City city) async {
+      phone(tester, const Size(360, 1200));
+      final cubit = mockCity(city);
+      when(() => cubit.fetchEvents()).thenAnswer((_) async => const {});
+      await tester.pumpWidget(arabicApp(
+        const EmirForgeScreen(initialTab: EmirForgeTab.forge),
+        cubit: cubit,
+      ));
+      await tester.pump();
+    }
+
+    Iterable<GameButton> buttons(WidgetTester tester, String label) =>
+        tester.widgetList<GameButton>(find.widgetWithText(GameButton, label));
+
+    testWidgets('missing only for the set that lacks something; enemy on every row',
+        (tester) async {
+      await open(tester, _richUi3City());
+      expect(buttons(tester, ar.craft).single.enabled, isTrue);
+      expect(buttons(tester, ar.forgeMissing).single.enabled, isFalse);
+      expect(find.text(ar.enemyName('ruins_exploration')), findsOneWidget);
+      expect(find.text(ar.enemyName('mountain_raiders')), findsOneWidget);
+    });
+
+    testWidgets('busy forge', (tester) async {
+      await open(tester, _richUi3City(forgeBusy: true));
+      final busy = buttons(tester, ar.get('forge_busy_short'));
+      expect(busy, hasLength(2));
+      expect(busy.any((b) => b.enabled), isFalse);
+      expect(find.text(ar.forgeMissing), findsNothing);
+
+      await tester.tap(find.text(ar.canCraftOnly));
+      await tester.pump();
+      expect(find.text(ar.error('forge_busy')), findsOneWidget);
+      expect(find.text(ar.materialsMissing), findsNothing);
+    });
+
+    testWidgets('no forge yet', (tester) async {
+      await open(tester, _richUi3City(forgeLevel: 0));
+      final craft = buttons(tester, ar.craft);
+      expect(craft, hasLength(2));
+      expect(craft.any((b) => b.enabled), isFalse);
+      expect(find.text(ar.forgeMissing), findsNothing);
+
+      await tester.tap(find.text(ar.canCraftOnly));
+      await tester.pump();
+      expect(find.text(ar.error('no_forge')), findsWidgets);
+      expect(find.text(ar.materialsMissing), findsNothing);
+    });
+
+    testWidgets('empty filter names resources, base piece or materials',
+        (tester) async {
+      await open(tester, _richUi3City(stone: 10));
+      expect(buttons(tester, ar.forgeMissing), hasLength(2));
+      await tester.tap(find.text(ar.canCraftOnly));
+      await tester.pump();
+      expect(find.text(ar.get('forge_resources_missing')), findsOneWidget);
+      expect(find.text(ar.materialsMissing), findsNothing);
+
+      // Green gloves: materials are there, the grey pair is not.
+      await open(tester, _richUi3City());
+      await tester.tap(find.text(ar.slotName('gloves')));
+      await tester.tap(find.text(ar.qualityName('green')));
+      await tester.pump();
+      expect(find.text(ar.noBaseItem), findsOneWidget);
+      expect(find.text(ar.materialsMissing), findsNothing);
+
+      // Blue: no materials at all.
+      await tester.tap(find.text(ar.qualityName('blue')));
+      await tester.pump();
+      expect(find.text(ar.materialsMissing), findsOneWidget);
+    });
+  });
+
+  test('every bonus the server gives has a name in both languages', () {
+    const keys = [
+      'infantry_attack', 'infantry_defense', 'cavalry_attack', //
+      'cavalry_defense', 'archer_attack', 'archer_defense', 'siege_attack',
+      'siege_defense', 'all_attack', 'all_defense', 'wall_defense',
+      'hospital_capacity', 'forge_speed', 'gather_speed', 'march_speed',
+      'scouting_speed',
+    ];
+    for (final key in keys) {
+      expect(ar.stat(key), isNot(contains('_')), reason: key);
+      expect(_en.stat(key), isNot(ar.stat(key)), reason: key);
+    }
+    expect(ar.petName('saker_falcon'), 'الصقر الحر');
+    expect(_en.petName('saker_falcon'), 'Saker Falcon');
   });
 
   testWidgets('Screen 34: Pets on inside_mews, Feed/Activate/Unlock/GoToHunt & Shop',

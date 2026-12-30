@@ -898,22 +898,33 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
           .toList();
     }
 
-    bool canCraftSet(ForgeSetInfo setInfo) {
-      if (forge.level < 1 || forge.busy || qInfo == null || !qInfo.enabled) {
-        return false;
-      }
-      final hasMats = setInfo.recipeMaterials.entries.every(
-        (e) => emir.materialQty(e.key, _selectedQuality) >= e.value,
-      );
-      if (!hasMats || !hasResources) return false;
-      if (prevQuality != null && baseItemsFor(setInfo.key).isEmpty) {
-        return false;
-      }
-      return true;
+    final locked = forge.level < 1 || qInfo == null || !qInfo.enabled;
+    bool hasMaterials(ForgeSetInfo setInfo) =>
+        setInfo.recipeMaterials.entries.every(
+          (e) => emir.materialQty(e.key, _selectedQuality) >= e.value,
+        );
+    _CraftState craftState(ForgeSetInfo setInfo) {
+      if (locked) return _CraftState.locked;
+      if (forge.busy) return _CraftState.busy;
+      final hasBase =
+          prevQuality == null || baseItemsFor(setInfo.key).isNotEmpty;
+      return hasMaterials(setInfo) && hasResources && hasBase
+          ? _CraftState.ready
+          : _CraftState.missing;
     }
 
-    final visibleSets =
-        _canCraftOnly ? sets.where(canCraftSet).toList() : sets;
+    // Why the "can craft" filter leaves nothing.
+    String nothingToCraft() {
+      if (forge.level < 1) return s.error('no_forge');
+      if (locked) return s.phase2Locked;
+      if (forge.busy) return s.error('forge_busy');
+      if (!sets.any(hasMaterials)) return s.materialsMissing;
+      return hasResources ? s.noBaseItem : s.get('forge_resources_missing');
+    }
+
+    final visibleSets = _canCraftOnly
+        ? sets.where((x) => craftState(x) == _CraftState.ready).toList()
+        : sets;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -1115,7 +1126,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                   padding: const EdgeInsets.all(18),
                   decoration: _box(),
                   child: Text(
-                    s.materialsMissing,
+                    nothingToCraft(),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: AppTheme.sand),
                   ),
@@ -1136,7 +1147,9 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         } else if (matchingBase.isEmpty) {
                           selectedBase = null;
                         }
-                        final craftable = canCraftSet(setInfo) && !state.busy;
+                        final craft = craftState(setInfo);
+                        final craftable =
+                            craft == _CraftState.ready && !state.busy;
                         return Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
@@ -1180,6 +1193,14 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                             fontSize: 13.5,
                                           ),
                                         ),
+                                        Text(
+                                          s.enemyName(setInfo.enemy),
+                                          style: const TextStyle(
+                                            color: AppTheme.sand,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                         const SizedBox(height: 2),
                                         for (final b
                                             in setInfo.setBonuses.entries)
@@ -1198,9 +1219,14 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                   SizedBox(
                                     width: 82,
                                     child: GameButton(
-                                      label: craftable
-                                          ? s.craft
-                                          : s.forgeMissing,
+                                      label: switch (craft) {
+                                        _CraftState.busy =>
+                                          s.get('forge_busy_short'),
+                                        _CraftState.missing => s.forgeMissing,
+                                        _CraftState.ready ||
+                                        _CraftState.locked =>
+                                          s.craft,
+                                      },
                                       variant: craftable
                                           ? GameButtonVariant.green
                                           : GameButtonVariant.gold,
@@ -2035,6 +2061,9 @@ class _ChestColumn extends StatelessWidget {
       );
 }
 
+/// What stands between the player and crafting a set's piece.
+enum _CraftState { ready, locked, busy, missing }
+
 class _SlotTile extends StatelessWidget {
   const _SlotTile({
     required this.slot,
@@ -2112,15 +2141,23 @@ class _SlotTile extends StatelessWidget {
                         ],
                       ),
                     )
-                  : Text(
-                      item != null ? s.setName(item!.setKey) : s.slotName(slot),
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: item != null
-                            ? qualityColor(item!.quality)
-                            : AppTheme.sand,
+                  : Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xC70A1220),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      // The quality shows on the frame only.
+                      child: Text(
+                        item != null
+                            ? s.setName(item!.setKey)
+                            : s.slotName(slot),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ivory,
+                        ),
                       ),
                     ),
             ),
