@@ -115,6 +115,9 @@ class AppStrings {
       'spend_gold_price': 'السعر',
       'spend_gold_after': 'الرصيد بعد الصرف',
       'spend_gold_finish': 'إنهاء {n} الآن؟',
+      'spend_gold_train': 'إنهاء التدريب الآن؟',
+      'spend_gold_heal': 'إنهاء العلاج الآن؟',
+      'spend_gold_repair': 'إنهاء الإصلاح الآن؟',
       'spend_gold_shield': 'شراء {n} وتفعيله الآن؟',
       'spend_gold_loadout': 'فتح مكان جديد للأطقم الجاهزة؟',
       'finish_gold': 'إنهاء الآن · {n} ذهب',
@@ -311,7 +314,11 @@ class AppStrings {
       'banner_basic': 'استدعاء عادي',
       'banner_advanced': 'استدعاء متقدّم',
       'free_pull': 'استدعاء مجاني',
-      'pull_seals': 'استدعاء · {n} ختم',
+      'pull_seals': 'استدعاء · {n}',
+      'seals_one': 'ختم واحد',
+      'seals_two': 'ختمين',
+      'seals_few': '{n} أختام',
+      'seals_many': '{n} ختم',
       'pity_label': 'ضمان بطل أسطوري',
       'odds_label': 'نسب الاستدعاء',
       'new_hero_title': 'انضمّ بطل جديد!',
@@ -507,7 +514,10 @@ class AppStrings {
       'claim': 'استلام',
       'claimed': 'تم الاستلام',
       'set_bonuses': 'مكافآت الطقم',
-      'pieces_count': '{n} قطع',
+      'pieces_one': 'قطعة واحدة',
+      'pieces_two': 'قطعتين',
+      'pieces_few': '{n} قطع',
+      'pieces_many': '{n} قطعة',
       'select_base_item': 'اختر القطعة السابقة للترقية',
       'no_base_item': 'تحتاج قطعة غير ملبوسة من الجودة السابقة أولاً.',
       'no_items_yet': 'لا توجد قطع عتاد بعد. اصنع أول قطعة من دار الصناعة.',
@@ -1306,7 +1316,7 @@ class AppStrings {
       'tut_upgrade_palace_2': 'طوّر القصر للمستوى 2 لفتح مبانٍ جديدة.',
       'tut_build_warehouse': 'ابنِ المخزن لحفظ مواردك من النهب.',
       'tut_train_first_troops': 'درّب 100 جندي من الثكنة لتشكيل جيشك.',
-      'tut_build_hero_hall': 'ابنِ ديوان الأبطال لاستدعاء القادة.',
+      'tut_build_hero_hall': 'ابنِ دار الأبطال لاستدعاء القادة.',
       'tut_recruit_first_hero':
           'استدعِ أول بطل قتالي مجاناً (بطل نادر مضمون).',
       'tut_upgrade_palace_3': 'طوّر القصر للمستوى 3 لفتح بيت الحكمة.',
@@ -1337,7 +1347,7 @@ class AppStrings {
       'sq_d1_palace_3': 'ارفع القصر إلى المستوى 3',
       'sq_d1_train_30': 'درّب 300 جندي',
       'sq_d1_gather_once': 'أرسل حملة جمع موارد على الخريطة',
-      'sq_d1_heroes_2': 'جنّد بطلين في ديوان الأبطال',
+      'sq_d1_heroes_2': 'جنّد بطلين في دار الأبطال',
       'sq_d2_palace_4': 'ارفع القصر إلى المستوى 4',
       'sq_d2_build_hospital': 'ابنِ دار الشفاء',
       'sq_d2_join_or_create_alliance': 'انضم أو أنشئ تحالفاً',
@@ -1441,6 +1451,9 @@ class AppStrings {
       'spend_gold_price': 'Price',
       'spend_gold_after': 'Balance after',
       'spend_gold_finish': 'Finish {n} now?',
+      'spend_gold_train': 'Finish the training now?',
+      'spend_gold_heal': 'Finish the healing now?',
+      'spend_gold_repair': 'Finish the repair now?',
       'spend_gold_shield': 'Buy {n} and raise it now?',
       'spend_gold_loadout': 'Open another loadout slot?',
       'finish_gold': 'Finish now · {n} gold',
@@ -1638,7 +1651,11 @@ class AppStrings {
       'banner_basic': 'Basic Recruit',
       'banner_advanced': 'Advanced Recruit',
       'free_pull': 'Free recruit',
-      'pull_seals': 'Recruit · {n} seals',
+      'pull_seals': 'Recruit · {n}',
+      'seals_one': '1 seal',
+      'seals_two': '2 seals',
+      'seals_few': '{n} seals',
+      'seals_many': '{n} seals',
       'pity_label': 'Legendary guarantee',
       'odds_label': 'Odds',
       'new_hero_title': 'New Hero Joined!',
@@ -1834,7 +1851,10 @@ class AppStrings {
       'claim': 'Claim',
       'claimed': 'Claimed',
       'set_bonuses': 'Set Bonuses',
-      'pieces_count': '{n} pcs',
+      'pieces_one': '1 pc',
+      'pieces_two': '2 pcs',
+      'pieces_few': '{n} pcs',
+      'pieces_many': '{n} pcs',
       'select_base_item': 'Select previous quality piece',
       'no_base_item': 'You need an unequipped piece of the previous quality.',
       'no_items_yet': 'No equipment yet. Craft your first piece at the Forge.',
@@ -3107,14 +3127,22 @@ class AppStrings {
   String heroScope(String scope) => get('hero_scope_$scope');
   String bannerName(String key) => get('banner_$key');
   String heroLevelCap(int cap) => fill('hero_level_cap', cap);
-  String pullSeals(int seals) => fill('pull_seals', seals);
+  String pullSeals(int seals) => fill('pull_seals', _counted('seals', seals));
   String shardsGained(int count) => fill('shards_gained', count);
   String slotName(String key) => get('slot_$key');
   String qualityName(String key) => get('q_$key');
   String materialName(String key) => get('mat_$key');
   String setName(String key) => get('set_$key');
   String enemyName(String key) => get('enemy_$key');
-  String piecesCount(int count) => fill('pieces_count', count);
+  String piecesCount(int count) => _counted('pieces', count);
+
+  /// Arabic changes the noun with its number: one, two, 3–10, then 11 and up.
+  String _counted(String key, int n) => switch (n) {
+        1 => get('${key}_one'),
+        2 => get('${key}_two'),
+        >= 3 && <= 10 => fill('${key}_few', n),
+        _ => fill('${key}_many', n),
+      };
   String unlockLoadout(int gold) => fill('unlock_loadout', gold);
   String gemGrade(int grade) => fill('gem_grade', grade);
   String gemName(String key) => get('gem_$key');

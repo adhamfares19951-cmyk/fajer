@@ -786,13 +786,17 @@ class _Pill extends StatelessWidget {
           const SizedBox(width: 4),
           Flexible(
             child: numericValue != null && formatter != null
-                ? AnimatedCounter(
-                    value: numericValue!,
-                    formatter: formatter!,
-                    style: const TextStyle(
-                      color: AppTheme.ivory,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 12.5,
+                // Shrinks instead of cutting digits at a large device font.
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AnimatedCounter(
+                      value: numericValue!,
+                      formatter: formatter!,
+                      style: const TextStyle(
+                        color: AppTheme.ivory,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                      ),
                     ),
                   )
                 : Text(

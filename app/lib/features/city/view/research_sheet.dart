@@ -997,7 +997,7 @@ class _TechDetailModal extends StatelessWidget {
               next == null ? null : (e.value * next.level * 100).round();
           return nextVal == null
               ? '${s.stat(e.key)}: ${AppStrings.ltr('+$curr%')}'
-              : '${s.stat(e.key)}: ${AppStrings.ltr('+$curr% → +$nextVal%')}';
+              : '${s.stat(e.key)}: ${AppStrings.ltr('+$curr%')} ${s.arrow} ${AppStrings.ltr('+$nextVal%')}';
         }).toList();
 
         return Container(

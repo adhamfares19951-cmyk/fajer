@@ -551,6 +551,20 @@ class _CityIsoSceneState extends State<CityIsoScene>
     _tapSlot(hit);
   }
 
+  /// The lowest line the building buttons may reach: over the running timers, which
+  /// stand one above the other on top of the builders.
+  double get _buttonsBottom {
+    final city = widget.state.city!;
+    final timers = [
+      city.forge.actions,
+      city.research.actions,
+      city.army.trainActions,
+      city.army.healActions,
+    ].where((actions) => actions.isNotEmpty).length;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return _safeBottom - timers * 37 * math.max(1, scale);
+  }
+
   /// Centers [slot] in the visible city area when it is near any viewport edge.
   Matrix4 _centerIfNearEdge(Matrix4 view, Size viewport, CitySlot slot) {
     final screenPt = MatrixUtils.transformPoint(view, slot.center);
@@ -558,9 +572,9 @@ class _CityIsoSceneState extends State<CityIsoScene>
     final nearEdge = screenPt.dx < 110.0 ||
         screenPt.dx > viewport.width - 110.0 ||
         screenPt.dy < top + 90.0 ||
-        screenPt.dy > _safeBottom - 105.0;
+        screenPt.dy > _buttonsBottom - 105.0;
     if (!nearEdge) return view;
-    final middleY = (top + _safeBottom) / 2;
+    final middleY = (top + _buttonsBottom) / 2;
     return _viewAt(
       viewport,
       view.entry(0, 0),
@@ -635,7 +649,7 @@ class _CityIsoSceneState extends State<CityIsoScene>
         final worldCacheW =
             (viewport.width * dpr * 1.4).round().clamp(720, 1448);
 
-        return Stack(
+        final scene = Stack(
           children: [
             const Positioned.fill(child: ColoredBox(color: Color(0xFF3E4E2B))),
             Positioned.fill(
@@ -753,6 +767,15 @@ class _CityIsoSceneState extends State<CityIsoScene>
               ),
             ),
           ],
+        );
+
+        // The back button closes the open building menu before it leaves the game.
+        return PopScope(
+          canPop: _selected == null || widget.onRadialAction == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _selected = null);
+          },
+          child: scene,
         );
       },
     );

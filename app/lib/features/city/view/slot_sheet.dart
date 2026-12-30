@@ -385,13 +385,13 @@ class _BuildingDetails extends StatelessWidget {
 
       children.addAll([
         const SizedBox(height: 10),
-        Text(
-          building.level == 0
-              ? s.underConstruction
-              : '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+        // A new building already says "under construction" in the line above.
+        if (building.level > 0)
+          Text(
+            '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
         // The upgrade button stands at the bottom; finishing stands up here so a
         // double-tap on "upgrade" can never land on "finish with gold".
         SizedBox(height: guided ? 30 : 10),
@@ -549,9 +549,11 @@ class _BuildingDetails extends StatelessWidget {
         ),
       ]);
 
+      // At the House of Wisdom the step is a research, not an upgrade.
+      final guideUpgrade =
+          guided && enabled && building.type != 'house_of_wisdom';
       final upgradeBtn = GuideSpotlight(
-        // At the House of Wisdom the step is a research, not an upgrade.
-        active: guided && enabled && building.type != 'house_of_wisdom',
+        active: guideUpgrade,
         circular: false,
         child: GameButton(
           label: s.upgrade,
@@ -564,21 +566,10 @@ class _BuildingDetails extends StatelessWidget {
       );
       final secondary = _secondaryActionButton(context, s, guided);
       bottomBar = _PinnedActionBar(
+        guided: guideUpgrade,
         primary: upgradeBtn,
         secondary: secondary,
       );
-    }
-
-    if (state.actionError != null) {
-      children.addAll([
-        const SizedBox(height: 8),
-        _ErrorLine(
-          text: s.error(
-            state.actionError!.code,
-            network: state.actionError!.isNetwork,
-          ),
-        ),
-      ]);
     }
 
     final scrollBody = SingleChildScrollView(
@@ -598,6 +589,17 @@ class _BuildingDetails extends StatelessWidget {
           Expanded(child: scrollBody)
         else
           Flexible(child: scrollBody),
+        // Pinned: at the end of a long page nobody would see it.
+        if (state.actionError != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 14, 6),
+            child: _ErrorLine(
+              text: s.error(
+                state.actionError!.code,
+                network: state.actionError!.isNetwork,
+              ),
+            ),
+          ),
         if (bottomBar != null) bottomBar,
       ],
     );
@@ -919,14 +921,20 @@ class _ResourceRequirementRow extends StatelessWidget {
 }
 
 class _PinnedActionBar extends StatelessWidget {
-  const _PinnedActionBar({required this.primary, this.secondary});
+  const _PinnedActionBar({
+    required this.primary,
+    this.secondary,
+    this.guided = false,
+  });
 
+  /// Leaves room for the guide arrow, so it never covers the page above.
+  final bool guided;
   final Widget primary;
   final Widget? secondary;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
+        padding: EdgeInsetsDirectional.fromSTEB(14, guided ? 32 : 8, 14, 10),
         decoration: const BoxDecoration(
           color: Color(0xEB0A1220),
           border: Border(

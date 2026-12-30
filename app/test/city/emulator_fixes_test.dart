@@ -268,6 +268,73 @@ void main() {
       expect(sheet.slot.type, 'palace');
     });
 
+    testWidgets('running timers never cover the building buttons',
+        (tester) async {
+      Map<String, dynamic> run(int id, String type) => {
+            'id': id,
+            'type': type,
+            'troop_type': 'infantry',
+            'tier': 1,
+            'count': 50,
+            'started_at': testNow.toIso8601String(),
+            'finishes_at':
+                testNow.add(const Duration(hours: 1)).toIso8601String(),
+          };
+      await _openCity(
+          tester,
+          _city({
+            'buildings': [
+              building(1, 'palace', 5),
+              building(2, 'barracks', 3, next: {
+                'level': 4,
+                'cost': {'wheat': 100},
+                'seconds': 7200,
+                'power_gain': 10,
+              }),
+            ],
+            'army': {
+              'train_actions': [run(8, 'troop_train')],
+              'heal_actions': [run(9, 'troop_heal')],
+            },
+          }));
+      // Three buttons, the middle one hanging lowest, just over the timers.
+      final barracks =
+          CityIsoLayout.slots.firstWhere((s) => s.type == 'barracks');
+      final viewer =
+          tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      final view = viewer.transformationController!.value.clone();
+      final now = MatrixUtils.transformPoint(view, barracks.center);
+      final timers = tester.getTopLeft(find.byIcon(Icons.military_tech)).dy;
+      final low = Offset(180, timers - 62);
+      viewer.transformationController!.value = view
+        ..setEntry(0, 3, view.entry(0, 3) + low.dx - now.dx)
+        ..setEntry(1, 3, view.entry(1, 3) + low.dy - now.dy);
+      await tester.pump();
+      await tester.tapAt(low);
+      await _settle(tester);
+      for (final key in ['details', 'train', 'upgrade']) {
+        final button = find.byKey(Key('radial_action_$key'));
+        expect(button, findsOneWidget);
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(timers),
+            reason: key);
+      }
+    });
+
+    testWidgets('the back button closes the building menu, not the game',
+        (tester) async {
+      await _openCity(tester, _city({'tutorial': _guide('palace')}));
+      // Nothing open: back is left to the system.
+      expect(await tester.binding.handlePopRoute(), isFalse);
+
+      await tester.tap(arrow);
+      await _settle(tester);
+      expect(find.byKey(const Key('iso_radial_menu')), findsOneWidget);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await _settle(tester);
+      expect(find.byKey(const Key('iso_radial_menu')), findsNothing);
+      expect(find.byType(CityPage), findsOneWidget);
+    });
+
     testWidgets('no arrow over the buttons when the palace is out of sight',
         (tester) async {
       await _openCity(tester, _city({'tutorial': _guide('palace')}));

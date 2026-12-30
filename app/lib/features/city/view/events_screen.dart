@@ -419,7 +419,7 @@ class _EventsScreenState extends State<EventsScreen> {
             ),
             title: Text(s.dailyQuestName((q['key'] as String?) ?? '')),
             subtitle: Text(
-              '${q['current']} / ${q['target']}',
+              AppStrings.ltr('${q['current']} / ${q['target']}'),
               style: const TextStyle(color: AppTheme.sand, fontSize: 12),
             ),
             trailing: Row(
@@ -585,7 +585,7 @@ class _EventsScreenState extends State<EventsScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
             subtitle: Text(
-              '${a['current']} / ${a['target']} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
+              '${AppStrings.ltr('${a['current']} / ${a['target']}')} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
               style: const TextStyle(color: AppTheme.sand, fontSize: 12),
             ),
             trailing: a['claimed'] == true
@@ -696,7 +696,7 @@ class _EventsScreenState extends State<EventsScreen> {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
-              '${AppStrings.ltr('${ev['starts_at']} → ${ev['ends_at']}')} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
+              '${AppStrings.ltr('${ev['starts_at']}')} ${s.arrow} ${AppStrings.ltr('${ev['ends_at']}')} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
               style: const TextStyle(color: AppTheme.sand, fontSize: 12),
             ),
             trailing: ev['active'] == true

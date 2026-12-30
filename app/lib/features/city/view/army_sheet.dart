@@ -218,19 +218,21 @@ class _ArmySheetState extends State<ArmySheet> {
                       ArmyTab.siege => _buildSiege(context, state, city),
                       ArmyTab.heal => _buildHeal(context, state, city),
                     },
-                    if (state.actionError != null) ...[
-                      const SizedBox(height: 8),
-                      _ArmyErrorBox(
-                        text: s.error(
-                          state.actionError!.code,
-                          network: state.actionError!.isNetwork,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
             ),
+            // Pinned: at the end of a long list nobody would see it.
+            if (state.actionError != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 6),
+                child: _ArmyErrorBox(
+                  text: s.error(
+                    state.actionError!.code,
+                    network: state.actionError!.isNetwork,
+                  ),
+                ),
+              ),
             if (bottomBar != null) bottomBar,
           ],
         );
@@ -641,9 +643,12 @@ class _ArmySheetState extends State<ArmySheet> {
     final trainingBusy = army.trainActions.isNotEmpty;
     final canTrain = !city.hungry && !trainingBusy && afford && !state.busy;
 
+    final guided = canTrain && GuideStep.waitsAt(city, 'army');
+
     return _ArmyBottomBar(
+      guided: guided,
       primary: GuideSpotlight(
-        active: canTrain && GuideStep.waitsAt(city, 'army'),
+        active: guided,
         circular: false,
         child: GameButton(
           label: s.trainTroops,
@@ -1184,11 +1189,7 @@ class _ArmySheetState extends State<ArmySheet> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Kit2Section(
-                    woundedList.length > 1
-                        ? '${s.healAll} (${s.compactAmount(totalWounded)})'
-                        : s.cost,
-                  ),
+                  Kit2Section(s.cost),
                   _CostTilesRow(cost: cost, state: state),
                   const SizedBox(height: 6),
                   Center(
@@ -1205,6 +1206,19 @@ class _ArmySheetState extends State<ArmySheet> {
                     const SizedBox(height: 4),
                     MissingResources(cost: cost, state: state),
                   ],
+                  if (woundedList.length > 1) ...[
+                    const SizedBox(height: 8),
+                    Kit2Section(
+                      '${s.healAll} (${s.compactAmount(totalWounded)})',
+                    ),
+                    KeyedSubtree(
+                      key: const Key('heal_all_cost'),
+                      child: _CostTilesRow(
+                        cost: _healAllCost(army, woundedList),
+                        state: state,
+                      ),
+                    ),
+                  ],
                 ],
               );
             },
@@ -1212,6 +1226,18 @@ class _ArmySheetState extends State<ArmySheet> {
         ],
       ],
     );
+  }
+
+  /// Each stack is rounded on its own, like the server does.
+  Map<String, int> _healAllCost(ArmyInfo army, List<TroopStack> wounded) {
+    final total = <String, int>{};
+    for (final stack in wounded) {
+      final price = army.healingCost(stack.type, stack.tier, stack.wounded);
+      for (final e in price.entries) {
+        total[e.key] = (total[e.key] ?? 0) + e.value;
+      }
+    }
+    return total;
   }
 
   Widget? _buildHealBottomBar(
@@ -1233,13 +1259,7 @@ class _ArmySheetState extends State<ArmySheet> {
         !healBusy && state.canAfford(selCost) && !state.busy;
 
     if (woundedList.length > 1) {
-      final allCost = <String, int>{};
-      for (final stack in woundedList) {
-        final price = army.healingCost(stack.type, stack.tier, stack.wounded);
-        for (final e in price.entries) {
-          allCost[e.key] = (allCost[e.key] ?? 0) + e.value;
-        }
-      }
+      final allCost = _healAllCost(army, woundedList);
       final canHealAll =
           !healBusy && state.canAfford(allCost) && !state.busy;
 
@@ -1320,14 +1340,17 @@ class _StatCard extends StatelessWidget {
             color: highlight ? const Color(0xFFFF7A70) : AppTheme.gold,
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 14,
-              color: AppTheme.ivory,
+          // Shrinks instead of cutting digits at a large device font.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                color: AppTheme.ivory,
+              ),
             ),
           ),
           Text(
@@ -1442,7 +1465,12 @@ class _TroopTimerCard extends StatelessWidget {
                   : () async {
                       final sure = await confirmGoldSpend(
                         context,
-                        what: s.fill('spend_gold_finish', title),
+                        what: s.get(switch (action) {
+                          TroopAction(type: 'troop_heal', troopType: 'siege') =>
+                            'spend_gold_repair',
+                          TroopAction(type: 'troop_heal') => 'spend_gold_heal',
+                          _ => 'spend_gold_train',
+                        }),
                         price: price,
                         balance: city.gold,
                       );
@@ -1963,14 +1991,20 @@ class _StepIconButton extends StatelessWidget {
 }
 
 class _ArmyBottomBar extends StatelessWidget {
-  const _ArmyBottomBar({required this.primary, this.secondary});
+  const _ArmyBottomBar({
+    required this.primary,
+    this.secondary,
+    this.guided = false,
+  });
 
+  /// Leaves room for the guide arrow, so it never covers the list above.
+  final bool guided;
   final Widget primary;
   final Widget? secondary;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 10),
+        padding: EdgeInsetsDirectional.fromSTEB(12, guided ? 32 : 8, 12, 10),
         decoration: const BoxDecoration(
           color: Color(0xEB0A1220),
           border: Border(

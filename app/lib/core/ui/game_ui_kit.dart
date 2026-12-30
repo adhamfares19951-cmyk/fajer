@@ -1109,8 +1109,10 @@ class GameTabs<T> extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: tabWidth * opening.left,
-                right: tabWidth * opening.right,
+                left: tabWidth *
+                    (fit.layout == _TabLayout.oneLine ? .16 : opening.left),
+                right: tabWidth *
+                    (fit.layout == _TabLayout.oneLine ? .16 : opening.right),
                 top: height * opening.top,
                 bottom: height * opening.bottom,
                 child: Center(
@@ -1143,6 +1145,10 @@ class GameTabs<T> extends StatelessWidget {
                           child: text,
                         ),
                       ),
+                    _TabLayout.oneLine => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: text,
+                      ),
                   },
                 ),
               ),
@@ -1154,7 +1160,14 @@ class GameTabs<T> extends StatelessWidget {
   }
 }
 
-enum _TabLayout { iconBeside, iconAbove, labelOnly }
+enum _TabLayout {
+  iconBeside,
+  iconAbove,
+  labelOnly,
+
+  /// Too narrow for the longest word: shrinks it instead of cutting it in two.
+  oneLine,
+}
 
 /// How a row of tabs shows its labels: with the icon when there is room for
 /// both, otherwise the label alone, on up to two lines, as large as it fits.
@@ -1179,9 +1192,11 @@ class _TabFit {
           painter
             ..text =
                 TextSpan(text: label, style: base.copyWith(fontSize: fontSize))
-            ..layout(maxWidth: math.max(box.width, 0));
-          return painter.minIntrinsicWidth <= box.width &&
-              painter.height <= box.height &&
+            ..layout();
+          // Asked before wrapping: a word already cut reports its pieces.
+          if (painter.minIntrinsicWidth > box.width) return false;
+          painter.layout(maxWidth: math.max(box.width, 0));
+          return painter.height <= box.height &&
               painter.computeLineMetrics().length <= lines;
         });
 
@@ -1207,7 +1222,7 @@ class _TabFit {
           if (fits(size, box, lines)) return _TabFit(layout, size);
         }
       }
-      return const _TabFit(_TabLayout.labelOnly, 8);
+      return const _TabFit(_TabLayout.oneLine, 10);
     } finally {
       painter.dispose();
     }

@@ -2780,7 +2780,7 @@ class _LoadoutsCard extends StatelessWidget {
                                       : () => cubit.applyLoadout(idx),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 7, vertical: 2),
+                                        horizontal: 14, vertical: 11),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFF2F6F36),
                                       borderRadius: BorderRadius.circular(6),
@@ -2803,7 +2803,7 @@ class _LoadoutsCard extends StatelessWidget {
                                         context, cubit, idx, saved?.name),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
+                                      horizontal: 14, vertical: 11),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF284361),
                                     borderRadius: BorderRadius.circular(6),
