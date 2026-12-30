@@ -779,6 +779,27 @@ class AppStrings {
       'err_alliance_cooldown':
           'يجب الانتظار 24 ساعة بعد الخروج أو الطرد قبل الانضمام لحلف آخر.',
       'events_title': 'المهام والأحداث',
+      'events_screen_title': 'الأحداث',
+      'tasks_screen_title': 'المهام',
+      'events_tab_running': 'شغّالة',
+      'events_tab_upcoming': 'جاية',
+      'event_tab_details': 'التفاصيل',
+      'event_tab_milestones': 'جوائز النقاط',
+      'event_tab_ranking': 'جوائز الترتيب',
+      'event_how_to_earn': 'كيف تكسب نقاط',
+      'event_my_points': 'نقاطي: {n}',
+      'event_resets_in': 'يتجدد بعد {t}',
+      'event_big_raider_title': 'معسكر الغزاة الكبير',
+      'event_big_raider_sub': 'احشد مع حلفك على الخريطة',
+      'event_big_raider_how':
+          'افتح حشداً مع حلفك على معسكر الغزاة الكبير بالخريطة لربح غنائم وموارد.',
+      'event_race_how_1': 'نفّذ مهام موضوع اليوم لجمع نقاط سباق الأمراء.',
+      'event_race_how_2': 'استلم صناديق النقاط فور وصولك لكل حد قبل نهاية اليوم.',
+      'event_seasonal_how':
+          'ادخل كل يوم طوال الموسم لاستلام هدية اليوم المجانية.',
+      'event_live_now': 'شغّال الآن',
+      'event_no_upcoming': 'لا توجد أحداث قادمة مجدولة حالياً.',
+      'event_daily_gift': 'هدية اليوم',
       'tab_daily': 'اليومية',
       'tab_sign_in': 'التسجيل',
       'tab_titles': 'الألقاب',
@@ -2176,6 +2197,27 @@ class AppStrings {
       'err_alliance_cooldown':
           'Wait 24 hours after leaving or being kicked before joining another alliance.',
       'events_title': 'Quests & Events',
+      'events_screen_title': 'Events',
+      'tasks_screen_title': 'Tasks',
+      'events_tab_running': 'Active',
+      'events_tab_upcoming': 'Upcoming',
+      'event_tab_details': 'Details',
+      'event_tab_milestones': 'Point Rewards',
+      'event_tab_ranking': 'Rank Rewards',
+      'event_how_to_earn': 'How to earn points',
+      'event_my_points': 'My points: {n}',
+      'event_resets_in': 'Resets in {t}',
+      'event_big_raider_title': 'Big Raider Camp',
+      'event_big_raider_sub': 'Rally with your alliance on the map',
+      'event_big_raider_how':
+          'Start an alliance rally against Big Raider Camps on the map to earn loot and resources.',
+      'event_race_how_1': 'Complete today\'s theme actions to earn Race of Emirs points.',
+      'event_race_how_2': 'Claim point chests as you reach each milestone before reset.',
+      'event_seasonal_how':
+          'Sign in every day during the season to claim today\'s free gift.',
+      'event_live_now': 'Live now',
+      'event_no_upcoming': 'No upcoming events scheduled right now.',
+      'event_daily_gift': 'Today\'s gift',
       'tab_daily': 'Daily',
       'tab_sign_in': 'Sign-In',
       'tab_titles': 'Titles',
@@ -3063,6 +3105,26 @@ class AppStrings {
       .replaceAll('{used}', '$used')
       .replaceAll('{cap}', '$cap');
   String get eventsTitle => get('events_title');
+  String get eventsScreenTitle => get('events_screen_title');
+  String get tasksScreenTitle => get('tasks_screen_title');
+  String get eventsTabRunning => get('events_tab_running');
+  String get eventsTabUpcoming => get('events_tab_upcoming');
+  String get eventTabDetails => get('event_tab_details');
+  String get eventTabMilestones => get('event_tab_milestones');
+  String get eventTabRanking => get('event_tab_ranking');
+  String get eventHowToEarn => get('event_how_to_earn');
+  String eventMyPoints(int n) => fill('event_my_points', exactAmount(n));
+  String eventResetsIn(Duration d) =>
+      get('event_resets_in').replaceAll('{t}', formatClock(d));
+  String get eventBigRaiderTitle => get('event_big_raider_title');
+  String get eventBigRaiderSub => get('event_big_raider_sub');
+  String get eventBigRaiderHow => get('event_big_raider_how');
+  String get eventRaceHow1 => get('event_race_how_1');
+  String get eventRaceHow2 => get('event_race_how_2');
+  String get eventSeasonalHow => get('event_seasonal_how');
+  String get eventLiveNow => get('event_live_now');
+  String get eventNoUpcoming => get('event_no_upcoming');
+  String get eventDailyGift => get('event_daily_gift');
   String get tabDaily => get('tab_daily');
   String get tabSignIn => get('tab_sign_in');
   String get tabTitles => get('tab_titles');

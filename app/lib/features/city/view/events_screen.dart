@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
+import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city_destination.dart';
 import '../data/guide_step.dart';
@@ -14,31 +17,950 @@ import 'reward_dialog.dart';
 
 enum EventsTab { daily, starter, signIn, titles, calendar }
 
+enum EventsHubTab { running, upcoming, calendar }
+
+enum _EventDetailTab { details, milestones, ranking }
+
+/// Opens the appropriate split screen:
+/// * `EventsTab.calendar` opens [EventsHubScreen] (Events: Active / Upcoming / Calendar).
+/// * `daily`, `starter`, `signIn`, `titles` open [TasksScreen] (Tasks).
 Future<void> showEventsScreen(
   BuildContext context, {
   EventsTab initialTab = EventsTab.daily,
 }) {
   final cubit = context.read<CityCubit>();
+  final Widget target = initialTab == EventsTab.calendar
+      ? const EventsHubScreen()
+      : TasksScreen(initialTab: initialTab);
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: EventsScreen(initialTab: initialTab),
+        child: target,
       ),
     ),
   );
 }
 
-class EventsScreen extends StatefulWidget {
+/// Compatibility entry widget that delegates to [EventsHubScreen] for calendar
+/// and [TasksScreen] for daily/starter/sign-in/titles tabs.
+class EventsScreen extends StatelessWidget {
   const EventsScreen({super.key, this.initialTab = EventsTab.daily});
 
   final EventsTab initialTab;
 
   @override
-  State<EventsScreen> createState() => _EventsScreenState();
+  Widget build(BuildContext context) {
+    if (initialTab == EventsTab.calendar) {
+      return const EventsHubScreen();
+    }
+    return TasksScreen(initialTab: initialTab);
+  }
 }
 
-class _EventsScreenState extends State<EventsScreen> {
+Duration _untilNextDayReset(DateTime now) {
+  final nextMidnight = DateTime.utc(now.year, now.month, now.day + 1);
+  final diff = nextMidnight.difference(now);
+  return diff.isNegative ? Duration.zero : diff;
+}
+
+CityDestination _starterDestination(String hint) => switch (hint) {
+      'palace' => const CityDestination.building('palace'),
+      'hospital' => const CityDestination.building('hospital'),
+      'army' => CityDestination.train,
+      'map' => CityDestination.map,
+      'heroes' => CityDestination.heroes,
+      'alliance' => CityDestination.alliance,
+      'research' => CityDestination.research,
+      _ => CityDestination.upgradeAny,
+    };
+
+String _questIconAsset(String key) => switch (key) {
+      'upgrade_building' || 'build' => GameArt.menu('quests'),
+      'start_research' || 'research' => GameArt.menu('research'),
+      'train_troops' || 'train' => GameArt.menu('army'),
+      'alliance_action' || 'alliance_help' => GameArt.menu('alliance'),
+      'hero_action' => GameArt.menu('heroes'),
+      'map_march' => GameArt.menu('map'),
+      'daily_login' => GameArt.menu('gifts'),
+      _ => GameArt.eventIcon('challenge'),
+    };
+
+String _summarizeReward(AppStrings s, Map reward) {
+  final parts = <String>[];
+  final res = reward['resources'];
+  if (res is Map) {
+    for (final e in res.entries) {
+      parts.add('${e.value} ${s.resource(e.key.toString())}');
+    }
+  }
+  if ((reward['materials'] as num?) != null) {
+    parts.add(s.materialsCount((reward['materials'] as num).toInt()));
+  }
+  if ((reward['gems'] as num?) != null) {
+    parts.add(s.gemsCount((reward['gems'] as num).toInt()));
+  }
+  if ((reward['universal_shards'] as num?) != null) {
+    parts.add('${reward['universal_shards']} ${s.universalShards}');
+  }
+  if ((reward['summon_seals'] as num?) != null) {
+    parts.add('${reward['summon_seals']} ${s.summonSealsName}');
+  }
+  if ((reward['gold'] as num?) != null) {
+    parts.add('${reward['gold']} ${s.gold}');
+  }
+  final items = reward['items'];
+  if (items is Map) {
+    for (final e in items.entries) {
+      parts.add('${e.value} ${s.itemName(e.key.toString())}');
+    }
+  }
+  return parts.join(' · ');
+}
+
+// ============================================================================
+// Screen 25: Events Hub (الأحداث: شغّالة / جاية / التقويم)
+// ============================================================================
+
+class EventsHubScreen extends StatefulWidget {
+  const EventsHubScreen({super.key, this.initialTab = EventsHubTab.running});
+
+  final EventsHubTab initialTab;
+
+  @override
+  State<EventsHubScreen> createState() => _EventsHubScreenState();
+}
+
+class _EventsHubScreenState extends State<EventsHubScreen> {
+  late EventsHubTab _tab = widget.initialTab;
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await context.read<CityCubit>().fetchEvents();
+      if (!mounted) return;
+      setState(() {
+        _data = res;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  void _openEventDetail(_EventDescriptor ev) {
+    final cubit = context.read<CityCubit>();
+    Navigator.of(context)
+        .push<Map<String, dynamic>>(
+          MaterialPageRoute<Map<String, dynamic>>(
+            builder: (_) => BlocProvider.value(
+              value: cubit,
+              child: EventDetailScreen(
+                eventKey: ev.key,
+                initialData: _data ?? const {},
+                seasonalEntry: ev.seasonalEntry,
+              ),
+            ),
+          ),
+        )
+        .then((updated) {
+      if (mounted && updated != null) {
+        setState(() => _data = updated);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final now = context.watch<CityCubit>().state.now ?? DateTime.now().toUtc();
+    final resetLeft = _untilNextDayReset(now);
+
+    return BlocListener<CityCubit, CityState>(
+      listenWhen: (a, b) =>
+          b.actionError != null && b.actionError != a.actionError,
+      listener: (context, state) {
+        final err = state.actionError;
+        if (err != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(s.error(err.code, network: err.isNetwork)),
+              backgroundColor: const Color(0xFFB33A2E),
+            ));
+          context.read<CityCubit>().clearActionError();
+        }
+      },
+      child: Kit2Screen(
+        title: s.eventsScreenTitle,
+        trailing: Kit2RoundButton(
+          label: s.eventsScreenTitle,
+          size: 36,
+          onTap: _load,
+          child: const Icon(Icons.refresh, size: 18, color: Kit2Colors.title),
+        ),
+        tabs: Kit2Tabs<EventsHubTab>(
+          current: _tab,
+          items: [
+            (value: EventsHubTab.running, label: s.eventsTabRunning, count: 0),
+            (
+              value: EventsHubTab.upcoming,
+              label: s.eventsTabUpcoming,
+              count: 0,
+            ),
+            (value: EventsHubTab.calendar, label: s.tabCalendar, count: 0),
+          ],
+          onChanged: (t) => setState(() => _tab = t),
+        ),
+        body: _loading || _data == null
+            ? const Center(
+                child: CircularProgressIndicator(color: AppTheme.gold),
+              )
+            : switch (_tab) {
+                EventsHubTab.running => _buildRunning(context, s, _data!, resetLeft),
+                EventsHubTab.upcoming => _buildUpcoming(context, s, _data!),
+                EventsHubTab.calendar => _buildCalendar(context, s, _data!),
+              },
+      ),
+    );
+  }
+
+  Widget _buildRunning(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> data,
+    Duration resetLeft,
+  ) {
+    final race = (data['weekly_race'] as Map<String, dynamic>?) ?? const {};
+    final racePoints = (race['points'] as num?)?.toInt() ?? 0;
+    final todayKey = (race['today_key'] as String?) ?? '';
+    final raceReady = ((race['milestones'] as List?) ?? const [])
+        .whereType<Map>()
+        .any((m) => m['ready'] == true);
+
+    final seasonal = ((data['seasonal'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .where((ev) => ev['active'] == true)
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+      children: [
+        PictureCard(
+          picture: GameArt.eventBanner('weekly_race'),
+          title: s.raceTitle,
+          lines: [
+            if (todayKey.isNotEmpty) s.raceDayName(todayKey),
+            s.eventMyPoints(racePoints),
+          ],
+          badge: s.formatClock(resetLeft),
+          unread: raceReady,
+          onTap: () => _openEventDetail(const _EventDescriptor(key: 'weekly_race')),
+        ),
+        const SizedBox(height: 10),
+        PictureCard(
+          picture: GameArt.eventBanner('big_raider'),
+          title: s.eventBigRaiderTitle,
+          lines: [s.eventBigRaiderSub],
+          badge: s.eventLiveNow,
+          onTap: () => _openEventDetail(const _EventDescriptor(key: 'big_raider')),
+        ),
+        for (final ev in seasonal) ...[
+          const SizedBox(height: 10),
+          PictureCard(
+            picture: GameArt.eventBanner((ev['key'] as String?) ?? ''),
+            title: s.seasonalName((ev['key'] as String?) ?? ''),
+            lines: [
+              '${AppStrings.ltr('${ev['starts_at']}')} · ${AppStrings.ltr('${ev['ends_at']}')}',
+              _summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {}),
+            ],
+            badge: ev['claimed_today'] == true ? s.claimed : s.eventLiveNow,
+            unread: ev['claimed_today'] != true,
+            onTap: () => _openEventDetail(
+              _EventDescriptor(
+                key: (ev['key'] as String?) ?? 'ramadan',
+                seasonalEntry: ev,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildUpcoming(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> data,
+  ) {
+    final upcoming = ((data['seasonal'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .where((ev) => ev['active'] != true)
+        .toList();
+
+    if (upcoming.isEmpty) {
+      return Kit2Empty(s.eventNoUpcoming);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+      children: [
+        for (final ev in upcoming) ...[
+          PictureCard(
+            picture: GameArt.eventBanner((ev['key'] as String?) ?? ''),
+            title: s.seasonalName((ev['key'] as String?) ?? ''),
+            lines: [
+              '${AppStrings.ltr('${ev['starts_at']}')} · ${AppStrings.ltr('${ev['ends_at']}')}',
+              _summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {}),
+            ],
+            badge: s.upcomingBadge,
+            onTap: () => _openEventDetail(
+              _EventDescriptor(
+                key: (ev['key'] as String?) ?? 'ramadan',
+                seasonalEntry: ev,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCalendar(
+    BuildContext context,
+    AppStrings s,
+    Map<String, dynamic> data,
+  ) {
+    final race = (data['weekly_race'] as Map<String, dynamic>?) ?? const {};
+    final schedule = ((race['schedule'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final seasonal = ((data['seasonal'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+      children: [
+        Kit2Section(s.raceTitle),
+        for (final d in schedule)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _Kit2Box(
+              highlight: d['is_today'] == true,
+              child: Row(
+                children: [
+                  Icon(
+                    d['is_today'] == true
+                        ? Icons.play_arrow_rounded
+                        : Icons.calendar_today,
+                    size: 18,
+                    color: d['is_today'] == true
+                        ? Kit2Colors.title
+                        : AppTheme.sand,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.raceDayName((d['key'] as String?) ?? ''),
+                      style: TextStyle(
+                        color: d['is_today'] == true
+                            ? Kit2Colors.title
+                            : AppTheme.ivory,
+                        fontWeight: d['is_today'] == true
+                            ? FontWeight.w900
+                            : FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (d['is_today'] == true)
+                    Kit2Chip(s.eventLiveNow, good: true),
+                ],
+              ),
+            ),
+          ),
+        if (seasonal.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Kit2Section(s.seasonalTitle),
+          for (final ev in seasonal)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _Kit2Box(
+                highlight: ev['active'] == true,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: GameAssetImage(
+                        assetPath:
+                            GameArt.eventBanner((ev['key'] as String?) ?? ''),
+                        width: 54,
+                        height: 40,
+                        fit: BoxFit.cover,
+                        decodeWidth: 80,
+                        fallback: const Icon(Icons.celebration,
+                            color: Kit2Colors.title),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.seasonalName((ev['key'] as String?) ?? ''),
+                            style: const TextStyle(
+                              color: AppTheme.ivory,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Text(
+                                AppStrings.ltr('${ev['starts_at']}'),
+                                style: const TextStyle(
+                                    color: AppTheme.sand, fontSize: 11.5),
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4),
+                                child: Icon(Icons.arrow_forward,
+                                    size: 12, color: AppTheme.sand),
+                              ),
+                              Text(
+                                AppStrings.ltr('${ev['ends_at']}'),
+                                style: const TextStyle(
+                                    color: AppTheme.sand, fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Kit2Chip(
+                      ev['active'] == true ? s.eventLiveNow : s.upcomingBadge,
+                      good: ev['active'] == true ? true : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _EventDescriptor {
+  const _EventDescriptor({required this.key, this.seasonalEntry});
+
+  final String key;
+  final Map<String, dynamic>? seasonalEntry;
+}
+
+// ============================================================================
+// Screen 26: Unified Event Detail Template (صفحة الحدث الموحدة)
+// ============================================================================
+
+class EventDetailScreen extends StatefulWidget {
+  const EventDetailScreen({
+    super.key,
+    required this.eventKey,
+    required this.initialData,
+    this.seasonalEntry,
+  });
+
+  final String eventKey;
+  final Map<String, dynamic> initialData;
+  final Map<String, dynamic>? seasonalEntry;
+
+  @override
+  State<EventDetailScreen> createState() => _EventDetailScreenState();
+}
+
+class _EventDetailScreenState extends State<EventDetailScreen> {
+  late Map<String, dynamic> _data = widget.initialData;
+  _EventDetailTab _tab = _EventDetailTab.details;
+
+  Map<String, dynamic>? get _seasonal {
+    final list = ((_data['seasonal'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>();
+    for (final ev in list) {
+      if (ev['key'] == widget.eventKey) return ev;
+    }
+    return widget.seasonalEntry;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final now = context.watch<CityCubit>().state.now ?? DateTime.now().toUtc();
+    final resetLeft = _untilNextDayReset(now);
+    final isRace = widget.eventKey == 'weekly_race';
+    final isRaider = widget.eventKey == 'big_raider';
+    final seasonal = _seasonal;
+
+    final race = (_data['weekly_race'] as Map<String, dynamic>?) ?? const {};
+    final racePoints = (race['points'] as num?)?.toInt() ?? 0;
+    final todayKey = (race['today_key'] as String?) ?? '';
+    final todayQuest = (race['today_quest'] as String?) ?? 'upgrade_building';
+    final milestones = ((race['milestones'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final rankingRewards = ((race['ranking_rewards'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final hasRanking = isRace && rankingRewards.isNotEmpty;
+
+    final title = isRace
+        ? s.raceTitle
+        : isRaider
+            ? s.eventBigRaiderTitle
+            : s.seasonalName(widget.eventKey);
+    final subtitle = isRace
+        ? (todayKey.isNotEmpty ? s.raceDayName(todayKey) : '')
+        : isRaider
+            ? s.eventBigRaiderSub
+            : (seasonal != null
+                ? '${AppStrings.ltr('${seasonal['starts_at']}')} · ${AppStrings.ltr('${seasonal['ends_at']}')}'
+                : '');
+    final timeBadge = isRace
+        ? s.formatClock(resetLeft)
+        : isRaider
+            ? s.eventLiveNow
+            : (seasonal?['active'] == true ? s.eventLiveNow : s.upcomingBadge);
+
+    // Pinned bottom CTA
+    Widget? bottomCta;
+    if (isRace) {
+      final dest = CityDestination.forQuest(todayQuest) ??
+          CityDestination.upgradeAny;
+      bottomCta = _BottomActionFrame(
+        child: GameButton(
+          label: s.goButton,
+          variant: GameButtonVariant.green,
+          height: 46,
+          onTap: () => _goTo(context, dest),
+        ),
+      );
+    } else if (isRaider) {
+      bottomCta = _BottomActionFrame(
+        child: GameButton(
+          label: s.goButton,
+          variant: GameButtonVariant.green,
+          height: 46,
+          onTap: () => _goTo(context, CityDestination.map),
+        ),
+      );
+    } else if (seasonal != null && seasonal['active'] == true) {
+      final claimed = seasonal['claimed_today'] == true;
+      bottomCta = _BottomActionFrame(
+        child: GameButton(
+          label: claimed ? s.claimed : s.claim,
+          variant: GameButtonVariant.green,
+          height: 46,
+          enabled: !claimed,
+          onTap: () async {
+            final updated = await context
+                .read<CityCubit>()
+                .claimSeasonalEvent(widget.eventKey);
+            if (mounted && updated != null) {
+              setState(() => _data = updated);
+            }
+          },
+        ),
+      );
+    }
+
+    final tabs = <Kit2Tab<_EventDetailTab>>[
+      (value: _EventDetailTab.details, label: s.eventTabDetails, count: 0),
+      if (isRace && milestones.isNotEmpty)
+        (
+          value: _EventDetailTab.milestones,
+          label: s.eventTabMilestones,
+          count: milestones.where((m) => m['ready'] == true).length,
+        ),
+      if (hasRanking)
+        (value: _EventDetailTab.ranking, label: s.eventTabRanking, count: 0),
+    ];
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_data);
+      },
+      child: Kit2Screen(
+        title: title,
+        tabs: tabs.length > 1
+            ? Kit2Tabs<_EventDetailTab>(
+                current: _tab,
+                items: tabs,
+                onChanged: (t) => setState(() => _tab = t),
+              )
+            : null,
+        bottom: bottomCta,
+        body: ListView(
+          padding: const EdgeInsets.only(bottom: 16),
+          children: [
+            Kit2Banner(
+              picture: GameArt.eventBanner(widget.eventKey),
+              height: 138,
+              children: [
+                PositionedDirectional(
+                  start: 12,
+                  end: 12,
+                  bottom: 10,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Kit2Colors.title,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            if (subtitle.isNotEmpty)
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppTheme.ivory,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Kit2Badge(timeBadge, color: Kit2Colors.title),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: switch (_tab) {
+                _EventDetailTab.details => _buildDetailsBody(
+                    context,
+                    s,
+                    isRace: isRace,
+                    isRaider: isRaider,
+                    racePoints: racePoints,
+                    todayKey: todayKey,
+                    milestones: milestones,
+                    seasonal: seasonal,
+                  ),
+                _EventDetailTab.milestones =>
+                  _buildMilestonesBody(context, s, racePoints, milestones),
+                _EventDetailTab.ranking => _buildRankingBody(s, rankingRewards),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailsBody(
+    BuildContext context,
+    AppStrings s, {
+    required bool isRace,
+    required bool isRaider,
+    required int racePoints,
+    required String todayKey,
+    required List<Map<String, dynamic>> milestones,
+    required Map<String, dynamic>? seasonal,
+  }) {
+    final maxMilestone = milestones.isEmpty
+        ? 100
+        : milestones
+            .map((m) => (m['points'] as num?)?.toInt() ?? 0)
+            .reduce((a, b) => a > b ? a : b);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isRace) ...[
+          _Kit2Box(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      s.eventMyPoints(racePoints),
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (todayKey.isNotEmpty)
+                      Flexible(
+                        child: Text(
+                          s.raceDayName(todayKey),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.sand,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _ChestMilestoneBar(
+                  points: racePoints,
+                  maxPoints: maxMilestone <= 0 ? 1 : maxMilestone,
+                  chests: [
+                    for (final m in milestones)
+                      _MilestoneChest(
+                        threshold: (m['points'] as num?)?.toInt() ?? 0,
+                        ready: m['ready'] == true,
+                        claimed: m['claimed'] == true,
+                        reward: Reward.fromJson(m['reward']),
+                        onClaim: m['ready'] == true
+                            ? () async {
+                                final updated = await context
+                                    .read<CityCubit>()
+                                    .claimRaceMilestone(
+                                        (m['points'] as num).toInt());
+                                if (mounted && updated != null) {
+                                  setState(() => _data = updated);
+                                }
+                              }
+                            : null,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        // How to earn points (max 3 concise lines)
+        Kit2Section(s.eventHowToEarn),
+        _Kit2Box(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isRace) ...[
+                Text(
+                  s.eventRaceHow1,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  s.eventRaceHow2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+                ),
+              ] else if (isRaider)
+                Text(
+                  s.eventBigRaiderHow,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
+                )
+              else
+                Text(
+                  s.eventSeasonalHow,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
+                ),
+            ],
+          ),
+        ),
+        if (seasonal != null) ...[
+          const SizedBox(height: 10),
+          Kit2Section(s.eventDailyGift),
+          _Kit2Box(
+            child: RewardLines(
+              reward: Reward.fromJson(seasonal['daily_gift']),
+              columns: 3,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMilestonesBody(
+    BuildContext context,
+    AppStrings s,
+    int racePoints,
+    List<Map<String, dynamic>> milestones,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final m in milestones)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Kit2Box(
+              highlight: m['ready'] == true,
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 48,
+                    child: ItemTile(
+                      picture: GameArt.itemPicture('chest_royal_open'),
+                      name: '${m['points']}',
+                      rarity: m['claimed'] == true
+                          ? GameRarity.common
+                          : (m['ready'] == true
+                              ? GameRarity.legendary
+                              : GameRarity.rare),
+                      onTap: () => showRewardPreview(
+                        context,
+                        Reward.fromJson(m['reward']),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.pointsLabel((m['points'] as num?)?.toInt() ?? 0),
+                          style: const TextStyle(
+                            color: Kit2Colors.title,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        Text(
+                          _summarizeReward(
+                              s, (m['reward'] as Map?) ?? const {}),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: AppTheme.sand, fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (m['claimed'] == true)
+                    const Icon(Icons.check_circle,
+                        color: Kit2Colors.mine, size: 24)
+                  else
+                    SizedBox(
+                      width: 84,
+                      child: GameButton(
+                        label: s.claim,
+                        variant: GameButtonVariant.green,
+                        height: 36,
+                        enabled: m['ready'] == true,
+                        onTap: () async {
+                          final updated = await context
+                              .read<CityCubit>()
+                              .claimRaceMilestone((m['points'] as num).toInt());
+                          if (mounted && updated != null) {
+                            setState(() => _data = updated);
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildRankingBody(
+    AppStrings s,
+    List<Map<String, dynamic>> rankingRewards,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final r in rankingRewards)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Kit2Box(
+              child: Row(
+                children: [
+                  Text(
+                    '#${r['rank'] ?? ''}',
+                    style: const TextStyle(
+                      color: Kit2Colors.title,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _summarizeReward(s, (r['reward'] as Map?) ?? const {}),
+                      style: const TextStyle(
+                          color: AppTheme.ivory, fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _goTo(BuildContext context, CityDestination destination) {
+    context.read<CityCubit>().goTo(destination);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+}
+
+// ============================================================================
+// Screen 27: Tasks (المهام: اليومية / البداية / تسجيل الدخول / الألقاب والإنجازات)
+// ============================================================================
+
+class TasksScreen extends StatefulWidget {
+  const TasksScreen({super.key, this.initialTab = EventsTab.daily});
+
+  final EventsTab initialTab;
+
+  @override
+  State<TasksScreen> createState() => _TasksScreenState();
+}
+
+class _TasksScreenState extends State<TasksScreen> {
+  late EventsTab _tab = widget.initialTab == EventsTab.calendar
+      ? EventsTab.daily
+      : widget.initialTab;
   Map<String, dynamic>? _data;
   bool _loading = true;
 
@@ -82,63 +1004,229 @@ class _EventsScreenState extends State<EventsScreen> {
           context.read<CityCubit>().clearActionError();
         }
       },
-      child: DefaultTabController(
-        length: 5,
-        initialIndex: widget.initialTab.index,
-        child: GameScreenScaffold(
-          bgKey: 'events',
-          scrimOpacity: 0.32,
-          useSafeArea: false,
-          appBar: AppBar(
-            backgroundColor: AppTheme.panel,
-            foregroundColor: AppTheme.ivory,
-            titleSpacing: 0,
-            centerTitle: true,
-            title: GameTitleRibbon(title: s.eventsTitle),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                onPressed: _load,
-              ),
-            ],
-            bottom: GameTabBar(
-              items: [
-                (s.tabDaily, Icons.checklist),
-                (s.tabStarter, Icons.flag),
-                (s.tabSignIn, Icons.card_giftcard),
-                (s.tabTitles, Icons.workspace_premium),
-                (s.tabCalendar, Icons.calendar_month),
-              ],
-            ),
-          ),
-          body: _loading || _data == null
-              ? const Center(
-                  child: CircularProgressIndicator(color: AppTheme.gold),
-                )
-              : TabBarView(
-                  children: [
-                    _buildDailyTab(context, _data!),
-                    _buildStarterTab(context),
-                    _buildSignInTab(context, _data!),
-                    _buildAchievementsTitlesTab(context, _data!),
-                    _buildCalendarTab(context, _data!),
-                  ],
-                ),
+      child: Kit2Screen(
+        title: s.tasksScreenTitle,
+        trailing: Kit2RoundButton(
+          label: s.tasksScreenTitle,
+          size: 36,
+          onTap: _load,
+          child: const Icon(Icons.refresh, size: 18, color: Kit2Colors.title),
         ),
+        tabs: Kit2Tabs<EventsTab>(
+          current: _tab,
+          items: [
+            (value: EventsTab.daily, label: s.tabDaily, count: 0),
+            (value: EventsTab.starter, label: s.tabStarter, count: 0),
+            (value: EventsTab.signIn, label: s.tabSignIn, count: 0),
+            (value: EventsTab.titles, label: s.tabTitles, count: 0),
+          ],
+          onChanged: (t) => setState(() => _tab = t),
+        ),
+        body: _loading || _data == null
+            ? const Center(
+                child: CircularProgressIndicator(color: AppTheme.gold),
+              )
+            : switch (_tab) {
+                EventsTab.daily => _buildDailyTab(context, _data!),
+                EventsTab.starter => _buildStarterTab(context),
+                EventsTab.signIn => _buildSignInTab(context, _data!),
+                EventsTab.titles || EventsTab.calendar =>
+                  _buildAchievementsTitlesTab(context, _data!),
+              },
       ),
     );
   }
 
-  CityDestination _starterDestination(String hint) => switch (hint) {
-        'palace' => const CityDestination.building('palace'),
-        'hospital' => const CityDestination.building('hospital'),
-        'army' => CityDestination.train,
-        'map' => CityDestination.map,
-        'heroes' => CityDestination.heroes,
-        'alliance' => CityDestination.alliance,
-        'research' => CityDestination.research,
-        _ => CityDestination.upgradeAny,
-      };
+  Widget _buildDailyTab(BuildContext context, Map<String, dynamic> data) {
+    final s = AppStrings.of(context);
+    final cityState = context.watch<CityCubit>().state;
+    final now = cityState.now ?? DateTime.now().toUtc();
+    final resetLeft = _untilNextDayReset(now);
+
+    final daily = (data['daily'] as Map<String, dynamic>?) ?? const {};
+    final points = (daily['points'] as num?)?.toInt() ?? 0;
+    final chests = ((daily['chests'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final quests = ((daily['quests'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    final maxChest = chests.isEmpty
+        ? 100
+        : chests
+            .map((c) => (c['threshold'] as num?)?.toInt() ?? 0)
+            .reduce((a, b) => a > b ? a : b);
+
+    final guided = GuideStep.waitsAt(cityState.city, 'tasks');
+    final openChest =
+        chests.where((c) => c['ready'] == true).firstOrNull?['threshold'];
+    final nextQuest = quests
+        .where((q) =>
+            q['done'] != true &&
+            CityDestination.forQuest('${q['key']}') != null)
+        .firstOrNull?['key'];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+      children: [
+        // Top chest milestone bar + reset countdown
+        _Kit2Box(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.eventResetsIn(resetLeft),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    s.pointsLabel(points),
+                    style: const TextStyle(
+                      color: Kit2Colors.title,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: guided && openChest != null ? 24 : 10),
+              _ChestMilestoneBar(
+                points: points,
+                maxPoints: maxChest <= 0 ? 100 : maxChest,
+                guidedThreshold:
+                    guided && openChest != null ? (openChest as num).toInt() : null,
+                chests: [
+                  for (final c in chests)
+                    _MilestoneChest(
+                      threshold: (c['threshold'] as num?)?.toInt() ?? 0,
+                      ready: c['ready'] == true,
+                      claimed: c['claimed'] == true,
+                      reward: Reward.fromJson(c['reward']),
+                      onClaim: c['ready'] == true
+                          ? () async {
+                              final updated = await context
+                                  .read<CityCubit>()
+                                  .claimDailyQuestChest(
+                                      (c['threshold'] as num).toInt());
+                              if (mounted && updated != null) {
+                                setState(() => _data = updated);
+                              }
+                            }
+                          : null,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Quest rows: picture, progress bar + points, Go or done
+        for (final q in quests)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Builder(
+              builder: (context) {
+                final key = (q['key'] as String?) ?? '';
+                final cur = (q['current'] as num?)?.toInt() ?? 0;
+                final target = (q['target'] as num?)?.toInt() ?? 1;
+                final pts = (q['points'] as num?)?.toInt() ?? 0;
+                final done = q['done'] == true;
+                final to = CityDestination.forQuest(key);
+                final ratio =
+                    target <= 0 ? 1.0 : (cur / target).clamp(0.0, 1.0);
+
+                return _Kit2Box(
+                  highlight: done,
+                  child: Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: 46,
+                        child: ItemTile(
+                          picture: _questIconAsset(key),
+                          name: s.dailyQuestName(key),
+                          rarity: done
+                              ? GameRarity.uncommon
+                              : GameRarity.rare,
+                          fallbackIcon: Icons.checklist,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.dailyQuestName(key),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Kit2Bar(
+                              height: 6,
+                              parts: [
+                                (ratio, done ? Kit2Colors.mine : Kit2Colors.line),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Text(
+                                  AppStrings.ltr('$cur / $target'),
+                                  style: const TextStyle(
+                                    color: AppTheme.sand,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  AppStrings.ltr('+$pts'),
+                                  style: const TextStyle(
+                                    color: Kit2Colors.title,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (done)
+                        const Icon(Icons.check_circle,
+                            color: Kit2Colors.mine, size: 24)
+                      else if (to != null)
+                        GuideSpotlight(
+                          active: guided && openChest == null && key == nextQuest,
+                          circular: false,
+                          child: GoButton(to: to),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
 
   Widget _buildStarterTab(BuildContext context) {
     final s = AppStrings.of(context);
@@ -150,66 +1238,41 @@ class _EventsScreenState extends State<EventsScreen> {
         rawQuests.map((e) => e as Map<String, dynamic>).toList(growable: false);
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
       children: [
-        GamePanel.card(
+        _Kit2Box(
           child: Row(
             children: [
-              const Icon(Icons.flag, color: AppTheme.gold, size: 22),
+              const Icon(Icons.flag, color: Kit2Colors.title, size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   s.starterTitle,
                   style: const TextStyle(
-                    color: AppTheme.gold,
+                    color: Kit2Colors.title,
                     fontWeight: FontWeight.w900,
-                    fontSize: 15,
+                    fontSize: 14.5,
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0x33D9A441),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0x88D9A441)),
-                ),
-                child: Text(
-                  s.starterDay(currentDay),
-                  style: const TextStyle(
-                    color: Color(0xFFF3CF7A),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
+              Kit2Chip(s.starterDay(currentDay)),
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         for (final day in const [1, 2, 3]) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6, top: 4),
-            child: Row(
-              children: [
-                Text(
-                  s.starterDay(day),
-                  style: const TextStyle(
-                    color: AppTheme.gold,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                  ),
-                ),
-                if (day > currentDay) ...[
-                  const SizedBox(width: 8),
-                  Text(
+          Row(
+            children: [
+              Expanded(child: Kit2Section(s.starterDay(day))),
+              if (day > currentDay)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: Text(
                     s.starterLockedDay(day),
                     style: const TextStyle(color: AppTheme.sand, fontSize: 11),
                   ),
-                ],
-              ],
-            ),
+                ),
+            ],
           ),
           for (final q
               in quests.where((e) => (e['day'] as num?)?.toInt() == day))
@@ -246,7 +1309,9 @@ class _EventsScreenState extends State<EventsScreen> {
       }
     }
     final gold = (reward['gold'] as num?)?.toInt() ?? 0;
-    if (gold > 0) rewardParts.add('${AppStrings.ltr('+${s.exactAmount(gold)}')} ${s.gold}');
+    if (gold > 0) {
+      rewardParts.add('${AppStrings.ltr('+${s.exactAmount(gold)}')} ${s.gold}');
+    }
     final seals = (reward['summon_seals'] as num?)?.toInt() ?? 0;
     if (seals > 0) {
       rewardParts.add('${AppStrings.ltr('+$seals')} ${s.summonSealsName}');
@@ -256,7 +1321,10 @@ class _EventsScreenState extends State<EventsScreen> {
       rewardParts.add('${AppStrings.ltr('+$shards')} ${s.universalShards}');
     }
 
-    return GamePanel.card(
+    final ratio = (progress / (target <= 0 ? 1 : target)).clamp(0.0, 1.0);
+
+    return _Kit2Box(
+      highlight: ready,
       child: Row(
         children: [
           Expanded(
@@ -271,18 +1339,12 @@ class _EventsScreenState extends State<EventsScreen> {
                     fontSize: 13.5,
                   ),
                 ),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: LinearProgressIndicator(
-                    value:
-                        (progress / (target <= 0 ? 1 : target)).clamp(0.0, 1.0),
-                    minHeight: 6,
-                    backgroundColor: const Color(0xFF0A121B),
-                    color: claimed || ready
-                        ? const Color(0xFF63BD69)
-                        : AppTheme.gold,
-                  ),
+                const SizedBox(height: 5),
+                Kit2Bar(
+                  height: 6,
+                  parts: [
+                    (ratio, claimed || ready ? Kit2Colors.mine : Kit2Colors.line),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -294,15 +1356,17 @@ class _EventsScreenState extends State<EventsScreen> {
           ),
           const SizedBox(width: 8),
           if (claimed)
-            const Icon(Icons.check_circle, color: Color(0xFF63BD69), size: 24)
+            const Icon(Icons.check_circle, color: Kit2Colors.mine, size: 24)
           else if (ready)
-            GameButton(
-              label: s.claim,
-              variant: GameButtonVariant.green,
-              height: 34,
-              onTap: busy
-                  ? null
-                  : () => context.read<CityCubit>().claimStarterQuest(key),
+            SizedBox(
+              width: 84,
+              child: GameButton(
+                label: s.claim,
+                variant: GameButtonVariant.gold,
+                height: 36,
+                enabled: !busy,
+                onTap: () => context.read<CityCubit>().claimStarterQuest(key),
+              ),
             )
           else if (!unlocked)
             Column(
@@ -322,135 +1386,6 @@ class _EventsScreenState extends State<EventsScreen> {
     );
   }
 
-  Widget _buildDailyTab(BuildContext context, Map<String, dynamic> data) {
-    final s = AppStrings.of(context);
-    final daily = (data['daily'] as Map<String, dynamic>?) ?? const {};
-    final points = (daily['points'] as num?)?.toInt() ?? 0;
-    final chests = ((daily['chests'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .toList();
-    final quests = ((daily['quests'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .toList();
-    // The guide points at the chest once it opens, and until then at a quest to do.
-    final guided =
-        GuideStep.waitsAt(context.watch<CityCubit>().state.city, 'tasks');
-    final openChest =
-        chests.where((c) => c['ready'] == true).firstOrNull?['threshold'];
-    final nextQuest = quests
-        .where((q) =>
-            q['done'] != true &&
-            CityDestination.forQuest('${q['key']}') != null)
-        .firstOrNull?['key'];
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        GamePanel.card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${data['day']} (${data['kingdom_timezone']})',
-                      style:
-                          const TextStyle(color: AppTheme.sand, fontSize: 12),
-                    ),
-                  ),
-                  Text(
-                    s.pointsLabel(points),
-                    style: const TextStyle(
-                      color: AppTheme.gold,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              GameProgressBar(
-                value: (points / 100.0).clamp(0.0, 1.0),
-              ),
-              SizedBox(height: guided && openChest != null ? 32 : 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final c in chests)
-                    GuideSpotlight(
-                      active: guided &&
-                          openChest != null &&
-                          c['threshold'] == openChest,
-                      circular: false,
-                      child: _RewardButton(
-                        label: c['claimed'] == true
-                            ? '${c['threshold']} ✓'
-                            : '${c['threshold']}',
-                        reward: Reward.fromJson(c['reward']),
-                        onClaim: c['ready'] == true
-                            ? () async {
-                                final updated = await context
-                                    .read<CityCubit>()
-                                    .claimDailyQuestChest(
-                                        (c['threshold'] as num).toInt());
-                                if (mounted && updated != null) {
-                                  setState(() => _data = updated);
-                                }
-                              }
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        for (final q in quests)
-          GameListCard(
-            margin: const EdgeInsets.only(bottom: 8),
-            leading: Icon(
-              q['done'] == true
-                  ? Icons.check_circle
-                  : Icons.radio_button_unchecked,
-              color:
-                  q['done'] == true ? const Color(0xFF6BC47D) : AppTheme.sand,
-            ),
-            title: Text(s.dailyQuestName((q['key'] as String?) ?? '')),
-            subtitle: Text(
-              AppStrings.ltr('${q['current']} / ${q['target']}'),
-              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AppStrings.ltr('+${q['points']}'),
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(
-                    color: AppTheme.gold,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (q['done'] != true)
-                  if (CityDestination.forQuest('${q['key']}')
-                      case final to?) ...[
-                    const SizedBox(width: 10),
-                    GuideSpotlight(
-                      active:
-                          guided && openChest == null && q['key'] == nextQuest,
-                      circular: false,
-                      child: GoButton(to: to),
-                    ),
-                  ],
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
   Widget _buildSignInTab(BuildContext context, Map<String, dynamic> data) {
     final s = AppStrings.of(context);
     final signIn = (data['sign_in'] as Map<String, dynamic>?) ?? const {};
@@ -458,60 +1393,86 @@ class _EventsScreenState extends State<EventsScreen> {
     final canClaim = signIn['can_claim_today'] == true;
     final nextDay = (signIn['next_day'] as num?)?.toInt() ?? 1;
     final rewards = ((signIn['rewards'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
+        .whereType<Map<String, dynamic>>()
         .toList();
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
       children: [
         GameButton(
           label: canClaim ? '${s.claim} · ${s.dayLabel(nextDay)}' : s.claimed,
           icon: Icons.card_giftcard,
           variant: GameButtonVariant.green,
-          onTap: canClaim
-              ? () async {
-                  final updated = await context.read<CityCubit>().claimSignIn();
-                  if (mounted && updated != null) {
-                    setState(() => _data = updated);
-                  }
-                }
-              : null,
+          height: 46,
+          enabled: canClaim,
+          onTap: () async {
+            final updated = await context.read<CityCubit>().claimSignIn();
+            if (mounted && updated != null) {
+              setState(() => _data = updated);
+            }
+          },
         ),
-        const SizedBox(height: 12),
-        for (final r in rewards) ...[
-          Builder(builder: (_) {
-            final dayNum = (r['day'] as num).toInt();
-            final claimed = dayNum <= streak;
-            final isNext = canClaim && dayNum == nextDay;
-            return GameListCard(
-              margin: const EdgeInsets.only(bottom: 8),
-              highlight: isNext,
-              leading: CircleAvatar(
-                backgroundColor: claimed
-                    ? const Color(0xFF2C5A34)
-                    : (isNext ? AppTheme.gold : const Color(0xFF223347)),
-                child: Text(
-                  '$dayNum',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: isNext ? const Color(0xFF1A140B) : AppTheme.ivory,
+        const SizedBox(height: 10),
+        for (final r in rewards)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Builder(
+              builder: (_) {
+                final dayNum = (r['day'] as num).toInt();
+                final claimed = dayNum <= streak;
+                final isNext = canClaim && dayNum == nextDay;
+                return _Kit2Box(
+                  highlight: isNext,
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 19,
+                        backgroundColor: claimed
+                            ? const Color(0xFF2C5A34)
+                            : (isNext
+                                ? Kit2Colors.line
+                                : const Color(0xFF1F2F4E)),
+                        child: Text(
+                          '$dayNum',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: isNext
+                                ? const Color(0xFF1A140B)
+                                : AppTheme.ivory,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.dayLabel(dayNum),
+                              style: const TextStyle(
+                                color: AppTheme.ivory,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            Text(
+                              _summarizeReward(
+                                  s, (r['reward'] as Map?) ?? const {}),
+                              style: const TextStyle(
+                                  color: AppTheme.sand, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (claimed)
+                        const Icon(Icons.check_circle,
+                            color: Kit2Colors.mine, size: 22),
+                    ],
                   ),
-                ),
-              ),
-              title: Text(
-                s.dayLabel(dayNum),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                _summarizeReward(s, (r['reward'] as Map?) ?? const {}),
-                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-              ),
-              trailing: claimed
-                  ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
-                  : null,
-            );
-          }),
-        ],
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -522,272 +1483,313 @@ class _EventsScreenState extends State<EventsScreen> {
   ) {
     final s = AppStrings.of(context);
     final titles = ((data['titles'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
+        .whereType<Map<String, dynamic>>()
         .toList();
     final achievements = ((data['achievements'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
+        .whereType<Map<String, dynamic>>()
         .toList();
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
       children: [
-        Center(
-          child: GameTitleRibbon(title: s.tabTitles, height: 42),
-        ),
-        const SizedBox(height: 6),
+        Kit2Section(s.tabTitles),
         for (final t in titles)
-          GameListCard(
-            margin: const EdgeInsets.only(bottom: 8),
-            highlight: t['equipped'] == true,
-            leading: Icon(
-              t['unlocked'] == true ? Icons.workspace_premium : Icons.lock,
-              color: t['unlocked'] == true ? AppTheme.gold : Colors.white38,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Kit2Box(
+              highlight: t['equipped'] == true,
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 40,
+                    child: GameAssetImage(
+                      assetPath: GameArt.title((t['key'] as String?) ?? ''),
+                      width: 40,
+                      height: 40,
+                      decodeWidth: 64,
+                      fallback: Icon(
+                        t['unlocked'] == true
+                            ? Icons.workspace_premium
+                            : Icons.lock,
+                        color: t['unlocked'] == true
+                            ? Kit2Colors.title
+                            : Colors.white38,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      s.titleName((t['key'] as String?) ?? ''),
+                      style: const TextStyle(
+                        color: AppTheme.ivory,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (t['unlocked'] == true)
+                    SizedBox(
+                      width: 84,
+                      child: t['equipped'] == true
+                          ? GameButton(
+                              label: s.unequip,
+                              variant: GameButtonVariant.red,
+                              height: 36,
+                              onTap: () async {
+                                final updated = await context
+                                    .read<CityCubit>()
+                                    .equipTitle(null);
+                                if (mounted && updated != null) {
+                                  setState(() => _data = updated);
+                                }
+                              },
+                            )
+                          : GameButton(
+                              label: s.equip,
+                              variant: GameButtonVariant.green,
+                              height: 36,
+                              onTap: () async {
+                                final updated = await context
+                                    .read<CityCubit>()
+                                    .equipTitle(t['key'] as String);
+                                if (mounted && updated != null) {
+                                  setState(() => _data = updated);
+                                }
+                              },
+                            ),
+                    ),
+                ],
+              ),
             ),
-            title: Text(
-              s.titleName((t['key'] as String?) ?? ''),
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-            ),
-            trailing: t['unlocked'] != true
-                ? null
-                : (t['equipped'] == true
-                    ? GameButton(
-                        label: s.unequip,
-                        variant: GameButtonVariant.red,
-                        height: 38,
-                        onTap: () async {
-                          final updated =
-                              await context.read<CityCubit>().equipTitle(null);
-                          if (mounted && updated != null) {
-                            setState(() => _data = updated);
-                          }
-                        },
-                      )
-                    : GameButton(
-                        label: s.equip,
-                        variant: GameButtonVariant.green,
-                        height: 38,
-                        onTap: () async {
-                          final updated = await context
-                              .read<CityCubit>()
-                              .equipTitle(t['key'] as String);
-                          if (mounted && updated != null) {
-                            setState(() => _data = updated);
-                          }
-                        },
-                      )),
           ),
-        const SizedBox(height: 12),
-        for (final a in achievements)
-          GameListCard(
-            margin: const EdgeInsets.only(bottom: 8),
-            title: Text(
-              s.achievementName((a['key'] as String?) ?? ''),
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-            ),
-            subtitle: Text(
-              '${AppStrings.ltr('${a['current']} / ${a['target']}')} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
-              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-            ),
-            trailing: a['claimed'] == true
-                ? const Icon(Icons.check_circle, color: Color(0xFF6BC47D))
-                : GameButton(
-                    label: s.claim,
-                    variant: GameButtonVariant.green,
-                    height: 38,
-                    onTap: a['ready'] == true
-                        ? () async {
+        if (achievements.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Kit2Section(s.tasksScreenTitle),
+          for (final a in achievements)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _Kit2Box(
+                highlight: a['ready'] == true,
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 40,
+                      child: GameAssetImage(
+                        assetPath:
+                            GameArt.achievement((a['key'] as String?) ?? ''),
+                        width: 40,
+                        height: 40,
+                        decodeWidth: 64,
+                        fallback: const Icon(Icons.emoji_events,
+                            color: Kit2Colors.title),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.achievementName((a['key'] as String?) ?? ''),
+                            style: const TextStyle(
+                              color: AppTheme.ivory,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            '${AppStrings.ltr('${a['current']} / ${a['target']}')} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
+                            style: const TextStyle(
+                                color: AppTheme.sand, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (a['claimed'] == true)
+                      const Icon(Icons.check_circle,
+                          color: Kit2Colors.mine, size: 24)
+                    else
+                      SizedBox(
+                        width: 84,
+                        child: GameButton(
+                          label: s.claim,
+                          variant: GameButtonVariant.gold,
+                          height: 36,
+                          enabled: a['ready'] == true,
+                          onTap: () async {
                             final updated = await context
                                 .read<CityCubit>()
                                 .claimAchievement(a['key'] as String);
                             if (mounted && updated != null) {
                               setState(() => _data = updated);
                             }
-                          }
-                        : null,
-                  ),
-          ),
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }
+}
 
-  Widget _buildCalendarTab(BuildContext context, Map<String, dynamic> data) {
-    final s = AppStrings.of(context);
-    final race = (data['weekly_race'] as Map<String, dynamic>?) ?? const {};
-    final racePoints = (race['points'] as num?)?.toInt() ?? 0;
-    final milestones = ((race['milestones'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .toList();
-    final schedule = ((race['schedule'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .toList();
-    final seasonal = ((data['seasonal'] as List?) ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .toList();
+// ============================================================================
+// Shared Kit2 helpers for Events & Tasks
+// ============================================================================
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
+class _MilestoneChest {
+  const _MilestoneChest({
+    required this.threshold,
+    required this.ready,
+    required this.claimed,
+    required this.reward,
+    required this.onClaim,
+  });
+
+  final int threshold;
+  final bool ready;
+  final bool claimed;
+  final Reward reward;
+  final VoidCallback? onClaim;
+}
+
+class _ChestMilestoneBar extends StatelessWidget {
+  const _ChestMilestoneBar({
+    required this.points,
+    required this.maxPoints,
+    required this.chests,
+    this.guidedThreshold,
+  });
+
+  final int points;
+  final int maxPoints;
+  final List<_MilestoneChest> chests;
+  final int? guidedThreshold;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = maxPoints <= 0 ? 0.0 : (points / maxPoints).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GamePanel.card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        if (chests.isNotEmpty) ...[
+          Row(
             children: [
-              Center(
-                child: GameTitleRibbon(title: s.raceTitle, height: 42),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${s.raceDayName((race['today_key'] as String?) ?? '')} · ${s.pointsLabel(racePoints)}',
-                style: const TextStyle(color: AppTheme.ivory),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final m in milestones)
-                    _RewardButton(
-                      label: m['claimed'] == true
-                          ? '${m['points']} ✓'
-                          : '${m['points']}',
-                      reward: Reward.fromJson(m['reward']),
-                      onClaim: m['ready'] == true
-                          ? () async {
-                              final updated = await context
-                                  .read<CityCubit>()
-                                  .claimRaceMilestone(
-                                      (m['points'] as num).toInt());
-                              if (mounted && updated != null) {
-                                setState(() => _data = updated);
-                              }
-                            }
-                          : null,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              for (final d in schedule)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(
-                    '${d['is_today'] == true ? '▶ ' : '• '}${s.raceDayName((d['key'] as String?) ?? '')}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: d['is_today'] == true
-                          ? FontWeight.w800
-                          : FontWeight.normal,
-                      color:
-                          d['is_today'] == true ? AppTheme.gold : AppTheme.sand,
+              for (final c in chests)
+                Expanded(
+                  child: Center(
+                    child: GuideSpotlight(
+                      active: guidedThreshold != null &&
+                          c.threshold == guidedThreshold,
+                      circular: false,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: c.onClaim ??
+                            (c.reward.isNotEmpty
+                                ? () => showRewardPreview(context, c.reward)
+                                : null),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Opacity(
+                                  opacity: c.claimed ? 0.45 : 1.0,
+                                  child: SizedBox.square(
+                                    dimension: 44,
+                                    child: ItemTile(
+                                      picture: GameArt.itemPicture(
+                                        c.claimed
+                                            ? 'chest_royal_open'
+                                            : 'chest_small_mixed',
+                                      ),
+                                      name: '${c.threshold}',
+                                      rarity: c.ready
+                                          ? GameRarity.legendary
+                                          : (c.claimed
+                                              ? GameRarity.common
+                                              : GameRarity.rare),
+                                      selected: c.ready,
+                                      fallbackIcon: Icons.card_giftcard,
+                                    ),
+                                  ),
+                                ),
+                                if (c.claimed)
+                                  const Icon(Icons.check_circle,
+                                      color: Kit2Colors.mine, size: 18),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${c.threshold}',
+                              style: TextStyle(
+                                color: c.ready
+                                    ? Kit2Colors.title
+                                    : (c.claimed
+                                        ? Kit2Colors.mine
+                                        : AppTheme.sand),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
+          const SizedBox(height: 6),
+        ],
+        Kit2Bar(
+          height: 8,
+          parts: [(ratio, Kit2Colors.mine)],
         ),
-        const SizedBox(height: 14),
-        Center(
-          child: GameTitleRibbon(title: s.seasonalTitle, height: 42),
-        ),
-        const SizedBox(height: 6),
-        for (final ev in seasonal)
-          GameListCard(
-            margin: const EdgeInsets.only(bottom: 8),
-            highlight: ev['active'] == true,
-            title: Text(
-              s.seasonalName((ev['key'] as String?) ?? ''),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              '${AppStrings.ltr('${ev['starts_at']}')} ${s.arrow} ${AppStrings.ltr('${ev['ends_at']}')} · ${_summarizeReward(s, (ev['daily_gift'] as Map?) ?? const {})}',
-              style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-            ),
-            trailing: ev['active'] == true
-                ? GameButton(
-                    label: ev['claimed_today'] == true ? s.claimed : s.claim,
-                    variant: GameButtonVariant.green,
-                    height: 38,
-                    onTap: ev['claimed_today'] == true
-                        ? null
-                        : () async {
-                            final updated = await context
-                                .read<CityCubit>()
-                                .claimSeasonalEvent(ev['key'] as String);
-                            if (mounted && updated != null) {
-                              setState(() => _data = updated);
-                            }
-                          },
-                  )
-                : Text(
-                    s.upcomingBadge,
-                    style: const TextStyle(color: AppTheme.sand, fontSize: 11),
-                  ),
-          ),
       ],
     );
   }
-
-  String _summarizeReward(AppStrings s, Map reward) {
-    final parts = <String>[];
-    final res = reward['resources'];
-    if (res is Map) {
-      for (final e in res.entries) {
-        parts.add('${e.value} ${s.resource(e.key.toString())}');
-      }
-    }
-    if ((reward['materials'] as num?) != null) {
-      parts.add(s.materialsCount((reward['materials'] as num).toInt()));
-    }
-    if ((reward['gems'] as num?) != null) {
-      parts.add(s.gemsCount((reward['gems'] as num).toInt()));
-    }
-    if ((reward['universal_shards'] as num?) != null) {
-      parts.add('${reward['universal_shards']} ${s.universalShards}');
-    }
-    if ((reward['summon_seals'] as num?) != null) {
-      parts.add('${reward['summon_seals']} ${s.summonSealsName}');
-    }
-    if ((reward['gold'] as num?) != null) {
-      parts.add('${reward['gold']} ${s.gold}');
-    }
-    final items = reward['items'];
-    if (items is Map) {
-      for (final e in items.entries) {
-        parts.add('${e.value} ${s.itemName(e.key.toString())}');
-      }
-    }
-    return parts.join(' · ');
-  }
 }
 
-/// A chest or milestone: claims when ready, otherwise shows what is inside.
-class _RewardButton extends StatelessWidget {
-  const _RewardButton({
-    required this.label,
-    required this.reward,
-    required this.onClaim,
-  });
+class _Kit2Box extends StatelessWidget {
+  const _Kit2Box({required this.child, this.highlight = false});
 
-  final String label;
-  final Reward reward;
-  final VoidCallback? onClaim;
+  final Widget child;
+  final bool highlight;
 
   @override
-  Widget build(BuildContext context) {
-    final button = GameButton(
-      label: label,
-      icon: onClaim == null ? Icons.visibility_outlined : Icons.card_giftcard,
-      variant: GameButtonVariant.green,
-      height: 38,
-      onTap: onClaim,
-    );
-    if (onClaim != null || reward.isEmpty) return button;
-    return Semantics(
-      button: true,
-      label: '$label · ${AppStrings.of(context).showContents}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => showRewardPreview(context, reward),
-        child: IgnorePointer(child: button),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0E1A28),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: highlight ? Kit2Colors.line : const Color(0x44D9A441),
+            width: highlight ? 1.4 : 1,
+          ),
+        ),
+        child: child,
+      );
+}
+
+class _BottomActionFrame extends StatelessWidget {
+  const _BottomActionFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        decoration: const BoxDecoration(
+          color: Color(0xF50A1220),
+          border: Border(top: BorderSide(color: Color(0x44D9A441))),
+        ),
+        child: child,
+      );
 }
