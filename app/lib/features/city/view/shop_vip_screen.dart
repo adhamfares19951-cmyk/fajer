@@ -192,7 +192,7 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 ShopVipTab.vip => _buildVipTab(context, _data!),
                 ShopVipTab.account => _buildAccountTab(context, _data!),
               }
-            : _hasError
+            : (_hasError && !_loading)
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(20),

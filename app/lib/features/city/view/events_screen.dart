@@ -270,7 +270,7 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
                 EventsHubTab.upcoming => _buildUpcoming(context, s, _data!),
                 EventsHubTab.calendar => _buildCalendar(context, s, _data!),
               }
-            : _hasError
+            : (_hasError && !_loading)
                 ? _LoadErrorState(
                     message: s.error(_errorCode, network: _errorNetwork),
                     onRetry: _load,
@@ -1120,7 +1120,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 EventsTab.titles || EventsTab.calendar =>
                   _buildAchievementsTitlesTab(context, _data!),
               }
-            : _hasError
+            : (_hasError && !_loading)
                 ? _LoadErrorState(
                     message: s.error(_errorCode, network: _errorNetwork),
                     onRetry: _load,

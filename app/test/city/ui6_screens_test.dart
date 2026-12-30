@@ -275,12 +275,16 @@ void main() {
       when(() => cubit.fetchEvents()).thenAnswer((_) async {
         attempt++;
         if (attempt == 1) {
-          throw const ApiException(statusCode: 0, isNetwork: true);
+          throw const ApiException(message: 'network');
         }
         if (attempt == 2) {
           return _sampleEventsPayload();
         }
-        throw const ApiException(statusCode: 500, code: 'server_error');
+        throw const ApiException(
+          message: 'error',
+          statusCode: 500,
+          code: 'server_error',
+        );
       });
 
       await tester.pumpWidget(
@@ -315,7 +319,7 @@ void main() {
       when(() => cubit.fetchEvents()).thenAnswer((_) async {
         attempt++;
         if (attempt == 1) {
-          throw const ApiException(statusCode: 0, isNetwork: true);
+          throw const ApiException(message: 'network');
         }
         return _sampleEventsPayload();
       });
@@ -424,7 +428,7 @@ void main() {
       when(() => cubit.fetchShop()).thenAnswer((_) async {
         attempt++;
         if (attempt == 1) {
-          throw const ApiException(statusCode: 0, isNetwork: true);
+          throw const ApiException(message: 'network');
         }
         return _sampleShopPayload();
       });

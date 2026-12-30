@@ -109,7 +109,7 @@ class _PreviewCubit extends MockCityCubit {
   @override
   Future<Map<String, dynamic>> fetchEvents() async {
     if (failEvents) {
-      throw const ApiException(statusCode: 0, isNetwork: true);
+      throw const ApiException(message: 'network');
     }
     return eventsData ?? const {};
   }
