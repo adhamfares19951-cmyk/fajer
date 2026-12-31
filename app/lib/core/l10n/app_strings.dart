@@ -648,6 +648,8 @@ class AppStrings {
       'back_to_city': 'مدينتي',
       'shield': 'الدرع',
       'shield_active': 'درع نشط',
+      'shield_loss_body':
+          'مهاجمة مدينة لاعب أو استطلاعها بتنهي درعك فوراً، وما بيرجع. بدك تكمّل؟',
       'shield_8h': 'درع 8 ساعات',
       'shield_24h': 'درع 24 ساعة',
       'shield_3d': 'درع 3 أيام',
@@ -2113,6 +2115,8 @@ class AppStrings {
       'back_to_city': 'My City',
       'shield': 'Shield',
       'shield_active': 'Shield Active',
+      'shield_loss_body':
+          'Attacking or scouting a player city ends your shield at once, and it does not come back. Go on?',
       'shield_8h': '8h Shield',
       'shield_24h': '24h Shield',
       'shield_3d': '3d Shield',
@@ -3117,6 +3121,7 @@ class AppStrings {
   String get backToCity => get('back_to_city');
   String get shield => get('shield');
   String get shieldActive => get('shield_active');
+  String get shieldLossBody => get('shield_loss_body');
   String get scout => get('scout');
   String get scoutReport => get('scout_report');
   String get dispatchMarch => get('dispatch_march');

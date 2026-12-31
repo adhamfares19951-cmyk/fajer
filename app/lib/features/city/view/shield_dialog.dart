@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/clock/server_clock.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
@@ -31,6 +32,25 @@ Future<bool> showShieldDialog(BuildContext context, City city, DateTime now) asy
   }
   await cubit.activateShield(choice.tier, fromBag: choice.item);
   return true;
+}
+
+/// An attack or a scout on a player ends the player's own shield, maybe one paid in gold:
+/// asks first. True when there is no shield to lose, or the player goes on.
+Future<bool> confirmShieldLoss(
+  BuildContext context, {
+  required String confirmLabel,
+}) async {
+  final s = AppStrings.of(context);
+  final city = context.read<CityCubit>().state.city;
+  if (city == null || !city.hasShieldAt(context.read<ServerClock>().now())) {
+    return true;
+  }
+  return confirmAction(
+    context,
+    title: s.rallyShieldWarningTitle,
+    message: s.shieldLossBody,
+    confirmLabel: confirmLabel,
+  );
 }
 
 class ShieldDialog extends StatelessWidget {

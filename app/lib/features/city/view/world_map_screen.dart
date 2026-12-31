@@ -1362,6 +1362,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
 
   Future<void> _scout(BuildContext context, Map<String, dynamic> tile) async {
     final s = AppStrings.of(context);
+    if (!await confirmShieldLoss(context, confirmLabel: s.scout)) return;
+    if (!context.mounted) return;
     final report =
         await context.read<CityCubit>().scoutTile((tile['id'] as num).toInt());
     if (!context.mounted || report == null) return;

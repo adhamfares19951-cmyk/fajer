@@ -17,6 +17,7 @@ import '../data/guide_step.dart';
 import 'guide_spotlight.dart';
 import 'map_target.dart';
 import 'requirement_line.dart';
+import 'shield_dialog.dart';
 import 'troop_count_field.dart';
 import 'world_map_view.dart';
 
@@ -217,6 +218,11 @@ class _MapPrepareScreenState extends State<MapPrepareScreen> {
   Future<void> _send() async {
     final troops = _troopPayload();
     if (troops.isEmpty) return;
+    if (_purpose == 'attack_city') {
+      final go = await confirmShieldLoss(context,
+          confirmLabel: AppStrings.of(context).get('map_attack'));
+      if (!go || !mounted) return;
+    }
     final ok = await context.read<CityCubit>().dispatchMarch(
           toX: (widget.tile['x'] as num).toInt(),
           toY: (widget.tile['y'] as num).toInt(),

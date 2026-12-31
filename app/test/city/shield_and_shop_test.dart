@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/features/auth/bloc/auth_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/reward.dart';
@@ -44,6 +45,46 @@ void main() {
     await tester.pumpAndSettle();
     return cubit;
   }
+
+  testWidgets('an attack or a scout asks before it ends a running shield',
+      (tester) async {
+    phone(tester);
+    final answers = <bool>[];
+    Future<void> ask(String? shieldUntil) async {
+      await tester.pumpWidget(RepositoryProvider(
+        key: UniqueKey(),
+        create: (_) => ServerClock(),
+        child: arabicApp(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => answers.add(
+                  await confirmShieldLoss(context, confirmLabel: 'هجوم')),
+              child: const Text('open'),
+            ),
+          ),
+          cubit: mockCity(testCity({'shield_until': shieldUntil})),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    await ask(null);
+    expect(answers, [true]);
+
+    await ask('2099-01-01T00:00:00+00:00');
+    expect(find.text(ar.shieldLossBody), findsOneWidget);
+    await tester.tap(find.text(ar.cancel));
+    await tester.pumpAndSettle();
+    expect(answers, [true, false]);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('هجوم'));
+    await tester.pumpAndSettle();
+    expect(answers, [true, false, true]);
+  });
 
   testWidgets('prices come from the server and gold buys a shield',
       (tester) async {
