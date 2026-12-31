@@ -334,6 +334,9 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
         _retryLoad?.cancel();
         _retryLoad = Timer(const Duration(seconds: 4), _loadVisibleChunks);
       }
+    } catch (_) {
+      // An answer that cannot be read must not leave the spinner forever.
+      if (mounted) setState(() => _initialLoading = false);
     } finally {
       _inFlightChunks.remove(key);
       if (mounted) {
@@ -1265,14 +1268,18 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
           onTap: onTap,
         );
 
-    void openRally(String targetType) => showOpenRallySheet(
-          context,
-          targetType: targetType,
-          toX: (tile['x'] as num).toInt(),
-          toY: (tile['y'] as num).toInt(),
-          targetTitle: name,
-          targetLevel: (tile['level'] as num?)?.toInt(),
-        );
+    Future<void> openRally(String targetType) async {
+      final rally = await showOpenRallySheet(
+        context,
+        targetType: targetType,
+        toX: (tile['x'] as num).toInt(),
+        toY: (tile['y'] as num).toInt(),
+        targetTitle: name,
+        targetLevel: (tile['level'] as num?)?.toInt(),
+      );
+      // The target's card makes room for the rally in the list of marches.
+      if (rally != null && mounted) setState(() => _selected = null);
+    }
 
     final rally = GameArt.war('rally');
     final attack = GameArt.war('attack');
