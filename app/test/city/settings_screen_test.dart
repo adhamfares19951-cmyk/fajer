@@ -130,6 +130,10 @@ void main() {
     await tester.tap(find.text(ar.deleteAccount));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
+    // Without a password it says so instead of closing in silence.
+    await tester.tap(find.text(ar.confirmDelete));
+    await tester.pumpAndSettle();
+    expect(find.text(ar.required), findsOneWidget);
     await tester.tap(find.text(ar.cancel));
     await tester.pumpAndSettle();
     verifyNever(() => cubit.deleteAccount(any()));

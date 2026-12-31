@@ -36,6 +36,7 @@ class _DeleteAccountDialog extends StatefulWidget {
 
 class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   final _password = TextEditingController();
+  bool _missing = false;
 
   @override
   void dispose() {
@@ -51,7 +52,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       actions: [
         ConfirmButtons(
           confirmLabel: s.confirmDelete,
-          onConfirm: () => Navigator.of(context).pop(_password.text),
+          onConfirm: () => _password.text.isEmpty
+              ? setState(() => _missing = true)
+              : Navigator.of(context).pop(_password.text),
         ),
       ],
       child: Column(
@@ -68,6 +71,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             obscureText: true,
             decoration: InputDecoration(
               labelText: s.password,
+              errorText: _missing ? s.required : null,
               filled: true,
               fillColor: const Color(0xCC09131E),
               border: OutlineInputBorder(
