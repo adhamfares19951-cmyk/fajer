@@ -1109,7 +1109,8 @@ class _IsoOverlayLayer extends StatelessWidget {
               ),
             );
           } else if (building != null &&
-              ready.contains(building.type) &&
+              (ready.contains(building.type) ||
+                  (slot.type != null && ready.contains(slot.type))) &&
               visible &&
               !(selected != null && onRadialAction != null)) {
             final rPos = pos - const Offset(0, 22);

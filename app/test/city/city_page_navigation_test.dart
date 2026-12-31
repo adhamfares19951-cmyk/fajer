@@ -25,7 +25,7 @@ void main() {
     final cubit = mockCity(testCity({
       'buildings': [
         building(1, 'palace', 5),
-        building(2, 'barracks', 3),
+        building(2, 'infantry_camp', 3),
       ],
       'army': {
         'barracks_level': 3,

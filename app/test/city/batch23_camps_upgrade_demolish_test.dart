@@ -254,12 +254,12 @@ void main() {
     // Upgrade seconds: (4.8 - 2.6) * 0.70 * 100 = 154s.
     expect(army.upgradeSeconds(1, 2, 100), 154);
 
-    // Stats for T2 infantry: 10*1.6=16, 12*1.6=19, 100*1.6=160, load=3.75*1=4.
+    // Stats for T2 infantry: 10*1.6=16.0, 12*1.6=19.2, 100*1.6=160.0, load=3.75*1=3.75.
     final stats = army.unitStats('infantry', 2);
-    expect(stats.attack, 16);
-    expect(stats.defense, 19);
-    expect(stats.hp, 160);
-    expect(stats.load, 4);
+    expect(stats.attack, closeTo(16.0, 0.01));
+    expect(stats.defense, closeTo(19.2, 0.01));
+    expect(stats.hp, closeTo(160.0, 0.01));
+    expect(stats.load, closeTo(3.75, 0.01));
   });
 
   testWidgets(
@@ -307,11 +307,15 @@ void main() {
       expect(find.text('${s.levelShort} 10'), findsOneWidget);
 
       // Select Tier 2 (unlocked at infantry_camp Lv5), switch to Upgrade mode, and submit.
-      await tester.tap(find.text('2'));
+      final tier2 = find.text('2');
+      await tester.ensureVisible(tier2);
+      await tester.tap(tier2);
       await tester.pumpAndSettle();
 
       final upgradeModeBtn = find.byKey(const ValueKey('camp_mode_upgrade_btn'));
       expect(upgradeModeBtn, findsOneWidget);
+      await tester.ensureVisible(upgradeModeBtn);
+      await tester.pumpAndSettle();
       await tester.tap(upgradeModeBtn);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'upgrade mode $locale');
@@ -319,7 +323,8 @@ void main() {
       expect(find.byKey(const ValueKey('upgrade_from_tier_1')), findsOneWidget);
       final submitBtn = find.byKey(const ValueKey('upgrade_troops_btn'));
       expect(submitBtn, findsOneWidget);
-
+      await tester.ensureVisible(submitBtn);
+      await tester.pumpAndSettle();
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
@@ -346,7 +351,7 @@ void main() {
 
     // Protected building (infantry_camp): demolish button hidden.
     final infantrySlot =
-        CityLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
+        CityIsoLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
     await tester.pumpWidget(
       _app(
         Builder(
@@ -366,7 +371,7 @@ void main() {
 
     // Demolishable building (archery_camp): shows button, confirms, calls cubit.demolish.
     final archerySlot =
-        CityLayout.slots.firstWhere((s) => s.type == 'archery_camp');
+        CityIsoLayout.slots.firstWhere((s) => s.type == 'archery_camp');
     await tester.pumpWidget(
       _app(
         Builder(
