@@ -1,7 +1,7 @@
 # الدفعة 23 — المعسكرات الأربعة، الهدم، ترقية الجنود، وصفحة المعسكر
 
 - **الفرع:** `batch-23` (متفرع من `origin/trial-home` عند `6814e8d`)
-- **الحالة:** مكتملة التنفيذ محلياً (السيرفر + التطبيق + الاختبارات)، **بانتظار موافقة صاحب المشروع على الـ commit والـ push** لتشغيل فحص GitHub Actions (MySQL 8.4 + Flutter).
+- **الحالة:** مكتملة التنفيذ ومرفوعة على `batch-23` و**كل الـ 3 jobs في GitHub Actions CI خضراء (Run `53041249057`)** — متوقف بدون دمج بانتظار المراجعة.
 - **ممنوعات ملتزم بها:** لم يُلمس `main` أو `trial-fixes` أو `trial-home` أو `rea/` أو `docs/HANDOFF.md` أو `BattleSimulator` أو `tier_stat_mult` أو بنود الدفعة 23ب.
 
 ---
@@ -63,18 +63,18 @@
 
 ---
 
-## 4) نتائج الفحوصات (بشفافية كاملة)
+## 4) نتائج الفحوصات النهائية (GitHub Actions CI — Run `53041249057`)
 
-### ما نُفّذ محلياً على هذا الجهاز:
-1. **`php artisan test` (SQLite):**
-   - التشغيل الكامل: `293 / 294` نجاح (`11,040` assertion). الفشل الوحيد كان توقّع الزمن القديم (`×1`) في `Batch21TroopScaleTest::test_fractions_round_up_once_on_the_batch_without_float_noise`.
-   - بعد تحديث التوقّع إلى الزمن الجديد (`×2.2`: `[26, 48, 88, 158, 286]`): أُعيد تشغيل `Batch21TroopScaleTest|Batch23CampsDemolishUpgradeTest` → **`12 / 12` نجاح (`2,165` assertion)**.
-2. **`php artisan game:simulate --battles=100`:** **نجاح** — ثوابت المثلث والتشكيلات والحصار والأسوار مطابقة بالكامل (`BattleSimulator` لم يُمس).
-3. **`php artisan game:progression`:** **نجاح** —
-   - قصر 1→5 في `22 min` وقوة اليوم 3 = `1716 >= 1500` (**PASS**).
-   - تدرّج قصر 25 مع البنّاء الثاني عند قصر 10: `260.6d` خام / `179.7d` نشط F2P (مطابق دون انحدار).
-4. **تدقيق ثابت لملفات Dart المعدّلة:** التحقق من تطابق مفاتيح `AppStrings` العربية/الإنجليزية (0 مفاتيح ناقصة)، توازن الأقواس في كل الملفات المعدّلة، وتوافق توقيعات الدوال (`confirmAction`, `_SlimTypePill`, `City.buildingOfType`).
+- **آخر commit كود مفحوص:** `f94d787`
+- **رابط التشغيل:** https://github.com/adhamfares19951-cmyk/fajer/actions/runs/53041249057
 
-### ما لم يُشغّل محلياً (لعدم توفره على جهاز Android):
-- **MySQL 8.4 (`server-mysql` job):** لا يوجد خادم MySQL 8.4 محلي هنا؛ سيعمل تلقائياً عبر GitHub Actions CI فور الموافقة على الرفع على `batch-23`.
-- **`flutter analyze` و`flutter test`:** لا يوجد `flutter` CLI محلياً على الهاتف؛ سيعملان تلقائياً عبر GitHub Actions CI فور الموافقة على الرفع على `batch-23`.
+| الـ Job | النتيجة | التفاصيل المؤكدة |
+|---|---|---|
+| **Server Tests (PHP / SQLite)** (`164241009504`) | ✅ **نجاح** | `294 passed (11,105 assertions)` + `game:simulate` PASS + `game:progression` PASS (قصر 1→5 = `22 min`، قوة اليوم 3 = `1716 >= 1500`، قصر 25 بـ2 بنّاء = `260.6d` خام / `179.7d` F2P) |
+| **Server Tests (PHP / MySQL 8.4)** (`164241009794`) | ✅ **نجاح** | التحقق من اتصال MySQL 8.4 + نجاح كل اختبارات PHPUnit + تأكيد ترحيل قاعدة بيانات MySQL بنجاح |
+| **App Checks (Flutter)** (`164241009679`) | ✅ **نجاح** | `flutter analyze`: **No issues found!** (`8.1s`) · `flutter test`: **469 passed**, 10 skipped (صفر أخطاء) |
+
+### سجل الإصلاحات أثناء الـ CI على `batch-23`:
+1. `187b3f3` (Run `53038200267`): نجح السيرفر (SQLite + MySQL 8.4) وفشل `flutter analyze` على مفتاح مكرر `err_not_enough_troops` في `app_strings.dart`.
+2. `af9ff34` (Run `53039547504`): نجح السيرفر و`flutter analyze` بصفر أخطاء، وفشلت 5 اختبارات Flutter فقط (مطابقة شارة `جاهز/Ready` مع `slot.type` في `city_iso_scene.dart`، ومقارنة `double` و`ensureVisible` و`CityIsoLayout.slots` في اختبارات الدفعة 23).
+3. `f94d787` (Run `53041249057`): أُصلحت الحالات الخمس ونجحت **الـ 3 jobs كلها بنسبة 100%**.
