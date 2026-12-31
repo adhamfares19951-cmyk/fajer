@@ -45,7 +45,7 @@ return [
         ],
         'train_first_troops' => [
             'order' => 3,
-            'target' => 100,
+            'target' => 200,
             'target_hint' => 'army',
             'reward' => ['wheat' => 500, 'wood' => 400, 'dinar' => 150],
         ],

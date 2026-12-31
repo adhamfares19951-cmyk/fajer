@@ -1446,7 +1446,7 @@ class AppStrings {
       // Batch 11 — New-player onboarding & 3-day starter quests
       'tut_upgrade_palace_2': 'طوّر القصر للمستوى 2 لفتح مبانٍ جديدة.',
       'tut_build_warehouse': 'ابنِ المخزن لحفظ مواردك من النهب.',
-      'tut_train_first_troops': 'درّب 100 جندي من الثكنة لتشكيل جيشك.',
+      'tut_train_first_troops': 'درّب 200 جندي من الثكنة لتشكيل جيشك.',
       'tut_build_hero_hall': 'ابنِ دار الأبطال لاستدعاء القادة.',
       'tut_recruit_first_hero':
           'استدعِ أول بطل قتالي مجاناً (بطل نادر مضمون).',
@@ -2921,7 +2921,7 @@ class AppStrings {
           'Upgrade the Palace to Lv 2 to unlock new buildings.',
       'tut_build_warehouse': 'Build the Warehouse to protect your resources.',
       'tut_train_first_troops':
-          'Train 100 troops at the Barracks to form your army.',
+          'Train 200 troops at the Barracks to form your army.',
       'tut_build_hero_hall': 'Build the Hero Hall to summon commanders.',
       'tut_recruit_first_hero':
           'Summon your first free combat hero (guaranteed Rare).',

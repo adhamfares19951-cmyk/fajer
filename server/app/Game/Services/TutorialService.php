@@ -47,7 +47,7 @@ class TutorialService
                 || $city->buildings()->where('type', 'palace')->where('level', '>=', 2)->exists(),
             'build_warehouse' => $city->buildings()->where('type', 'warehouse')->where('level', '>=', 1)->exists(),
             'train_first_troops' => (int) $city->troops()->sum('count')
-                >= (int) (GameConfig::tutorialConfig()['steps']['train_first_troops']['target'] ?? 100),
+                >= (int) (GameConfig::tutorialConfig()['steps']['train_first_troops']['target'] ?? 200),
             'build_hero_hall' => $city->buildings()->where('type', 'hero_hall')->where('level', '>=', 1)->exists(),
             'recruit_first_hero' => $city->heroes()->where('recruited', true)->exists(),
             'upgrade_palace_3' => $city->palace_level >= 3

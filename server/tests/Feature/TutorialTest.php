@@ -72,7 +72,7 @@ class TutorialTest extends TestCase
         $city->update(['palace_level' => 3]);
         $city->buildings()->where('type', 'palace')->update(['level' => 3]);
         Building::create(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0, 'level' => 1]);
-        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 150, 'wounded' => 0]);
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 200, 'wounded' => 0]);
         Building::create(['city_id' => $city->id, 'type' => 'hero_hall', 'plot' => 0, 'level' => 1]);
         PlayerHero::create([
             'city_id' => $city->id,
@@ -145,6 +145,35 @@ class TutorialTest extends TestCase
         // Total gold gained: 25 + 25 + 30 + 20 + 30 + 100 = 230.
         $this->assertSame($goldBefore + 230, (int) $user->wallet->fresh()->gold);
         $this->assertSame($sealsBefore + 1, (int) $city->heroRecruitState->fresh()->summon_seals);
+    }
+
+    public function test_train_first_troops_requires_200_and_is_affordable_for_new_player(): void
+    {
+        [, $city] = $this->createPlayer('train200@andalus.test');
+
+        // Steps 1 & 2 completed on a fresh city.
+        $city->update(['palace_level' => 2]);
+        $city->buildings()->where('type', 'palace')->update(['level' => 2]);
+        Building::create(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0, 'level' => 1]);
+        $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'upgrade_palace_2'])->assertOk();
+        $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'build_warehouse'])->assertOk();
+
+        // 150 troops is not enough for the 200-troop target.
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 150, 'wounded' => 0]);
+        $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'train_first_troops'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'tutorial_step_not_ready');
+
+        // Fresh player can actually queue 200 T1 troops in a single Barracks Lv1 batch.
+        $this->postJson('/api/v1/city/troops/train', [
+            'type' => 'infantry',
+            'tier' => 1,
+            'count' => 200,
+        ])->assertSuccessful();
+
+        // Once 200 troops exist, step 3 becomes claimable.
+        Troop::where('city_id', $city->id)->update(['count' => 200]);
+        $this->postJson('/api/v1/tutorial/claim', ['step_key' => 'train_first_troops'])->assertOk();
     }
 
     public function test_tutorial_can_be_skipped_and_resumed_without_double_claiming(): void
