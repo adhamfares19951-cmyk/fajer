@@ -813,70 +813,68 @@ class _WarScreenState extends State<WarScreen> {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              r.leaderName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Kit2Colors.title,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 4),
-                            child: Icon(
-                              Icons.arrow_forward,
-                              size: 14,
-                              color: Kit2Colors.line,
-                            ),
-                          ),
-                          Flexible(
-                            flex: 2,
-                            child: Text(
-                              _targetDisplay(r, s),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppTheme.ivory,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          ),
-                        ],
+                    Flexible(
+                      child: Text(
+                        r.leaderName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Kit2Colors.title,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        Icons.arrow_forward,
+                        size: 14,
+                        color: Kit2Colors.line,
+                      ),
+                    ),
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                        _targetDisplay(r, s),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppTheme.ivory,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Under the names, so a long target keeps the whole line.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
                     Kit2Chip(
                       outcomeText,
                       good: r.status == 'cancelled'
                           ? false
                           : (r.winner == 'attacker' ? true : false),
                     ),
+                    if (r.hasReportMail)
+                      GameButton(
+                        key: ValueKey('war_history_report_btn_${r.id}'),
+                        label: s.warViewReportButton,
+                        variant: GameButtonVariant.gold,
+                        height: 36,
+                        onTap: () => showMailScreen(
+                          context,
+                          battleReportId: r.battleReportId,
+                        ),
+                      ),
                   ],
                 ),
-                if (r.hasReportMail) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: GameButton(
-                      key: ValueKey('war_history_report_btn_${r.id}'),
-                      label: s.warViewReportButton,
-                      variant: GameButtonVariant.gold,
-                      height: 36,
-                      onTap: () => showMailScreen(
-                        context,
-                        battleReportId: r.battleReportId,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
