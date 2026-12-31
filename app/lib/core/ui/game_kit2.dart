@@ -935,8 +935,12 @@ class Kit2Card extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 64),
             width: double.infinity,
             padding: padding,
-            alignment: AlignmentDirectional.centerStart,
-            child: child,
+            // As tall as its content, also in the middle of an empty screen.
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              heightFactor: 1,
+              child: child,
+            ),
           ),
         ),
       );
@@ -1471,10 +1475,12 @@ class Kit2LoadError extends StatelessWidget {
     super.key,
     required this.message,
     required this.onRetry,
+    this.retryKey = const ValueKey('load_retry_button'),
   });
 
   final String message;
   final VoidCallback onRetry;
+  final Key retryKey;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -1502,7 +1508,7 @@ class Kit2LoadError extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 GameButton(
-                  key: const ValueKey('load_retry_button'),
+                  key: retryKey,
                   label: AppStrings.of(context).retry,
                   icon: Icons.refresh,
                   height: 42,

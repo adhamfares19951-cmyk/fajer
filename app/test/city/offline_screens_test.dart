@@ -1,13 +1,18 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/api/api_exception.dart';
+import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/core/ui/game_kit2.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
+import 'package:fajr_andalus/features/city/data/city_repository.dart';
 import 'package:fajr_andalus/features/city/view/battle_screen.dart';
 import 'package:fajr_andalus/features/city/view/bonus_breakdown_screen.dart';
+import 'package:fajr_andalus/features/city/view/events_screen.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
 import 'package:fajr_andalus/features/city/view/map_tools.dart';
 import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
+import 'package:fajr_andalus/features/city/view/rankings_screen.dart';
+import 'package:fajr_andalus/features/city/view/shop_vip_screen.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../support/city_harness.dart';
+
+class _MockCityRepository extends Mock implements CityRepository {}
 
 class _MockCityCubit extends MockCubit<CityState> implements CityCubit {}
 
@@ -47,6 +54,9 @@ void main() {
     when(() => cubit.fetchBonusBreakdown()).thenAnswer(fail);
     when(() => cubit.fetchBattleReports()).thenAnswer(fail);
     when(() => cubit.fetchFavorites()).thenAnswer(fail);
+    when(() => cubit.fetchRankings(type: any(named: 'type'))).thenAnswer(fail);
+    when(() => cubit.fetchEvents()).thenAnswer(fail);
+    when(() => cubit.fetchShop()).thenAnswer(fail);
     when(() => cubit.fetchMapChunk(x: any(named: 'x'), y: any(named: 'y')))
         .thenAnswer(fail);
   });
@@ -62,6 +72,10 @@ void main() {
         child: MapFavoritesSheet(currentX: 1, currentY: 1, onJump: (_, __) {}),
       ),
     ),
+    'rankings': const RankingsScreen(),
+    'events': const EventsHubScreen(),
+    'tasks': const TasksScreen(),
+    'shop': const ShopVipScreen(),
     'map': const WorldMapScreen(),
   };
 
@@ -94,6 +108,15 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  test('rankings: the cubit does not swallow a lost connection', () async {
+    final repository = _MockCityRepository();
+    when(() => repository.fetchRankings(type: any(named: 'type')))
+        .thenAnswer((_) async => throw _offline);
+    final real = CityCubit(repository: repository, clock: ServerClock());
+    addTearDown(real.close);
+    await expectLater(real.fetchRankings(), throwsA(_offline));
+  });
 
   // The map keeps its tiles and asks again by itself.
   for (final MapEntry(:key, :value)

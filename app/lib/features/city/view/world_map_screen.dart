@@ -524,10 +524,15 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                                     color: AppTheme.gold),
                               )
                             : _loadError != null && _loadedChunks.isEmpty
-                                ? Kit2LoadError(
-                                    message: s.error(_loadError!.code,
-                                        network: _loadError!.isNetwork),
-                                    onRetry: _loadVisibleChunks,
+                                ? Padding(
+                                    // Between the two rows of side buttons.
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 50),
+                                    child: Kit2LoadError(
+                                      message: s.error(_loadError!.code,
+                                          network: _loadError!.isNetwork),
+                                      onRetry: _loadVisibleChunks,
+                                    ),
                                   )
                                 : _canvas(context, city, now),
                       ),

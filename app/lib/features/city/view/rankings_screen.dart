@@ -8,7 +8,6 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
-import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../../reinforcement/data/reinforcement_repository.dart';
 import '../../reinforcement/view/alliance_profile_dialog.dart';
@@ -161,28 +160,9 @@ class _BoardTab extends StatelessWidget {
     }
 
     if (error != null && board == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Kit2Card(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  s.error(error!.code, network: error!.isNetwork),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
-                ),
-                const SizedBox(height: 12),
-                GameButton(
-                  label: s.retry,
-                  icon: Icons.refresh,
-                  onTap: onRetry,
-                ),
-              ],
-            ),
-          ),
-        ),
+      return Kit2LoadError(
+        message: s.error(error!.code, network: error!.isNetwork),
+        onRetry: onRetry,
       );
     }
 

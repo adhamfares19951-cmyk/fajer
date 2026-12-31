@@ -189,36 +189,11 @@ class _ReinforcementScreenState extends State<ReinforcementScreen> {
                   child: CircularProgressIndicator(color: Kit2Colors.title),
                 )
               : state.error != null && overview == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Kit2Card(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                s.error(
-                                  state.error!.code,
-                                  network: state.error!.isNetwork,
-                                ),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: AppTheme.ivory,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              GameButton(
-                                key: const ValueKey('reinforce_retry_btn'),
-                                label: s.retry,
-                                icon: Icons.refresh,
-                                onTap: () =>
-                                    context.read<ReinforcementCubit>().load(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  ? Kit2LoadError(
+                      message: s.error(state.error!.code,
+                          network: state.error!.isNetwork),
+                      retryKey: const ValueKey('reinforce_retry_btn'),
+                      onRetry: () => context.read<ReinforcementCubit>().load(),
                     )
                   : Column(
                       children: [

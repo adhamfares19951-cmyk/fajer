@@ -193,48 +193,9 @@ class _ShopVipScreenState extends State<ShopVipScreen> {
                 ShopVipTab.account => _buildAccountTab(context, _data!),
               }
             : (_hasError && !_loading)
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0E1A28),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0x66D9A441)),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Icon(
-                              Icons.cloud_off_rounded,
-                              size: 36,
-                              color: Kit2Colors.title,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              s.error(_errorCode, network: _errorNetwork),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppTheme.ivory,
-                                fontSize: 13.5,
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            GameButton(
-                              key: const ValueKey('load_retry_button'),
-                              label: s.retry,
-                              icon: Icons.refresh,
-                              variant: GameButtonVariant.gold,
-                              height: 42,
-                              onTap: _load,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                ? Kit2LoadError(
+                    message: s.error(_errorCode, network: _errorNetwork),
+                    onRetry: _load,
                   )
                 : const Center(
                     child: CircularProgressIndicator(color: AppTheme.gold),

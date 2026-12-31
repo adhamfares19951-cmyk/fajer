@@ -269,6 +269,7 @@ class _WarScreenState extends State<WarScreen> {
             child: Kit2Card(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     s.warNoAllianceMessage,
@@ -349,35 +350,11 @@ class _WarScreenState extends State<WarScreen> {
                   child: CircularProgressIndicator(color: Kit2Colors.title),
                 )
               : state.error != null && overview == null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Kit2Card(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                s.error(
-                                  state.error!.code,
-                                  network: state.error!.isNetwork,
-                                ),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: AppTheme.ivory,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              GameButton(
-                                key: const ValueKey('war_retry_btn'),
-                                label: s.retry,
-                                icon: Icons.refresh,
-                                onTap: () => context.read<WarCubit>().load(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  ? Kit2LoadError(
+                      message: s.error(state.error!.code,
+                          network: state.error!.isNetwork),
+                      retryKey: const ValueKey('war_retry_btn'),
+                      onRetry: () => context.read<WarCubit>().load(),
                     )
                   : Column(
                       children: [

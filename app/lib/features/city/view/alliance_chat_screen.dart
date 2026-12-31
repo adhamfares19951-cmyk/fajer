@@ -12,7 +12,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
-import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../../rally/view/war_screen.dart';
 import '../bloc/city_cubit.dart';
@@ -908,34 +907,9 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     }
 
     if (_loadError != null && !hasAnyItem) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Kit2Card(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.wifi_off, color: Kit2Colors.title, size: 36),
-                const SizedBox(height: 10),
-                Text(
-                  s.get('alliance_chat_load_error'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppTheme.ivory,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                GameButton(
-                  label: s.get('alliance_chat_retry'),
-                  onTap: _loadInitial,
-                ),
-              ],
-            ),
-          ),
-        ),
+      return Kit2LoadError(
+        message: s.get('alliance_chat_load_error'),
+        onRetry: _loadInitial,
       );
     }
 

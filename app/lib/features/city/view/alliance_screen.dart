@@ -189,30 +189,11 @@ class _AllianceScreenState extends State<AllianceScreen> {
     final s = AppStrings.of(context);
     return Kit2Screen(
       title: s.allianceTitle,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Kit2Card(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _loadError ?? s.error(null),
-                  key: const ValueKey('alliance_load_error'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.ivory, fontSize: 14),
-                ),
-                const SizedBox(height: 12),
-                GameButton(
-                  key: const ValueKey('alliance_retry_btn'),
-                  label: s.retry,
-                  icon: Icons.refresh,
-                  onTap: () => _load(),
-                ),
-              ],
-            ),
-          ),
-        ),
+      body: Kit2LoadError(
+        key: const ValueKey('alliance_load_error'),
+        message: _loadError ?? s.error(null),
+        retryKey: const ValueKey('alliance_retry_btn'),
+        onRetry: _load,
       ),
     );
   }

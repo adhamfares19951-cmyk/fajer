@@ -522,13 +522,9 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
-  Future<RankingBoard?> fetchRankings({String type = 'cities'}) async {
-    try {
-      return await _repository.fetchRankings(type: type);
-    } on ApiException {
-      return null;
-    }
-  }
+  /// Throws when the server cannot be reached; the screen says so and offers a retry.
+  Future<RankingBoard?> fetchRankings({String type = 'cities'}) =>
+      _repository.fetchRankings(type: type);
 
   Future<Map<String, dynamic>?> scoutTile(int tileId) async {
     if (_mustWait()) return null;
