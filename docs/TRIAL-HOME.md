@@ -6,12 +6,12 @@
 
 ## 🧭 وين وصلنا (`trial-home`)
 
-**الخطوة الجاية بالزبط:** البند `[3]` — إضافة job اختبارات السيرفر على MySQL 8.4 في `.github/workflows/ci.yml` والتحقق من تشغيل الاختبارات فعلياً على MySQL.
+**الخطوة الجاية بالزبط:** متابعة نتيجة job MySQL 8.4 الجديد (`[3]`) في GitHub Actions وإصلاح أي خلل يظهر على MySQL (ما لم يغيّر بيانات اللاعبين).
 
 | البند | الوصف | الحالة | الـ Commit | ملاحظات |
 | --- | --- | --- | --- | --- |
-| `[2]ح` | تنبيه الهجوم (للاعب بحلف وبدون حلف، `incoming_attacks` في `CityResource`، ورقة تفاصيل لغير المنضم لحلف، علامة حمراء على زر قاعة الحرب) | شغّال (قيد فحص CI) | — | تفاصيل التحديث والتأخير تحت |
-| `[3]` | إضافة job MySQL 8.4 في `.github/workflows/ci.yml` (مع إبقاء SQLite) وحل أي خلل على MySQL | ما بدأ | — | — |
+| `[2]ح` | تنبيه الهجوم (للاعب بحلف وبدون حلف، `incoming_attacks` في `CityResource`، ورقة تفاصيل لغير المنضم لحلف، علامة حمراء على زر قاعة الحرب) | خلص | `24ea87a` | CI أخضر (`53005959698`): Server Tests (SQLite + simulate + progression) + App Checks (`flutter analyze` نظيف + `flutter test` كامل) |
+| `[3]` | إضافة job MySQL 8.4 في `.github/workflows/ci.yml` (مع إبقاء SQLite) والتحقق من تشغيل الاختبارات على MySQL فعلاً | شغّال (قيد فحص CI) | — | استخدام `mysql:8.4` service و`phpunit.mysql.xml` + توافق `config/database.php` مع PHP 8.3/8.4 + فحص driver/version وجداول `fajer_test` |
 
 ---
 
