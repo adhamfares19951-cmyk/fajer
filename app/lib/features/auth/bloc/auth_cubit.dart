@@ -49,6 +49,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// On app start: a saved token is checked against /me.
   Future<void> restore() async {
+    if (state.error != null) emit(const AuthState());
     if (!await _repository.hasToken()) {
       emit(const AuthState(status: AuthStatus.unauthenticated));
       return;
@@ -58,7 +59,12 @@ class AuthCubit extends Cubit<AuthState> {
       final user = await _repository.me();
       emit(AuthState(status: AuthStatus.authenticated, user: user));
     } on ApiException catch (e) {
-      if (e.isUnauthorized) await _repository.forgetToken();
+      if (!e.isUnauthorized) {
+        // No connection: the player is still signed in, so the start screen offers a retry.
+        emit(AuthState(error: e));
+        return;
+      }
+      await _repository.forgetToken();
       emit(const AuthState(status: AuthStatus.unauthenticated));
     }
   }
@@ -72,14 +78,28 @@ class AuthCubit extends Cubit<AuthState> {
     required String password,
     String? cityName,
   }) =>
-      _run(
-        () => _repository.register(
-          name: name,
-          email: email,
-          password: password,
-          cityName: cityName,
-        ),
-      );
+      _run(() async {
+        final retry = _lostRegistration == email;
+        _lostRegistration = null;
+        try {
+          return await _repository.register(
+            name: name,
+            email: email,
+            password: password,
+            cityName: cityName,
+          );
+        } on ApiException catch (e) {
+          if (e.isNetwork) _lostRegistration = email;
+          // The first try did reach the server, only its answer was lost: the account is there.
+          if (retry && e.fieldErrors.containsKey('email')) {
+            return _repository.login(email: email, password: password);
+          }
+          rethrow;
+        }
+      });
+
+  /// Email of a registration that got no answer.
+  String? _lostRegistration;
 
   Future<void> logout() async {
     try {

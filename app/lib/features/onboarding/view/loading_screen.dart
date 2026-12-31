@@ -7,15 +7,20 @@ import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
+import '../../../core/ui/game_ui_kit.dart';
 
 /// Full-bleed Kit2 loading screen using `loading_screen.webp` and a rotating gameplay tip.
 ///
 /// Never adds artificial wait time — displays while auth or city data is loading.
 class GameLoadingScreen extends StatefulWidget {
-  const GameLoadingScreen({super.key, this.tipIndex});
+  const GameLoadingScreen({super.key, this.tipIndex, this.error, this.onRetry});
 
   /// Optional deterministic tip index for tests and previews.
   final int? tipIndex;
+
+  /// Why loading stopped; with [onRetry] it takes the place of the moving bar.
+  final String? error;
+  final VoidCallback? onRetry;
 
   @override
   State<GameLoadingScreen> createState() => _GameLoadingScreenState();
@@ -152,27 +157,43 @@ class _GameLoadingScreenState extends State<GameLoadingScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: reduced ? 0.5 : null,
-                            minHeight: 5,
-                            backgroundColor: const Color(0x44FFFFFF),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppTheme.gold,
+                        if (widget.error != null) ...[
+                          Text(
+                            widget.error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.ivory,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          s.loadingLabel,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppTheme.sand,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                          const SizedBox(height: 10),
+                          Center(
+                            child: GameButton(label: s.retry, onTap: widget.onRetry),
                           ),
-                        ),
+                        ] else ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(
+                              value: reduced ? 0.5 : null,
+                              minHeight: 5,
+                              backgroundColor: const Color(0x44FFFFFF),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppTheme.gold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            s.loadingLabel,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.sand,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

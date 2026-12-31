@@ -98,6 +98,9 @@ class AuthFrame extends StatelessWidget {
                           ),
                           child: Form(
                             key: formKey,
+                            // A corrected field stops being red before the next try.
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteractionIfError,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,

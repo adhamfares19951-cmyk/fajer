@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/clock/server_clock.dart';
+import 'core/l10n/app_strings.dart';
 import 'features/auth/bloc/auth_cubit.dart';
 import 'features/auth/view/login_page.dart';
 import 'features/auth/view/register_page.dart';
@@ -54,7 +55,21 @@ class _SplashPage extends StatelessWidget {
   const _SplashPage();
 
   @override
-  Widget build(BuildContext context) => const GameLoadingScreen();
+  Widget build(BuildContext context) {
+    final auth = context.read<AuthCubit>();
+    return BlocBuilder<AuthCubit, AuthState>(
+      builder: (context, state) {
+        final error = state.error;
+        return GameLoadingScreen(
+          error: error == null
+              ? null
+              : AppStrings.of(context)
+                  .error(error.code, network: error.isNetwork),
+          onRetry: auth.restore,
+        );
+      },
+    );
+  }
 }
 
 /// Lets go_router re-check redirects whenever the auth cubit emits.
