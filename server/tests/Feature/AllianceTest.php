@@ -243,6 +243,35 @@ class AllianceTest extends TestCase
             ->assertJsonPath('code', 'not_enough_honor');
     }
 
+    public function test_shop_shows_each_capped_items_own_weekly_count(): void
+    {
+        [$user, $city] = $this->createPlayer('BuyerOne', 'buyer1@andalus.test', dinar: 5000);
+        Sanctum::actingAs($user);
+        $this->postJson('/api/v1/alliances', [
+            'name' => 'تجار الأندلس',
+            'tag' => 'TJR',
+            'emblem' => 'star',
+            'join_mode' => 'open',
+        ])->assertCreated();
+        AllianceMember::where('city_id', $city->id)->update(['honor_points' => 5000]);
+
+        $bought = fn (): array => collect($this->getJson('/api/v1/alliance')->json('alliance.shop'))
+            ->pluck('weekly_bought', 'key')->all();
+
+        $this->postJson('/api/v1/alliance/shop/buy', ['item_key' => 'summon_seal'])->assertOk();
+        $this->assertSame(1, $bought()['summon_seal']);
+        $this->assertSame(0, $bought()['universal_shard']);
+        $this->assertNull($bought()['dinar_pouch']);
+
+        $this->postJson('/api/v1/alliance/shop/buy', ['item_key' => 'universal_shard'])->assertOk();
+        $this->assertSame(1, $bought()['summon_seal']);
+        $this->assertSame(1, $bought()['universal_shard']);
+
+        $this->travel(8)->days();
+        $this->assertSame(0, $bought()['summon_seal']);
+        $this->assertSame(0, $bought()['universal_shard']);
+    }
+
     public function test_daily_help_honor_is_capped_at_500_while_still_speeding_up_mate_timers(): void
     {
         [$u1, $c1] = $this->createPlayer('OwnerOne', 'owner1@andalus.test');

@@ -814,12 +814,7 @@ class AllianceService
                     $weeklyMap = ['week' => $week, 'counts' => []];
                 }
                 $counts = is_array($weeklyMap['counts'] ?? null) ? $weeklyMap['counts'] : [];
-                $used = (int) ($counts[$itemKey] ?? 0);
-
-                // Keep legacy weekly_shard_buys synced for universal_shard backwards compatibility.
-                if ($itemKey === 'universal_shard' && $member->weekly_shard_week === $week) {
-                    $used = max($used, (int) $member->weekly_shard_buys);
-                }
+                $used = $this->weeklyShopBought($member, $itemKey, $week);
 
                 if ($used >= (int) $def['weekly_cap']) {
                     throw new GameRuleViolation('weekly_shop_limit', 'Weekly purchase limit reached for this item.');
@@ -1095,14 +1090,13 @@ class AllianceService
         $donationsToday = $member->donations_day === $today ? (int) $member->donations_today : 0;
 
         $week = now($city->kingdom->timezone)->format('o-W');
-        $weeklyShardBuys = $member->weekly_shard_week === $week ? (int) $member->weekly_shard_buys : 0;
 
         $shop = collect($cfg['shop'])->map(fn (array $item, string $key) => [
             'key' => $key,
             'honor' => (int) $item['honor'],
             'reward_type' => $item['reward_type'],
             'weekly_cap' => isset($item['weekly_cap']) ? (int) $item['weekly_cap'] : null,
-            'weekly_bought' => isset($item['weekly_cap']) ? $weeklyShardBuys : null,
+            'weekly_bought' => isset($item['weekly_cap']) ? $this->weeklyShopBought($member, $key, $week) : null,
         ])->values()->all();
 
         $events = AllianceEvent::query()
@@ -1251,5 +1245,19 @@ class AllianceService
             'actor_name' => $actorName,
             'data' => $data,
         ]);
+    }
+
+    /** How many of one capped shop item the member bought this kingdom week. */
+    private function weeklyShopBought(AllianceMember $member, string $itemKey, string $week): int
+    {
+        $map = is_array($member->weekly_shop_buys) ? $member->weekly_shop_buys : [];
+        $bought = ($map['week'] ?? null) === $week ? (int) ($map['counts'][$itemKey] ?? 0) : 0;
+
+        // The older weekly_shard_buys column still counts universal shards.
+        if ($itemKey === 'universal_shard' && $member->weekly_shard_week === $week) {
+            $bought = max($bought, (int) $member->weekly_shard_buys);
+        }
+
+        return $bought;
     }
 }
