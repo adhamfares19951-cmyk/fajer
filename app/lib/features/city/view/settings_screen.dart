@@ -98,14 +98,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required Widget Function(BuildContext sheetCtx, StateSetter sheetSetState)
         builder,
   }) {
+    final city = context.read<CityCubit>();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (innerCtx, sheetSetState) => Kit2Sheet(
-          title: title,
-          child: builder(innerCtx, sheetSetState),
+      // The city lives inside the city route; a sheet opens above it.
+      builder: (sheetCtx) => BlocProvider.value(
+        value: city,
+        child: StatefulBuilder(
+          builder: (innerCtx, sheetSetState) => Kit2Sheet(
+            title: title,
+            child: builder(innerCtx, sheetSetState),
+          ),
         ),
       ),
     );

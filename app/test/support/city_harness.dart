@@ -54,7 +54,7 @@ MockCityCubit mockCity(City city) {
 }
 
 Widget arabicApp(Widget home, {CityCubit? cubit, Locale? locale}) {
-  final app = MaterialApp(
+  return MaterialApp(
     locale: locale ?? const Locale('ar'),
     supportedLocales: AppStrings.supportedLocales,
     localizationsDelegates: const [
@@ -69,11 +69,12 @@ Widget arabicApp(Widget home, {CityCubit? cubit, Locale? locale}) {
           .copyWith(textScaler: const TextScaler.linear(0.5)),
       child: child!,
     ),
-    home: home,
+    // Below the navigator, as in the app's city route: a sheet or dialog that needs
+    // the city has to bring it along.
+    home: cubit == null
+        ? home
+        : BlocProvider<CityCubit>.value(value: cubit, child: home),
   );
-  return cubit == null
-      ? app
-      : BlocProvider<CityCubit>.value(value: cubit, child: app);
 }
 
 void phone(WidgetTester tester, [Size size = const Size(400, 800)]) {

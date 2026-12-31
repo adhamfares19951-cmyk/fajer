@@ -3,6 +3,7 @@ import 'package:fajr_andalus/app.dart';
 import 'package:fajr_andalus/core/auth/token_storage.dart';
 import 'package:fajr_andalus/core/l10n/locale_cubit.dart';
 import 'package:fajr_andalus/features/auth/bloc/auth_cubit.dart';
+import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/player_settings.dart';
 import 'package:fajr_andalus/features/city/view/settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -32,9 +33,9 @@ void main() {
   late LocaleCubit locale;
   late MemoryLocaleStorage storage;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {City? city}) async {
     phone(tester, const Size(400, 2000));
-    cubit = mockCity(testCity());
+    cubit = mockCity(city ?? testCity());
     when(() => cubit.fetchSettings()).thenAnswer((_) async => settings);
     storage = MemoryLocaleStorage();
     locale = LocaleCubit(storage);
@@ -65,6 +66,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
     expect(storage.languageCode, 'en');
+  });
+
+  testWidgets('help opens and brings a skipped guide back', (tester) async {
+    await pump(
+      tester,
+      city: testCity({
+        'tutorial': {'skipped': true, 'completed': false},
+      }),
+    );
+    when(() => cubit.resumeTutorial()).thenAnswer((_) async => true);
+    await tester.tap(find.text(ar.settingsHelp));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(ar.helpTitle('city')), findsOneWidget);
+    await tester.tap(find.text(ar.tutResume));
+    await tester.pump();
+    verify(() => cubit.resumeTutorial()).called(1);
   });
 
   testWidgets('a notification switch and an unblock reach the server',
