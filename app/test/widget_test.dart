@@ -23,4 +23,17 @@ void main() {
     expect(find.text('اسم الأمير'), findsOneWidget);
     expect(find.text('حساب جديد'), findsOneWidget);
   });
+
+  testWidgets('back from the register form returns to the login screen', (tester) async {
+    await tester.pumpWidget(FajrApp(tokenStorage: MemoryTokenStorage()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ما عندي حساب، أنشئ حساباً جديداً'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('اسم الأمير'), findsNothing);
+    expect(find.text('تسجيل الدخول'), findsOneWidget);
+  });
 }

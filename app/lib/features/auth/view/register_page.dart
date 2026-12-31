@@ -39,19 +39,32 @@ class _RegisterPageState extends State<RegisterPage> {
         );
   }
 
+  void _toLogin() {
+    context.read<AuthCubit>().clearError();
+    context.go('/login');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
 
+    return PopScope(
+      // The two pages replace each other, so without this back would close the game.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _toLogin();
+      },
+      child: _form(s),
+    );
+  }
+
+  Widget _form(AppStrings s) {
     return AuthFrame(
       formKey: _formKey,
       submitLabel: s.register,
       onSubmit: _submit,
       switchLabel: s.haveAccount,
-      onSwitch: () {
-        context.read<AuthCubit>().clearError();
-        context.go('/login');
-      },
+      onSwitch: _toLogin,
       fields: [
         AuthField(
           controller: _name,
