@@ -1054,7 +1054,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
     final text = s.fillAll(last ? 'disband_confirm' : 'leave_confirm', {
       'tag': '${d['tag']}',
       'name': '${d['name']}',
-      'honor': myHonor,
+      'honor': s.exactAmount(myHonor),
       'hours': _cooldownHours(d),
     });
     final sure = await confirmAction(

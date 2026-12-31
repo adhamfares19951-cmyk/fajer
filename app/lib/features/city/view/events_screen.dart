@@ -773,12 +773,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         fontSize: 14,
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 10),
                     if (todayKey.isNotEmpty)
-                      Flexible(
+                      Expanded(
                         child: Text(
                           s.raceDayName(todayKey),
-                          maxLines: 1,
+                          textAlign: TextAlign.end,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppTheme.sand,
