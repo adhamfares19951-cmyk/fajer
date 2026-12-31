@@ -508,12 +508,8 @@ class TroopService
                 $troop->save();
             }
 
-            // Recompute city power (buildings + troops + research + heroes) and wheat upkeep.
-            $city->power = app(BuildingService::class)->powerOf($city)
-                + $this->troopPower($city)
-                + app(ResearchService::class)->researchPower($city)
-                + app(HeroService::class)->heroPower($city);
-            $city->save();
+            // Recompute city power (buildings + troops + research + heroes + emir) and wheat upkeep.
+            app(CityPowerService::class)->sync($city);
 
             $lastSettled = CityResource::query()->where('city_id', $city->id)->max('settled_at');
             $moment = $lastSettled !== null ? $action->finishes_at->copy()->max(Carbon::parse($lastSettled)) : $action->finishes_at->copy();

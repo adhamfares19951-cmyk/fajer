@@ -311,12 +311,7 @@ class BuildingService
                 }
             }
 
-            $city->power = $this->powerOf($city)
-                + app(TroopService::class)->troopPower($city)
-                + app(ResearchService::class)->researchPower($city)
-                + app(HeroService::class)->heroPower($city)
-                + app(EmirService::class)->emirPower($city);
-            $city->save();
+            app(CityPowerService::class)->sync($city);
 
             // New production starts when the timer ended, not when someone looked.
             $this->resources->recalculate($city, $this->settleMoment($city, $action->finishes_at));

@@ -288,11 +288,7 @@ class ResearchService
                 $row->save();
             }
 
-            $city->power = app(BuildingService::class)->powerOf($city)
-                + app(TroopService::class)->troopPower($city)
-                + $this->researchPower($city)
-                + app(HeroService::class)->heroPower($city);
-            $city->save();
+            app(CityPowerService::class)->sync($city);
 
             $lastSettled = CityResource::query()->where('city_id', $city->id)->max('settled_at');
             $moment = $lastSettled !== null

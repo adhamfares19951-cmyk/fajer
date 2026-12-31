@@ -583,11 +583,7 @@ class HeroService
 
     private function syncCityAfterHeroChange(City $city, ?Carbon $now = null): void
     {
-        $city->power = app(BuildingService::class)->powerOf($city)
-            + app(TroopService::class)->troopPower($city)
-            + app(ResearchService::class)->researchPower($city)
-            + $this->heroPower($city);
-        $city->save();
+        app(CityPowerService::class)->sync($city);
 
         $this->resources->recalculate($city, $now ?? now());
     }

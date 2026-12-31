@@ -450,12 +450,7 @@ class EmirService
 
     public function syncCityPower(City $city): void
     {
-        $city->power = app(BuildingService::class)->powerOf($city)
-            + app(TroopService::class)->troopPower($city)
-            + app(ResearchService::class)->researchPower($city)
-            + app(HeroService::class)->heroPower($city)
-            + $this->emirPower($city);
-        $city->save();
+        app(CityPowerService::class)->sync($city);
     }
 
     private function firstFreeAccessorySlot(City $city): string
