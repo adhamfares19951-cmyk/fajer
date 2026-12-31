@@ -208,10 +208,10 @@ class _MapFavoritesSheetState extends State<MapFavoritesSheet> {
         _items = items;
         _loading = false;
       });
-    } on ApiException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e;
+        _error = ApiException.of(e);
         _loading = false;
       });
     }

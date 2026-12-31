@@ -78,8 +78,8 @@ class _BattleScreenState extends State<BattleScreen> {
     try {
       final list = await context.read<CityCubit>().fetchBattleReports();
       if (mounted) setState(() => _reports = list);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.of(e));
     }
     if (mounted) setState(() => _loadingReports = false);
   }

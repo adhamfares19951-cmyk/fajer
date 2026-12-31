@@ -42,6 +42,11 @@ class ApiException implements Exception {
     );
   }
 
+  /// Any failure as an [ApiException]: an answer that can't be read is `unknown`.
+  factory ApiException.of(Object error) => error is ApiException
+      ? error
+      : const ApiException(message: 'unknown');
+
   /// `network` when the server could not be reached at all.
   final String message;
   final int? statusCode;

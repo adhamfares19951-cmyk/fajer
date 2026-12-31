@@ -73,15 +73,15 @@ class _RankingsScreenState extends State<RankingsScreen> {
       () async {
         try {
           cities = await cubit.fetchRankings(type: 'cities');
-        } on ApiException catch (e) {
-          errC = e;
+        } catch (e) {
+          errC = ApiException.of(e);
         }
       }(),
       () async {
         try {
           alliances = await cubit.fetchRankings(type: 'alliances');
-        } on ApiException catch (e) {
-          errA = e;
+        } catch (e) {
+          errA = ApiException.of(e);
         }
       }(),
     ]);

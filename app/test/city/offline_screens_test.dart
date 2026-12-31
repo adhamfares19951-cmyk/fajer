@@ -23,9 +23,11 @@ const _offline = ApiException(message: 'network');
 void main() {
   late _MockCityCubit cubit;
   late int asked;
+  late Object failure;
 
   setUp(() {
     asked = 0;
+    failure = _offline;
     cubit = _MockCityCubit();
     when(() => cubit.state).thenReturn(CityState(
       city: testCity(),
@@ -33,7 +35,7 @@ void main() {
     ));
     Future<Never> fail(Invocation _) async {
       asked++;
-      throw _offline;
+      throw failure;
     }
 
     when(() => cubit.fetchMail(
@@ -89,6 +91,25 @@ void main() {
       await tester.tap(retry);
       await tester.pump(const Duration(milliseconds: 400));
       expect(asked, greaterThan(before));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  // The map keeps its tiles and asks again by itself.
+  for (final MapEntry(:key, :value)
+      in screens.entries.where((e) => e.key != 'map')) {
+    testWidgets('$key: an answer that cannot be read ends the spinner',
+        (tester) async {
+      failure = TypeError();
+      phone(tester, const Size(360, 640));
+      await tester.pumpWidget(arabicApp(
+        BlocProvider<CityCubit>.value(value: cubit, child: value),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(Kit2LoadError), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
   }

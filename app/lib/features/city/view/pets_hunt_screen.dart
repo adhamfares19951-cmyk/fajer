@@ -82,10 +82,10 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         _data = res;
         _loading = false;
       });
-    } on ApiException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e;
+        _error = ApiException.of(e);
         _loading = false;
       });
     }

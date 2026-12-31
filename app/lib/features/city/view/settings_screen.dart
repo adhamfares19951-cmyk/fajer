@@ -53,7 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     PlayerSettings? settings;
     try {
       settings = await context.read<CityCubit>().fetchSettings();
-    } on ApiException {
+    } catch (_) {
       // Language, audio, help and account still work without the server.
     }
     if (!mounted) return;

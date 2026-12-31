@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:fajr_andalus/core/api/api_exception.dart';
+import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/alliance_chat_message.dart';
 import 'package:fajr_andalus/features/city/data/player_settings.dart';
 import 'package:fajr_andalus/features/city/view/alliance_chat_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -278,10 +280,14 @@ void main() {
             onPressed: () async {
               popResult = await Navigator.of(ctx).push<bool>(
                 MaterialPageRoute(
-                  builder: (_) => const AllianceChatScreen(
-                    allianceName: 'قرطبة',
-                    allianceTag: 'QRT',
-                    enablePolling: true,
+                  // As showAllianceChatScreen does: the city comes along.
+                  builder: (_) => BlocProvider<CityCubit>.value(
+                    value: cubit,
+                    child: const AllianceChatScreen(
+                      allianceName: 'قرطبة',
+                      allianceTag: 'QRT',
+                      enablePolling: true,
+                    ),
                   ),
                 ),
               );
@@ -664,10 +670,14 @@ void main() {
             onPressed: () async {
               popResult = await Navigator.of(ctx).push<bool>(
                 MaterialPageRoute(
-                  builder: (_) => const AllianceChatScreen(
-                    allianceName: 'قرطبة',
-                    allianceTag: 'QRT',
-                    enablePolling: true,
+                  // As showAllianceChatScreen does: the city comes along.
+                  builder: (_) => BlocProvider<CityCubit>.value(
+                    value: cubit,
+                    child: const AllianceChatScreen(
+                      allianceName: 'قرطبة',
+                      allianceTag: 'QRT',
+                      enablePolling: true,
+                    ),
                   ),
                 ),
               );
