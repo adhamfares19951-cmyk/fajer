@@ -59,6 +59,7 @@ class _CityPageState extends State<CityPage> {
   bool _showingStory = false;
 
   late final StreamSubscription<Reward> _rewards;
+  late final AppLifecycleListener _lifecycle;
   late final StreamSubscription<CityDestination> _destinations;
 
   @override
@@ -69,12 +70,14 @@ class _CityPageState extends State<CityPage> {
       if (mounted) showRewardDialog(context, reward);
     });
     _destinations = cubit.destinations.listen(_goTo);
+    _lifecycle = AppLifecycleListener(onRestart: cubit.refreshOnReturn);
   }
 
   @override
   void dispose() {
     _rewards.cancel();
     _destinations.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 

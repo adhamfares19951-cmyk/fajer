@@ -156,14 +156,14 @@ class CityCubit extends Cubit<CityState> {
     required String banner,
     required bool free,
   }) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final result = await _repository.pullHero(banner: banner, free: free);
       _show(result.city);
       return result.pull;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -293,7 +293,7 @@ class CityCubit extends Cubit<CityState> {
     required String presetKey,
     int? heroId,
   }) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final sim = await _repository.simulateBattle(
@@ -305,7 +305,7 @@ class CityCubit extends Cubit<CityState> {
       emit(state.copyWith(busy: false));
       return sim;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -316,7 +316,7 @@ class CityCubit extends Cubit<CityState> {
     required String presetKey,
     int? heroId,
   }) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.practiceBattle(
@@ -328,7 +328,7 @@ class CityCubit extends Cubit<CityState> {
       _show(res.city);
       return res.report;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -347,7 +347,18 @@ class CityCubit extends Cubit<CityState> {
     String formation = 'balanced',
     int? heroId,
   }) async {
-    if (state.busy) return false;
+    if (_mustWait()) return false;
+    final lost = _lostMarch;
+    _lostMarch = null;
+    if (lost != null &&
+        lost.x == toX &&
+        lost.y == toY &&
+        lost.purpose == purpose &&
+        _wentOut(lost)) {
+      emit(state.copyWith(clearErrors: true));
+      return true;
+    }
+    final known = {...?state.city?.marches.map((m) => m.id)};
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       _show(await _repository.dispatchMarch(
@@ -360,10 +371,24 @@ class CityCubit extends Cubit<CityState> {
       ));
       return true;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      if (e.isNetwork) {
+        _lostMarch = (x: toX, y: toY, purpose: purpose, known: known);
+      }
+      _fail(e);
       return false;
     }
   }
+
+  /// The last army whose answer never came: the city it left tells whether it went out.
+  ({int x, int y, String purpose, Set<int> known})? _lostMarch;
+
+  bool _wentOut(({int x, int y, String purpose, Set<int> known}) lost) =>
+      state.city?.marches.any((m) =>
+          !lost.known.contains(m.id) &&
+          m.toX == lost.x &&
+          m.toY == lost.y &&
+          m.purpose == lost.purpose) ??
+      false;
 
   /// Read-only preview of travel seconds, load, and slots before dispatching.
   /// Never sets [state.busy] or blocks dispatch on error.
@@ -393,13 +418,13 @@ class CityCubit extends Cubit<CityState> {
   /// code (e.g. `already_arrived`) on failure. Refreshes the city on
   /// `already_arrived` so the march strip stays accurate.
   Future<String?> recallMarch(int marchId) async {
-    if (state.busy) return 'busy';
+    if (_mustWait()) return 'busy';
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       _show(await _repository.recallMarch(marchId));
       return null;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       if (e.code == 'already_arrived') {
         await load();
       }
@@ -494,7 +519,7 @@ class CityCubit extends Cubit<CityState> {
     required String itemKey,
     Map<String, dynamic>? target,
   }) async {
-    if (state.busy) {
+    if (_mustWait()) {
       return (items: null, usedItem: null, errorCode: 'busy');
     }
     emit(state.copyWith(busy: true, clearErrors: true));
@@ -503,7 +528,7 @@ class CityCubit extends Cubit<CityState> {
       _show(res.city);
       return (items: res.items, usedItem: res.usedItem, errorCode: null);
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return (items: null, usedItem: null, errorCode: e.code);
     }
   }
@@ -517,14 +542,14 @@ class CityCubit extends Cubit<CityState> {
   }
 
   Future<Map<String, dynamic>?> scoutTile(int tileId) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.scoutTile(tileId);
       _show(res.city);
       return res.scout;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -545,7 +570,7 @@ class CityCubit extends Cubit<CityState> {
     required String joinMode,
     String? description,
   }) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.createAlliance(
@@ -558,7 +583,7 @@ class CityCubit extends Cubit<CityState> {
       _show(res.city);
       return res.detail;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -566,26 +591,26 @@ class CityCubit extends Cubit<CityState> {
   Future<({String status, Map<String, dynamic>? detail})?> joinAlliance(
     int allianceId,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.joinAlliance(allianceId);
       _show(res.city);
       return (status: res.status, detail: res.detail);
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
 
   Future<bool> leaveAlliance() async {
-    if (state.busy) return false;
+    if (_mustWait()) return false;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       _show(await _repository.leaveAlliance());
       return true;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return false;
     }
   }
@@ -593,7 +618,7 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>?> _allianceOp(
     Future<Map<String, dynamic>?> Function() op,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final detail = await op();
@@ -601,7 +626,7 @@ class CityCubit extends Cubit<CityState> {
       _refreshQuietly();
       return detail;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -626,7 +651,7 @@ class CityCubit extends Cubit<CityState> {
       _allianceOp(() => _repository.helpAllianceAction(actionId));
 
   Future<Map<String, dynamic>?> helpAllAllianceActions() async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.helpAllAllianceActions();
@@ -634,7 +659,7 @@ class CityCubit extends Cubit<CityState> {
       _refreshQuietly();
       return res.alliance;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -643,7 +668,7 @@ class CityCubit extends Cubit<CityState> {
     required String techKey,
     required String resource,
   }) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.donateAllianceTech(
@@ -653,20 +678,20 @@ class CityCubit extends Cubit<CityState> {
       _show(res.city);
       return res.detail;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
 
   Future<Map<String, dynamic>?> buyAllianceShopItem(String itemKey) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.buyAllianceShopItem(itemKey);
       _show(res.city);
       return res.detail;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -714,14 +739,14 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>?> _eventOp(
     Future<({City city, Map<String, dynamic> events})> Function() op,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await op();
       _show(res.city);
       return res.events;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -730,7 +755,7 @@ class CityCubit extends Cubit<CityState> {
     Future<({City city, Map<String, dynamic> events, Reward reward})> Function()
         op,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await op();
@@ -738,7 +763,7 @@ class CityCubit extends Cubit<CityState> {
       _announce(res.reward);
       return res.events;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -766,14 +791,14 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>?> _petOp(
     Future<({City city, Map<String, dynamic> petsDetail})> Function() op,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await op();
       _show(res.city);
       return res.petsDetail;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -791,28 +816,28 @@ class CityCubit extends Cubit<CityState> {
       _petOp(() => _repository.buyHuntShopItem(itemKey));
 
   Future<Map<String, dynamic>?> startHunt() async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final wave = await _repository.startHunt();
       emit(state.copyWith(busy: false));
       return wave;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
 
   Future<({Map<String, dynamic> huntResult, Map<String, dynamic> petsDetail})?>
       finishHunt(int runId, List<Map<String, int>> shots) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.finishHunt(runId, shots);
       _show(res.city);
       return (huntResult: res.huntResult, petsDetail: res.petsDetail);
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -822,14 +847,14 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>?> _shopOp(
     Future<({City city, Map<String, dynamic> shop})> Function() op,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await op();
       _show(res.city);
       return res.shop;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -838,7 +863,7 @@ class CityCubit extends Cubit<CityState> {
     Future<({City city, Map<String, dynamic> shop, Reward reward})> Function()
         op,
   ) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await op();
@@ -846,7 +871,7 @@ class CityCubit extends Cubit<CityState> {
       _announce(res.reward);
       return res.shop;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -873,14 +898,14 @@ class CityCubit extends Cubit<CityState> {
           ));
 
   Future<bool> deleteAccount(String password) async {
-    if (state.busy) return false;
+    if (_mustWait()) return false;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       await _repository.deleteAccount(password);
       emit(state.copyWith(busy: false));
       return true;
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return false;
     }
   }
@@ -925,7 +950,7 @@ class CityCubit extends Cubit<CityState> {
 
   Future<({Reward reward, MailUnreadCounts unread})?> claimMail(
       int mailId) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.claimMail(mailId);
@@ -933,14 +958,14 @@ class CityCubit extends Cubit<CityState> {
       _announce(res.reward);
       return (reward: res.reward, unread: res.unread);
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
 
   Future<({Reward reward, int claimedCount, MailUnreadCounts unread})?>
       claimAllMail({String? category}) async {
-    if (state.busy) return null;
+    if (_mustWait()) return null;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       final res = await _repository.claimAllMail(category: category);
@@ -952,7 +977,7 @@ class CityCubit extends Cubit<CityState> {
         unread: res.unread,
       );
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
       return null;
     }
   }
@@ -1001,13 +1026,60 @@ class CityCubit extends Cubit<CityState> {
 
   void clearActionError() => emit(state.copyWith(clearErrors: true));
 
+  /// A request left and no answer came back, so the server may have done it already.
+  /// Until a fresh city arrives nothing else is sent, or the player could send the same
+  /// army twice.
+  bool _outOfSync = false;
+  bool _syncing = false;
+  DateTime? _lastSync;
+
+  bool _mustWait() {
+    if (state.busy) return true;
+    if (!_outOfSync) return false;
+    emit(state.copyWith(clearErrors: true)); // the same message, said again
+    emit(state.copyWith(actionError: const ApiException(message: 'network')));
+    unawaited(_sync());
+    return true;
+  }
+
+  void _fail(ApiException e) {
+    if (isClosed) return;
+    emit(state.copyWith(busy: false, actionError: e));
+    if (!e.isNetwork || state.city == null) return;
+    _outOfSync = true;
+    unawaited(_sync());
+  }
+
+  /// Asks for the true state once; the ticker repeats it until the connection is back.
+  Future<void> _sync() async {
+    if (_syncing) return;
+    _syncing = true;
+    _lastSync = _clock.now();
+    try {
+      final city = await _repository.fetch();
+      _outOfSync = false;
+      // The message stays: the player still has to read what happened.
+      if (!isClosed) emit(state.copyWith(city: city, now: _clock.now()));
+    } on ApiException {
+      // Still no connection.
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  /// Back from the background: hours may have passed, and somebody may have attacked.
+  Future<void> refreshOnReturn() async {
+    if (state.city == null || state.busy) return;
+    await _sync();
+  }
+
   Future<void> _act(Future<City> Function() request) async {
-    if (state.busy) return;
+    if (_mustWait()) return;
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
       _show(await request());
     } on ApiException catch (e) {
-      emit(state.copyWith(busy: false, actionError: e));
+      _fail(e);
     }
   }
 
@@ -1048,6 +1120,14 @@ class CityCubit extends Cubit<CityState> {
 
       final now = _clock.now();
       emit(state.copyWith(now: now));
+
+      final lastSync = _lastSync;
+      if (_outOfSync &&
+          (lastSync == null ||
+              now.difference(lastSync) >= const Duration(seconds: 3))) {
+        unawaited(_sync());
+        return;
+      }
 
       // A timer just ended: ask the server, which finishes it and sends the fresh state.
       final due = city.hasDueTimer(now);
