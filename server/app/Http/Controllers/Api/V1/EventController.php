@@ -60,7 +60,7 @@ class EventController extends Controller
     {
         $data = $request->validate(['title_key' => ['nullable', 'string']]);
         $city = CityController::cityOf($request);
-        $events->equipTitle($city, $data['title_key'] ?? null);
+        $city = $events->equipTitle($city, $data['title_key'] ?? null);
 
         return response()->json(array_merge(
             CityController::present($city)->resolve($request),

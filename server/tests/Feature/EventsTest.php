@@ -116,9 +116,15 @@ class EventsTest extends TestCase
             ->assertJsonPath('achievement_claim.title_unlocked', 'sword_of_andalus');
 
         // Equip title -> BonusResolver returns +0.04 all_attack
-        $this->postJson('/api/v1/events/titles/equip', ['title_key' => 'sword_of_andalus'])->assertOk();
+        $equipped = fn ($answer) => collect($answer->assertOk()->json('events.titles'))
+            ->where('equipped', true)->pluck('key')->all();
+        // The answer itself already says what is worn; the app draws it.
+        $this->assertSame(['sword_of_andalus'], $equipped(
+            $this->postJson('/api/v1/events/titles/equip', ['title_key' => 'sword_of_andalus'])));
         $bonus = app(BonusResolver::class)->forStat($city->fresh(), 'all_attack');
         $this->assertEqualsWithDelta(0.04, $bonus, 0.0001);
+
+        $this->assertSame([], $equipped($this->postJson('/api/v1/events/titles/equip', ['title_key' => null])));
     }
 
     public function test_weekly_race_and_date_toggled_ramadan_eid_events(): void
