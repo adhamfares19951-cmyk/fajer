@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
@@ -196,13 +197,28 @@ class _MapFavoritesSheetState extends State<MapFavoritesSheet> {
   }
 
   Future<void> _load() async {
-    final items = await context.read<CityCubit>().fetchFavorites();
-    if (!mounted) return;
     setState(() {
-      _items = items;
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
+    try {
+      final items = await context.read<CityCubit>().fetchFavorites();
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
   }
+
+  /// Why the saved places could not be loaded.
+  ApiException? _error;
 
   Future<void> _saveCurrent(AppStrings s) async {
     if (_saving) return;
@@ -276,6 +292,11 @@ class _MapFavoritesSheetState extends State<MapFavoritesSheet> {
           const SizedBox(height: 12),
           if (_loading)
             const Center(child: CircularProgressIndicator(color: AppTheme.gold))
+          else if (_error != null)
+            Kit2LoadError(
+              message: s.error(_error!.code, network: _error!.isNetwork),
+              onRetry: _load,
+            )
           else if (_items.isEmpty)
             Text(
               s.mapFavoriteEmpty,

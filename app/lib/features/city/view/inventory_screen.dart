@@ -5,6 +5,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/confirm_dialog.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -64,14 +65,28 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final items = await context.read<CityCubit>().fetchInventory();
-    if (!mounted) return;
     setState(() {
-      _items = items;
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
+    try {
+      final items = await context.read<CityCubit>().fetchInventory();
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
   }
+
+  /// Why the bag could not be loaded.
+  ApiException? _error;
 
   List<_RunningTimerOption> _runningTimers(City? city, AppStrings s) {
     if (city == null) return const [];
@@ -256,32 +271,37 @@ class _InventoryScreenState extends State<InventoryScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
-          : items.isEmpty
-              ? Kit2Empty(s.bagEmpty)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
-                  itemCount: (items.length + _columns - 1) ~/ _columns,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, row) {
-                    final inRow =
-                        items.skip(row * _columns).take(_columns).toList();
-                    final open = inRow
-                        .where((i) => i.itemKey == _selectedKey)
-                        .firstOrNull;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TileGrid(
-                          columns: _columns,
+          : _error != null
+              ? Kit2LoadError(
+                  message: s.error(_error!.code, network: _error!.isNetwork),
+                  onRetry: _load,
+                )
+              : items.isEmpty
+                  ? Kit2Empty(s.bagEmpty)
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+                      itemCount: (items.length + _columns - 1) ~/ _columns,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (context, row) {
+                        final inRow =
+                            items.skip(row * _columns).take(_columns).toList();
+                        final open = inRow
+                            .where((i) => i.itemKey == _selectedKey)
+                            .firstOrNull;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final item in inRow) _tile(s, item, lang),
+                            TileGrid(
+                              columns: _columns,
+                              children: [
+                                for (final item in inRow) _tile(s, item, lang),
+                              ],
+                            ),
+                            if (open != null) _details(context, s, open, lang),
                           ],
-                        ),
-                        if (open != null) _details(context, s, open, lang),
-                      ],
-                    );
-                  },
-                ),
+                        );
+                      },
+                    ),
     );
   }
 
@@ -303,8 +323,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
       bottom: s.compactAmount(item.quantity),
       selected: item.itemKey == _selectedKey,
       fallbackIcon: _categoryIcon(item.category),
-      onTap: () => setState(() => _selectedKey =
-          item.itemKey == _selectedKey ? null : item.itemKey),
+      onTap: () => setState(() =>
+          _selectedKey = item.itemKey == _selectedKey ? null : item.itemKey),
     );
   }
 
@@ -312,8 +332,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Widget _details(
       BuildContext context, AppStrings s, BagItem item, String lang) {
     final about = switch (item.category) {
-      'speedup' when item.minutes != null => s.fill('bag_about_speedup',
-          s.span(Duration(minutes: item.minutes!))),
+      'speedup' when item.minutes != null =>
+        s.fill('bag_about_speedup', s.span(Duration(minutes: item.minutes!))),
       'shield' when item.hours != null =>
         s.fill('bag_about_shield', s.span(Duration(hours: item.hours!))),
       'resource_chest' => s.get('bag_about_chest'),
@@ -358,9 +378,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       Text(
                         about,
                         style: const TextStyle(
-                            color: AppTheme.ivory,
-                            fontSize: 12.5,
-                            height: 1.5),
+                            color: AppTheme.ivory, fontSize: 12.5, height: 1.5),
                       ),
                     Text(
                       s.fill('bag_owned', item.quantity),
@@ -392,8 +410,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 key: ValueKey('bag_preview_${item.itemKey}'),
-                onPressed: () =>
-                    showRewardPreview(context, Reward(chestLines)),
+                onPressed: () => showRewardPreview(context, Reward(chestLines)),
                 style: TextButton.styleFrom(
                   foregroundColor: Kit2Colors.title,
                   padding: const EdgeInsetsDirectional.symmetric(

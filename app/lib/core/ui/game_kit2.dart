@@ -1464,6 +1464,56 @@ class _PanelTitle extends StatelessWidget {
       );
 }
 
+/// A screen that could not load: why, and a button to try again.
+class Kit2LoadError extends StatelessWidget {
+  const Kit2LoadError({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Kit2Card(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 36,
+                  color: Kit2Colors.title,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.ivory,
+                    fontSize: 13.5,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                GameButton(
+                  key: const ValueKey('load_retry_button'),
+                  label: AppStrings.of(context).retry,
+                  icon: Icons.refresh,
+                  height: 42,
+                  onTap: onRetry,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
 /// Nothing here yet, said by the adviser.
 class Kit2Empty extends StatelessWidget {
   const Kit2Empty(this.text, {super.key});

@@ -273,7 +273,7 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
                 EventsHubTab.calendar => _buildCalendar(context, s, _data!),
               }
             : (_hasError && !_loading)
-                ? _LoadErrorState(
+                ? Kit2LoadError(
                     message: s.error(_errorCode, network: _errorNetwork),
                     onRetry: _load,
                   )
@@ -1128,7 +1128,7 @@ class _TasksScreenState extends State<TasksScreen> {
                   _buildAchievementsTitlesTab(context, _data!),
               }
             : (_hasError && !_loading)
-                ? _LoadErrorState(
+                ? Kit2LoadError(
                     message: s.error(_errorCode, network: _errorNetwork),
                     onRetry: _load,
                   )
@@ -1763,55 +1763,6 @@ class _TaskGoButton extends StatelessWidget {
           context.read<CityCubit>().goTo(to);
           Navigator.of(context).popUntil((route) => route.isFirst);
         },
-      ),
-    );
-  }
-}
-
-class _LoadErrorState extends StatelessWidget {
-  const _LoadErrorState({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: _Kit2Box(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(
-                Icons.cloud_off_rounded,
-                size: 36,
-                color: Kit2Colors.title,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppTheme.ivory,
-                  fontSize: 13.5,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 14),
-              GameButton(
-                key: const ValueKey('load_retry_button'),
-                label: s.retry,
-                icon: Icons.refresh,
-                variant: GameButtonVariant.gold,
-                height: 42,
-                onTap: onRetry,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

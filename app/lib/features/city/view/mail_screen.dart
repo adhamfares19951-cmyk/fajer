@@ -114,8 +114,14 @@ class _MailScreenState extends State<MailScreen> {
     await _openMail(mail);
   }
 
+  /// Why the letters could not be loaded.
+  ApiException? _error;
+
   Future<void> _reload() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final data = await context.read<CityCubit>().fetchMail();
       if (!mounted) return;
@@ -127,9 +133,12 @@ class _MailScreenState extends State<MailScreen> {
         final toRead = _guidedMail;
         if (toRead != null) _tab = toRead.category;
       });
-    } catch (_) {
+    } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
     }
   }
 
@@ -482,20 +491,27 @@ class _MailScreenState extends State<MailScreen> {
                   ? const Center(
                       child: CircularProgressIndicator(color: AppTheme.gold),
                     )
-                  : items.isEmpty
-                      ? Kit2Empty(s.mailEmpty)
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (_, i) => GuideSpotlight(
-                            active: items[i].id == guidedMail?.id,
-                            circular: false,
-                            arrowOnTop: false,
-                            child: _card(s, items[i], now),
-                          ),
-                        ),
+                  : _error != null
+                      ? Kit2LoadError(
+                          message:
+                              s.error(_error!.code, network: _error!.isNetwork),
+                          onRetry: _reload,
+                        )
+                      : items.isEmpty
+                          ? Kit2Empty(s.mailEmpty)
+                          : ListView.separated(
+                              padding:
+                                  const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                              itemCount: items.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (_, i) => GuideSpotlight(
+                                active: items[i].id == guidedMail?.id,
+                                circular: false,
+                                arrowOnTop: false,
+                                child: _card(s, items[i], now),
+                              ),
+                            ),
             ),
           ],
         ),
@@ -514,7 +530,9 @@ class _MailScreenState extends State<MailScreen> {
       if (_acting) return;
       _toggle(mail);
     }
-    final badge = mail.createdAt == null ? null : s.dayMark(mail.createdAt!, now);
+
+    final badge =
+        mail.createdAt == null ? null : s.dayMark(mail.createdAt!, now);
 
     switch (mail.category) {
       case MailCategory.battle:

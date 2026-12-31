@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
@@ -66,8 +67,14 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
     super.dispose();
   }
 
+  /// Why the last load failed.
+  ApiException? _error;
+
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final res = await context.read<CityCubit>().fetchPets();
       if (!mounted) return;
@@ -75,9 +82,12 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         _data = res;
         _loading = false;
       });
-    } catch (_) {
+    } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
     }
   }
 
@@ -309,9 +319,15 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
         ),
         bottom: bottomBar,
         body: _loading || data == null
-            ? const Center(
-                child: CircularProgressIndicator(color: AppTheme.gold),
-              )
+            ? _error != null
+                ? Kit2LoadError(
+                    message:
+                        s.error(_error!.code, network: _error!.isNetwork),
+                    onRetry: _load,
+                  )
+                : const Center(
+                    child: CircularProgressIndicator(color: AppTheme.gold),
+                  )
             : switch (_tab) {
                 PetsHuntTab.hunt => _buildHuntTab(context, data),
                 PetsHuntTab.pets => _buildPetsTab(context, data, pets, selectedPet),

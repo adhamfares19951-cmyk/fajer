@@ -8,6 +8,7 @@ import '../../../core/art/game_art.dart';
 import '../../../core/audio/game_audio.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -94,6 +95,10 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
   final Set<String> _inFlightChunks = {};
 
   bool _initialLoading = true;
+
+  /// Why the last piece of the map did not arrive.
+  ApiException? _loadError;
+  Timer? _retryLoad;
   bool _fetching = false;
   int _mapSize = 500;
   int _radius = 6;
@@ -210,6 +215,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
   @override
   void dispose() {
     _loadDebounce?.cancel();
+    _retryLoad?.cancel();
     _newsTimer?.cancel();
     _clock.dispose();
     _art.dispose();
@@ -315,11 +321,18 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
         _loadedChunks[key] = rect;
         _evictDistantCache();
         _initialLoading = false;
+        _loadError = null;
       });
       loaded = true;
-    } catch (_) {
-      if (mounted && isInitial) {
-        setState(() => _initialLoading = false);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadError = e;
+          _initialLoading = false;
+        });
+        // The holes fill up by themselves once the connection is back.
+        _retryLoad?.cancel();
+        _retryLoad = Timer(const Duration(seconds: 4), _loadVisibleChunks);
       }
     } finally {
       _inFlightChunks.remove(key);
@@ -491,7 +504,13 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                                 child: CircularProgressIndicator(
                                     color: AppTheme.gold),
                               )
-                            : _canvas(context, city, now),
+                            : _loadError != null && _loadedChunks.isEmpty
+                                ? Kit2LoadError(
+                                    message: s.error(_loadError!.code,
+                                        network: _loadError!.isNetwork),
+                                    onRetry: _loadVisibleChunks,
+                                  )
+                                : _canvas(context, city, now),
                       ),
                       ..._overlay(context, s, state, city, now),
                     ],
@@ -1021,12 +1040,19 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                                     child: CircularProgressIndicator(
                                         strokeWidth: 2, color: AppTheme.gold),
                                   )
-                                : const Icon(Icons.my_location,
-                                    size: 15, color: Kit2Colors.title),
+                                : Icon(
+                                    _loadError == null
+                                        ? Icons.my_location
+                                        : Icons.cloud_off_rounded,
+                                    size: 15,
+                                    color: Kit2Colors.title),
                             const SizedBox(width: 7),
                             Text(
-                              '${s.regionName(region)} '
-                              '${AppStrings.coords(x, y)}',
+                              _loadError == null
+                                  ? '${s.regionName(region)} '
+                                      '${AppStrings.coords(x, y)}'
+                                  : s.error(_loadError!.code,
+                                      network: _loadError!.isNetwork),
                               style: const TextStyle(
                                 color: AppTheme.ivory,
                                 fontSize: 13.5,

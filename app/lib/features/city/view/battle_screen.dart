@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/art/game_art.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
@@ -60,6 +61,9 @@ class _BattleScreenState extends State<BattleScreen> {
   List<Map<String, dynamic>> _reports = const [];
   bool _loadingReports = false;
 
+  /// Why the reports could not be loaded.
+  ApiException? _error;
+
   @override
   void initState() {
     super.initState();
@@ -67,11 +71,16 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 
   Future<void> _loadReports() async {
-    setState(() => _loadingReports = true);
+    setState(() {
+      _loadingReports = true;
+      _error = null;
+    });
     try {
       final list = await context.read<CityCubit>().fetchBattleReports();
       if (mounted) setState(() => _reports = list);
-    } catch (_) {}
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
     if (mounted) setState(() => _loadingReports = false);
   }
 
@@ -145,8 +154,7 @@ class _BattleScreenState extends State<BattleScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xE63D1214),
                           borderRadius: BorderRadius.circular(10),
-                          border:
-                              Border.all(color: const Color(0xFFE06D6D)),
+                          border: Border.all(color: const Color(0xFFE06D6D)),
                         ),
                         child: Text(
                           s.error(state.actionError!.code,
@@ -174,8 +182,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                     _BattleChoicePill(
                                       label: s.presetName(p),
                                       selected: _preset == p,
-                                      onTap: () =>
-                                          setState(() => _preset = p),
+                                      onTap: () => setState(() => _preset = p),
                                     ),
                                 ],
                               ),
@@ -244,8 +251,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                   _BattleChoicePill(
                                     label: s.noHeroSelected,
                                     selected: _heroId == null,
-                                    onTap: () =>
-                                        setState(() => _heroId = null),
+                                    onTap: () => setState(() => _heroId = null),
                                   ),
                                   for (final h in recruitedHeroes)
                                     _BattleChoicePill(
@@ -278,44 +284,50 @@ class _BattleScreenState extends State<BattleScreen> {
                             ? const Center(
                                 child: CircularProgressIndicator(
                                     color: Kit2Colors.title))
-                            : _reports.isEmpty
-                                ? Kit2Empty(s.noReportsYet)
-                                : ListView.separated(
-                                    padding:
-                                        const EdgeInsetsDirectional.fromSTEB(
-                                            12, 8, 12, 16),
-                                    itemCount: _reports.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(height: 8),
-                                    itemBuilder: (context, i) {
-                                      final r = _reports[i];
-                                      final report = BattleReportView(r);
-                                      final target = report.opponent ??
-                                          s.battleTarget(report.targetLabel);
-                                      return PictureCard(
-                                        picture: GameArt.reportBannerFor(
-                                          outcome: report.outcome,
-                                          isDefender: report.isDefender,
-                                        ),
-                                        title:
-                                            '${s.get(report.outcome)} · $target',
-                                        titleColor: report.won
-                                            ? Kit2Colors.title
-                                            : Kit2Colors.theirs,
-                                        accent: report.won
-                                            ? Kit2Colors.line
-                                            : Kit2Colors.theirs,
-                                        lines: [
-                                          report.isDefender
-                                              ? s.reportDefended
-                                              : s.reportAttacked,
-                                          '${s.woundedLabel}: ${s.compactAmount(report.myWounded)} · ${s.deadLabel}: ${s.compactAmount(report.myDead)}',
-                                        ],
-                                        onTap: () =>
-                                            _showPlaybackDialog(context, r),
-                                      );
-                                    },
-                                  ),
+                            : _error != null
+                                ? Kit2LoadError(
+                                    message: s.error(_error!.code,
+                                        network: _error!.isNetwork),
+                                    onRetry: _loadReports,
+                                  )
+                                : _reports.isEmpty
+                                    ? Kit2Empty(s.noReportsYet)
+                                    : ListView.separated(
+                                        padding: const EdgeInsetsDirectional
+                                            .fromSTEB(12, 8, 12, 16),
+                                        itemCount: _reports.length,
+                                        separatorBuilder: (_, __) =>
+                                            const SizedBox(height: 8),
+                                        itemBuilder: (context, i) {
+                                          final r = _reports[i];
+                                          final report = BattleReportView(r);
+                                          final target = report.opponent ??
+                                              s.battleTarget(
+                                                  report.targetLabel);
+                                          return PictureCard(
+                                            picture: GameArt.reportBannerFor(
+                                              outcome: report.outcome,
+                                              isDefender: report.isDefender,
+                                            ),
+                                            title:
+                                                '${s.get(report.outcome)} · $target',
+                                            titleColor: report.won
+                                                ? Kit2Colors.title
+                                                : Kit2Colors.theirs,
+                                            accent: report.won
+                                                ? Kit2Colors.line
+                                                : Kit2Colors.theirs,
+                                            lines: [
+                                              report.isDefender
+                                                  ? s.reportDefended
+                                                  : s.reportAttacked,
+                                              '${s.woundedLabel}: ${s.compactAmount(report.myWounded)} · ${s.deadLabel}: ${s.compactAmount(report.myDead)}',
+                                            ],
+                                            onTap: () =>
+                                                _showPlaybackDialog(context, r),
+                                          );
+                                        },
+                                      ),
                   ),
                 ],
               ),
@@ -326,8 +338,7 @@ class _BattleScreenState extends State<BattleScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                   decoration: const BoxDecoration(
                     color: Color(0xF2080E18),
-                    border:
-                        Border(top: BorderSide(color: Color(0x88D9A441))),
+                    border: Border(top: BorderSide(color: Color(0x88D9A441))),
                   ),
                   child: SafeArea(
                     top: false,
@@ -411,9 +422,8 @@ class _BattleChoicePill extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: selected
-                  ? const Color(0xFF2B4166)
-                  : const Color(0xCC0D1626),
+              color:
+                  selected ? const Color(0xFF2B4166) : const Color(0xCC0D1626),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: selected ? Kit2Colors.line : const Color(0x55D9A441),

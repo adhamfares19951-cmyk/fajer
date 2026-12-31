@@ -473,13 +473,8 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
-  Future<List<MapFavoriteItem>> fetchFavorites() async {
-    try {
-      return await _repository.fetchFavorites();
-    } on ApiException {
-      return const [];
-    }
-  }
+  Future<List<MapFavoriteItem>> fetchFavorites() =>
+      _repository.fetchFavorites();
 
   Future<({List<MapFavoriteItem>? items, String? errorCode})> addFavorite({
     required int x,
@@ -502,13 +497,7 @@ class CityCubit extends Cubit<CityState> {
     }
   }
 
-  Future<List<BagItem>> fetchInventory() async {
-    try {
-      return await _repository.fetchInventory();
-    } on ApiException {
-      return const [];
-    }
-  }
+  Future<List<BagItem>> fetchInventory() => _repository.fetchInventory();
 
   Future<
       ({
