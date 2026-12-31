@@ -531,20 +531,24 @@ class _TopBar extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  city.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: AppTheme.ivory,
-                    shadows: [
-                      Shadow(
-                          color: Colors.black,
-                          blurRadius: 6,
-                          offset: Offset(0, 1))
-                    ],
+                // Big fonts shrink the name instead of cutting it.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    city.name,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: AppTheme.ivory,
+                      shadows: [
+                        Shadow(
+                            color: Colors.black,
+                            blurRadius: 6,
+                            offset: Offset(0, 1))
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1346,18 +1350,21 @@ class _BuilderPill extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        locked
-                            ? s.builderSlot(index)
-                            : action == null
-                                ? '${s.builderSlot(index)} · ${s.builderIdleShort}'
-                                : '${s.building(action.buildingType)} · ${action.toLevel}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: locked ? AppTheme.sand : AppTheme.ivory,
-                          fontSize: 11.5,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          locked
+                              ? s.builderSlot(index)
+                              : action == null
+                                  ? '${s.builderSlot(index)} · ${s.builderIdleShort}'
+                                  : '${s.building(action.buildingType)} · ${action.toLevel}',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: locked ? AppTheme.sand : AppTheme.ivory,
+                            fontSize: 11.5,
+                          ),
                         ),
                       ),
                       if (locked)
