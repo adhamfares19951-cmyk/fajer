@@ -1141,7 +1141,8 @@ class PictureCard extends StatelessWidget {
                                         : 0),
                                 child: Text(
                                   line,
-                                  maxLines: 1,
+                                  // The badge takes a third of this line's width.
+                                  maxLines: i == lines.length - 1 ? 2 : 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: AppTheme.ivory,

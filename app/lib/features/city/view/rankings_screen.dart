@@ -548,14 +548,17 @@ class _PinnedMyRankBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.ivory,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        displayName,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: AppTheme.ivory,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
                       ),
                     ),
                   ),

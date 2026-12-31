@@ -503,6 +503,7 @@ class _EventsHubScreenState extends State<EventsHubScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Kit2Chip(
                       ev['active'] == true ? s.eventLiveNow : s.upcomingBadge,
                       good: ev['active'] == true ? true : null,

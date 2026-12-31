@@ -588,7 +588,10 @@ class _VersusStrip extends StatelessWidget {
     );
     const gap = SizedBox(width: 7);
     return Row(
-        children: side.isMe ? [portrait, gap, text] : [text, gap, portrait]);
+        // The last gap keeps the text off the badge between the two sides.
+        children: side.isMe
+            ? [portrait, gap, text, const SizedBox(width: 4)]
+            : [const SizedBox(width: 4), text, gap, portrait]);
   }
 }
 

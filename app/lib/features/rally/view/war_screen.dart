@@ -811,39 +811,29 @@ class _WarScreenState extends State<WarScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
                   children: [
-                    Flexible(
-                      child: Text(
-                        r.leaderName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Kit2Colors.title,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
-                        ),
+                    Text(
+                      r.leaderName,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4),
-                      child: Icon(
-                        Icons.arrow_forward,
-                        size: 14,
-                        color: Kit2Colors.line,
-                      ),
+                    const Icon(
+                      Icons.arrow_forward,
+                      size: 14,
+                      color: Kit2Colors.line,
                     ),
-                    Flexible(
-                      flex: 2,
-                      child: Text(
-                        _targetDisplay(r, s),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.ivory,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
-                        ),
+                    Text(
+                      _targetDisplay(r, s),
+                      style: const TextStyle(
+                        color: AppTheme.ivory,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
                       ),
                     ),
                   ],
