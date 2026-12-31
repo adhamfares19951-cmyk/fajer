@@ -121,6 +121,25 @@ class Batch18InventoryTest extends TestCase
         }
     }
 
+    public function test_speedup_works_on_a_real_upgrade_named_as_the_city_names_it(): void
+    {
+        [, $city] = $this->createPlayer('realspeed@andalus.test');
+        InventoryItem::create(['city_id' => $city->id, 'item_key' => 'speedup_5m', 'quantity' => 1]);
+        $city->buildings()->where('type', 'palace')->update(['level' => 3]);
+        $city->update(['palace_level' => 3]);
+        CityResource::where('city_id', $city->id)->update(['amount' => 1_000_000, 'capacity' => 2_000_000]);
+
+        $palace = $city->buildings()->where('type', 'palace')->first();
+        $started = $this->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")->assertOk()->json('actions.0');
+        // The app sends exactly this name (inventory_screen.dart).
+        $this->assertSame('building_upgrade', $started['type']);
+
+        $this->postJson('/api/v1/inventory/use', [
+            'item_key' => 'speedup_5m',
+            'target' => ['action_id' => $started['id'], 'type' => $started['type']],
+        ])->assertOk();
+    }
+
     public function test_use_resource_chest_grants_resources_and_decrements_quantity(): void
     {
         [, $city] = $this->createPlayer('chest@andalus.test');

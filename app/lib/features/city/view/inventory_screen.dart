@@ -94,7 +94,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     for (final a in city.actions) {
       out.add(_RunningTimerOption(
         actionId: a.id,
-        type: 'building',
+        type: 'building_upgrade', // the server's own name for it
         label: '${s.building(a.buildingType)} · ${s.level} ${a.toLevel}',
         finishesAt: a.finishesAt,
       ));

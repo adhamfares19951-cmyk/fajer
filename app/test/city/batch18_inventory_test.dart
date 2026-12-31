@@ -87,6 +87,10 @@ void main() {
           },
           errorCode: null,
         ));
+    when(() => cubit.useItem(
+          itemKey: 'speedup_15m',
+          target: any(named: 'target'),
+        )).thenAnswer((_) async => (items: null, usedItem: null, errorCode: null));
 
     await tester.pumpWidget(arabicApp(const InventoryScreen(), cubit: cubit));
     await tester.pumpAndSettle();
@@ -110,6 +114,18 @@ void main() {
       tester.widgetList<ItemTile>(find.byType(ItemTile)).map((t) => t.name),
       ['تسريع 15 دقيقة'],
     );
+
+    // A speedup names the running upgrade the way the server stores it.
+    await tester.tap(find.byType(ItemTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ar.bagUse));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('${ar.building('palace')} ·'));
+    await tester.pumpAndSettle();
+    verify(() => cubit.useItem(
+          itemKey: 'speedup_15m',
+          target: {'action_id': 77, 'type': 'building_upgrade'},
+        )).called(1);
 
     // Switch back to All, tap the resource chest tile to open details & Use button.
     await tester.tap(find.text(ar.get('bag_tab_all')));
