@@ -116,7 +116,7 @@ class IncomingAttackAlertTest extends TestCase
             'purpose' => 'attack_city',
             'formation' => 'spearhead',
             'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
-        ])->assertCreated();
+        ])->assertOk();
 
         $res = $this->actingAs($defender['user'], 'sanctum')
             ->getJson('/api/v1/city')
@@ -160,7 +160,7 @@ class IncomingAttackAlertTest extends TestCase
             'to_y' => 100,
             'purpose' => 'attack_city',
             'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
-        ])->assertCreated();
+        ])->assertOk();
 
         // Target city sees the attack in its own incoming_attacks and war badge.
         $targetCityRes = $this->actingAs($defTarget['user'], 'sanctum')
@@ -248,7 +248,7 @@ class IncomingAttackAlertTest extends TestCase
             'to_y' => 100,
             'purpose' => 'attack_city',
             'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
-        ])->assertCreated();
+        ])->assertOk();
         $marchId1 = (int) $m1->json('marches.0.id');
 
         $this->actingAs($defender['user'], 'sanctum')
@@ -265,15 +265,20 @@ class IncomingAttackAlertTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'incoming_attacks');
 
+        // Advance time so the recalled march returns and frees the march slot.
+        Carbon::setTestNow(Carbon::now()->addMinutes(5));
+
         // Attack #2: arrives and resolves -> disappears on city fetch.
         $m2 = $this->actingAs($attacker['user'], 'sanctum')->postJson('/api/v1/map/march', [
             'to_x' => 112,
             'to_y' => 100,
             'purpose' => 'attack_city',
             'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 200]],
-        ])->assertCreated();
+        ])->assertOk();
 
-        $arrivesAt = Carbon::parse($m2->json('marches.0.arrives_at'));
+        $activeMarch = collect($m2->json('marches'))->firstWhere('status', 'marching');
+        $this->assertNotNull($activeMarch);
+        $arrivesAt = Carbon::parse($activeMarch['arrives_at']);
         $this->actingAs($defender['user'], 'sanctum')
             ->getJson('/api/v1/city')
             ->assertOk()

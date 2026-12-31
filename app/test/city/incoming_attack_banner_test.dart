@@ -343,6 +343,7 @@ void main() {
         body: IncomingAttackBanner(city: withAttack, now: testNow),
       ),
     ));
+    await tester.pump();
     expect(find.byKey(const ValueKey('incoming_attack_banner')), findsOneWidget);
 
     // Disappears when arrived (now >= arrivesAt).
@@ -355,6 +356,7 @@ void main() {
         body: IncomingAttackBanner(city: withAttack, now: arrivesAt),
       ),
     ));
+    await tester.pump();
     expect(find.byKey(const ValueKey('incoming_attack_banner')), findsNothing);
 
     // Disappears when recalled/cancelled (removed from city.incomingAttacks).
@@ -367,6 +369,7 @@ void main() {
         body: IncomingAttackBanner(city: afterCancel, now: testNow),
       ),
     ));
+    await tester.pump();
     expect(find.byKey(const ValueKey('incoming_attack_banner')), findsNothing);
   });
 
