@@ -926,7 +926,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
             _side(
               s.get('map_reports'),
               picture: GameArt.menu('quests'),
-              onTap: () => showBattleScreen(context),
+              onTap: () => showBattleScreen(context, reports: true),
             ),
           ]),
           column(AlignmentDirectional.topEnd, [

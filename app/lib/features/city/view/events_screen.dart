@@ -77,7 +77,7 @@ CityDestination _starterDestination(String hint) => switch (hint) {
 
 String _questIconAsset(String key) => switch (key) {
       'upgrade_building' || 'build' => GameArt.menu('quests'),
-      'start_research' || 'research' => GameArt.menu('research'),
+      'start_research' || 'research' => GameArt.researchTech('scholarship'),
       'train_troops' || 'train' => GameArt.menu('army'),
       'alliance_action' || 'alliance_help' => GameArt.menu('alliance'),
       'hero_action' => GameArt.menu('heroes'),

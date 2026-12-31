@@ -28,7 +28,7 @@ Future<void> showBattlePlaybackDialog(
     );
 
 /// Opens the Battle Simulator & Interactive 6-Round Reports screen.
-Future<void> showBattleScreen(BuildContext context) {
+Future<void> showBattleScreen(BuildContext context, {bool reports = false}) {
   final cubit = context.read<CityCubit>()..clearActionError();
 
   return Navigator.of(context).push<void>(
@@ -36,26 +36,35 @@ Future<void> showBattleScreen(BuildContext context) {
       fullscreenDialog: true,
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: const BattleScreen(),
+        child: BattleScreen(reports: reports),
       ),
     ),
   );
 }
 
 class BattleScreen extends StatefulWidget {
-  const BattleScreen({super.key});
+  const BattleScreen({super.key, this.reports = false});
+
+  /// Opens on the reports instead of the simulator.
+  final bool reports;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
 }
 
 class _BattleScreenState extends State<BattleScreen> {
-  int _tab = 0; // 0 = simulator, 1 = reports
+  late int _tab = widget.reports ? 1 : 0; // 0 = simulator, 1 = reports
   String _formation = 'shield_wall';
   String _preset = 'bandits_1';
   int? _heroId;
   List<Map<String, dynamic>> _reports = const [];
   bool _loadingReports = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.reports) _loadReports();
+  }
 
   Future<void> _loadReports() async {
     setState(() => _loadingReports = true);

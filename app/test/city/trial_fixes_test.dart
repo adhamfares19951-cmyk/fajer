@@ -45,7 +45,7 @@ void main() {
     expect(ar.shopDays(3), '3 أيام');
     expect(ar.mailExpiresInDays(2), 'تنتهي خلال يومين');
     expect(ar.allianceHelpsWaiting(1), 'طلب واحد بيستنّى');
-    final en = AppStrings(const Locale('en'));
+    const en = AppStrings(Locale('en'));
     expect([1, 5].map(en.sealsReward), ['1 summon seal', '5 summon seals']);
   });
 
@@ -62,38 +62,39 @@ void main() {
         'the open guide says its step once and whole, 360 and 1.3 '
         '(${locale.languageCode})', (tester) async {
       phone(tester, const Size(360, 640));
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final s = AppStrings(locale);
       for (final step in _steps) {
         await tester.pumpWidget(arabicApp(
-          locale: locale,
-          Theme(
-              data: AppTheme.dark(),
-              child: Scaffold(
-                body: Align(
-                  alignment: Alignment.topCenter,
-                  child: TutorialBanner(
-                    key: ValueKey(step),
-                    tutorial: {
-                      'active': true,
-                      'claimed_count': 3,
-                      'total_steps': 10,
-                      'current_step': {
-                        'key': step,
-                        'ready': false,
-                        'target_hint': 'palace',
-                        'reward': {'wheat': 50000, 'summon_seals': 1},
-                      },
-                    },
-                    busy: false,
-                    onClaim: (_) {},
-                    onSkip: () {},
-                    onNavigateHint: (_) {},
-                  ),
-                ),
-              )),
-        ));
+            locale: locale,
+            MediaQuery(
+              data: const MediaQueryData(
+                  size: Size(360, 640), textScaler: TextScaler.linear(1.3)),
+              child: Theme(
+                  data: AppTheme.dark(),
+                  child: Scaffold(
+                    body: Align(
+                      alignment: Alignment.topCenter,
+                      child: TutorialBanner(
+                        key: ValueKey(step),
+                        tutorial: {
+                          'active': true,
+                          'claimed_count': 3,
+                          'total_steps': 10,
+                          'current_step': {
+                            'key': step,
+                            'ready': false,
+                            'target_hint': 'palace',
+                            'reward': {'wheat': 50000, 'summon_seals': 1},
+                          },
+                        },
+                        busy: false,
+                        onClaim: (_) {},
+                        onSkip: () {},
+                        onNavigateHint: (_) {},
+                      ),
+                    ),
+                  )),
+            )));
         await tester.pump();
         await tester.tap(find.byType(TutorialBanner));
         await tester.pump(const Duration(milliseconds: 300));
