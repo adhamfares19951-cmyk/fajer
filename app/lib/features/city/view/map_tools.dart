@@ -249,7 +249,10 @@ class _MapFavoritesSheetState extends State<MapFavoritesSheet> {
   Future<void> _remove(int id) async {
     final items = await context.read<CityCubit>().deleteFavorite(id);
     if (!mounted || items == null) return;
-    setState(() => _items = items);
+    setState(() {
+      _items = items;
+      _notice = null;
+    });
   }
 
   @override
