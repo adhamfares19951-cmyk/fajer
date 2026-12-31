@@ -21,6 +21,7 @@ import '../data/guide_step.dart';
 import 'guide_spotlight.dart';
 import 'last_chat_strip.dart';
 import 'tutorial_banner.dart';
+import '../../rally/view/incoming_attack_banner.dart';
 
 /// Everything that floats over the city: the emir, power and gold on top,
 /// resources under them, event buttons on the side, the main menu at the bottom.
@@ -109,6 +110,10 @@ class CityHud extends StatelessWidget {
                     onShop: onShopTap),
                 const SizedBox(height: 6),
                 _ResourceRow(state: state),
+                IncomingAttackBanner(
+                  cityId: city.id,
+                  inAlliance: city.alliance != null,
+                ),
                 if (city.tutorial != null &&
                     (city.tutorial!['active'] as bool? ?? false)) ...[
                   const SizedBox(height: 6),

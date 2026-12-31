@@ -13,6 +13,7 @@ import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/ui/size_reporter.dart';
+import '../../rally/view/incoming_attack_banner.dart';
 import '../../rally/view/open_rally_sheet.dart';
 import '../../rally/view/war_screen.dart';
 import '../../reinforcement/view/send_reinforcement_sheet.dart';
@@ -831,6 +832,10 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                     ),
                   ),
                   if (chosen == null) ...[
+                    IncomingAttackBanner(
+                      cityId: city.id,
+                      inAlliance: city.alliance != null,
+                    ),
                     if (_searchOpen)
                       _searchPanel(context, s)
                     else if (city.marches.isNotEmpty)

@@ -26,6 +26,7 @@ import 'join_rally_sheet.dart';
 Future<void> showWarScreen(
   BuildContext context, {
   int? rallyId,
+  int initialTab = 0,
   RallyRepository? repository,
   ReinforcementRepository? reinforcementRepository,
 }) {
@@ -56,7 +57,7 @@ Future<void> showWarScreen(
               },
             ),
           ],
-          child: WarScreen(focusRallyId: rallyId),
+          child: WarScreen(focusRallyId: rallyId, initialTab: initialTab),
         ),
       ),
     ),
@@ -65,17 +66,20 @@ Future<void> showWarScreen(
 
 /// Alliance War Hall (Screen 15): Active Rallies, Defense / Incoming Attacks, History.
 class WarScreen extends StatefulWidget {
-  const WarScreen({super.key, this.focusRallyId});
+  const WarScreen({super.key, this.focusRallyId, this.initialTab = 0});
 
   /// The rally a chat notice points at: shown first and highlighted, wherever it is now.
   final int? focusRallyId;
+
+  /// Tab opened initially: 0 = Rallies, 1 = Defense, 2 = History.
+  final int initialTab;
 
   @override
   State<WarScreen> createState() => _WarScreenState();
 }
 
 class _WarScreenState extends State<WarScreen> {
-  int _tabIndex = 0;
+  late int _tabIndex = widget.initialTab.clamp(0, 2);
   Timer? _ticker;
   final Set<String> _refreshedDeadlines = <String>{};
   bool _focusDone = false;

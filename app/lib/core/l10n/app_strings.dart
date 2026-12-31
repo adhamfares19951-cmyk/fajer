@@ -1164,6 +1164,10 @@ class AppStrings {
       'war_tab_history': 'السجل',
       'war_empty_rallies': 'لا توجد حشود جارية حالياً.',
       'war_empty_defense': 'لا توجد هجمات قادمة على مدن الحلف.',
+      'incoming_attack_banner_one': 'هجوم قادم على مدينتك · {t}',
+      'incoming_attack_banner_two': 'هجومان قادمان على مدينتك · {t}',
+      'incoming_attack_banner_few': '{n} هجمات قادمة على مدينتك · {t}',
+      'incoming_attack_banner_many': '{n} هجوم قادم على مدينتك · {t}',
       'war_empty_history': 'لا توجد حشود سابقة في السجل.',
       'war_no_alliance_msg': 'يجب أن تنضم إلى حلف أولاً لمتابعة الحروب والحشود.',
       'war_join_alliance_btn': 'الانضمام إلى حلف',
@@ -2637,6 +2641,8 @@ class AppStrings {
       'war_tab_history': 'History',
       'war_empty_rallies': 'No active rallies right now.',
       'war_empty_defense': 'No incoming attacks on alliance cities.',
+      'incoming_attack_banner_one': 'Incoming attack on your city · {t}',
+      'incoming_attack_banner_many': '{n} incoming attacks on your city · {t}',
       'war_empty_history': 'No past rallies in history.',
       'war_no_alliance_msg': 'Join an alliance first to view alliance wars and rallies.',
       'war_join_alliance_btn': 'Join Alliance',
@@ -3717,6 +3723,27 @@ class AppStrings {
   String get warTabHistory => get('war_tab_history');
   String get warEmptyRallies => get('war_empty_rallies');
   String get warEmptyDefense => get('war_empty_defense');
+  String incomingAttackBanner(int count, String remaining) {
+    final t = ltr(remaining);
+    if (locale.languageCode == 'ar') {
+      if (count <= 1) {
+        return get('incoming_attack_banner_one').replaceAll('{t}', t);
+      }
+      if (count == 2) {
+        return get('incoming_attack_banner_two').replaceAll('{t}', t);
+      }
+      final key = count <= 10
+          ? 'incoming_attack_banner_few'
+          : 'incoming_attack_banner_many';
+      return get(key).replaceAll('{n}', '$count').replaceAll('{t}', t);
+    }
+    if (count <= 1) {
+      return get('incoming_attack_banner_one').replaceAll('{t}', t);
+    }
+    return get('incoming_attack_banner_many')
+        .replaceAll('{n}', '$count')
+        .replaceAll('{t}', t);
+  }
   String get warEmptyHistory => get('war_empty_history');
   String get warNoAllianceMessage => get('war_no_alliance_msg');
   String get warJoinAllianceButton => get('war_join_alliance_btn');
