@@ -1990,36 +1990,38 @@ class _SkillDetailFooter extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
+                // Both numbers matter: a big font shrinks the line instead of cutting it.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Row(
+                    children: [
+                      Text(
                         '${s.stat(node.stat)} ${AppStrings.ltr('+$curPct%')}',
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Kit2Colors.mine,
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                    if (!maxed) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: Icon(Icons.arrow_forward,
-                            size: 13, color: Kit2Colors.title),
-                      ),
-                      Text(
-                        AppStrings.ltr('+$nextPct%'),
-                        style: const TextStyle(
-                          color: Kit2Colors.title,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
+                      if (!maxed) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(Icons.arrow_forward,
+                              size: 13, color: Kit2Colors.title),
                         ),
-                      ),
+                        Text(
+                          AppStrings.ltr('+$nextPct%'),
+                          style: const TextStyle(
+                            color: Kit2Colors.title,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ],
             ),

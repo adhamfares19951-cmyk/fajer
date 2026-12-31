@@ -1703,7 +1703,7 @@ class _TasksScreenState extends State<TasksScreen> {
                             ),
                           ),
                           Text(
-                            '${AppStrings.ltr('${a['current']} / ${a['target']}')} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
+                            '${AppStrings.ltr('${s.exactAmount((a['current'] as num?) ?? 0)} / ${s.exactAmount((a['target'] as num?) ?? 0)}')} · ${_summarizeReward(s, (a['reward'] as Map?) ?? const {})}',
                             style: const TextStyle(
                                 color: AppTheme.sand, fontSize: 11.5),
                           ),
