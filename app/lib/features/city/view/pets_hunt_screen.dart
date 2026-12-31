@@ -10,6 +10,7 @@ import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
+import 'reconnect_reload.dart';
 
 enum PetsHuntTab { hunt, pets, shop }
 
@@ -37,7 +38,13 @@ class PetsHuntScreen extends StatefulWidget {
   State<PetsHuntScreen> createState() => _PetsHuntScreenState();
 }
 
-class _PetsHuntScreenState extends State<PetsHuntScreen> {
+class _PetsHuntScreenState extends State<PetsHuntScreen>
+    with ReconnectReload {
+  @override
+  void reloadAfterReconnect() {
+    if (_runId == null) _load();
+  }
+
   late PetsHuntTab _tab = widget.initialTab;
   String? _selectedPetKey;
   Map<String, dynamic>? _data;

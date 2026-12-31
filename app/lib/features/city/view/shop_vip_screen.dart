@@ -11,6 +11,7 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 import 'delete_account.dart';
+import 'reconnect_reload.dart';
 
 enum ShopVipTab { shop, vip, account }
 
@@ -42,7 +43,13 @@ class ShopVipScreen extends StatefulWidget {
   State<ShopVipScreen> createState() => _ShopVipScreenState();
 }
 
-class _ShopVipScreenState extends State<ShopVipScreen> {
+class _ShopVipScreenState extends State<ShopVipScreen>
+    with ReconnectReload {
+  @override
+  void reloadAfterReconnect() {
+    _load();
+  }
+
   late ShopVipTab _tab = widget.initialTab;
   Map<String, dynamic>? _data;
   bool _loading = true;

@@ -287,11 +287,28 @@ class _MapPrepareScreenState extends State<MapPrepareScreen> {
 
     return BlocListener<CityCubit, CityState>(
       listenWhen: (a, b) =>
-          b.actionError != null && b.actionError != a.actionError,
+          b.actionError != null && b.actionError != a.actionError ||
+          _sendError != null && b.city != a.city,
       listener: (context, state) {
-        final err = state.actionError!;
-        setState(() => _sendError = s.error(err.code, network: err.isNetwork));
-        context.read<CityCubit>().clearActionError();
+        final cubit = context.read<CityCubit>();
+        final err = state.actionError;
+        if (_sendError != null &&
+            cubit.lostMarchWentOut(
+              toX: (widget.tile['x'] as num).toInt(),
+              toY: (widget.tile['y'] as num).toInt(),
+              purpose: _purpose,
+            )) {
+          // The answer was lost on the way, but the army did leave.
+          final mine = ModalRoute.of(context);
+          Navigator.of(context)
+            ..popUntil((route) => route == mine)
+            ..pop();
+          widget.onDispatched();
+        } else if (err != null) {
+          setState(
+              () => _sendError = s.error(err.code, network: err.isNetwork));
+          cubit.clearActionError();
+        }
       },
       child: Kit2Screen(
         title: s.get('march_prepare'),

@@ -17,6 +17,7 @@ import '../bloc/city_cubit.dart';
 import 'alliance_chat_screen.dart';
 import 'block_player.dart';
 import 'player_profile_dialog.dart';
+import 'reconnect_reload.dart';
 import 'troop_count_field.dart';
 
 enum AllianceSection { hub, members, tech, help, shop, manage }
@@ -61,7 +62,13 @@ class AllianceScreen extends StatefulWidget {
   State<AllianceScreen> createState() => _AllianceScreenState();
 }
 
-class _AllianceScreenState extends State<AllianceScreen> {
+class _AllianceScreenState extends State<AllianceScreen>
+    with ReconnectReload {
+  @override
+  void reloadAfterReconnect() {
+    _load(quiet: true);
+  }
+
   Map<String, dynamic>? _detail;
   List<Map<String, dynamic>> _directory = [];
   Map<String, dynamic> _rules = const {};
@@ -97,11 +104,14 @@ class _AllianceScreenState extends State<AllianceScreen> {
     super.dispose();
   }
 
-  Future<void> _load({String? query}) async {
-    setState(() {
-      _loading = true;
-      _actionError = null;
-    });
+  /// [quiet] keeps the page and its message on screen while it is read again.
+  Future<void> _load({String? query, bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _actionError = null;
+      });
+    }
     try {
       final cubit = context.read<CityCubit>();
       final mine = await cubit.fetchMyAlliance();

@@ -13,6 +13,7 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import '../data/reward.dart';
 import 'guide_spotlight.dart';
+import 'reconnect_reload.dart';
 import 'reward_dialog.dart';
 
 enum EventsTab { daily, starter, signIn, titles, calendar }
@@ -133,7 +134,13 @@ class EventsHubScreen extends StatefulWidget {
   State<EventsHubScreen> createState() => _EventsHubScreenState();
 }
 
-class _EventsHubScreenState extends State<EventsHubScreen> {
+class _EventsHubScreenState extends State<EventsHubScreen>
+    with ReconnectReload {
+  @override
+  void reloadAfterReconnect() {
+    _load();
+  }
+
   late EventsHubTab _tab = widget.initialTab;
   Map<String, dynamic>? _data;
   bool _loading = true;
@@ -545,7 +552,18 @@ class EventDetailScreen extends StatefulWidget {
   State<EventDetailScreen> createState() => _EventDetailScreenState();
 }
 
-class _EventDetailScreenState extends State<EventDetailScreen> {
+class _EventDetailScreenState extends State<EventDetailScreen>
+    with ReconnectReload {
+  @override
+  Future<void> reloadAfterReconnect() async {
+    try {
+      final events = await context.read<CityCubit>().fetchEvents();
+      if (mounted) setState(() => _data = events);
+    } on ApiException {
+      // The page keeps what it has; the message was already shown.
+    }
+  }
+
   late Map<String, dynamic> _data = widget.initialData;
   _EventDetailTab _tab = _EventDetailTab.details;
 
@@ -1014,7 +1032,13 @@ class TasksScreen extends StatefulWidget {
   State<TasksScreen> createState() => _TasksScreenState();
 }
 
-class _TasksScreenState extends State<TasksScreen> {
+class _TasksScreenState extends State<TasksScreen>
+    with ReconnectReload {
+  @override
+  void reloadAfterReconnect() {
+    _load();
+  }
+
   late EventsTab _tab = widget.initialTab == EventsTab.calendar
       ? EventsTab.daily
       : widget.initialTab;

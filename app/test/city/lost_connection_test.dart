@@ -3,6 +3,10 @@ import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
 import 'package:fajr_andalus/features/city/data/city_repository.dart';
+import 'package:fajr_andalus/features/city/view/map_prepare_screen.dart';
+import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -71,6 +75,73 @@ void main() {
 
     expect(await send(), isTrue);
     sent().called(1);
+  });
+
+  testWidgets('the march screen closes when the city shows the army left',
+      (tester) async {
+    phone(tester, const Size(360, 640));
+    answer(() async => throw lost);
+    when(() => repository.fetchArmyPresets()).thenAnswer((_) async => []);
+    when(repository.fetch).thenAnswer((_) async => testCity({
+          'marches': [_march(9)]
+        }));
+    var sentOut = false;
+    await tester.pumpWidget(arabicApp(BlocProvider<CityCubit>.value(
+      value: cubit,
+      child: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => RepositoryProvider<ServerClock>(
+              create: (_) => ServerClock(),
+              child: BlocProvider<CityCubit>.value(
+                value: cubit,
+                child: MapPrepareScreen(
+                  city: testCity({
+                    'troops': [
+                      {
+                        'type': 'infantry',
+                        'tier': 1,
+                        'count': 50,
+                        'wounded': 0,
+                      },
+                    ],
+                  }),
+                  tile: const {'x': 5, 'y': 6, 'type': 'resource', 'level': 1},
+                  onDispatched: () => sentOut = true,
+                ),
+              ),
+            ),
+          )),
+          child: const Text('open'),
+        ),
+      ),
+    )));
+    await tester.pump();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('march_send')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MapPrepareScreen), findsNothing);
+    expect(sentOut, isTrue);
+    sent().called(1);
+  });
+
+  testWidgets('a list read before a lost answer is asked for again',
+      (tester) async {
+    phone(tester, const Size(360, 640));
+    when(repository.fetchPets).thenAnswer((_) async => const {});
+    await tester.pumpWidget(arabicApp(BlocProvider<CityCubit>.value(
+      value: cubit,
+      child: const PetsHuntScreen(),
+    )));
+    await tester.pumpAndSettle();
+    verify(repository.fetchPets).called(1);
+
+    when(() => repository.feedPet(any())).thenAnswer((_) async => throw lost);
+    await cubit.feedPet('saker');
+    await tester.pumpAndSettle();
+    verify(repository.fetchPets).called(1);
   });
 
   test('an army that never left can be sent again', () async {

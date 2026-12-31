@@ -12,6 +12,7 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/reward.dart';
+import 'reconnect_reload.dart';
 import 'reward_dialog.dart';
 import 'troop_count_field.dart';
 
@@ -47,7 +48,13 @@ class InventoryScreen extends StatefulWidget {
   State<InventoryScreen> createState() => _InventoryScreenState();
 }
 
-class _InventoryScreenState extends State<InventoryScreen> {
+class _InventoryScreenState extends State<InventoryScreen>
+    with ReconnectReload {
+  @override
+  void reloadAfterReconnect() {
+    _load();
+  }
+
   static const _categoryOrder = ['resource_chest', 'speedup', 'shield'];
 
   List<BagItem> _items = const [];

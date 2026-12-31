@@ -22,7 +22,8 @@ class CityState extends Equatable {
       this.busy = false,
       this.error,
       this.actionError,
-      this.now});
+      this.now,
+      this.syncs = 0});
 
   final City? city;
 
@@ -37,6 +38,9 @@ class CityState extends Equatable {
 
   /// A player action was refused (shown as a message, the city stays on screen).
   final ApiException? actionError;
+
+  /// How many times the city was read again after an answer that never came.
+  final int syncs;
 
   /// Server-corrected "now", ticking every second so counters and timers move.
   final DateTime? now;
@@ -72,6 +76,7 @@ class CityState extends Equatable {
     ApiException? error,
     ApiException? actionError,
     DateTime? now,
+    int? syncs,
     bool clearErrors = false,
   }) =>
       CityState(
@@ -81,10 +86,12 @@ class CityState extends Equatable {
         error: clearErrors ? null : (error ?? this.error),
         actionError: clearErrors ? null : (actionError ?? this.actionError),
         now: now ?? this.now,
+        syncs: syncs ?? this.syncs,
       );
 
   @override
-  List<Object?> get props => [city, loading, busy, error, actionError, now];
+  List<Object?> get props =>
+      [city, loading, busy, error, actionError, now, syncs];
 }
 
 class CityCubit extends Cubit<CityState> {
@@ -348,16 +355,11 @@ class CityCubit extends Cubit<CityState> {
     int? heroId,
   }) async {
     if (_mustWait()) return false;
-    final lost = _lostMarch;
-    _lostMarch = null;
-    if (lost != null &&
-        lost.x == toX &&
-        lost.y == toY &&
-        lost.purpose == purpose &&
-        _wentOut(lost)) {
+    if (lostMarchWentOut(toX: toX, toY: toY, purpose: purpose)) {
       emit(state.copyWith(clearErrors: true));
       return true;
     }
+    _lostMarch = null;
     final known = {...?state.city?.marches.map((m) => m.id)};
     emit(state.copyWith(busy: true, clearErrors: true));
     try {
@@ -382,13 +384,28 @@ class CityCubit extends Cubit<CityState> {
   /// The last army whose answer never came: the city it left tells whether it went out.
   ({int x, int y, String purpose, Set<int> known})? _lostMarch;
 
-  bool _wentOut(({int x, int y, String purpose, Set<int> known}) lost) =>
-      state.city?.marches.any((m) =>
-          !lost.known.contains(m.id) &&
-          m.toX == lost.x &&
-          m.toY == lost.y &&
-          m.purpose == lost.purpose) ??
-      false;
+  /// Whether the army of an unanswered send did leave. Says so once.
+  bool lostMarchWentOut({
+    required int toX,
+    required int toY,
+    required String purpose,
+  }) {
+    final lost = _lostMarch;
+    if (lost == null ||
+        lost.x != toX ||
+        lost.y != toY ||
+        lost.purpose != purpose) {
+      return false;
+    }
+    final out = state.city?.marches.any((m) =>
+            !lost.known.contains(m.id) &&
+            m.toX == toX &&
+            m.toY == toY &&
+            m.purpose == purpose) ??
+        false;
+    if (out) _lostMarch = null;
+    return out;
+  }
 
   /// Read-only preview of travel seconds, load, and slots before dispatching.
   /// Never sets [state.busy] or blocks dispatch on error.
@@ -1044,7 +1061,10 @@ class CityCubit extends Cubit<CityState> {
       final city = await _repository.fetch();
       _outOfSync = false;
       // The message stays: the player still has to read what happened.
-      if (!isClosed) emit(state.copyWith(city: city, now: _clock.now()));
+      if (!isClosed) {
+        emit(state.copyWith(
+            city: city, now: _clock.now(), syncs: state.syncs + 1));
+      }
     } on ApiException {
       // Still no connection.
     } finally {
@@ -1093,7 +1113,7 @@ class CityCubit extends Cubit<CityState> {
 
   void _show(City city) {
     if (isClosed) return;
-    emit(CityState(city: city, now: _clock.now()));
+    emit(CityState(city: city, now: _clock.now(), syncs: state.syncs));
     _startTicker();
   }
 
