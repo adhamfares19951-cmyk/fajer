@@ -949,11 +949,61 @@ class RallyService
             ->values()
             ->all();
 
-        // Incoming attacks targeting any city in our alliance (solo marches + enemy rallies).
+        $incomingAttacks = $this->presentIncomingAttacksForCities($memberCityIds, $city, $allianceId, $now);
+
+        $history = $historyModels
+            ->map(fn (Rally $r) => $this->presentRally($r, $city, $mailReportIdMap))
+            ->values()
+            ->all();
+
+        return [
+            'rallies' => $activeRallies,
+            'incoming_attacks' => $incomingAttacks,
+            'history' => $history,
+        ];
+    }
+
+    /**
+     * Active incoming attacks (solo marches and enemy rallies) targeting $city itself.
+     * Exposes the exact same fields as the War Hall Defense tab, revealing nothing extra about the attacker.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function presentIncomingAttacksForCity(City $city, ?Carbon $now = null): array
+    {
+        $allianceId = $city->allianceMember?->alliance_id;
+
+        return $this->presentIncomingAttacksForCities(
+            [(int) $city->id],
+            $city,
+            $allianceId !== null ? (int) $allianceId : null,
+            $now,
+        );
+    }
+
+    /**
+     * Active incoming attacks (solo marches and enemy rallies) targeting any city in $targetCityIds.
+     *
+     * @param  list<int>  $targetCityIds
+     * @return list<array<string, mixed>>
+     */
+    public function presentIncomingAttacksForCities(
+        array $targetCityIds,
+        City $viewer,
+        ?int $excludeAllianceId = null,
+        ?Carbon $now = null,
+    ): array {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $targetCityIds))));
+        if ($ids === []) {
+            return [];
+        }
+        $now ??= now();
+
         $incomingSolo = March::query()
-            ->whereIn('target_city_id', $memberCityIds)
+            ->whereIn('target_city_id', $ids)
             ->where('purpose', 'attack_city')
             ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '>', $now)
             ->with(['city', 'targetCity'])
             ->orderBy('arrives_at')
             ->get()
@@ -967,17 +1017,34 @@ class RallyService
                 'target_x' => $m->to_x,
                 'target_y' => $m->to_y,
                 'arrives_at' => $m->arrives_at->toIso8601String(),
-                'can_reinforce' => (int) $m->target_city_id !== (int) $city->id,
+                'can_reinforce' => (int) $m->target_city_id !== (int) $viewer->id,
             ])
             ->values()
             ->all();
 
-        $incomingRallies = Rally::query()
-            ->whereIn('target_city_id', $memberCityIds)
-            ->where(fn ($q) => $q->whereNull('alliance_id')->orWhere('alliance_id', '!=', $allianceId))
+        $rallyQuery = Rally::query()
+            ->whereIn('target_city_id', $ids)
             ->whereIn('status', Rally::ACTIVE_STATUSES)
+            ->where(function ($q) use ($now) {
+                $q->where(function ($g) use ($now) {
+                    $g->where('status', Rally::STATUS_GATHERING)
+                        ->where('launches_at', '>', $now);
+                })->orWhere(function ($m) use ($now) {
+                    $m->where('status', Rally::STATUS_MARCHING)
+                        ->where(function ($a) use ($now) {
+                            $a->whereNull('arrives_at')
+                                ->orWhere('arrives_at', '>', $now);
+                        });
+                });
+            })
             ->with(['targetCity', 'alliance'])
-            ->orderBy('launches_at')
+            ->orderBy('launches_at');
+
+        if ($excludeAllianceId !== null) {
+            $rallyQuery->where(fn ($q) => $q->whereNull('alliance_id')->orWhere('alliance_id', '!=', $excludeAllianceId));
+        }
+
+        $incomingRallies = $rallyQuery
             ->get()
             ->map(fn (Rally $r) => [
                 'kind' => 'rally',
@@ -991,21 +1058,12 @@ class RallyService
                 'target_y' => $r->target_y,
                 'launches_at' => $r->launches_at->toIso8601String(),
                 'arrives_at' => $r->arrives_at?->toIso8601String(),
-                'can_reinforce' => (int) $r->target_city_id !== (int) $city->id,
+                'can_reinforce' => (int) $r->target_city_id !== (int) $viewer->id,
             ])
             ->values()
             ->all();
 
-        $history = $historyModels
-            ->map(fn (Rally $r) => $this->presentRally($r, $city, $mailReportIdMap))
-            ->values()
-            ->all();
-
-        return [
-            'rallies' => $activeRallies,
-            'incoming_attacks' => array_merge($incomingRallies, $incomingSolo),
-            'history' => $history,
-        ];
+        return array_merge($incomingRallies, $incomingSolo);
     }
 
     /**

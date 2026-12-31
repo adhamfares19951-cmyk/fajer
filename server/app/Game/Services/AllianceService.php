@@ -14,6 +14,7 @@ use App\Models\City;
 use App\Models\HeroRecruitState;
 use App\Models\March;
 use App\Models\PlayerBlock;
+use App\Models\Rally;
 use App\Models\TimedAction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -930,17 +931,23 @@ class AllianceService
     }
 
     /**
-     * Timers this player can still help with, and join requests waiting for an answer (R4 and R5).
+     * Timers this player can still help with, join requests waiting for an answer (R4 and R5),
+     * and active incoming attacks (solo or enemy rallies) targeting any member of this alliance.
      *
-     * @return array{alliance_helps: int, alliance_requests: int}
+     * @return array{alliance_helps: int, alliance_requests: int, alliance_incoming_attacks: int}
      */
     public function waitingCounts(City $city): array
     {
         $member = $city->allianceMember;
         if ($member === null) {
-            return ['alliance_helps' => 0, 'alliance_requests' => 0];
+            return [
+                'alliance_helps' => 0,
+                'alliance_requests' => 0,
+                'alliance_incoming_attacks' => 0,
+            ];
         }
 
+        $now = now();
         $cfg = GameConfig::allianceConfig()['help'];
         $open = TimedAction::query()
             ->whereIn('city_id', AllianceMember::query()
@@ -949,7 +956,7 @@ class AllianceService
                 ->where('city_id', '!=', $city->id))
             ->whereIn('type', $cfg['eligible_types'])
             ->where('status', TimedAction::STATUS_PENDING)
-            ->where('finishes_at', '>', now())
+            ->where('finishes_at', '>', $now)
             ->whereNotIn('id', AllianceHelp::query()
                 ->select('timed_action_id')
                 ->where('helper_city_id', $city->id))
@@ -966,7 +973,52 @@ class AllianceService
             'alliance_requests' => $member->rank >= AllianceMember::RANK_R4
                 ? $this->openRequests($city, (int) $member->alliance_id)->count()
                 : 0,
+            'alliance_incoming_attacks' => $this->incomingAttackCount((int) $member->alliance_id, $now),
         ];
+    }
+
+    /**
+     * Count active incoming solo marches and enemy rallies targeting any city in $allianceId.
+     */
+    public function incomingAttackCount(int $allianceId, ?Carbon $now = null): int
+    {
+        $now ??= now();
+        $memberCityIds = AllianceMember::query()
+            ->where('alliance_id', $allianceId)
+            ->pluck('city_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($memberCityIds === []) {
+            return 0;
+        }
+
+        $soloCount = March::query()
+            ->whereIn('target_city_id', $memberCityIds)
+            ->where('purpose', 'attack_city')
+            ->where('status', March::STATUS_MARCHING)
+            ->where('arrives_at', '>', $now)
+            ->count();
+
+        $rallyCount = Rally::query()
+            ->whereIn('target_city_id', $memberCityIds)
+            ->where(fn ($q) => $q->whereNull('alliance_id')->orWhere('alliance_id', '!=', $allianceId))
+            ->whereIn('status', Rally::ACTIVE_STATUSES)
+            ->where(function ($q) use ($now) {
+                $q->where(function ($g) use ($now) {
+                    $g->where('status', Rally::STATUS_GATHERING)
+                        ->where('launches_at', '>', $now);
+                })->orWhere(function ($m) use ($now) {
+                    $m->where('status', Rally::STATUS_MARCHING)
+                        ->where(function ($a) use ($now) {
+                            $a->whereNull('arrives_at')
+                                ->orWhere('arrives_at', '>', $now);
+                        });
+                });
+            })
+            ->count();
+
+        return $soloCount + $rallyCount;
     }
 
     /**
@@ -1146,6 +1198,7 @@ class AllianceService
             'techs' => $techs,
             'shop' => $shop,
             'events' => $events,
+            'incoming_attacks_count' => $this->incomingAttackCount((int) $alliance->id),
         ];
     }
 

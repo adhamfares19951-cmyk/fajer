@@ -628,6 +628,9 @@ class _AllianceScreenState extends State<AllianceScreen>
     final cap = (d['daily_donations_cap'] as num?)?.toInt() ?? 10;
     final donationsRemaining = (cap - used).clamp(0, cap);
     final helpableCount = helps.where((h) => h['can_help'] == true).length;
+    final cityBadges = context.select((CityCubit c) => c.state.city?.badges);
+    final warIncomingCount = (d['incoming_attacks_count'] as num?)?.toInt() ??
+        (cityBadges?['alliance_incoming_attacks'] ?? 0);
 
     final latestEvent = events.isNotEmpty ? events.first : null;
 
@@ -758,6 +761,7 @@ class _AllianceScreenState extends State<AllianceScreen>
                         picture: GameArt.reportBanner('rally'),
                         title: s.warScreenTitle,
                         subtitle: s.allianceWarCardSub,
+                        count: warIncomingCount,
                         onTap: () => showWarScreen(context),
                       ),
                       const SizedBox(height: 8),

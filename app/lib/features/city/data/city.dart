@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
 
+import '../../rally/data/rally_models.dart';
 import 'reward.dart';
 
 Map<String, int> _costFrom(dynamic json) => json is Map
@@ -2242,6 +2243,7 @@ class City extends Equatable {
     this.forge = const ForgeInfo(),
     this.marches = const [],
     this.maxMarches = 1,
+    this.incomingAttacks = const [],
     this.alliance,
     this.tutorial,
     this.warehouse,
@@ -2286,6 +2288,7 @@ class City extends Equatable {
       forge: ForgeInfo.fromJson(json['forge'] as Map<String, dynamic>?),
       marches: list('marches', MarchInfo.fromJson),
       maxMarches: (json['max_marches'] as num?)?.toInt() ?? 1,
+      incomingAttacks: list('incoming_attacks', IncomingAttackInfo.fromJson),
       alliance: json['alliance'] is Map<String, dynamic>
           ? AllianceSummary.fromJson(json['alliance'] as Map<String, dynamic>)
           : null,
@@ -2324,6 +2327,7 @@ class City extends Equatable {
   final ForgeInfo forge;
   final List<MarchInfo> marches;
   final int maxMarches;
+  final List<IncomingAttackInfo> incomingAttacks;
   final AllianceSummary? alliance;
   final Map<String, dynamic>? tutorial;
 
@@ -2370,7 +2374,10 @@ class City extends Equatable {
       army.healActions.any((a) => !a.finishesAt.isAfter(now)) ||
       research.actions.any((a) => !a.finishesAt.isAfter(now)) ||
       forge.actions.any((a) => !a.finishesAt.isAfter(now)) ||
-      marches.any((m) => m.isDueAt(now));
+      marches.any((m) => m.isDueAt(now)) ||
+      incomingAttacks.any(
+        (a) => a.countdownTarget != null && !a.countdownTarget!.isAfter(now),
+      );
 
   BuildingInfo? buildingOfType(String type) {
     for (final b in buildings) {
@@ -2428,6 +2435,7 @@ class City extends Equatable {
         forge,
         marches,
         maxMarches,
+        incomingAttacks,
         alliance,
         tutorial,
         badges,

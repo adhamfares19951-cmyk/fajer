@@ -1,155 +1,41 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/clock/server_clock.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../city/bloc/city_cubit.dart';
+import '../../city/data/city.dart';
 import '../data/rally_models.dart';
-import '../data/rally_repository.dart';
 import 'war_screen.dart';
+
+List<IncomingAttackInfo> activeIncomingAttacksFor(City city, DateTime now) {
+  final active = city.incomingAttacks
+      .where((a) =>
+          a.targetCityId == city.id &&
+          a.countdownTarget != null &&
+          a.countdownTarget!.isAfter(now))
+      .toList()
+    ..sort((a, b) => a.countdownTarget!.compareTo(b.countdownTarget!));
+  return active;
+}
 
 /// Red alert bar shown on the City and World Map whenever an enemy attack
 /// (solo march or enemy rally) is heading toward the player's own city.
 ///
-/// Uses existing `/api/v1/war/overview` data when the player is in an alliance
-/// and opens the War Hall Defense tab directly when tapped.
-class IncomingAttackBanner extends StatefulWidget {
+/// Reads directly from [City.incomingAttacks] (populated by `GET /api/v1/city`),
+/// working for both allied and non-allied players without polling `war/overview`.
+class IncomingAttackBanner extends StatelessWidget {
   const IncomingAttackBanner({
     super.key,
-    required this.cityId,
-    required this.inAlliance,
-    this.enablePolling = true,
+    required this.city,
+    required this.now,
     this.onTap,
   });
 
-  final int cityId;
-  final bool inAlliance;
-  final bool enablePolling;
+  final City city;
+  final DateTime now;
   final VoidCallback? onTap;
-
-  @override
-  State<IncomingAttackBanner> createState() => _IncomingAttackBannerState();
-}
-
-class _IncomingAttackBannerState extends State<IncomingAttackBanner> {
-  static const _pollInterval = Duration(seconds: 15);
-
-  List<IncomingAttackInfo> _attacks = const [];
-  Timer? _pollTimer;
-  Timer? _tickTimer;
-  bool _fetching = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncTimers();
-    if (widget.inAlliance) {
-      unawaited(_refresh());
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant IncomingAttackBanner oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.inAlliance != widget.inAlliance ||
-        oldWidget.cityId != widget.cityId) {
-      if (!widget.inAlliance) {
-        _attacks = const [];
-      } else {
-        unawaited(_refresh());
-      }
-      _syncTimers();
-    }
-  }
-
-  void _syncTimers() {
-    _pollTimer?.cancel();
-    _pollTimer = null;
-    if (widget.inAlliance && widget.enablePolling) {
-      _pollTimer = Timer.periodic(_pollInterval, (_) => unawaited(_refresh()));
-    }
-    _syncTickTimer();
-  }
-
-  void _syncTickTimer() {
-    final active = _activeForMe(_now());
-    if (active.isEmpty) {
-      _tickTimer?.cancel();
-      _tickTimer = null;
-    } else if (_tickTimer == null) {
-      _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        final remaining = _activeForMe(_now());
-        if (remaining.isEmpty) {
-          _tickTimer?.cancel();
-          _tickTimer = null;
-          if (widget.inAlliance) unawaited(_refresh());
-        }
-        setState(() {});
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    _tickTimer?.cancel();
-    super.dispose();
-  }
-
-  DateTime _now() {
-    try {
-      return context.read<ServerClock>().now();
-    } catch (_) {
-      try {
-        return context.read<CityCubit>().state.now ?? DateTime.now().toUtc();
-      } catch (_) {
-        return DateTime.now().toUtc();
-      }
-    }
-  }
-
-  RallyRepository? _repoOrNull() {
-    try {
-      return context.read<RallyRepository>();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _refresh() async {
-    if (_fetching || !widget.inAlliance || !mounted) return;
-    final repo = _repoOrNull();
-    if (repo == null) return;
-    _fetching = true;
-    try {
-      final overview = await repo.getWarOverview();
-      if (!mounted) return;
-      final mine = overview.incomingAttacks
-          .where((a) =>
-              a.targetCityId == widget.cityId && a.countdownTarget != null)
-          .toList()
-        ..sort((a, b) => a.countdownTarget!.compareTo(b.countdownTarget!));
-      setState(() {
-        _attacks = mine;
-      });
-      _syncTickTimer();
-    } catch (_) {
-      // Keep last known state silently when offline or unavailable.
-    } finally {
-      _fetching = false;
-    }
-  }
-
-  List<IncomingAttackInfo> _activeForMe(DateTime now) => _attacks
-      .where((a) =>
-          a.targetCityId == widget.cityId &&
-          a.countdownTarget != null &&
-          a.countdownTarget!.isAfter(now))
-      .toList();
 
   String _formatCountdown(Duration d) {
     final ms = d.inMilliseconds;
@@ -163,11 +49,21 @@ class _IncomingAttackBannerState extends State<IncomingAttackBanner> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  void _handleTap(BuildContext context) {
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
+    if (city.alliance != null) {
+      showWarScreen(context, initialTab: 1);
+    } else {
+      showIncomingAttacksSheet(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (!widget.inAlliance) return const SizedBox.shrink();
-    final now = _now();
-    final active = _activeForMe(now);
+    final active = activeIncomingAttacksFor(city, now);
     if (active.isEmpty) return const SizedBox.shrink();
 
     final soonest = active.first;
@@ -182,7 +78,7 @@ class _IncomingAttackBannerState extends State<IncomingAttackBanner> {
         color: Colors.transparent,
         child: InkWell(
           key: const ValueKey('incoming_attack_banner'),
-          onTap: widget.onTap ?? () => showWarScreen(context, initialTab: 1),
+          onTap: () => _handleTap(context),
           borderRadius: BorderRadius.circular(10),
           child: Container(
             constraints: const BoxConstraints(minHeight: 40),
@@ -232,6 +128,183 @@ class _IncomingAttackBannerState extends State<IncomingAttackBanner> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Simple bottom sheet showing incoming attack details and live countdowns for
+/// players who are NOT in an alliance (instead of opening the "join an alliance" screen).
+Future<void> showIncomingAttacksSheet(BuildContext context) {
+  final cubit = context.read<CityCubit>();
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: const _IncomingAttacksSheet(),
+    ),
+  );
+}
+
+class _IncomingAttacksSheet extends StatelessWidget {
+  const _IncomingAttacksSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final state = context.watch<CityCubit>().state;
+    final city = state.city;
+    final now = state.now ?? DateTime.now().toUtc();
+    final incoming =
+        city == null ? const <IncomingAttackInfo>[] : activeIncomingAttacksFor(city, now);
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const ValueKey('incoming_attacks_sheet'),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Kit2Colors.top, Kit2Colors.bottom],
+          ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          border: Border(
+            top: BorderSide(color: Color(0xFFFF9B93), width: 1.5),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Kit2Colors.theirs,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.incomingAttacksSheetTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('incoming_attacks_sheet_close'),
+                    tooltip: s.get('close'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close, color: AppTheme.ivory),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: Color(0x33D9A441)),
+            Flexible(
+              child: incoming.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Kit2Empty(s.incomingAttacksSheetEmpty),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                      itemCount: incoming.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) => _IncomingAttackRow(
+                        attack: incoming[i],
+                        now: now,
+                        s: s,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IncomingAttackRow extends StatelessWidget {
+  const _IncomingAttackRow({
+    required this.attack,
+    required this.now,
+    required this.s,
+  });
+
+  final IncomingAttackInfo attack;
+  final DateTime now;
+  final AppStrings s;
+
+  @override
+  Widget build(BuildContext context) {
+    final targetTime = attack.countdownTarget;
+    final left = targetTime == null
+        ? Duration.zero
+        : targetTime.difference(now).isNegative
+            ? Duration.zero
+            : targetTime.difference(now);
+    final attackerLabel = attack.attackerAllianceTag != null &&
+            attack.attackerAllianceTag!.isNotEmpty
+        ? '[${attack.attackerAllianceTag}] ${attack.attackerName}'
+        : attack.attackerName;
+    final kindLabel = attack.isRally ? s.warIncomingRally : s.warIncomingSolo;
+
+    return Kit2Card(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  '$kindLabel: $attackerLabel',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Kit2Colors.theirs,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Kit2Badge(s.formatClock(left), color: Kit2Colors.title),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                '${s.warTargetLabel}: ${attack.targetCityName} ${AppStrings.coords(attack.targetX, attack.targetY)}',
+                style: const TextStyle(color: AppTheme.ivory, fontSize: 12.5),
+              ),
+              if (attack.isRally && attack.status != null)
+                Text(
+                  s.rallyStatusLabel(attack.status!),
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

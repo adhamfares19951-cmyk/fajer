@@ -114,8 +114,13 @@ class CityCubit extends Cubit<CityState> {
 
   void goTo(CityDestination destination) => _destinations.add(destination);
 
+  /// Periodic idle refresh cadence for `GET /api/v1/city` so incoming attacks,
+  /// alliance badges, and external changes appear without polling extra endpoints.
+  static const periodicRefreshInterval = Duration(seconds: 30);
+
   bool _refreshingForTimer = false;
   DateTime? _lastTimerRefresh;
+  DateTime? _lastCityFetch;
 
   Future<void> load() async {
     emit(state.copyWith(loading: true, clearErrors: true));
@@ -1060,6 +1065,7 @@ class CityCubit extends Cubit<CityState> {
     try {
       final city = await _repository.fetch();
       _outOfSync = false;
+      _lastCityFetch = _clock.now();
       // The message stays: the player still has to read what happened.
       if (!isClosed) {
         emit(state.copyWith(
@@ -1113,6 +1119,7 @@ class CityCubit extends Cubit<CityState> {
 
   void _show(City city) {
     if (isClosed) return;
+    _lastCityFetch = _clock.now();
     emit(CityState(city: city, now: _clock.now(), syncs: state.syncs));
     _startTicker();
   }
@@ -1134,14 +1141,17 @@ class CityCubit extends Cubit<CityState> {
         return;
       }
 
-      // A timer just ended: ask the server, which finishes it and sends the fresh state.
+      // Refresh immediately when a timer/incoming attack ends, or every 30s while idle.
       final due = city.hasDueTimer(now);
+      final stale = _lastCityFetch != null &&
+          now.difference(_lastCityFetch!) >= periodicRefreshInterval;
       final last = _lastTimerRefresh;
       final waited =
           last == null || now.difference(last) >= const Duration(seconds: 3);
-      if (due && waited && !_refreshingForTimer && !state.busy) {
+      if ((due || stale) && waited && !_refreshingForTimer && !state.busy) {
         _refreshingForTimer = true;
         _lastTimerRefresh = now;
+        if (stale) _lastCityFetch = now;
         _repository
             .fetch()
             .then(_show)

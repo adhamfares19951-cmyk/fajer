@@ -833,8 +833,8 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
                   ),
                   if (chosen == null) ...[
                     IncomingAttackBanner(
-                      cityId: city.id,
-                      inAlliance: city.alliance != null,
+                      city: city,
+                      now: now,
                     ),
                     if (_searchOpen)
                       _searchPanel(context, s)
@@ -989,13 +989,17 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
               icon: Icons.star,
               onTap: () => _openFavoritesSheet(context),
             ),
-            _side(
-              s.get('map_rallies'),
-              picture: GameArt.war('rally'),
-              onTap: () =>
-                  context.read<CityCubit>().state.city?.alliance == null
-                      ? _notice(s.warNoAllianceMessage)
-                      : showWarScreen(context),
+            CountBadge(
+              key: const ValueKey('map_war_badge'),
+              count: city.badges['alliance_incoming_attacks'] ?? 0,
+              child: _side(
+                s.get('map_rallies'),
+                picture: GameArt.war('rally'),
+                onTap: () =>
+                    context.read<CityCubit>().state.city?.alliance == null
+                        ? _notice(s.warNoAllianceMessage)
+                        : showWarScreen(context),
+              ),
             ),
             _side(
               s.get('map_skills'),

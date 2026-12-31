@@ -14,6 +14,7 @@ use App\Game\Services\HeroService;
 use App\Game\Services\MailService;
 use App\Game\Services\MarchService;
 use App\Game\Services\PetHuntService;
+use App\Game\Services\RallyService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\ResourceService;
 use App\Game\Services\ShieldService;
@@ -414,6 +415,7 @@ class CityResource extends JsonResource
                     'can_withdraw' => $m->purpose === March::PURPOSE_REINFORCE && $m->status === March::STATUS_GARRISONED,
                 ]),
             'max_marches' => $marchService->maxMarches($this->resource),
+            'incoming_attacks' => app(RallyService::class)->presentIncomingAttacksForCity($this->resource, $now),
             'alliance' => $this->allianceMember?->alliance === null ? null : [
                 'id' => $this->allianceMember->alliance->id,
                 'name' => $this->allianceMember->alliance->name,

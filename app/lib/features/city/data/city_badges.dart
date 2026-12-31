@@ -10,6 +10,7 @@ class CityBadges extends Equatable {
     this.heroes = 0,
     this.army = 0,
     this.alliance = 0,
+    this.warAttacks = 0,
     this.chests = 0,
     this.emir = 0,
     this.gifts = 0,
@@ -47,7 +48,10 @@ class CityBadges extends Equatable {
     return CityBadges(
       heroes: heroes,
       army: one(canTrain) + one(canHeal),
-      alliance: server('alliance_helps') + server('alliance_requests'),
+      alliance: server('alliance_helps') +
+          server('alliance_requests') +
+          server('alliance_incoming_attacks'),
+      warAttacks: server('alliance_incoming_attacks'),
       chests: chests,
       emir: emir.skills.availablePoints +
           GearAdvisor(city).betterCount +
@@ -74,6 +78,7 @@ class CityBadges extends Equatable {
   final int heroes;
   final int army;
   final int alliance;
+  final int warAttacks;
 
   /// Free chests, opened from the emir's store and counted in [emir] too.
   final int chests;
@@ -157,6 +162,7 @@ class CityBadges extends Equatable {
         heroes,
         army,
         alliance,
+        warAttacks,
         chests,
         emir,
         gifts,

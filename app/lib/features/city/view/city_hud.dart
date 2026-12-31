@@ -111,8 +111,8 @@ class CityHud extends StatelessWidget {
                 const SizedBox(height: 6),
                 _ResourceRow(state: state),
                 IncomingAttackBanner(
-                  cityId: city.id,
-                  inAlliance: city.alliance != null,
+                  city: city,
+                  now: now,
                 ),
                 if (city.tutorial != null &&
                     (city.tutorial!['active'] as bool? ?? false)) ...[

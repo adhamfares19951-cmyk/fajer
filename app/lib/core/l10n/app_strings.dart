@@ -1168,6 +1168,8 @@ class AppStrings {
       'incoming_attack_banner_two': 'هجومان قادمان على مدينتك · {t}',
       'incoming_attack_banner_few': '{n} هجمات قادمة على مدينتك · {t}',
       'incoming_attack_banner_many': '{n} هجوم قادم على مدينتك · {t}',
+      'incoming_attacks_sheet_title': 'هجمات قادمة على مدينتك',
+      'incoming_attacks_sheet_empty': 'لا توجد هجمات قادمة على مدينتك الآن.',
       'war_empty_history': 'لا توجد حشود سابقة في السجل.',
       'war_no_alliance_msg': 'يجب أن تنضم إلى حلف أولاً لمتابعة الحروب والحشود.',
       'war_join_alliance_btn': 'الانضمام إلى حلف',
@@ -2643,6 +2645,8 @@ class AppStrings {
       'war_empty_defense': 'No incoming attacks on alliance cities.',
       'incoming_attack_banner_one': 'Incoming attack on your city · {t}',
       'incoming_attack_banner_many': '{n} incoming attacks on your city · {t}',
+      'incoming_attacks_sheet_title': 'Incoming Attacks on Your City',
+      'incoming_attacks_sheet_empty': 'No incoming attacks on your city right now.',
       'war_empty_history': 'No past rallies in history.',
       'war_no_alliance_msg': 'Join an alliance first to view alliance wars and rallies.',
       'war_join_alliance_btn': 'Join Alliance',
@@ -3723,6 +3727,8 @@ class AppStrings {
   String get warTabHistory => get('war_tab_history');
   String get warEmptyRallies => get('war_empty_rallies');
   String get warEmptyDefense => get('war_empty_defense');
+  String get incomingAttacksSheetTitle => get('incoming_attacks_sheet_title');
+  String get incomingAttacksSheetEmpty => get('incoming_attacks_sheet_empty');
   String incomingAttackBanner(int count, String remaining) {
     final t = ltr(remaining);
     if (locale.languageCode == 'ar') {
