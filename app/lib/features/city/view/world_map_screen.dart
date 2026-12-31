@@ -249,6 +249,22 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
         scale: _scale,
       );
 
+  /// The map's answer is a moment old: my own shield follows the clock instead, so the
+  /// dome comes with a new shield and goes when it ends.
+  void _followOwnShield(City city, DateTime now) {
+    final at = (city.x, city.y);
+    final tile = _tiles[at];
+    final mine = tile?['city'];
+    if (mine is! Map || mine['is_mine'] != true) return;
+    final shielded = city.hasShieldAt(now);
+    if (mine['shielded'] == shielded) return;
+    _tiles[at] = {
+      ...tile!,
+      'city': {...Map<String, dynamic>.from(mine), 'shielded': shielded},
+    };
+    _tilesVersion++;
+  }
+
   List<MapSceneItem> _sceneInView() {
     // Tall pictures reach into the screen from tiles just outside it.
     final bounds = WorldMapViewport.tilesCovering(
@@ -1078,6 +1094,7 @@ class _WorldMapScreenState extends State<WorldMapScreen> {
 
   Widget _canvas(BuildContext context, City city, DateTime now) {
     final s = AppStrings.of(context);
+    _followOwnShield(city, now);
     final scene = _sceneInView();
     final prey = GuideStep.waitsAt(city, 'map') ? _nearestBandits(city) : null;
     final still = GameAudio.instance.reducedMotion;

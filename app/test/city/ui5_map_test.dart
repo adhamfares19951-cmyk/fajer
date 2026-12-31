@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
 import 'package:fajr_andalus/core/audio/game_audio.dart';
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/core/ui/game_kit2.dart';
@@ -9,6 +12,7 @@ import 'package:fajr_andalus/features/city/view/map_target.dart';
 import 'package:fajr_andalus/features/city/view/world_map_iso.dart';
 import 'package:fajr_andalus/features/city/view/world_map_marches.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
+import 'package:fajr_andalus/features/city/view/world_map_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -237,6 +241,38 @@ void main() {
     expect(find.byKey(const Key('map_city_card')), findsNothing);
     expect(find.byType(WorldMapScreen), findsOneWidget);
     expect(find.text(ar.get('map_reports')), findsOneWidget);
+  });
+
+  testWidgets('the dome over my city goes when the shield ends', (tester) async {
+    final city = testCity({
+      'x': 230,
+      'y': 230,
+      'shield_until': '2026-12-23T10:01:00+00:00',
+    });
+    final tile = _cityTile(230, 230, mine: true);
+    (tile['city'] as Map<String, dynamic>)['shielded'] = true;
+    final cubit = _cubit(city, [tile]);
+    final states = StreamController<CityState>();
+    addTearDown(states.close);
+    whenListen(cubit, states.stream,
+        initialState: CityState(city: city, now: testNow));
+    await _open(tester, cubit);
+
+    bool dome() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((p) => p.painter)
+        .whereType<WorldMapPainter>()
+        .single
+        .scene
+        .any((item) => item.city?['shielded'] == true);
+    expect(dome(), isTrue);
+
+    // The map is not asked again; only the clock moves on.
+    states.add(CityState(
+        city: city, now: testNow.add(const Duration(seconds: 61))));
+    await tester.pump();
+    await tester.pump();
+    expect(dome(), isFalse);
   });
 
   for (final locale in AppStrings.supportedLocales) {
