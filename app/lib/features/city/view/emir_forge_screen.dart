@@ -1285,7 +1285,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                               ),
                                               const SizedBox(width: 4),
                                               Text(
-                                                '$have/${e.value}',
+                                                '${s.exactAmount(have)}/${s.exactAmount(e.value)}',
                                                 textDirection:
                                                     TextDirection.ltr,
                                                 style: TextStyle(

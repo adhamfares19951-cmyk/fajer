@@ -1778,7 +1778,7 @@ class _UniversalShardBox extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${s.universalShards}: ${recruit.universalShards}',
+                  '${s.universalShards}: ${s.exactAmount(recruit.universalShards)}',
                   style: const TextStyle(
                     color: AppTheme.ivory,
                     fontWeight: FontWeight.w800,
@@ -1922,7 +1922,10 @@ Future<void> _confirmConvert(
     context,
     title: s.get('convert_shards'),
     message:
-        s.fillAll('convert_confirm', {'n': count, 'name': s.hero(heroKey)}),
+        s.fillAll('convert_confirm', {
+          'n': s.universalShardsReward(count),
+          'name': s.hero(heroKey),
+        }),
     confirmLabel: s.get('convert'),
   );
   if (!sure) return;

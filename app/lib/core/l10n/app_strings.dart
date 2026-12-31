@@ -315,6 +315,34 @@ class AppStrings {
       'banner_advanced': 'استدعاء متقدّم',
       'free_pull': 'استدعاء مجاني',
       'pull_seals': 'استدعاء · {n}',
+      'seal_reward_one': 'ختم استدعاء',
+      'seal_reward_two': 'ختمين استدعاء',
+      'seal_reward_few': '{n} أختام استدعاء',
+      'seal_reward_many': '{n} ختم استدعاء',
+      'universal_reward_one': 'بطاقة شاملة',
+      'universal_reward_two': 'بطاقتين شاملتين',
+      'universal_reward_few': '{n} بطاقات شاملة',
+      'universal_reward_many': '{n} بطاقة شاملة',
+      'shards_one': 'بطاقة واحدة',
+      'shards_two': 'بطاقتين',
+      'shards_few': '{n} بطاقات',
+      'shards_many': '{n} بطاقة',
+      'pet_shards_one': 'شظية واحدة',
+      'pet_shards_two': 'شظيتين',
+      'pet_shards_few': '{n} شظايا',
+      'pet_shards_many': '{n} شظية',
+      'points_one': 'نقطة واحدة',
+      'points_two': 'نقطتين',
+      'points_few': '{n} نقاط',
+      'points_many': '{n} نقطة',
+      'times_one': 'مرة واحدة',
+      'times_two': 'مرتين',
+      'times_few': '{n} مرات',
+      'times_many': '{n} مرة',
+      'help_requests_one': 'طلب واحد بيستنّى',
+      'help_requests_two': 'طلبين بيستنّوا',
+      'help_requests_few': '{n} طلبات بتستنّى',
+      'help_requests_many': '{n} طلب بيستنّى',
       'seals_one': 'ختم واحد',
       'seals_two': 'ختمين',
       'seals_few': '{n} أختام',
@@ -323,7 +351,6 @@ class AppStrings {
       'odds_label': 'نسب الاستدعاء',
       'new_hero_title': 'انضمّ بطل جديد!',
       'duplicate_hero_title': 'بطاقات بطل!',
-      'shards_gained': '+{n} بطاقة',
       'hero_tariq_ibn_ziyad': 'طارق بن زياد',
       'hero_abd_al_rahman_i': 'عبد الرحمن الداخل',
       'hero_al_mansur': 'المنصور بن أبي عامر',
@@ -703,8 +730,7 @@ class AppStrings {
       'alliance_shop_card': 'متجر الحلف',
       'alliance_war_card_sub': 'الحشود والدفاع وسجل الحرب',
       'alliance_reinf_card_sub': 'تعزيزاتك وجنود الحلفاء',
-      'alliance_donations_left': 'بتقدر تتبرع {n} مرة',
-      'alliance_helps_waiting': '{n} طلبات بتستنّى',
+      'alliance_donations_left': 'بتقدر تتبرع {n}',
       'alliance_members_ratio': 'الأعضاء: {n}',
       'alliance_no_events': 'ما في أحداث بعد',
       'alliance_no_requests': 'ما في طلبات انضمام معلّقة',
@@ -835,7 +861,6 @@ class AppStrings {
       'seas_eid_al_fitr': 'عيد الفطر السعيد',
       'seas_eid_al_adha': 'عيد الأضحى المبارك',
       'day_n': 'اليوم {n}',
-      'points_n': '{n} نقطة',
       'active_badge': 'نشط الآن',
       'upcoming_badge': 'مجدول',
       'err_already_claimed': 'تم استلام هذه المكافأة مسبقاً.',
@@ -861,7 +886,7 @@ class AppStrings {
       'miss_label': 'أخطأت',
       'feed_pet': 'إطعام ({n})',
       'activate_pet': 'تفعيل',
-      'unlock_pet': 'فتح ({n} شظية)',
+      'unlock_pet': 'فتح ({n})',
       'active_pet_badge': 'الحيوان النشط',
       'pet_saker_falcon': 'الصقر الحر',
       'pet_arabian_horse': 'الحصان العربي',
@@ -926,7 +951,6 @@ class AppStrings {
       'vip_no': 'لا',
       'vip_max_reached': 'أعلى مستوى',
       'vip_daily_chest_title': 'صندوق المكانة اليومي',
-      'shop_days_n': '{n} يوم',
       'vip_free_finish': 'إنهاء مجاني للبناء حتى',
       'vip_extra_loadouts': 'خانات أطقم إضافية (راحة)',
       'privacy_policy': 'سياسة الخصوصية',
@@ -963,7 +987,7 @@ class AppStrings {
       'convert_shards': 'تحويل بطاقات شاملة',
       'convert': 'تحويل',
       'convert_confirm':
-          'بتتحول {n} بطاقة شاملة لبطاقات {name}، وما بترجع شاملة.',
+          'بتتحول {n} لبطاقات {name}، وما بترجع شاملة.',
       'reset_skills': 'إعادة ضبط المهارات',
       'reset': 'إعادة ضبط',
       'reset_confirm':
@@ -1296,8 +1320,8 @@ class AppStrings {
       'report_why_won': 'ليش فزت؟',
       'report_why_lost': 'ليش خسرت؟',
       'report_defense': 'الدفاع',
-      'report_won_res': '+{n} مورد',
-      'report_lost_res': 'خسرت {n} مورد',
+      'report_won_res': '+{n} من الموارد',
+      'report_lost_res': 'خسرت {n} من الموارد',
       'report_killed_n': 'قتلت {n}',
       'report_left': 'بقي',
       'report_hurt': 'جريح',
@@ -1380,7 +1404,7 @@ class AppStrings {
       'mail_scout_watchtower_hint':
           'طوّر برج المراقبة للمستوى 3 لكشف تفاصيل أنواع القوات.',
       'mail_view_on_map': 'عرض على الخريطة',
-      'mail_expires_in_days': 'تنتهي خلال {n} يوم',
+      'mail_expires_in_days': 'تنتهي خلال {n}',
       'mail_expires_today': 'تنتهي اليوم',
       'err_mail_not_found': 'الرسالة غير موجودة.',
       'err_mail_expired': 'انتهت صلاحية هذه الرسالة.',
@@ -1436,7 +1460,7 @@ class AppStrings {
       'tut_resume': 'إعادة دليل البداية',
       'tut_resumed': 'تمت إعادة تشغيل دليل البداية',
       'speedup_free_mark': 'مجاني',
-      'beginner_speedup': 'تسريع مجاني ({n} متبقية)',
+      'beginner_speedup': 'تسريع مجاني (باقي {n})',
       'err_no_beginner_speedups': 'خلصت تسريعات البداية المجانية.',
       'err_beginner_speedups_expired':
           'انتهت صلاحية تسريعات البداية (7 أيام).',
@@ -1757,6 +1781,34 @@ class AppStrings {
       'banner_advanced': 'Advanced Recruit',
       'free_pull': 'Free recruit',
       'pull_seals': 'Recruit · {n}',
+      'seal_reward_one': '1 summon seal',
+      'seal_reward_two': '2 summon seals',
+      'seal_reward_few': '{n} summon seals',
+      'seal_reward_many': '{n} summon seals',
+      'universal_reward_one': '1 universal shard',
+      'universal_reward_two': '2 universal shards',
+      'universal_reward_few': '{n} universal shards',
+      'universal_reward_many': '{n} universal shards',
+      'shards_one': '1 shard',
+      'shards_two': '2 shards',
+      'shards_few': '{n} shards',
+      'shards_many': '{n} shards',
+      'pet_shards_one': '1 shard',
+      'pet_shards_two': '2 shards',
+      'pet_shards_few': '{n} shards',
+      'pet_shards_many': '{n} shards',
+      'points_one': '1 pt',
+      'points_two': '2 pts',
+      'points_few': '{n} pts',
+      'points_many': '{n} pts',
+      'times_one': '1 donation',
+      'times_two': '2 donations',
+      'times_few': '{n} donations',
+      'times_many': '{n} donations',
+      'help_requests_one': '1 request waiting',
+      'help_requests_two': '2 requests waiting',
+      'help_requests_few': '{n} requests waiting',
+      'help_requests_many': '{n} requests waiting',
       'seals_one': '1 seal',
       'seals_two': '2 seals',
       'seals_few': '{n} seals',
@@ -1765,7 +1817,6 @@ class AppStrings {
       'odds_label': 'Odds',
       'new_hero_title': 'New Hero Joined!',
       'duplicate_hero_title': 'Hero Shards!',
-      'shards_gained': '+{n} shards',
       'hero_tariq_ibn_ziyad': 'Tariq ibn Ziyad',
       'hero_abd_al_rahman_i': 'Abd al-Rahman I',
       'hero_al_mansur': 'Al-Mansur',
@@ -2147,8 +2198,7 @@ class AppStrings {
       'alliance_shop_card': 'Alliance Shop',
       'alliance_war_card_sub': 'Rallies, defense & war log',
       'alliance_reinf_card_sub': 'Allied garrisons & marches',
-      'alliance_donations_left': '{n} donations left',
-      'alliance_helps_waiting': '{n} requests waiting',
+      'alliance_donations_left': '{n} left',
       'alliance_members_ratio': 'Members: {n}',
       'alliance_no_events': 'No events yet',
       'alliance_no_requests': 'No pending join requests',
@@ -2279,7 +2329,6 @@ class AppStrings {
       'seas_eid_al_fitr': 'Eid al-Fitr',
       'seas_eid_al_adha': 'Eid al-Adha',
       'day_n': 'Day {n}',
-      'points_n': '{n} pts',
       'active_badge': 'Active',
       'upcoming_badge': 'Scheduled',
       'err_already_claimed': 'Reward already claimed.',
@@ -2305,7 +2354,7 @@ class AppStrings {
       'miss_label': 'Miss',
       'feed_pet': 'Feed ({n})',
       'activate_pet': 'Activate',
-      'unlock_pet': 'Unlock ({n} shards)',
+      'unlock_pet': 'Unlock ({n})',
       'active_pet_badge': 'Active Pet',
       'pet_saker_falcon': 'Saker Falcon',
       'pet_arabian_horse': 'Arabian Horse',
@@ -2371,7 +2420,6 @@ class AppStrings {
       'vip_no': 'No',
       'vip_max_reached': 'Max level',
       'vip_daily_chest_title': 'Daily VIP Chest',
-      'shop_days_n': '{n}d',
       'vip_free_finish': 'Free build finish up to',
       'vip_extra_loadouts': 'Extra loadout slots (comfort)',
       'privacy_policy': 'Privacy Policy',
@@ -2408,7 +2456,7 @@ class AppStrings {
       'convert_shards': 'Convert universal shards',
       'convert': 'Convert',
       'convert_confirm':
-          "{n} universal shards become {name} shards and can't be turned back.",
+          "{n} will turn into {name} shards. This can't be undone.",
       'reset_skills': 'Reset skills',
       'reset': 'Reset',
       'reset_confirm':
@@ -3108,9 +3156,9 @@ class AppStrings {
   String get allianceWarCardSub => get('alliance_war_card_sub');
   String get allianceReinfCardSub => get('alliance_reinf_card_sub');
   String allianceDonationsLeft(int n) =>
-      fill('alliance_donations_left', '$n');
+      fill('alliance_donations_left', _counted('times', n));
   String allianceHelpsWaiting(int n) =>
-      fill('alliance_helps_waiting', '$n');
+      _counted('help_requests', n);
   String allianceMembersRatio(int count, int max) =>
       fill('alliance_members_ratio', AppStrings.ltr('$count / $max'));
   String get allianceNoEvents => get('alliance_no_events');
@@ -3191,7 +3239,7 @@ class AppStrings {
   String raceDayName(String key) => get('race_$key');
   String seasonalName(String key) => get('seas_$key');
   String dayLabel(int n) => fill('day_n', n);
-  String pointsLabel(int n) => fill('points_n', n);
+  String pointsLabel(int n) => _counted('points', n);
   String get petsHuntTitle => get('pets_hunt_title');
   String get tabHunt => get('tab_hunt');
   String get tabPets => get('tab_pets');
@@ -3210,7 +3258,7 @@ class AppStrings {
   String get activatePetLabel => get('activate_pet');
   String get activePetBadge => get('active_pet_badge');
   String feedPetLabel(int cost) => fill('feed_pet', cost);
-  String unlockPetLabel(int shards) => fill('unlock_pet', shards);
+  String unlockPetLabel(int shards) => fill('unlock_pet', _counted('pet_shards', shards));
   String petName(String key) => get('pet_$key');
   String animalName(String key) => get('animal_$key');
   String huntShopName(String key) => get('hshop_$key');
@@ -3247,7 +3295,7 @@ class AppStrings {
   String get vipNo => get('vip_no');
   String get vipMaxReached => get('vip_max_reached');
   String get vipDailyChestTitle => get('vip_daily_chest_title');
-  String shopDays(int days) => fill('shop_days_n', days);
+  String shopDays(int days) => span(Duration(days: days));
   String get vipFreeFinish => get('vip_free_finish');
   String get vipExtraLoadouts => get('vip_extra_loadouts');
   String get privacyPolicy => get('privacy_policy');
@@ -3416,7 +3464,7 @@ class AppStrings {
   String bannerName(String key) => get('banner_$key');
   String heroLevelCap(int cap) => fill('hero_level_cap', cap);
   String pullSeals(int seals) => fill('pull_seals', _counted('seals', seals));
-  String shardsGained(int count) => fill('shards_gained', count);
+  String shardsGained(int count) => _counted('shards', count);
   String slotName(String key) => get('slot_$key');
   String qualityName(String key) => get('q_$key');
   String materialName(String key) => get('mat_$key');
@@ -3428,9 +3476,19 @@ class AppStrings {
   String _counted(String key, int n) => switch (n) {
         1 => get('${key}_one'),
         2 => get('${key}_two'),
-        >= 3 && <= 10 => fill('${key}_few', n),
+        // 103 to 110 read like 3 to 10.
+        _ when n % 100 >= 3 && n % 100 <= 10 => fill('${key}_few', n),
         _ => fill('${key}_many', n),
       };
+
+  String sealsReward(int n) => _counted('seal_reward', n);
+  String universalShardsReward(int n) => _counted('universal_reward', n);
+
+  /// `50,000 قمح`: a resource or gold, which has no plural.
+  String amountOf(num n, String name) => '${exactAmount(n)} $name';
+
+  /// `تسريع 15 دقيقة ×2`: a named thing, so its name never has to follow the number.
+  String timesItem(String name, int n) => '$name ${ltr('×${exactAmount(n)}')}';
   String unlockLoadout(int gold) => fill('unlock_loadout', gold);
   String gemGrade(int grade) => fill('gem_grade', grade);
   String gemName(String key) => get('gem_$key');
@@ -3799,7 +3857,7 @@ class AppStrings {
   String get mailScoutWatchtowerHint => get('mail_scout_watchtower_hint');
   String get mailViewOnMap => get('mail_view_on_map');
   String get mailExpiresToday => get('mail_expires_today');
-  String mailExpiresInDays(int days) => fill('mail_expires_in_days', days);
+  String mailExpiresInDays(int days) => fill('mail_expires_in_days', span(Duration(days: days)));
   String mapDistance(int tiles) => fill('map_distance', ltr('$tiles'));
   String mapPalaceOf(int level) => fill('map_palace_of', ltr('$level'));
   String winChance(String difficulty) => get('win_chance_$difficulty');

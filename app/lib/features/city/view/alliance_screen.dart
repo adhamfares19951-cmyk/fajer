@@ -1807,7 +1807,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                     final resName = s.resource(entry.key);
                     return Semantics(
                       button: true,
-                      label: '$resName $amount',
+                      label: s.amountOf(amount, resName),
                       excludeSemantics: true,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -1836,7 +1836,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    AppStrings.ltr('+$xp XP · +$honor'),
+                                    AppStrings.ltr('+${formatCount(xp)} XP · +${formatCount(honor)}'),
                                     style: const TextStyle(
                                       color: Kit2Colors.mine,
                                       fontSize: 11,
@@ -2006,7 +2006,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                AppStrings.ltr('XP $xp / $xpNext'),
+                                AppStrings.ltr('XP ${formatCount(xp)} / ${formatCount(xpNext)}'),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppTheme.sand,
@@ -2178,7 +2178,7 @@ class _AllianceScreenState extends State<AllianceScreen> {
                         return Semantics(
                           button: true,
                           enabled: canBuy,
-                          label: '$name · $cost ${s.honorPoints}',
+                          label: '$name · ${formatCount(cost)} ${s.honorPoints}',
                           excludeSemantics: true,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,

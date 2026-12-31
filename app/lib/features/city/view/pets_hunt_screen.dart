@@ -209,9 +209,9 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             _statRow(s.pointsLabel((result['points'] as num?)?.toInt() ?? 0),
                 '${s.hitLabel}: ${result['hits'] ?? 0} · ${s.bullseyeLabel}: ${result['bullseyes'] ?? 0}'),
             const SizedBox(height: 8),
-            _statRow(s.petFoodLabel, AppStrings.ltr('+$food')),
+            _statRow(s.petFoodLabel, AppStrings.ltr('+${s.exactAmount(food)}')),
             const SizedBox(height: 4),
-            _statRow(s.huntTokensLabel, AppStrings.ltr('+$tokens')),
+            _statRow(s.huntTokensLabel, AppStrings.ltr('+${s.exactAmount(tokens)}')),
             if (rewards['pet_shard'] != null) ...[
               const SizedBox(height: 4),
               _statRow(
@@ -921,7 +921,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${s.huntTokensLabel}: ${item['cost_tokens']}',
+                        '${s.huntTokensLabel}: ${s.exactAmount((item['cost_tokens'] as num?) ?? 0)}',
                         style:
                             const TextStyle(color: AppTheme.sand, fontSize: 12),
                       ),
@@ -929,7 +929,7 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
                   ),
                 ),
                 GameButton(
-                  label: '${item['cost_tokens']}',
+                  label: s.exactAmount((item['cost_tokens'] as num?) ?? 0),
                   height: 38,
                   onTap: tokens >= ((item['cost_tokens'] as num?)?.toInt() ?? 0)
                       ? () async {
@@ -972,14 +972,14 @@ class _PetsHuntScreenState extends State<PetsHuntScreen> {
             child: _miniPill(
               Icons.restaurant,
               s.petFoodLabel,
-              '${wallet['pet_food'] ?? 0}',
+              s.exactAmount((wallet['pet_food'] as num?) ?? 0),
             ),
           ),
           Expanded(
             child: _miniPill(
               Icons.stars,
               s.huntTokensLabel,
-              '${wallet['hunt_tokens'] ?? 0}',
+              s.exactAmount((wallet['hunt_tokens'] as num?) ?? 0),
             ),
           ),
         ],

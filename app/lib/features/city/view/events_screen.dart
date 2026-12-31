@@ -91,7 +91,7 @@ String _summarizeReward(AppStrings s, Map reward) {
   final res = reward['resources'];
   if (res is Map) {
     for (final e in res.entries) {
-      parts.add('${e.value} ${s.resource(e.key.toString())}');
+      parts.add(s.amountOf(e.value as num, s.resource(e.key.toString())));
     }
   }
   if ((reward['materials'] as num?) != null) {
@@ -101,18 +101,20 @@ String _summarizeReward(AppStrings s, Map reward) {
     parts.add(s.gemsCount((reward['gems'] as num).toInt()));
   }
   if ((reward['universal_shards'] as num?) != null) {
-    parts.add('${reward['universal_shards']} ${s.universalShards}');
+    parts.add(s.universalShardsReward(
+        (reward['universal_shards'] as num).toInt()));
   }
   if ((reward['summon_seals'] as num?) != null) {
-    parts.add('${reward['summon_seals']} ${s.summonSealsName}');
+    parts.add(s.sealsReward((reward['summon_seals'] as num).toInt()));
   }
   if ((reward['gold'] as num?) != null) {
-    parts.add('${reward['gold']} ${s.gold}');
+    parts.add(s.amountOf(reward['gold'] as num, s.gold));
   }
   final items = reward['items'];
   if (items is Map) {
     for (final e in items.entries) {
-      parts.add('${e.value} ${s.itemName(e.key.toString())}');
+      parts.add(s.timesItem(
+          s.itemName(e.key.toString()), (e.value as num).toInt()));
     }
   }
   return parts.join(' · ');
@@ -888,7 +890,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     dimension: 48,
                     child: ItemTile(
                       picture: GameArt.itemPicture('chest_royal_open'),
-                      name: '${m['points']}',
+                      name: s.exactAmount((m['points'] as num?) ?? 0),
                       rarity: m['claimed'] == true
                           ? GameRarity.common
                           : (m['ready'] == true
@@ -1287,7 +1289,8 @@ class _TasksScreenState extends State<TasksScreen> {
                             Row(
                               children: [
                                 Text(
-                                  AppStrings.ltr('$cur / $target'),
+                                  AppStrings.ltr(
+                            '${s.exactAmount(cur)} / ${s.exactAmount(target)}'),
                                   style: const TextStyle(
                                     color: AppTheme.sand,
                                     fontSize: 11.5,
@@ -1405,20 +1408,20 @@ class _TasksScreenState extends State<TasksScreen> {
     for (final res in const ['wheat', 'wood', 'stone', 'dinar', 'iron']) {
       final v = (reward[res] as num?)?.toInt() ?? 0;
       if (v > 0) {
-        rewardParts.add('${AppStrings.ltr('+$v')} ${s.resource(res)}');
+        rewardParts.add(s.amountOf(v, s.resource(res)));
       }
     }
     final gold = (reward['gold'] as num?)?.toInt() ?? 0;
     if (gold > 0) {
-      rewardParts.add('${AppStrings.ltr('+${s.exactAmount(gold)}')} ${s.gold}');
+      rewardParts.add(s.amountOf(gold, s.gold));
     }
     final seals = (reward['summon_seals'] as num?)?.toInt() ?? 0;
     if (seals > 0) {
-      rewardParts.add('${AppStrings.ltr('+$seals')} ${s.summonSealsName}');
+      rewardParts.add(s.sealsReward(seals));
     }
     final shards = (reward['universal_shards'] as num?)?.toInt() ?? 0;
     if (shards > 0) {
-      rewardParts.add('${AppStrings.ltr('+$shards')} ${s.universalShards}');
+      rewardParts.add(s.universalShardsReward(shards));
     }
 
     final ratio = (progress / (target <= 0 ? 1 : target)).clamp(0.0, 1.0);
@@ -1448,7 +1451,7 @@ class _TasksScreenState extends State<TasksScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${AppStrings.ltr('$progress / $target')} · ${rewardParts.join(' · ')}',
+                  '${AppStrings.ltr('${s.exactAmount(progress)} / ${s.exactAmount(target)}')} · ${rewardParts.join(' · ')}',
                   style: const TextStyle(color: AppTheme.sand, fontSize: 11),
                 ),
               ],

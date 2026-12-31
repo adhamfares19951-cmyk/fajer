@@ -178,11 +178,12 @@ class _TutorialBannerState extends State<TutorialBanner> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              s.tutorialStepTitle(key),
+              // Open, the step has the whole text below; this line names the guide.
+              _expanded ? s.tutHeader : s.tutorialStepTitle(key),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppTheme.ivory,
+              style: TextStyle(
+                color: _expanded ? const Color(0xFFF3CF7A) : AppTheme.ivory,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -256,17 +257,9 @@ class _TutorialBannerState extends State<TutorialBanner> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        s.tutHeader,
-                        style: const TextStyle(
-                          color: Color(0xFFF3CF7A),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
                         s.tutorialStepTitle(key),
-                        maxLines: 1,
+                        key: const Key('tutorial_step_text'),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppTheme.ivory,
