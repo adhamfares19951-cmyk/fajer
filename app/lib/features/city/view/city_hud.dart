@@ -1351,7 +1351,7 @@ class _BuilderPill extends StatelessWidget {
                             ? s.builderSlot(index)
                             : action == null
                                 ? '${s.builderSlot(index)} · ${s.builderIdleShort}'
-                                : '${s.building(action.buildingType)} ${s.level} ${action.toLevel}',
+                                : '${s.building(action.buildingType)} · ${action.toLevel}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
