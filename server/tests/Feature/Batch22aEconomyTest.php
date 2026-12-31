@@ -429,8 +429,12 @@ class Batch22aEconomyTest extends TestCase
         ]);
 
         // Cancel refunds ONLY the actual paid_cost (120k wheat/wood, 60k stone, 0 iron), NOT the new Lv19 cost (~1.7M+).
+        // MySQL JSON columns reorder object keys canonically, so sort keys before strict assertSame.
         $refunded = $buildings->cancel($city, $action);
-        $this->assertSame($legacyPaid, $refunded);
+        $expectedPaid = $legacyPaid;
+        ksort($expectedPaid);
+        ksort($refunded);
+        $this->assertSame($expectedPaid, $refunded);
         $this->assertSame(121_000, (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount'));
         $this->assertSame(1000, (int) CityResource::where('city_id', $city->id)->where('resource', 'iron')->value('amount'));
         $this->assertSame(18, $city->fresh()->palace_level);

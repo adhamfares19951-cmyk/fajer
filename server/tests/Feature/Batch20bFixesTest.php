@@ -1474,11 +1474,25 @@ class Batch20bFixesTest extends TestCase
             ->firstOrFail();
 
         // Leader (uncapped): receives full resources, materials, gems, xp; reward_capped = false.
+        // MySQL JSON columns reorder object keys canonically, so sort nested object keys before strict assertSame.
+        $sortRecursive = static function (mixed $value) use (&$sortRecursive): mixed {
+            if (! is_array($value)) {
+                return $value;
+            }
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+            foreach ($value as $k => $v) {
+                $value[$k] = $sortRecursive($v);
+            }
+
+            return $value;
+        };
         $lPart = $leaderMail->data['rally_participant'] ?? [];
         $this->assertFalse($lPart['reward_capped']);
-        $this->assertSame($expected['resources'], $lPart['loot']);
-        $this->assertSame($expected['materials'], $lPart['materials']);
-        $this->assertSame($expected['gems'], $lPart['gems']);
+        $this->assertSame($sortRecursive($expected['resources']), $sortRecursive($lPart['loot']));
+        $this->assertSame($sortRecursive($expected['materials']), $sortRecursive($lPart['materials']));
+        $this->assertSame($sortRecursive($expected['gems']), $sortRecursive($lPart['gems']));
         $this->assertSame((int) $expected['xp'], $lPart['xp']);
 
         // Ally (capped): empty resources, materials, gems, 0 xp; reward_capped = true.

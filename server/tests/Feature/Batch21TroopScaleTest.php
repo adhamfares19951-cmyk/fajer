@@ -201,7 +201,7 @@ class Batch21TroopScaleTest extends TestCase
 
         $fail = true;
         DB::listen(function (QueryExecuted $query) use (&$fail) {
-            if ($fail && str_starts_with($query->sql, 'update "timed_actions"')) {
+            if ($fail && preg_match('/^update\s+[`"]?timed_actions[`"]?\b/i', $query->sql) === 1) {
                 throw new RuntimeException('boom');
             }
         });

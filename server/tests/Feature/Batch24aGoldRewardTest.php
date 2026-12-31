@@ -198,7 +198,21 @@ class Batch24aGoldRewardTest extends TestCase
         // Replay with identical idempotency_key returns saved result without granting again.
         $g2 = $rewards->grant($city, $bundle, 'test_bundle', "test:bundle:{$city->id}:1");
 
-        $this->assertSame($g1, $g2);
+        // MySQL JSON columns reorder object keys canonically, so sort nested object keys before strict assertSame.
+        $sortRecursive = static function (mixed $value) use (&$sortRecursive): mixed {
+            if (! is_array($value)) {
+                return $value;
+            }
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+            foreach ($value as $k => $v) {
+                $value[$k] = $sortRecursive($v);
+            }
+
+            return $value;
+        };
+        $this->assertSame($sortRecursive($g1), $sortRecursive($g2));
         $this->assertSame($wheatBefore + 500, (int) CityResource::where('city_id', $city->id)->where('resource', 'wheat')->value('amount'));
         $this->assertSame($goldBefore + 120, (int) $user->wallet->fresh()->gold);
         $this->assertSame($sealsBefore + 3, (int) $recruitBefore->fresh()->summon_seals);

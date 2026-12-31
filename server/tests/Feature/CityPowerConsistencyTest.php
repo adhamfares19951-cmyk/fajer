@@ -56,7 +56,7 @@ class CityPowerConsistencyTest extends TestCase
             } else {
                 Building::query()->create([
                     'city_id' => $city->id,
-                    'slot' => (int) $city->buildings()->max('slot') + 1,
+                    'plot' => 0,
                     'type' => $type,
                     'level' => $lvl,
                 ]);
