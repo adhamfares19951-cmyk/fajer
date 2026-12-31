@@ -168,8 +168,8 @@ class _BonusBreakdownScreenState extends State<BonusBreakdownScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '+${_pct((src['effective'] as num?) ?? 0)} (${s.bonusCapLabel} ${_pct((src['cap'] as num?) ?? 0)})',
-                                        textDirection: TextDirection.ltr,
+                                        '${AppStrings.ltr('+${_pct((src['effective'] as num?) ?? 0)}')} '
+                                        '(${s.bonusCapLabel} ${AppStrings.ltr(_pct((src['cap'] as num?) ?? 0))})',
                                         style: TextStyle(
                                           color:
                                               (src['capped'] as bool? ?? false)
