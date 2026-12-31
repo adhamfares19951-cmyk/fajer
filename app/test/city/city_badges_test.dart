@@ -85,12 +85,13 @@ void main() {
     expect(b.readyBuildings, containsAll(['barracks', 'hospital']));
   });
 
-  test('chests in the bag: one until the daily one is taken', () {
+  test('chests in the emir store: one until the daily one is taken', () {
     Map<String, dynamic> emir(String? at) => {
           'emir': {'daily_chest_at': at, 'starter_chest_claimed': true},
         };
-    expect(badges(testCity(emir(null))).bag, 1);
-    expect(badges(testCity(emir('2026-12-23T20:00:00Z'))).bag, 0);
+    expect(badges(testCity(emir(null))).chests, 1);
+    expect(badges(testCity(emir(null))).emir, 1);
+    expect(badges(testCity(emir('2026-12-23T20:00:00Z'))).emir, 0);
   });
 
   testWidgets('the guide arrow at a side button is not hidden by the next one',

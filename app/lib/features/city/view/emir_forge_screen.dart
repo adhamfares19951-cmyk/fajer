@@ -12,6 +12,7 @@ import '../../../core/widgets/emir_portrait.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import '../data/city_badges.dart';
 import '../data/city_destination.dart';
 import '../data/gear_compare.dart';
 import '../data/reward.dart';
@@ -167,6 +168,11 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
           EmirForgeTab.forge => s.forgeTab,
           EmirForgeTab.inventory => s.inventoryTab,
         };
+        final chests = CityBadges.of(
+          city,
+          state.now ?? DateTime.now().toUtc(),
+          state.canAfford,
+        ).chests;
 
         return Kit2Screen(
           title: screenTitle,
@@ -177,7 +183,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
               (value: EmirForgeTab.emir, label: s.emirTab, count: 0),
               (value: EmirForgeTab.skills, label: s.skillsTab, count: 0),
               (value: EmirForgeTab.forge, label: s.forgeTab, count: 0),
-              (value: EmirForgeTab.inventory, label: s.inventoryTab, count: 0),
+              (value: EmirForgeTab.inventory, label: s.inventoryTab, count: chests),
             ],
             onChanged: (t) {
               context.read<CityCubit>().clearActionError();

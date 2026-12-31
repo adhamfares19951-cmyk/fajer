@@ -1473,7 +1473,6 @@ class _BottomMenu extends StatelessWidget {
         'heroes' => badges.heroes,
         'army' => badges.army,
         'alliance' => badges.alliance,
-        'bag' => badges.bag,
         _ => 0,
       };
 

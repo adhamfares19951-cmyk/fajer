@@ -10,7 +10,7 @@ class CityBadges extends Equatable {
     this.heroes = 0,
     this.army = 0,
     this.alliance = 0,
-    this.bag = 0,
+    this.chests = 0,
     this.emir = 0,
     this.gifts = 0,
     this.tasks = 0,
@@ -40,15 +40,18 @@ class CityBadges extends Equatable {
         army.healActions.isEmpty &&
         city.totalWounded > 0;
     final emir = city.emir;
-    final chestReady =
-        emir.dailyChestAt == null || !emir.dailyChestAt!.isAfter(now);
+    final chests = one(emir.dailyChestAt == null ||
+            !emir.dailyChestAt!.isAfter(now)) +
+        one(!emir.starterChestClaimed);
 
     return CityBadges(
       heroes: heroes,
       army: one(canTrain) + one(canHeal),
       alliance: server('alliance_helps') + server('alliance_requests'),
-      bag: one(chestReady) + one(!emir.starterChestClaimed),
-      emir: emir.skills.availablePoints + GearAdvisor(city).betterCount,
+      chests: chests,
+      emir: emir.skills.availablePoints +
+          GearAdvisor(city).betterCount +
+          chests,
       gifts: server('sign_in'),
       tasks: server('daily_chests') +
           server('achievements') +
@@ -71,7 +74,9 @@ class CityBadges extends Equatable {
   final int heroes;
   final int army;
   final int alliance;
-  final int bag;
+
+  /// Free chests, opened from the emir's store and counted in [emir] too.
+  final int chests;
   final int emir;
   final int gifts;
   final int tasks;
@@ -152,7 +157,7 @@ class CityBadges extends Equatable {
         heroes,
         army,
         alliance,
-        bag,
+        chests,
         emir,
         gifts,
         tasks,
