@@ -21,7 +21,7 @@ void main() {
       building(1, 'palace', 5),
       building(2, 'farm', 4, plot: 1),
       building(3, 'farm', 2, plot: 2),
-      building(4, 'barracks', 5, next: {
+      building(4, 'infantry_camp', 5, next: {
         'level': 6,
         'cost': {'wheat': 300},
         'seconds': 60,
@@ -85,7 +85,7 @@ void main() {
         builder: (context) => Scaffold(
           body: TextButton(
             onPressed: () => showSlotSheet(context,
-                CityLayout.slots.firstWhere((x) => x.type == 'barracks')),
+                CityLayout.slots.firstWhere((x) => x.type == 'infantry_camp')),
             child: const Text('open'),
           ),
         ),

@@ -455,7 +455,7 @@ class CheckProgression extends Command
             + ($commonHeroKey !== '' ? $heroService->statsFor($commonHeroKey, 1, 1)['power'] : 0);
 
         $estPower = Formulas::power($palaceDef['base_power'], $targetPalace)
-            + Formulas::power(GameConfig::building('barracks')['base_power'], 2)
+            + Formulas::power(GameConfig::building('infantry_camp')['base_power'], 2)
             + Formulas::power(GameConfig::building('warehouse')['base_power'], 1)
             + Formulas::power(GameConfig::building('hero_hall')['base_power'], 1)
             + Formulas::power(GameConfig::building('house_of_wisdom')['base_power'], 1)
@@ -558,7 +558,7 @@ class CheckProgression extends Command
             $addBuilding('palace', 2, $target, true);
             if ($target >= 8) {
                 $addBuilding('wall', 1, $target - 1, false);
-                $addBuilding('barracks', 2, $target - 1, false);
+                $addBuilding('infantry_camp', 2, $target - 1, false);
             }
             if ($target >= 16) {
                 $addBuilding('warehouse', 1, $target - 1, false);

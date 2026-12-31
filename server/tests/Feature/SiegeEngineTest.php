@@ -45,7 +45,7 @@ class SiegeEngineTest extends TestCase
         $city = $user->currentCity();
 
         $city->buildings()->updateOrCreate(
-            ['type' => 'barracks', 'plot' => Building::INSIDE_WALL],
+            ['type' => 'siege_workshop', 'plot' => Building::INSIDE_WALL],
             ['level' => $barracksLevel],
         );
         $city->buildings()->updateOrCreate(

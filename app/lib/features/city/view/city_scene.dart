@@ -92,7 +92,7 @@ class CityLayout {
     CitySlot.inside('hospital', _ground(1216, 474, 150), 150 * 2),
     CitySlot.inside('watchtower', _ground(412, 452, 80), 80 * 2),
     CitySlot.inside('embassy', _ground(1035, 448, 110), 110 * 2),
-    CitySlot.inside('barracks', _ground(394, 580, 230), 230 * 2),
+    CitySlot.inside('infantry_camp', _ground(394, 580, 230), 230 * 2),
     CitySlot.inside('warehouse', _ground(1052, 580, 230), 230 * 2),
     CitySlot.inside('forge', _ground(630, 594, 118), 118 * 2),
     CitySlot.reserved(_ground(817, 594, 118), 118 * 2),

@@ -25,6 +25,8 @@ class BuildingService
 {
     public const ACTION_TYPE = 'building_upgrade';
 
+    public const DEMOLISH_ACTION = 'building_demolish';
+
     public function __construct(
         private readonly ResourceService $resources,
         private readonly BonusResolver $bonuses,
@@ -104,10 +106,198 @@ class BuildingService
     public function pendingActions(City $city): Collection
     {
         return $city->timedActions()
-            ->where('type', self::ACTION_TYPE)
+            ->whereIn('type', [self::ACTION_TYPE, self::DEMOLISH_ACTION])
             ->where('status', TimedAction::STATUS_PENDING)
             ->orderBy('finishes_at')
             ->get();
+    }
+
+    /** Base or speed-adjusted duration (in seconds) to demolish one level of $type at $level. */
+    public function demolishSecondsFor(string $type, int $level, ?City $city = null): int
+    {
+        $cfg = GameConfig::demolishConfig();
+        $factor = (float) ($cfg['time_factor'] ?? 0.50);
+        $cap = (int) ($cfg['max_seconds'] ?? 1800);
+        $base = min($cap, max(1, (int) ceil($this->secondsFor($type, max(1, $level)) * $factor)));
+
+        if ($city === null) {
+            return $base;
+        }
+
+        return min($cap, $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'construction_speed')));
+    }
+
+    /**
+     * Refund for demolishing one level of $type at $level.
+     * Resource buildings (plots 1-8) refund 0%; non-resource buildings refund 10% of that level's cost.
+     *
+     * @return array<string, int>
+     */
+    public function demolishRefundFor(string $type, int $level): array
+    {
+        $cfg = GameConfig::demolishConfig();
+        $isResource = in_array($type, GameConfig::plotTypes(), true);
+        $ratio = (float) ($isResource ? ($cfg['refund_ratio_resource'] ?? 0.0) : ($cfg['refund_ratio_other'] ?? 0.10));
+        if ($ratio <= 0.0) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($this->costFor($type, max(1, $level)) as $res => $amt) {
+            $refund = (int) floor($amt * $ratio);
+            if ($refund > 0) {
+                $out[(string) $res] = $refund;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Returns null if $building can be demolished right now, or the violation code explaining why not. */
+    public function demolishBlockReason(City $city, Building $building): ?string
+    {
+        if ((int) $building->level < 1) {
+            return 'not_built';
+        }
+
+        if (in_array($building->type, GameConfig::demolishProtectedTypes(), true)) {
+            return 'protected_building';
+        }
+
+        $campTypes = GameConfig::campTypes();
+        if (in_array($building->type, $campTypes, true) && (int) $building->level <= 1) {
+            $hasAnotherCamp = $city->buildings()
+                ->whereIn('type', $campTypes)
+                ->where('id', '!=', $building->id)
+                ->where('level', '>=', 1)
+                ->exists();
+            if (! $hasAnotherCamp) {
+                return 'protected_building';
+            }
+        }
+
+        $pending = $this->pendingActions($city);
+        if ($pending->contains(fn ($a) => (int) ($a->payload['building_id'] ?? 0) === (int) $building->id)) {
+            return 'already_upgrading';
+        }
+
+        // Prevent demolishing any building with an active work queue (or wounded soldiers in hospital).
+        $troopType = GameConfig::troopTypeForCamp($building->type);
+        if ($troopType !== null) {
+            $campBusy = $city->timedActions()
+                ->whereIn('type', [TroopService::TRAIN_ACTION, TroopService::UPGRADE_ACTION])
+                ->where('status', TimedAction::STATUS_PENDING)
+                ->get()
+                ->contains(fn (TimedAction $a) => ($a->payload['troop_type'] ?? null) === $troopType);
+            if ($campBusy) {
+                return 'building_busy';
+            }
+        } elseif ($building->type === 'hospital') {
+            $healBusy = $city->timedActions()
+                ->where('type', TroopService::HEAL_ACTION)
+                ->where('status', TimedAction::STATUS_PENDING)
+                ->exists();
+            if ($healBusy || (int) $city->troops()->sum('wounded') > 0) {
+                return 'building_busy';
+            }
+        } elseif ($building->type === 'house_of_wisdom') {
+            if ($city->timedActions()->where('type', ResearchService::ACTION_TYPE)->where('status', TimedAction::STATUS_PENDING)->exists()) {
+                return 'building_busy';
+            }
+        } elseif ($building->type === 'forge') {
+            if ($city->timedActions()->where('type', ForgeService::ACTION_TYPE)->where('status', TimedAction::STATUS_PENDING)->exists()) {
+                return 'building_busy';
+            }
+        }
+
+        // Prevent dropping the last qualifying camp below the current or upgrading palace prerequisite.
+        if (in_array($building->type, $campTypes, true)) {
+            $pendingPalaceTo = (int) ($pending
+                ->where('type', self::ACTION_TYPE)
+                ->first(fn (TimedAction $a) => ($a->payload['building_type'] ?? null) === 'palace')
+                ?->payload['to_level'] ?? 0);
+            $effectivePalace = max((int) $city->palace_level, $pendingPalaceTo);
+            $reqs = GameConfig::palaceRequiredBuildings($effectivePalace);
+            if (isset($reqs['any_camp'])) {
+                $needed = (int) $reqs['any_camp'];
+                $otherMax = (int) ($city->buildings()
+                    ->whereIn('type', $campTypes)
+                    ->where('id', '!=', $building->id)
+                    ->max('level') ?? 0);
+                if ($otherMax < $needed && ((int) $building->level - 1) < $needed) {
+                    return 'required_by_palace';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Server-authoritative demolish summary for CityResource.
+     *
+     * @return array{can_demolish: bool, reason: string|null, to_level: int, seconds: int, refund: array<string, int>}
+     */
+    public function demolishInfo(Building $building, City $city): array
+    {
+        $reason = $this->demolishBlockReason($city, $building);
+        $level = max(1, (int) $building->level);
+
+        return [
+            'can_demolish' => $reason === null,
+            'reason' => $reason,
+            'to_level' => max(0, (int) $building->level - 1),
+            'seconds' => $this->demolishSecondsFor($building->type, $level, $city),
+            'refund' => $this->demolishRefundFor($building->type, $level),
+        ];
+    }
+
+    /** Start demolishing one level of $building (removes building if level reaches 0). */
+    public function demolish(City $city, Building $building): TimedAction
+    {
+        abort_if((int) $building->city_id !== (int) $city->id, 404);
+        $this->finishDue($city);
+        app(TroopService::class)->finishDue($city);
+        app(ResearchService::class)->finishDue($city);
+        app(ForgeService::class)->finishDue($city);
+
+        return DB::transaction(function () use ($city, $building) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $building = Building::query()->lockForUpdate()->findOrFail($building->id);
+
+            $reason = $this->demolishBlockReason($city, $building);
+            if ($reason !== null) {
+                throw new GameRuleViolation($reason, "Cannot demolish [{$building->type}]: {$reason}.");
+            }
+
+            $this->assertBuilderFree($city, $building);
+
+            $fromLevel = (int) $building->level;
+            $toLevel = max(0, $fromLevel - 1);
+            $refund = $this->demolishRefundFor($building->type, $fromLevel);
+
+            $now = now();
+            $snapshot = $this->bonuses->snapshot($city, ['construction_speed']);
+            $baseSeconds = $this->demolishSecondsFor($building->type, $fromLevel);
+            $cap = (int) (GameConfig::demolishConfig()['max_seconds'] ?? 1800);
+            $seconds = min($cap, $this->bonuses->applySpeed($baseSeconds, $snapshot['construction_speed'] ?? 0.0));
+
+            return TimedAction::create([
+                'city_id' => $city->id,
+                'type' => self::DEMOLISH_ACTION,
+                'payload' => [
+                    'building_id' => $building->id,
+                    'building_type' => $building->type,
+                    'from_level' => $fromLevel,
+                    'to_level' => $toLevel,
+                    'refund' => $refund,
+                ],
+                'bonus_snapshot' => $snapshot,
+                'started_at' => $now,
+                'finishes_at' => $now->copy()->addSeconds($seconds),
+                'status' => TimedAction::STATUS_PENDING,
+            ]);
+        });
     }
 
     /** Start upgrading an existing building to the next level. */
@@ -130,7 +320,9 @@ class BuildingService
             }
 
             foreach ($next['requires_buildings'] as $reqType => $reqLevel) {
-                $haveLevel = (int) ($city->buildings()->where('type', $reqType)->max('level') ?? 0);
+                $haveLevel = $reqType === 'any_camp'
+                    ? (int) ($city->buildings()->whereIn('type', GameConfig::campTypes())->max('level') ?? 0)
+                    : (int) ($city->buildings()->where('type', $reqType)->max('level') ?? 0);
                 if ($haveLevel < $reqLevel) {
                     throw new GameRuleViolation(
                         'missing_prerequisite_building',
@@ -243,7 +435,7 @@ class BuildingService
         $done = 0;
 
         $due = $city->timedActions()
-            ->where('type', self::ACTION_TYPE)
+            ->whereIn('type', [self::ACTION_TYPE, self::DEMOLISH_ACTION])
             ->where('status', TimedAction::STATUS_PENDING)
             ->where('finishes_at', '<=', $now)
             ->orderBy('finishes_at')
@@ -266,7 +458,7 @@ class BuildingService
     {
         $now ??= now();
         $cityIds = TimedAction::query()
-            ->where('type', self::ACTION_TYPE)
+            ->whereIn('type', [self::ACTION_TYPE, self::DEMOLISH_ACTION])
             ->where('status', TimedAction::STATUS_PENDING)
             ->where('finishes_at', '<=', $now)
             ->distinct()
@@ -296,6 +488,28 @@ class BuildingService
             $action->save();
 
             if ($building === null) {
+                return true;
+            }
+
+            if ($action->type === self::DEMOLISH_ACTION) {
+                $toLevel = max(0, (int) ($action->payload['to_level'] ?? ((int) $building->level - 1)));
+                if ($toLevel <= 0) {
+                    $building->delete();
+                } else {
+                    $building->level = $toLevel;
+                    $building->save();
+                }
+
+                foreach ($action->payload['refund'] ?? [] as $resource => $amount) {
+                    $amt = (int) $amount;
+                    if ($amt > 0) {
+                        $this->resources->change($city, (string) $resource, $amt, 'building_demolish', $action);
+                    }
+                }
+
+                app(CityPowerService::class)->sync($city);
+                $this->resources->recalculate($city, $this->settleMoment($city, $action->finishes_at));
+
                 return true;
             }
 
@@ -350,7 +564,7 @@ class BuildingService
             // Lock order MUST match finish(): TimedAction first, then City.
             $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
 
-            if ($action->type !== self::ACTION_TYPE || $action->status !== TimedAction::STATUS_PENDING) {
+            if (! in_array($action->type, [self::ACTION_TYPE, self::DEMOLISH_ACTION], true) || $action->status !== TimedAction::STATUS_PENDING) {
                 throw new GameRuleViolation('action_done', 'This timer has already finished.');
             }
 
@@ -362,6 +576,10 @@ class BuildingService
 
             $action->status = TimedAction::STATUS_CANCELLED;
             $action->save();
+
+            if ($action->type === self::DEMOLISH_ACTION) {
+                return [];
+            }
 
             $startedAt = $action->started_at;
             $buildingId = (int) ($action->payload['building_id'] ?? 0);
@@ -388,7 +606,9 @@ class BuildingService
         });
 
         // Revert event progress awarded when this upgrade started (prevents start/cancel point farming).
-        app(EventService::class)->revertProgress($city, 'upgrade_building', 1, 60, $startedAt);
+        if ($startedAt !== null) {
+            app(EventService::class)->revertProgress($city, 'upgrade_building', 1, 60, $startedAt);
+        }
 
         return $refunded;
     }

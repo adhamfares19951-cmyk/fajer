@@ -284,10 +284,69 @@ final class GameConfig
         return $definition;
     }
 
-    public static function trainingBatchCap(int $barracksLevel): int
+    /** @return list<string> */
+    public static function campTypes(): array
     {
+        return config('game.buildings.camp_types', ['infantry_camp', 'archery_camp', 'cavalry_camp', 'siege_workshop']);
+    }
+
+    public static function campTypeForTroop(string $troopType): string
+    {
+        return (string) (self::troop($troopType)['camp'] ?? 'infantry_camp');
+    }
+
+    public static function troopTypeForCamp(string $campType): ?string
+    {
+        foreach (config('game.troops.types', []) as $troopType => $def) {
+            if (($def['camp'] ?? null) === $campType) {
+                return (string) $troopType;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    public static function demolishConfig(): array
+    {
+        return config('game.buildings.demolish', [
+            'protected_types' => ['palace', 'wall', 'warehouse', 'iron_mine', 'infantry_camp'],
+            'time_factor' => 0.50,
+            'max_seconds' => 1800,
+            'refund_ratio_resource' => 0.0,
+            'refund_ratio_other' => 0.10,
+        ]);
+    }
+
+    /** @return list<string> */
+    public static function demolishProtectedTypes(): array
+    {
+        return self::demolishConfig()['protected_types'] ?? ['palace', 'wall', 'warehouse', 'iron_mine', 'infantry_camp'];
+    }
+
+    public static function campTrainingSpeedPerLevel(): float
+    {
+        return (float) config('game.troops.camp_training_speed_per_level', 0.01);
+    }
+
+    public static function troopUpgradeTimeFactor(): float
+    {
+        return (float) config('game.troops.upgrade_time_factor', 0.70);
+    }
+
+    public static function troopTierCampLevel(int $tier): int
+    {
+        $def = self::troopTier($tier);
+
+        return (int) ($def['camp_level'] ?? $def['barracks'] ?? 1);
+    }
+
+    public static function trainingBatchCap(int $campLevel): int
+    {
+        $perLevel = (int) config('game.troops.batch_per_camp_level', config('game.troops.batch_per_barracks_level', 400));
+
         return (int) config('game.troops.batch_base')
-            + max(0, $barracksLevel) * (int) config('game.troops.batch_per_barracks_level');
+            + max(0, $campLevel) * $perLevel;
     }
 
     public static function hospitalCapacity(int $hospitalLevel): int

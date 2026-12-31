@@ -20,6 +20,8 @@ class TroopService
 {
     public const TRAIN_ACTION = 'troop_train';
 
+    public const UPGRADE_ACTION = 'troop_upgrade';
+
     public const HEAL_ACTION = 'troop_heal';
 
     /** `troop_type` of a healing timer that holds several stacks. */
@@ -69,7 +71,7 @@ class TroopService
         );
     }
 
-    public function trainingSeconds(int $tier, int $count, ?City $city = null): int
+    public function trainingSeconds(int $tier, int $count, ?City $city = null, ?string $type = null): int
     {
         $base = max(1, self::ceilTotal((float) GameConfig::troopTier($tier)['seconds'] * $count));
 
@@ -77,7 +79,48 @@ class TroopService
             return $base;
         }
 
-        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'training_speed'));
+        $context = $type !== null ? ['troop_type' => $type] : [];
+
+        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'training_speed', $context));
+    }
+
+    /**
+     * Upgrade cost for promoting $count existing soldiers from $fromTier to $toTier:
+     * strictly the resource difference between the higher tier and lower tier.
+     *
+     * @return array<string, int>
+     */
+    public function upgradeCost(string $type, int $fromTier, int $toTier, int $count): array
+    {
+        $toCost = $this->trainingCost($type, $toTier, $count);
+        $fromCost = $this->trainingCost($type, $fromTier, $count);
+        $diff = [];
+
+        foreach ($toCost as $resource => $amount) {
+            $diff[(string) $resource] = max(0, (int) $amount - (int) ($fromCost[$resource] ?? 0));
+        }
+
+        return $diff;
+    }
+
+    /**
+     * Duration (in seconds) for upgrading $count soldiers from $fromTier to $toTier:
+     * (seconds(to) - seconds(from)) * upgrade_time_factor, reduced by training_speed (including camp bonus).
+     */
+    public function upgradeSeconds(int $fromTier, int $toTier, int $count, ?City $city = null, ?string $type = null): int
+    {
+        $fromPerUnit = (float) GameConfig::troopTier($fromTier)['seconds'];
+        $toPerUnit = (float) GameConfig::troopTier($toTier)['seconds'];
+        $rawDiff = max(0.0, ($toPerUnit - $fromPerUnit) * $count);
+        $base = max(1, self::ceilTotal($rawDiff * GameConfig::troopUpgradeTimeFactor()));
+
+        if ($city === null) {
+            return $base;
+        }
+
+        $context = $type !== null ? ['troop_type' => $type] : [];
+
+        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'training_speed', $context));
     }
 
     /** @return array<string, int> */
@@ -190,9 +233,34 @@ class TroopService
             ->get();
     }
 
+    /** Level of the dedicated training camp for $type (infantry_camp, archery_camp, cavalry_camp, siege_workshop). */
+    public function campLevel(City $city, string $type): int
+    {
+        $campType = GameConfig::campTypeForTroop($type);
+
+        return (int) ($city->buildings()->where('type', $campType)->value('level') ?? 0);
+    }
+
+    /** @return array<string, int> troop_type => camp_level */
+    public function campLevels(City $city): array
+    {
+        $byBuilding = $city->buildings()
+            ->whereIn('type', GameConfig::campTypes())
+            ->pluck('level', 'type');
+
+        $out = [];
+        foreach (GameConfig::troopTypes() as $type) {
+            $campType = GameConfig::campTypeForTroop($type);
+            $out[$type] = (int) ($byBuilding[$campType] ?? 0);
+        }
+
+        return $out;
+    }
+
+    /** Backwards-compatible highest camp level across all 4 camps. */
     public function barracksLevel(City $city): int
     {
-        return (int) ($city->buildings()->where('type', 'barracks')->value('level') ?? 0);
+        return (int) ($city->buildings()->whereIn('type', GameConfig::campTypes())->max('level') ?? 0);
     }
 
     public function hospitalLevel(City $city): int
@@ -210,7 +278,17 @@ class TroopService
             ->get();
     }
 
-    /** Start training $count troops of ($type, $tier) at the barracks. */
+    /** Pending training OR promotion actions across all 4 camps. */
+    private function isCampBusy(City $city, string $type): bool
+    {
+        return $city->timedActions()
+            ->whereIn('type', [self::TRAIN_ACTION, self::UPGRADE_ACTION])
+            ->where('status', TimedAction::STATUS_PENDING)
+            ->get()
+            ->contains(fn (TimedAction $a) => ($a->payload['troop_type'] ?? null) === $type);
+    }
+
+    /** Start training $count troops of ($type, $tier) at that troop type's dedicated camp. */
     public function train(City $city, string $type, int $tier, int $count): TimedAction
     {
         if (! in_array($type, GameConfig::troopTypes(), true)) {
@@ -235,14 +313,14 @@ class TroopService
                 throw new GameRuleViolation('city_hungry', 'Wheat is empty. Troops cannot be trained while hungry.');
             }
 
-            $barracksLvl = $this->barracksLevel($city);
-            if ($barracksLvl < 1) {
-                throw new GameRuleViolation('no_barracks', 'Build the barracks first.');
+            $campLvl = $this->campLevel($city, $type);
+            if ($campLvl < 1) {
+                throw new GameRuleViolation('no_barracks', 'Build the training camp first.');
             }
 
-            $neededLvl = (int) GameConfig::troopTier($tier)['barracks'];
-            if ($barracksLvl < $neededLvl) {
-                throw new GameRuleViolation('barracks_too_low', "Upgrade barracks to level {$neededLvl} first.");
+            $neededLvl = GameConfig::troopTierCampLevel($tier);
+            if ($campLvl < $neededLvl) {
+                throw new GameRuleViolation('barracks_too_low', "Upgrade camp to level {$neededLvl} first.");
             }
 
             // Enforce optional research unlock (e.g. siege_engineering Lv1 for siege engines).
@@ -259,20 +337,20 @@ class TroopService
                 }
             }
 
-            $batchCap = GameConfig::trainingBatchCap($barracksLvl);
+            $batchCap = GameConfig::trainingBatchCap($campLvl);
             if ($count > $batchCap) {
                 throw new GameRuleViolation('batch_too_large', "Max batch size is {$batchCap}.");
             }
 
-            if ($this->pendingActions($city, self::TRAIN_ACTION)->count() >= GameConfig::trainingQueues()) {
-                throw new GameRuleViolation('training_busy', 'The barracks is already training troops.');
+            if ($this->isCampBusy($city, $type)) {
+                throw new GameRuleViolation('training_busy', 'This camp is already busy.');
             }
 
             $cost = $this->trainingCost($type, $tier, $count);
             $this->pay($city, $cost, 'troop_train');
 
             $now = now();
-            $snapshot = $this->bonuses->snapshot($city, ['training_speed']);
+            $snapshot = $this->bonuses->snapshot($city, ['training_speed'], ['troop_type' => $type]);
             $seconds = $this->bonuses->applySpeed(
                 $this->trainingSeconds($tier, $count),
                 $snapshot['training_speed'] ?? 0.0,
@@ -283,7 +361,116 @@ class TroopService
                 'type' => self::TRAIN_ACTION,
                 'payload' => [
                     'troop_type' => $type,
+                    'camp_type' => GameConfig::campTypeForTroop($type),
                     'tier' => $tier,
+                    'count' => $count,
+                ],
+                'bonus_snapshot' => $snapshot,
+                'started_at' => $now,
+                'finishes_at' => $now->copy()->addSeconds($seconds),
+                'status' => TimedAction::STATUS_PENDING,
+            ]);
+        });
+    }
+
+    /**
+     * Promote $count existing living troops inside $city from $fromTier to a higher unlocked $toTier.
+     * Costs only the price difference and takes less time than training fresh troops.
+     */
+    public function upgrade(City $city, string $type, int $fromTier, int $toTier, int $count): TimedAction
+    {
+        if (! in_array($type, GameConfig::troopTypes(), true)) {
+            throw new GameRuleViolation('unknown_troop', "Unknown troop type [{$type}].");
+        }
+
+        if (! isset(GameConfig::troopTiers()[$fromTier]) || ! isset(GameConfig::troopTiers()[$toTier])) {
+            throw new GameRuleViolation('unknown_tier', 'Unknown troop tier.');
+        }
+
+        if ($toTier <= $fromTier) {
+            throw new GameRuleViolation('invalid_upgrade_tier', 'Target tier must be higher than current tier.');
+        }
+
+        if ($count < 1) {
+            throw new GameRuleViolation('invalid_count', 'Count must be at least 1.');
+        }
+
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city, $type, $fromTier, $toTier, $count) {
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            $this->resources->syncHungry($city);
+
+            if ($city->hungry) {
+                throw new GameRuleViolation('city_hungry', 'Wheat is empty. Troops cannot be upgraded while hungry.');
+            }
+
+            $campLvl = $this->campLevel($city, $type);
+            if ($campLvl < 1) {
+                throw new GameRuleViolation('no_barracks', 'Build the training camp first.');
+            }
+
+            $neededLvl = GameConfig::troopTierCampLevel($toTier);
+            if ($campLvl < $neededLvl) {
+                throw new GameRuleViolation('barracks_too_low', "Upgrade camp to level {$neededLvl} first.");
+            }
+
+            $requiredResearch = GameConfig::troop($type)['requires_research'] ?? [];
+            if (! empty($requiredResearch)) {
+                $techLevels = $city->research()->pluck('level', 'tech_key');
+                foreach ($requiredResearch as $techKey => $reqLvl) {
+                    if ((int) ($techLevels[$techKey] ?? 0) < (int) $reqLvl) {
+                        throw new GameRuleViolation(
+                            'research_required',
+                            "Research [{$techKey}] level {$reqLvl} is required before upgrading {$type}.",
+                        );
+                    }
+                }
+            }
+
+            $batchCap = GameConfig::trainingBatchCap($campLvl);
+            if ($count > $batchCap) {
+                throw new GameRuleViolation('batch_too_large', "Max batch size is {$batchCap}.");
+            }
+
+            if ($this->isCampBusy($city, $type)) {
+                throw new GameRuleViolation('training_busy', 'This camp is already busy.');
+            }
+
+            $row = Troop::query()
+                ->where('city_id', $city->id)
+                ->where('type', $type)
+                ->where('tier', $fromTier)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row === null || (int) $row->count < $count) {
+                throw new GameRuleViolation('not_enough_troops', 'Not enough troops of that tier in the city.');
+            }
+
+            $cost = $this->upgradeCost($type, $fromTier, $toTier, $count);
+            $this->pay($city, $cost, 'troop_upgrade');
+
+            // Reserve soldiers immediately so they cannot be dispatched on a march while upgrading.
+            $row->count -= $count;
+            $row->save();
+
+            $now = now();
+            $snapshot = $this->bonuses->snapshot($city, ['training_speed'], ['troop_type' => $type]);
+            $seconds = $this->bonuses->applySpeed(
+                $this->upgradeSeconds($fromTier, $toTier, $count),
+                $snapshot['training_speed'] ?? 0.0,
+            );
+
+            return TimedAction::create([
+                'city_id' => $city->id,
+                'type' => self::UPGRADE_ACTION,
+                'payload' => [
+                    'troop_type' => $type,
+                    'camp_type' => GameConfig::campTypeForTroop($type),
+                    'from_tier' => $fromTier,
+                    'to_tier' => $toTier,
+                    'tier' => $toTier,
                     'count' => $count,
                 ],
                 'bonus_snapshot' => $snapshot,
@@ -435,14 +622,14 @@ class TroopService
         });
     }
 
-    /** Finish every due train/heal action for this city. */
+    /** Finish every due train/upgrade/heal action for this city. */
     public function finishDue(City $city, ?Carbon $now = null): int
     {
         $now ??= now();
         $done = 0;
 
         $due = $city->timedActions()
-            ->whereIn('type', [self::TRAIN_ACTION, self::HEAL_ACTION])
+            ->whereIn('type', [self::TRAIN_ACTION, self::UPGRADE_ACTION, self::HEAL_ACTION])
             ->where('status', TimedAction::STATUS_PENDING)
             ->where('finishes_at', '<=', $now)
             ->orderBy('finishes_at')
@@ -460,12 +647,12 @@ class TroopService
         return $done;
     }
 
-    /** For the once-a-minute command: every city with a due train/heal timer. */
+    /** For the once-a-minute command: every city with a due train/upgrade/heal timer. */
     public function finishAllDue(?Carbon $now = null): int
     {
         $now ??= now();
         $cityIds = TimedAction::query()
-            ->whereIn('type', [self::TRAIN_ACTION, self::HEAL_ACTION])
+            ->whereIn('type', [self::TRAIN_ACTION, self::UPGRADE_ACTION, self::HEAL_ACTION])
             ->where('status', TimedAction::STATUS_PENDING)
             ->where('finishes_at', '<=', $now)
             ->distinct()

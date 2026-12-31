@@ -48,8 +48,8 @@ class TroopTest extends TestCase
         $this->assertSame(4500, collect($res->json('resources'))->firstWhere('type', 'wheat')['amount']);
         $this->assertSame(4600, collect($res->json('resources'))->firstWhere('type', 'wood')['amount']);
 
-        // Fast-forward past training duration (100 * 1.2s = 120s).
-        Carbon::setTestNow(now()->addSeconds(130));
+        // Fast-forward past training duration (100 * 2.6s = 260s with +1% Lv1 camp speed = 258s).
+        Carbon::setTestNow(now()->addSeconds(270));
         $after = $this->getJson('/api/v1/city')->assertOk();
 
         $this->assertCount(0, $after->json('army.train_actions'));
@@ -63,7 +63,7 @@ class TroopTest extends TestCase
         $this->createPlayer();
 
         $this->postJson('/api/v1/city/troops/train', [
-            'type' => 'cavalry',
+            'type' => 'infantry',
             'tier' => 2,
             'count' => 5,
         ])->assertStatus(422)->assertJsonPath('code', 'barracks_too_low');
@@ -113,8 +113,8 @@ class TroopTest extends TestCase
         $this->assertCount(1, $res->json('army.heal_actions'));
         $this->assertSame(0, collect($res->json('troops'))->firstWhere('type', 'archer')['wounded']);
 
-        // 100 * 1.2s * 0.2 = 24s
-        Carbon::setTestNow(now()->addSeconds(30));
+        // 100 * 2.6s * 0.2 = 52s
+        Carbon::setTestNow(now()->addSeconds(60));
         $after = $this->getJson('/api/v1/city')->assertOk();
 
         $this->assertCount(0, $after->json('army.heal_actions'));
@@ -133,7 +133,8 @@ class TroopTest extends TestCase
             'count' => 50,
         ])->assertOk();
 
-        Carbon::setTestNow(now()->addSeconds(70));
+        // 50 * 2.6s = 130s (129s with Lv1 camp speed).
+        Carbon::setTestNow(now()->addSeconds(140));
         $this->artisan('game:finish-actions')->assertSuccessful();
 
         $this->assertSame(
@@ -147,11 +148,11 @@ class TroopTest extends TestCase
     {
         $this->createPlayer();
 
-        // 100 * 1.2s = 120s <= 180s free finish window.
+        // 60 * 2.6s = 156s (155s with Lv1 camp speed) <= 180s free finish window.
         $res = $this->postJson('/api/v1/city/troops/train', [
             'type' => 'infantry',
             'tier' => 1,
-            'count' => 100,
+            'count' => 60,
         ])->assertOk();
 
         $actionId = $res->json('army.train_actions.0.id');
@@ -161,6 +162,6 @@ class TroopTest extends TestCase
         ])->assertOk();
 
         $this->assertCount(0, $after->json('army.train_actions'));
-        $this->assertSame(100, collect($after->json('troops'))->firstWhere('type', 'infantry')['count']);
+        $this->assertSame(60, collect($after->json('troops'))->firstWhere('type', 'infantry')['count']);
     }
 }

@@ -252,11 +252,11 @@ class Batch21TroopScaleTest extends TestCase
         // 3.5 wood × 3 = 10.5 -> 11; 4 × 2.2 × 10 is 88.00000000000001 in floats and must stay 88.
         $this->assertSame(['wheat' => 18, 'wood' => 11, 'stone' => 0, 'dinar' => 0], $service->trainingCost('cavalry', 1, 3));
         $this->assertSame(88, $service->trainingCost('archer', 2, 10)['wheat']);
-        // Ten new soldiers cost and take what one old soldier did.
+        // Ten new soldiers cost what one old soldier did; Batch 23 scales training seconds by ×2.2 (2.6/4.8/8.8/15.8/28.6).
         $this->assertSame(['wheat' => 0, 'wood' => 85, 'stone' => 75, 'dinar' => 35], $service->trainingCost('siege', 1, 10));
-        $this->assertSame([12, 22, 40, 72, 130], array_map(fn (int $t) => $service->trainingSeconds($t, 10), range(1, 5)));
-        // One soldier: 1.2 s rounds up, and nothing is ever below one second.
-        $this->assertSame(2, $service->trainingSeconds(1, 1));
+        $this->assertSame([26, 48, 88, 158, 286], array_map(fn (int $t) => $service->trainingSeconds($t, 10), range(1, 5)));
+        // One soldier: 2.6 s rounds up to 3, and nothing is ever below one second.
+        $this->assertSame(3, $service->trainingSeconds(1, 1));
         $this->assertSame(1, $service->healingSeconds(1, 1));
     }
 

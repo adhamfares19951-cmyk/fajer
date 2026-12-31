@@ -73,6 +73,10 @@ class BuildingPainter extends CustomPainter {
             bodyTop: const Color(0xFFA4734A),
             crates: true);
       case 'barracks':
+      case 'infantry_camp':
+      case 'archery_camp':
+      case 'cavalry_camp':
+      case 'siege_workshop':
         _fort(canvas, w, h, flag: const Color(0xFFB23A2E));
       case 'drill_ground':
         _drillGround(canvas, w, h);

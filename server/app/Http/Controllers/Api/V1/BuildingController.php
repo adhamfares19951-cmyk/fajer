@@ -42,6 +42,16 @@ class BuildingController extends Controller
         return CityController::present($city);
     }
 
+    /** POST /api/v1/city/buildings/{building}/demolish */
+    public function demolish(Request $request, Building $building): CityResource
+    {
+        $city = CityController::cityOf($request);
+        $this->research->finishDue($city);
+        $this->buildings->demolish($city, $building);
+
+        return CityController::present($city);
+    }
+
     /** POST /api/v1/city/actions/{action}/speedup — body: mode = free | gold | beginner_free */
     public function speedup(Request $request, TimedAction $action): CityResource
     {

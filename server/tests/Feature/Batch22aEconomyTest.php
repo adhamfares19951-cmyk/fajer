@@ -80,10 +80,10 @@ class Batch22aEconomyTest extends TestCase
         $this->assertLessThanOrEqual(71_000_000, $palace25['wood']);
 
         // Non-palace wood uses standard 1.778, not 1.818.
-        $barracks25 = $buildings->costFor('barracks', 25);
+        $camp25 = $buildings->costFor('infantry_camp', 25);
         $this->assertSame(
-            Formulas::cost(250, 25, 1.35, 10, 1.778),
-            $barracks25['wood'],
+            Formulas::cost(100, 25, 1.35, 10, 1.778),
+            $camp25['wood'],
         );
     }
 
@@ -302,34 +302,34 @@ class Batch22aEconomyTest extends TestCase
         $city->update(['palace_level' => 6]);
         $this->assertSame([], app(BuildingService::class)->nextLevel($palace)['requires_buildings']);
 
-        // Palace 7 -> 8: requires wall Lv7 and barracks Lv7.
+        // Palace 7 -> 8: requires wall Lv7 and any_camp Lv7.
         $palace->update(['level' => 7]);
         $city->update(['palace_level' => 7]);
         $this->assertSame(
-            ['wall' => 7, 'barracks' => 7],
+            ['wall' => 7, 'any_camp' => 7],
             app(BuildingService::class)->nextLevel($palace)['requires_buildings'],
         );
 
         // Missing wall -> rejected.
-        Building::where('city_id', $city->id)->where('type', 'barracks')->update(['level' => 7]);
+        Building::where('city_id', $city->id)->where('type', 'infantry_camp')->update(['level' => 7]);
         $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")
             ->assertStatus(422)->assertJsonPath('code', 'missing_prerequisite_building');
 
-        // Wall Lv7 + Barracks Lv7 -> allowed.
+        // Wall Lv7 + Infantry Camp Lv7 -> allowed.
         Building::updateOrCreate(['city_id' => $city->id, 'type' => 'wall', 'plot' => 0], ['level' => 7]);
         $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")->assertOk();
         TimedAction::where('city_id', $city->id)->update(['status' => TimedAction::STATUS_DONE]);
 
-        // Palace 15 -> 16: requires wall Lv15, barracks Lv15, AND warehouse Lv15.
+        // Palace 15 -> 16: requires wall Lv15, any_camp Lv15, AND warehouse Lv15.
         $palace->update(['level' => 15]);
         $city->update(['palace_level' => 15]);
         $this->assertSame(
-            ['wall' => 15, 'barracks' => 15, 'warehouse' => 15],
+            ['wall' => 15, 'any_camp' => 15, 'warehouse' => 15],
             app(BuildingService::class)->nextLevel($palace)['requires_buildings'],
         );
 
         Building::where('city_id', $city->id)->where('type', 'wall')->update(['level' => 15]);
-        Building::where('city_id', $city->id)->where('type', 'barracks')->update(['level' => 15]);
+        Building::where('city_id', $city->id)->where('type', 'infantry_camp')->update(['level' => 15]);
         Building::updateOrCreate(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0], ['level' => 14]);
         $this->withToken($token)->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")
             ->assertStatus(422)->assertJsonPath('code', 'missing_prerequisite_building');
@@ -519,7 +519,7 @@ class Batch22aEconomyTest extends TestCase
         $palace->update(['level' => 15]);
         $city->update(['palace_level' => 15]);
         Building::updateOrCreate(['city_id' => $city->id, 'type' => 'wall', 'plot' => 0], ['level' => 15]);
-        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'barracks', 'plot' => 0], ['level' => 15]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'infantry_camp', 'plot' => 0], ['level' => 15]);
         Building::updateOrCreate(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0], ['level' => 15]);
         CityResource::where('city_id', $city->id)->update(['amount' => 5_000_000, 'capacity' => 5_000_000, 'rate_per_hour' => 0]);
 

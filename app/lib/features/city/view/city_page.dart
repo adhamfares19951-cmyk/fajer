@@ -104,7 +104,18 @@ class _CityPageState extends State<CityPage> {
 
     switch (to.place) {
       case CityPlace.building:
-        openSpot(spotFor(city, to.key));
+        if (to.key == 'any_camp' || to.key == 'barracks') {
+          final bestCamp = city.buildings
+              .where((b) => City.isCampBuilding(b.type))
+              .fold<BuildingInfo?>(
+                null,
+                (best, b) =>
+                    best == null || b.level > best.level ? b : best,
+              );
+          openSpot(spotFor(city, bestCamp?.type ?? 'infantry_camp'));
+        } else {
+          openSpot(spotFor(city, to.key));
+        }
       case CityPlace.builder:
         if (city.actions.isNotEmpty) {
           final sorted = [...city.actions]
@@ -117,7 +128,7 @@ class _CityPageState extends State<CityPage> {
       case CityPlace.army:
         showArmySheet(context);
       case CityPlace.train:
-        openArmy(ArmyTab.train, 'barracks');
+        openArmy(ArmyTab.train, 'infantry_camp');
       case CityPlace.heal:
         openArmy(ArmyTab.heal, 'hospital');
       case CityPlace.research:
@@ -317,7 +328,13 @@ class _CityPageState extends State<CityPage> {
       case 'build':
         await showSlotSheet(context, slot);
       case 'train':
-        await showArmySheet(context, initialTab: ArmyTab.train);
+        final troopType =
+            slot.type != null ? City.troopTypeForCamp(slot.type!) : null;
+        await showArmySheet(
+          context,
+          initialTab: troopType == 'siege' ? ArmyTab.siege : ArmyTab.train,
+          initialTroopType: troopType,
+        );
       case 'heal':
         await showArmySheet(context, initialTab: ArmyTab.heal);
       case 'research':

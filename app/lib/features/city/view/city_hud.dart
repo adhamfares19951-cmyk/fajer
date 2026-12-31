@@ -266,15 +266,25 @@ class CityHud extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
               ],
-              if (city.army.trainActions.isNotEmpty) ...[
-                _TroopPill(
-                  action: city.army.trainActions.first,
-                  now: now,
-                  freeSpeedup:
-                      canFinishFree(city.army.trainActions.first.leftAt(now)),
-                  icon: Icons.military_tech,
-                  onTap: () => onArmyTap(ArmyTab.train),
-                ),
+              if (city.army.allCampActions.isNotEmpty) ...[
+                () {
+                  final sorted = [...city.army.allCampActions]
+                    ..sort((a, b) => a.finishesAt.compareTo(b.finishesAt));
+                  final soonest = sorted.first;
+                  return _TroopPill(
+                    action: soonest,
+                    now: now,
+                    freeSpeedup: canFinishFree(soonest.leftAt(now)),
+                    icon: soonest.isUpgrade
+                        ? Icons.upgrade
+                        : Icons.military_tech,
+                    onTap: () => onArmyTap(
+                      soonest.troopType == 'siege'
+                          ? ArmyTab.siege
+                          : ArmyTab.train,
+                    ),
+                  );
+                }(),
                 const SizedBox(height: 6),
               ],
               if (city.army.healActions.isNotEmpty) ...[

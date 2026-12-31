@@ -48,7 +48,7 @@ class CityPowerConsistencyTest extends TestCase
         ]);
 
         // Ensure Palace >= 3, Barracks >= 1, House of Wisdom >= 1, Hero Hall >= 5.
-        foreach (['palace' => 5, 'barracks' => 1, 'house_of_wisdom' => 1, 'hero_hall' => 5] as $type => $lvl) {
+        foreach (['palace' => 5, 'infantry_camp' => 1, 'house_of_wisdom' => 1, 'hero_hall' => 5] as $type => $lvl) {
             $b = $city->buildings()->where('type', $type)->first();
             if ($b) {
                 $b->level = max($b->level, $lvl);

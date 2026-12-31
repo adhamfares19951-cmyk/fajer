@@ -16,6 +16,7 @@ return [
         'titles' => 0.10,
         'buffs' => 0.20,
         'alliance' => 0.10,
+        'camp' => 0.25,
     ],
 
     'global' => 1.00,

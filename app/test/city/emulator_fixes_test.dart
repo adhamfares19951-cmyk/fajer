@@ -285,7 +285,7 @@ void main() {
           _city({
             'buildings': [
               building(1, 'palace', 5),
-              building(2, 'barracks', 3, next: {
+              building(2, 'infantry_camp', 3, next: {
                 'level': 4,
                 'cost': {'wheat': 100},
                 'seconds': 7200,
@@ -299,7 +299,7 @@ void main() {
           }));
       // Three buttons, the middle one hanging lowest, just over the timers.
       final barracks =
-          CityIsoLayout.slots.firstWhere((s) => s.type == 'barracks');
+          CityIsoLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
       final viewer =
           tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
       final view = viewer.transformationController!.value.clone();

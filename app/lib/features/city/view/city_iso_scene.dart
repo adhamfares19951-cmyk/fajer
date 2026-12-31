@@ -94,15 +94,17 @@ class CityIsoLayout {
 
   /// Active building & plot slots (rendered & tappable).
   static final List<CitySlot> slots = [
-    // Inside wall — active buildings (11)
+    // Inside wall — active buildings (14: includes all 4 Batch 23 military camps)
     const CitySlot.inside('palace', Offset(724, 229), 340),
     const CitySlot.inside('house_of_wisdom', Offset(991, 385), 200),
     const CitySlot.inside('embassy', Offset(874, 443), 200),
     const CitySlot.inside('hospital', Offset(457, 385), 200),
     const CitySlot.inside('hero_hall', Offset(574, 443), 200),
     const CitySlot.inside('market', Offset(724, 513), 200),
-    // Barracks uses infantry_camp artwork until Batch 23 splits the 4 camps.
-    const CitySlot.inside('barracks', Offset(296, 520), 200),
+    const CitySlot.inside('infantry_camp', Offset(296, 520), 200),
+    const CitySlot.inside('archery_camp', Offset(412, 578), 200),
+    const CitySlot.inside('cavalry_camp', Offset(179, 578), 200),
+    const CitySlot.inside('siege_workshop', Offset(296, 637), 200),
     const CitySlot.inside('drill_ground', Offset(424, 701), 200),
     const CitySlot.inside('forge', Offset(1152, 520), 200),
     const CitySlot.inside('warehouse', Offset(1036, 578), 200),
@@ -124,9 +126,6 @@ class CityIsoLayout {
 
   /// Future buildings whose pads stay EMPTY with no sprite and no tap target yet.
   static const Map<String, Offset> inactivePads = {
-    'archery_camp': Offset(412, 578),
-    'cavalry_camp': Offset(179, 578),
-    'siege_workshop': Offset(296, 637),
     'prison': Offset(1152, 637),
     'wish_house': Offset(1024, 701),
   };
@@ -262,6 +261,10 @@ class CityIsoScene extends StatefulWidget {
     if (building.level >= 1) {
       switch (building.type) {
         case 'barracks':
+        case 'infantry_camp':
+        case 'archery_camp':
+        case 'cavalry_camp':
+        case 'siege_workshop':
           actions.add('train');
         case 'hospital':
           actions.add('heal');
@@ -290,7 +293,8 @@ class CityIsoScene extends StatefulWidget {
     final step = GuideStep.of(city);
     if (step == null || step.ready) return null;
     final matchesSlot = step.building == slot.type ||
-        (step.hint == 'army' && slot.type == 'barracks');
+        (step.hint == 'army' &&
+            (slot.type == 'infantry_camp' || slot.type == 'barracks'));
     if (!matchesSlot) return null;
     if (actionKeys.contains('build')) return 'build';
     if (step.hint == 'research' && actionKeys.contains('research')) {
@@ -1142,7 +1146,11 @@ class _IsoOverlayLayer extends StatelessWidget {
             );
           } else if (building != null &&
               building.level >= 1 &&
-              ((building.type == 'barracks' && city.army.trainActions.isEmpty) ||
+              ((City.isCampBuilding(building.type) &&
+                      city.army.activeActionFor(
+                            City.troopTypeForCamp(building.type) ?? 'infantry',
+                          ) ==
+                          null) ||
                   (building.type == 'house_of_wisdom' &&
                       city.research.actions.isEmpty)) &&
               visible &&
@@ -1150,7 +1158,7 @@ class _IsoOverlayLayer extends StatelessWidget {
             final zPos = pos - const Offset(0, 22);
             timers.add(Rect.fromCenter(center: zPos, width: 52, height: 18));
             final openAction =
-                building.type == 'barracks' ? 'train' : 'research';
+                City.isCampBuilding(building.type) ? 'train' : 'research';
             extras.add(
               Positioned(
                 left: zPos.dx - 26,

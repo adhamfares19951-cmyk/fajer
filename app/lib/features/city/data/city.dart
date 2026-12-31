@@ -145,6 +145,34 @@ class WarehouseInfo extends Equatable {
       ];
 }
 
+/// Server-computed demolish eligibility, duration, and refund for one level of a building.
+class DemolishInfo extends Equatable {
+  const DemolishInfo({
+    required this.canDemolish,
+    this.reason,
+    required this.toLevel,
+    required this.seconds,
+    this.refund = const {},
+  });
+
+  factory DemolishInfo.fromJson(Map<String, dynamic> json) => DemolishInfo(
+        canDemolish: json['can_demolish'] == true,
+        reason: json['reason'] as String?,
+        toLevel: (json['to_level'] as num?)?.toInt() ?? 0,
+        seconds: (json['seconds'] as num?)?.toInt() ?? 0,
+        refund: _costFrom(json['refund']),
+      );
+
+  final bool canDemolish;
+  final String? reason;
+  final int toLevel;
+  final int seconds;
+  final Map<String, int> refund;
+
+  @override
+  List<Object?> get props => [canDemolish, reason, toLevel, seconds, refund];
+}
+
 class BuildingInfo extends Equatable {
   const BuildingInfo({
     required this.id,
@@ -154,6 +182,7 @@ class BuildingInfo extends Equatable {
     required this.productionPerHour,
     this.maxLevel = 25,
     this.next,
+    this.demolish,
   });
 
   factory BuildingInfo.fromJson(Map<String, dynamic> json) => BuildingInfo(
@@ -166,6 +195,9 @@ class BuildingInfo extends Equatable {
         next: json['next'] == null
             ? null
             : NextLevel.fromJson(json['next'] as Map<String, dynamic>),
+        demolish: json['demolish'] is Map<String, dynamic>
+            ? DemolishInfo.fromJson(json['demolish'] as Map<String, dynamic>)
+            : null,
       );
 
   final int id;
@@ -181,16 +213,18 @@ class BuildingInfo extends Equatable {
 
   /// Null at max level.
   final NextLevel? next;
+  final DemolishInfo? demolish;
 
   @override
   List<Object?> get props =>
-      [id, type, plot, level, productionPerHour, maxLevel, next];
+      [id, type, plot, level, productionPerHour, maxLevel, next, demolish];
 }
 
-/// A running timer (building or upgrading).
+/// A running timer (building, upgrading, or demolishing).
 class BuildAction extends Equatable {
   const BuildAction({
     required this.id,
+    this.type = 'building_upgrade',
     required this.buildingId,
     required this.buildingType,
     required this.toLevel,
@@ -200,6 +234,7 @@ class BuildAction extends Equatable {
 
   factory BuildAction.fromJson(Map<String, dynamic> json) => BuildAction(
         id: json['id'] as int,
+        type: (json['type'] as String?) ?? 'building_upgrade',
         buildingId: json['building_id'] as int,
         buildingType: json['building_type'] as String,
         toLevel: json['to_level'] as int,
@@ -208,11 +243,14 @@ class BuildAction extends Equatable {
       );
 
   final int id;
+  final String type;
   final int buildingId;
   final String buildingType;
   final int toLevel;
   final DateTime startedAt;
   final DateTime finishesAt;
+
+  bool get isDemolish => type == 'building_demolish';
 
   Duration leftAt(DateTime now) {
     final left = finishesAt.difference(now);
@@ -228,7 +266,7 @@ class BuildAction extends Equatable {
 
   @override
   List<Object?> get props =>
-      [id, buildingId, buildingType, toLevel, startedAt, finishesAt];
+      [id, type, buildingId, buildingType, toLevel, startedAt, finishesAt];
 }
 
 class PlotInfo extends Equatable {
@@ -392,7 +430,7 @@ class TroopStack extends Equatable {
   List<Object?> get props => [type, tier, count, wounded];
 }
 
-/// A running troop training or hospital healing timer.
+/// A running troop training, troop promotion, or hospital healing timer.
 class TroopAction extends Equatable {
   const TroopAction({
     required this.id,
@@ -402,13 +440,17 @@ class TroopAction extends Equatable {
     required this.count,
     required this.startedAt,
     required this.finishesAt,
+    this.fromTier,
+    this.toTier,
   });
 
   factory TroopAction.fromJson(Map<String, dynamic> json) => TroopAction(
         id: json['id'] as int,
         type: json['type'] as String,
         troopType: json['troop_type'] as String,
-        tier: (json['tier'] as num).toInt(),
+        tier: ((json['tier'] ?? json['to_tier']) as num).toInt(),
+        fromTier: (json['from_tier'] as num?)?.toInt(),
+        toTier: (json['to_tier'] as num?)?.toInt(),
         count: (json['count'] as num).toInt(),
         startedAt: DateTime.parse(json['started_at'] as String).toUtc(),
         finishesAt: DateTime.parse(json['finishes_at'] as String).toUtc(),
@@ -418,9 +460,13 @@ class TroopAction extends Equatable {
   final String type;
   final String troopType;
   final int tier;
+  final int? fromTier;
+  final int? toTier;
   final int count;
   final DateTime startedAt;
   final DateTime finishesAt;
+
+  bool get isUpgrade => type == 'troop_upgrade';
 
   Duration leftAt(DateTime now) {
     final left = finishesAt.difference(now);
@@ -435,17 +481,30 @@ class TroopAction extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [id, type, troopType, tier, count, startedAt, finishesAt];
+  List<Object?> get props => [
+        id,
+        type,
+        troopType,
+        tier,
+        fromTier,
+        toTier,
+        count,
+        startedAt,
+        finishesAt,
+      ];
 }
 
 class TroopTypeInfo extends Equatable {
   const TroopTypeInfo({
     required this.type,
     required this.baseCost,
+    this.camp = 'infantry_camp',
     this.beats,
     this.weakTo,
     this.isMachine = false,
+    this.upkeepMult = 1.0,
+    this.loadMult = 1.0,
+    this.baseStats = const {},
     this.repairCostBase = const {},
     this.requiresResearch = const {},
     this.tierNames = const {},
@@ -463,11 +522,16 @@ class TroopTypeInfo extends Equatable {
       });
     }
 
+    final type = json['type'] as String;
     return TroopTypeInfo(
-      type: json['type'] as String,
+      type: type,
+      camp: (json['camp'] as String?) ?? City.campTypeForTroop(type),
       beats: json['beats'] as String?,
       weakTo: json['weak_to'] as String?,
       isMachine: (json['is_machine'] as bool?) ?? false,
+      upkeepMult: (json['upkeep_mult'] as num?)?.toDouble() ?? 1.0,
+      loadMult: (json['load_mult'] as num?)?.toDouble() ?? 1.0,
+      baseStats: _doubleMapFrom(json['base_stats']),
       baseCost: _doubleMapFrom(json['base_cost']),
       repairCostBase: _doubleMapFrom(json['repair_cost_base']),
       requiresResearch: _costFrom(json['requires_research']),
@@ -476,9 +540,13 @@ class TroopTypeInfo extends Equatable {
   }
 
   final String type;
+  final String camp;
   final String? beats;
   final String? weakTo;
   final bool isMachine;
+  final double upkeepMult;
+  final double loadMult;
+  final Map<String, double> baseStats;
 
   /// Cost of one tier-1 soldier; may be a fraction (3.5 wood).
   final Map<String, double> baseCost;
@@ -489,9 +557,13 @@ class TroopTypeInfo extends Equatable {
   @override
   List<Object?> get props => [
         type,
+        camp,
         beats,
         weakTo,
         isMachine,
+        upkeepMult,
+        loadMult,
+        baseStats,
         baseCost,
         repairCostBase,
         requiresResearch,
@@ -507,28 +579,36 @@ class TroopTierInfo extends Equatable {
     required this.seconds,
     required this.power,
     required this.upkeep,
+    this.statMult = 1.0,
+    this.load = 2.5,
   });
 
   factory TroopTierInfo.fromJson(Map<String, dynamic> json) => TroopTierInfo(
         tier: (json['tier'] as num).toInt(),
-        barracks: (json['barracks'] as num).toInt(),
+        barracks: ((json['camp_level'] ?? json['barracks']) as num).toInt(),
         costMult: (json['cost_mult'] as num).toDouble(),
         seconds: (json['seconds'] as num).toDouble(),
         power: (json['power'] as num).toDouble(),
         upkeep: (json['upkeep'] as num).toDouble(),
+        statMult: (json['stat_mult'] as num?)?.toDouble() ?? 1.0,
+        load: (json['load'] as num?)?.toDouble() ?? 2.5,
       );
 
   final int tier;
   final int barracks;
+  int get campLevel => barracks;
   final double costMult;
 
-  /// Per soldier; fractions are allowed (1.2 s, 0.1 power).
+  /// Per soldier; fractions are allowed (2.6 s, 0.1 power).
   final double seconds;
   final double power;
   final double upkeep;
+  final double statMult;
+  final double load;
 
   @override
-  List<Object?> get props => [tier, barracks, costMult, seconds, power, upkeep];
+  List<Object?> get props =>
+      [tier, barracks, costMult, seconds, power, upkeep, statMult, load];
 }
 
 /// Same rounding as server TroopService::ceilTotal: float noise first, then up.
@@ -538,6 +618,10 @@ class ArmyInfo extends Equatable {
   const ArmyInfo({
     this.upkeepPerHour = 0,
     this.batchCap = 1000,
+    this.campLevels = const {},
+    this.batchCaps = const {},
+    this.campSpeedBonuses = const {},
+    this.trainingSpeedByType = const {},
     this.hospitalCap = 0,
     this.hospitalLevel = 0,
     this.barracksLevel = 0,
@@ -545,11 +629,13 @@ class ArmyInfo extends Equatable {
     this.marchCap = 5000,
     this.defenseLineCap = 150000,
     this.trainActions = const [],
+    this.upgradeActions = const [],
     this.healActions = const [],
     this.types = const [],
     this.tiers = const [],
     this.healCostFactor = 0.3,
     this.healTimeFactor = 0.2,
+    this.upgradeTimeFactor = 0.70,
   });
 
   factory ArmyInfo.fromJson(Map<String, dynamic>? json) {
@@ -563,6 +649,10 @@ class ArmyInfo extends Equatable {
     return ArmyInfo(
       upkeepPerHour: (json['upkeep_per_hour'] as num?)?.toDouble() ?? 0,
       batchCap: (json['batch_cap'] as num?)?.toInt() ?? 1000,
+      campLevels: _costFrom(json['camp_levels']),
+      batchCaps: _costFrom(json['batch_caps']),
+      campSpeedBonuses: _doubleMapFrom(json['camp_speed_bonuses']),
+      trainingSpeedByType: _doubleMapFrom(json['training_speed_by_type']),
       hospitalCap: (json['hospital_cap'] as num?)?.toInt() ?? 0,
       hospitalLevel: (json['hospital_level'] as num?)?.toInt() ?? 0,
       barracksLevel: (json['barracks_level'] as num?)?.toInt() ?? 0,
@@ -570,16 +660,23 @@ class ArmyInfo extends Equatable {
       marchCap: (json['march_cap'] as num?)?.toInt() ?? 5000,
       defenseLineCap: (json['defense_line_cap'] as num?)?.toInt() ?? 150000,
       trainActions: list('train_actions', TroopAction.fromJson),
+      upgradeActions: list('upgrade_actions', TroopAction.fromJson),
       healActions: list('heal_actions', TroopAction.fromJson),
       types: list('types', TroopTypeInfo.fromJson),
       tiers: list('tiers', TroopTierInfo.fromJson),
       healCostFactor: (json['heal_cost_factor'] as num?)?.toDouble() ?? 0.3,
       healTimeFactor: (json['heal_time_factor'] as num?)?.toDouble() ?? 0.2,
+      upgradeTimeFactor:
+          (json['upgrade_time_factor'] as num?)?.toDouble() ?? 0.70,
     );
   }
 
   final double upkeepPerHour;
   final int batchCap;
+  final Map<String, int> campLevels;
+  final Map<String, int> batchCaps;
+  final Map<String, double> campSpeedBonuses;
+  final Map<String, double> trainingSpeedByType;
   final int hospitalCap;
   final int hospitalLevel;
   final int barracksLevel;
@@ -587,11 +684,38 @@ class ArmyInfo extends Equatable {
   final int marchCap;
   final int defenseLineCap;
   final List<TroopAction> trainActions;
+  final List<TroopAction> upgradeActions;
   final List<TroopAction> healActions;
   final List<TroopTypeInfo> types;
   final List<TroopTierInfo> tiers;
   final double healCostFactor;
   final double healTimeFactor;
+  final double upgradeTimeFactor;
+
+  List<TroopAction> get allCampActions => [...trainActions, ...upgradeActions];
+
+  int campLevelFor(String troopType) =>
+      campLevels.containsKey(troopType) ? campLevels[troopType]! : barracksLevel;
+
+  int batchCapFor(String troopType) =>
+      batchCaps.containsKey(troopType) ? batchCaps[troopType]! : batchCap;
+
+  double campSpeedBonusFor(String troopType) =>
+      campSpeedBonuses[troopType] ?? 0.0;
+
+  double trainingSpeedFor(String troopType, double fallbackCityBonus) =>
+      trainingSpeedByType[troopType] ??
+      (fallbackCityBonus + campSpeedBonusFor(troopType));
+
+  TroopAction? activeActionFor(String troopType) {
+    for (final a in trainActions) {
+      if (a.troopType == troopType) return a;
+    }
+    for (final a in upgradeActions) {
+      if (a.troopType == troopType) return a;
+    }
+    return null;
+  }
 
   TroopTypeInfo? typeInfo(String type) {
     for (final t in types) {
@@ -605,6 +729,34 @@ class ArmyInfo extends Equatable {
       if (t.tier == tier) return t;
     }
     return null;
+  }
+
+  /// Display-only unit stats derived strictly from server unit_stats * tier_stat_mult.
+  ({
+    double attack,
+    double defense,
+    double hp,
+    double load,
+    double upkeep,
+    double power,
+  }) unitStats(String type, int tier) {
+    final typeDef = typeInfo(type);
+    final tierDef = tierInfo(tier);
+    final mult = tierDef?.statMult ?? 1.0;
+    final atk = (typeDef?.baseStats['attack'] ?? 0) * mult;
+    final def = (typeDef?.baseStats['defense'] ?? 0) * mult;
+    final hp = (typeDef?.baseStats['hp'] ?? 0) * mult;
+    final load = (tierDef?.load ?? 2.5) * (typeDef?.loadMult ?? 1.0);
+    final upkeep = (tierDef?.upkeep ?? 0) * (typeDef?.upkeepMult ?? 1.0);
+    final power = tierDef?.power ?? 0;
+    return (
+      attack: atk,
+      defense: def,
+      hp: hp,
+      load: load,
+      upkeep: upkeep,
+      power: power,
+    );
   }
 
   /// Same formula as server TroopService::trainingCost.
@@ -621,11 +773,37 @@ class ArmyInfo extends Equatable {
     );
   }
 
+  /// Same formula as server TroopService::upgradeCost (strictly difference between tiers).
+  Map<String, int> upgradeCost(
+    String type,
+    int fromTier,
+    int toTier,
+    int count,
+  ) {
+    if (toTier <= fromTier || count <= 0) return const {};
+    final toCost = trainingCost(type, toTier, count);
+    final fromCost = trainingCost(type, fromTier, count);
+    return toCost.map(
+      (res, amt) => MapEntry(res, math.max(0, amt - (fromCost[res] ?? 0))),
+    );
+  }
+
   /// Same formula as server TroopService::trainingSeconds.
   int trainingSeconds(int tier, int count) {
     final tierDef = tierInfo(tier);
     if (tierDef == null || count <= 0) return 0;
     return math.max(1, _ceilTotal(tierDef.seconds * count));
+  }
+
+  /// Same formula as server TroopService::upgradeSeconds.
+  int upgradeSeconds(int fromTier, int toTier, int count) {
+    final fromDef = tierInfo(fromTier);
+    final toDef = tierInfo(toTier);
+    if (fromDef == null || toDef == null || toTier <= fromTier || count <= 0) {
+      return 0;
+    }
+    final rawDiff = math.max(0.0, (toDef.seconds - fromDef.seconds) * count);
+    return math.max(1, _ceilTotal(rawDiff * upgradeTimeFactor));
   }
 
   /// Same formula as server TroopService::stacksPower, for one stack.
@@ -664,6 +842,10 @@ class ArmyInfo extends Equatable {
   List<Object?> get props => [
         upkeepPerHour,
         batchCap,
+        campLevels,
+        batchCaps,
+        campSpeedBonuses,
+        trainingSpeedByType,
         hospitalCap,
         hospitalLevel,
         barracksLevel,
@@ -671,11 +853,13 @@ class ArmyInfo extends Equatable {
         marchCap,
         defenseLineCap,
         trainActions,
+        upgradeActions,
         healActions,
         types,
         tiers,
         healCostFactor,
         healTimeFactor,
+        upgradeTimeFactor,
       ];
 }
 
@@ -2368,9 +2552,34 @@ class City extends Equatable {
     return 0;
   }
 
+  static const List<String> campBuildingTypes = [
+    'infantry_camp',
+    'archery_camp',
+    'cavalry_camp',
+    'siege_workshop',
+  ];
+
+  static String campTypeForTroop(String troopType) => switch (troopType) {
+        'archer' => 'archery_camp',
+        'cavalry' => 'cavalry_camp',
+        'siege' => 'siege_workshop',
+        _ => 'infantry_camp',
+      };
+
+  static String? troopTypeForCamp(String campType) => switch (campType) {
+        'infantry_camp' || 'barracks' => 'infantry',
+        'archery_camp' => 'archer',
+        'cavalry_camp' => 'cavalry',
+        'siege_workshop' => 'siege',
+        _ => null,
+      };
+
+  static bool isCampBuilding(String type) => troopTypeForCamp(type) != null;
+
   bool hasDueTimer(DateTime now) =>
       actions.any((a) => !a.finishesAt.isAfter(now)) ||
       army.trainActions.any((a) => !a.finishesAt.isAfter(now)) ||
+      army.upgradeActions.any((a) => !a.finishesAt.isAfter(now)) ||
       army.healActions.any((a) => !a.finishesAt.isAfter(now)) ||
       research.actions.any((a) => !a.finishesAt.isAfter(now)) ||
       forge.actions.any((a) => !a.finishesAt.isAfter(now)) ||
@@ -2382,6 +2591,15 @@ class City extends Equatable {
   BuildingInfo? buildingOfType(String type) {
     for (final b in buildings) {
       if (b.type == type && b.plot == null) return b;
+    }
+    if (type == 'infantry_camp') {
+      for (final b in buildings) {
+        if (b.type == 'barracks' && b.plot == null) return b;
+      }
+    } else if (type == 'barracks') {
+      for (final b in buildings) {
+        if (b.type == 'infantry_camp' && b.plot == null) return b;
+      }
     }
     return null;
   }

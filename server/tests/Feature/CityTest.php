@@ -46,7 +46,7 @@ class CityTest extends TestCase
         $this->assertSame(5000, $this->wheat($city)['amount']);
         $this->assertEquals(100, $this->wheat($city)['rate_per_hour']);
         $this->assertSame(100000, $this->wheat($city)['capacity']);
-        $this->assertSame(['barracks', 'palace', 'farm', 'sawmill'], array_column($city['buildings'], 'type'));
+        $this->assertSame(['infantry_camp', 'palace', 'farm', 'sawmill'], array_column($city['buildings'], 'type'));
         $this->assertNull($city['buildings'][0]['plot']);
         $this->assertSame(1, $city['buildings'][2]['plot']);
     }

@@ -137,6 +137,7 @@ class BonusResolver
             'titles' => $this->titleBonuses($city),
             'buffs' => $this->buffBonuses($city),
             'alliance' => $this->allianceBonuses($city),
+            'camp' => $this->campBonuses($city, $context),
         ];
     }
 
@@ -206,5 +207,30 @@ class BonusResolver
     protected function allianceBonuses(City $city): array
     {
         return app(AllianceService::class)->techBonusesFor($city);
+    }
+
+    /**
+     * Per-camp training speed bonus (+1% per camp level, up to +25%, for its OWN troop type only).
+     * Never grants attack, defense, or HP.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, float>
+     */
+    protected function campBonuses(City $city, array $context = []): array
+    {
+        $troopType = $context['troop_type'] ?? null;
+        if (! is_string($troopType) || ! in_array($troopType, GameConfig::troopTypes(), true)) {
+            return [];
+        }
+
+        $campType = GameConfig::campTypeForTroop($troopType);
+        $level = (int) ($city->buildings()->where('type', $campType)->value('level') ?? 0);
+        if ($level <= 0) {
+            return [];
+        }
+
+        return [
+            'training_speed' => round($level * GameConfig::campTrainingSpeedPerLevel(), 4),
+        ];
     }
 }

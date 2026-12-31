@@ -98,7 +98,7 @@ City _stage2City({int palaceLevel = 15, bool constructingFarm = false}) =>
         building(6, 'market', 8),
         building(
           7,
-          'barracks',
+          'infantry_camp',
           12,
           next: {
             'level': 13,
@@ -347,7 +347,7 @@ void main() {
 
     expect(CityIsoScene.radialActionKeys(city, slotOf('palace')),
         ['details', 'upgrade']);
-    expect(CityIsoScene.radialActionKeys(city, slotOf('barracks')),
+    expect(CityIsoScene.radialActionKeys(city, slotOf('infantry_camp')),
         ['details', 'upgrade', 'train']);
     expect(CityIsoScene.radialActionKeys(city, slotOf('hospital')),
         ['details', 'heal']);
@@ -377,7 +377,7 @@ void main() {
     phone(tester, const Size(360, 640));
     final city = _stage2City(palaceLevel: 1, constructingFarm: true);
     final barracks =
-        CityIsoLayout.slots.firstWhere((s) => s.type == 'barracks');
+        CityIsoLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
     final actions = <(CitySlot, String)>[];
 
     await tester.pumpWidget(
@@ -516,7 +516,7 @@ void main() {
     final city = _stage2City();
     final cubit = mockCity(city);
     final barracksSlot =
-        CityIsoLayout.slots.firstWhere((s) => s.type == 'barracks');
+        CityIsoLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
 
     for (final locale in const [Locale('ar'), Locale('en')]) {
       // Screen 4: Training

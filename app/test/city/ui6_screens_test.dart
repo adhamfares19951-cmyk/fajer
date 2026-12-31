@@ -807,7 +807,7 @@ void main() {
         'palace_level': 10,
         'buildings': [
           building(1, 'palace', 10),
-          building(2, 'barracks', 6),
+          building(2, 'infantry_camp', 6),
           building(3, 'house_of_wisdom', 6),
         ],
       });
@@ -829,11 +829,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      final sleepBarracks = find.byKey(const ValueKey('sleep_badge_barracks'));
+      final sleepBarracks = find.byKey(const ValueKey('sleep_badge_infantry_camp'));
       expect(sleepBarracks, findsOneWidget);
       await tester.tap(sleepBarracks);
       await tester.pump();
-      expect(opened, contains('barracks:train'));
+      expect(opened, contains('infantry_camp:train'));
 
       // Focus on house_of_wisdom to verify its idle Zzz sleep badge & tap action.
       await tester.pumpWidget(

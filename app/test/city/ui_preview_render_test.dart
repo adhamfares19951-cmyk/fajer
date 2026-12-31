@@ -942,7 +942,7 @@ void main() {
       );
 
       final barracksSlot =
-          CityIsoLayout.slots.firstWhere((s) => s.type == 'barracks');
+          CityIsoLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
 
       // 04. Training (Barracks)
       var key = GlobalKey();

@@ -27,7 +27,10 @@ City _palace25City() => testCity({
         building(4, 'hospital', 25),
         building(5, 'hero_hall', 25),
         building(6, 'market', 25),
-        building(7, 'barracks', 25),
+        building(7, 'infantry_camp', 25),
+        building(14, 'archery_camp', 25),
+        building(15, 'cavalry_camp', 25),
+        building(16, 'siege_workshop', 25),
         building(8, 'drill_ground', 25),
         building(9, 'forge', 25),
         building(10, 'warehouse', 25),
@@ -159,7 +162,7 @@ void main() {
       () {
     final city = _palace25City();
 
-    // Every single one of the 22 active slots hits itself at its exact center.
+    // Every single one of the 25 active slots hits itself at its exact center.
     for (final slot in CityIsoLayout.slots) {
       final hit = CityIsoScene.hitTest(city, slot.center);
       expect(hit, isNotNull, reason: 'missed ${slot.type ?? slot.plot}');

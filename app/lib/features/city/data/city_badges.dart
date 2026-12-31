@@ -31,12 +31,19 @@ class CityBadges extends Equatable {
 
     final heroes = _heroes(city, now);
     final army = city.army;
-    final canTrain = army.barracksLevel > 0 &&
-        army.trainActions.isEmpty &&
-        !city.hungry &&
-        army.types.any((t) =>
-            t.requiresResearch.isEmpty &&
-            canAfford(army.trainingCost(t.type, 1, 1)));
+    final readyCamps = <String>{};
+    if (!city.hungry) {
+      for (final t in army.types) {
+        if (t.requiresResearch.isNotEmpty) continue;
+        final campLvl = army.campLevelFor(t.type);
+        if (campLvl > 0 &&
+            army.activeActionFor(t.type) == null &&
+            canAfford(army.trainingCost(t.type, 1, 1))) {
+          readyCamps.add(t.camp);
+        }
+      }
+    }
+    final canTrain = readyCamps.isNotEmpty;
     final canHeal = army.hospitalLevel > 0 &&
         army.healActions.isEmpty &&
         city.totalWounded > 0;
@@ -67,7 +74,7 @@ class CityBadges extends Equatable {
           server('achievements') > 0,
       readyBuildings: {
         if (_canResearch(city, canAfford)) 'house_of_wisdom',
-        if (canTrain) 'barracks',
+        ...readyCamps,
         if (canHeal) 'hospital',
         if (heroes > 0) 'hero_hall',
         if (_canCraft(city, canAfford)) 'forge',

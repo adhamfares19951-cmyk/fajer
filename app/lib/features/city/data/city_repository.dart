@@ -21,6 +21,9 @@ class CityRepository {
   Future<City> upgrade(int buildingId) async =>
       _read(await _api.post('/city/buildings/$buildingId/upgrade'));
 
+  Future<City> demolish(int buildingId) async =>
+      _read(await _api.post('/city/buildings/$buildingId/demolish'));
+
   /// [plot] is null for buildings inside the wall.
   Future<City> build(String type, {int? plot}) async => _read(await _api
       .post('/city/buildings', {'type': type, if (plot != null) 'plot': plot}));
@@ -37,6 +40,19 @@ class CityRepository {
       _read(await _api.post('/city/troops/train', {
         'type': type,
         'tier': tier,
+        'count': count,
+      }));
+
+  Future<City> upgradeTroops({
+    required String type,
+    required int fromTier,
+    required int toTier,
+    required int count,
+  }) async =>
+      _read(await _api.post('/city/troops/upgrade', {
+        'type': type,
+        'from_tier': fromTier,
+        'to_tier': toTier,
         'count': count,
       }));
 

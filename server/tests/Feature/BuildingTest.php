@@ -65,7 +65,7 @@ class BuildingTest extends TestCase
         $this->assertCount(9, $city['plots']);
         $this->assertNull($city['plots'][2]['building_id']);
         $this->assertSame('iron_mine', $city['plots'][8]['only_type']);
-        $this->assertCount(17, $city['catalog']);
+        $this->assertCount(20, $city['catalog']);
         $this->assertSame(500, $city['gold']);
         $this->assertSame([], $city['actions']);
     }
@@ -83,7 +83,7 @@ class BuildingTest extends TestCase
         $city = $this->city();
 
         $this->assertSame(2, $city['palace_level']);
-        $this->assertSame(220, $city['power']);
+        $this->assertSame(213, $city['power']);
         $this->assertSame([], $city['actions']);
         $this->assertDatabaseHas('timed_actions', ['type' => 'building_upgrade', 'status' => 'done']);
     }
@@ -111,7 +111,7 @@ class BuildingTest extends TestCase
     {
         $this->act('city/buildings/'.$this->buildingId('palace').'/upgrade')->assertOk();
 
-        $this->act('city/buildings/'.$this->buildingId('barracks').'/upgrade')
+        $this->act('city/buildings/'.$this->buildingId('infantry_camp').'/upgrade')
             ->assertStatus(422)->assertJson(['code' => 'builder_busy']);
         $this->act('city/buildings/'.$this->buildingId('palace').'/upgrade')
             ->assertStatus(422)->assertJson(['code' => 'already_upgrading']);
@@ -155,7 +155,7 @@ class BuildingTest extends TestCase
         $this->act('city/buildings', ['type' => 'farm', 'plot' => 5])->assertStatus(422)->assertJson(['code' => 'plot_locked']);
         $this->act('city/buildings', ['type' => 'farm'])->assertStatus(422)->assertJson(['code' => 'plot_required']);
         $this->act('city/buildings', ['type' => 'market'])->assertStatus(422)->assertJson(['code' => 'locked']);
-        $this->act('city/buildings', ['type' => 'barracks'])->assertStatus(422)->assertJson(['code' => 'already_built']);
+        $this->act('city/buildings', ['type' => 'infantry_camp'])->assertStatus(422)->assertJson(['code' => 'already_built']);
         $this->act('city/buildings', ['type' => 'castle'])->assertStatus(422);
     }
 

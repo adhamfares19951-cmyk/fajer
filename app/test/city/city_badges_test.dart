@@ -62,8 +62,8 @@ void main() {
     );
   });
 
-  test('an idle barracks is ready, a poor or hungry city is not', () {
-    expect(badges(testCity({'army': army()})).readyBuildings, {'barracks'});
+  test('an idle camp is ready, a poor or hungry city is not', () {
+    expect(badges(testCity({'army': army()})).readyBuildings, {'infantry_camp'});
     expect(
       badges(testCity({'army': army()}), rich: false).readyBuildings,
       isEmpty,
@@ -82,7 +82,7 @@ void main() {
       ],
     }));
     expect(b.army, 2);
-    expect(b.readyBuildings, containsAll(['barracks', 'hospital']));
+    expect(b.readyBuildings, containsAll(['infantry_camp', 'hospital']));
   });
 
   test('chests in the emir store: one until the daily one is taken', () {

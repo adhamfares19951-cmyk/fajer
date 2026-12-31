@@ -54,11 +54,23 @@ return [
         9 => 'iron_mine',
     ],
 
-    // Batch 22a: Palace upgrade prerequisites. Each threshold applies from that level onward,
-    // requiring every listed building to be at (target_palace_level - 1).
+    // Military training camps (Batch 23 — 4 parallel camps replacing single barracks).
+    'camp_types' => ['infantry_camp', 'archery_camp', 'cavalry_camp', 'siege_workshop'],
+
+    // Batch 23: Building demolition rules (1 level at a time, 50% time capped at 30 min).
+    'demolish' => [
+        'protected_types' => ['palace', 'wall', 'warehouse', 'iron_mine', 'infantry_camp'],
+        'time_factor' => 0.50,
+        'max_seconds' => 1800,
+        'refund_ratio_resource' => 0.0,
+        'refund_ratio_other' => 0.10,
+    ],
+
+    // Batch 22a + Batch 23: Palace upgrade prerequisites. Each threshold applies from that level onward,
+    // requiring every listed building to be at (target_palace_level - 1). `any_camp` means at least one camp.
     'palace_requires_previous_level' => [
-        8 => ['wall', 'barracks'],
-        16 => ['wall', 'barracks', 'warehouse'],
+        8 => ['wall', 'any_camp'],
+        16 => ['wall', 'any_camp', 'warehouse'],
     ],
 
     'types' => [
@@ -77,8 +89,15 @@ return [
             'base_cost' => ['wheat' => 200, 'wood' => 200, 'stone' => 100, 'dinar' => 0]],
         'warehouse' => ['max' => 25, 'unlock' => 2, 'base_time' => 60, 'base_power' => 6,
             'base_cost' => ['wheat' => 150, 'wood' => 250, 'stone' => 100, 'dinar' => 0]],
-        'barracks' => ['max' => 25, 'unlock' => 0, 'base_time' => 60, 'base_power' => 10,
-            'base_cost' => ['wheat' => 250, 'wood' => 250, 'stone' => 50, 'dinar' => 0]],
+        // Batch 23: 4 parallel camps (40% of legacy barracks cost & time; base_power 3+3+2+2 = 10 -> 0 power jump).
+        'infantry_camp' => ['max' => 25, 'unlock' => 0, 'base_time' => 24, 'base_power' => 3,
+            'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
+        'archery_camp' => ['max' => 25, 'unlock' => 2, 'base_time' => 24, 'base_power' => 2,
+            'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
+        'cavalry_camp' => ['max' => 25, 'unlock' => 3, 'base_time' => 24, 'base_power' => 3,
+            'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
+        'siege_workshop' => ['max' => 25, 'unlock' => 5, 'base_time' => 24, 'base_power' => 2,
+            'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
         'drill_ground' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 10,
             'base_cost' => ['wheat' => 250, 'wood' => 300, 'stone' => 100, 'dinar' => 0]],
         'hospital' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 8,
@@ -102,7 +121,7 @@ return [
     // What a new city gets on sign-up: [type, plot (null = inside the wall), level].
     'starting_buildings' => [
         ['palace', null, 1],
-        ['barracks', null, 1],
+        ['infantry_camp', null, 1],
         ['farm', 1, 1],
         ['sawmill', 2, 1],
     ],

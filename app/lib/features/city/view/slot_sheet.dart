@@ -176,13 +176,25 @@ class _BuildingDetails extends StatelessWidget {
     if (building.level <= 0) return null;
     switch (building.type) {
       case 'barracks':
+      case 'infantry_camp':
+      case 'archery_camp':
+      case 'cavalry_camp':
+      case 'siege_workshop':
+        final troopType = City.troopTypeForCamp(building.type) ?? 'infantry';
         return GameButton(
           label: s.tabTrain,
-          icon: Icons.military_tech,
+          icon: troopType == 'siege'
+              ? Icons.precision_manufacturing
+              : Icons.military_tech,
           height: 46,
           onTap: () {
             Navigator.of(context).pop();
-            showArmySheet(hostContext, initialTab: ArmyTab.train);
+            showArmySheet(
+              hostContext,
+              initialTab:
+                  troopType == 'siege' ? ArmyTab.siege : ArmyTab.train,
+              initialTroopType: troopType,
+            );
           },
         );
       case 'hospital':
@@ -321,6 +333,27 @@ class _BuildingDetails extends StatelessWidget {
           value:
               '${AppStrings.ltr('+${s.compactAmount(building.productionPerHour)}')}${s.perHour}',
         ),
+      if (City.isCampBuilding(building.type) && building.level > 0) ...[
+        () {
+          final troopType = City.troopTypeForCamp(building.type) ?? 'infantry';
+          final cap = city.army.batchCapFor(troopType);
+          final spdPct = (city.army.campSpeedBonusFor(troopType) * 100).round();
+          return Column(
+            children: [
+              _StatLine(
+                label: s.batchCap,
+                value: s.compactAmount(cap),
+              ),
+              if (spdPct > 0)
+                _StatLine(
+                  label: s.campSpeedBonus,
+                  value: AppStrings.ltr('+$spdPct%'),
+                  accent: true,
+                ),
+            ],
+          );
+        }(),
+      ],
       if (building.type == 'warehouse' && city.warehouse != null) ...[
         _StatLine(
           label: s.warehouseCapacity,
@@ -388,7 +421,9 @@ class _BuildingDetails extends StatelessWidget {
         // A new building already says "under construction" in the line above.
         if (building.level > 0)
           Text(
-            '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
+            action.isDemolish
+                ? '${s.demolishing} ${s.arrow} ${s.level} ${action.toLevel}'
+                : '${s.upgrading} ${s.arrow} ${s.level} ${action.toLevel}',
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
@@ -496,9 +531,13 @@ class _BuildingDetails extends StatelessWidget {
           city.palaceLevel >= next.requiresPalace!;
       final missingBuildings = <MapEntry<String, int>>[];
       for (final req in next.requiresBuildings.entries) {
-        final have = city.buildings
-            .where((b) => b.type == req.key)
-            .fold<int>(0, (best, b) => b.level > best ? b.level : best);
+        final have = req.key == 'any_camp'
+            ? city.buildings
+                .where((b) => City.isCampBuilding(b.type))
+                .fold<int>(0, (best, b) => b.level > best ? b.level : best)
+            : city.buildings
+                .where((b) => b.type == req.key)
+                .fold<int>(0, (best, b) => b.level > best ? b.level : best);
         if (have < req.value) {
           missingBuildings.add(req);
         }
@@ -570,6 +609,56 @@ class _BuildingDetails extends StatelessWidget {
         primary: upgradeBtn,
         secondary: secondary,
       );
+    }
+
+    // Batch 23: Demolish action (shown only when server confirms can_demolish and no timer runs).
+    final demolishInfo = building.demolish;
+    if (action == null &&
+        building.level > 0 &&
+        demolishInfo != null &&
+        demolishInfo.canDemolish) {
+      children.addAll([
+        const SizedBox(height: 12),
+        GameButton(
+          key: const ValueKey('demolish_building_btn'),
+          label:
+              '${s.demolish} (${s.formatClock(Duration(seconds: demolishInfo.seconds))})',
+          icon: Icons.delete_outline,
+          variant: GameButtonVariant.red,
+          height: 40,
+          busy: state.busy,
+          onTap: city.builderBusy || state.busy
+              ? null
+              : () async {
+                  final timeStr =
+                      s.formatClock(Duration(seconds: demolishInfo.seconds));
+                  final baseMsg = demolishInfo.toLevel <= 0
+                      ? s.demolishConfirmRemove(building.type, timeStr)
+                      : s.demolishConfirmLevel(
+                          building.type,
+                          demolishInfo.toLevel,
+                          timeStr,
+                        );
+                  final refundParts = demolishInfo.refund.entries
+                      .where((e) => e.value > 0)
+                      .map((e) =>
+                          '${s.resource(e.key)}: ${s.compactAmount(e.value)}')
+                      .join(' · ');
+                  final refundLine = refundParts.isEmpty
+                      ? s.demolishNoRefund
+                      : '${s.demolishRefundLabel}: $refundParts';
+                  final sure = await confirmAction(
+                    context,
+                    title: s.demolishConfirmTitle,
+                    message: '$baseMsg\n$refundLine',
+                    confirmLabel: s.demolish,
+                  );
+                  if (sure && context.mounted) {
+                    await cubit.demolish(building);
+                  }
+                },
+        ),
+      ]);
     }
 
     final scrollBody = SingleChildScrollView(

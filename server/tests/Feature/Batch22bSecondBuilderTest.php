@@ -69,7 +69,7 @@ class Batch22bSecondBuilderTest extends TestCase
         $palace->update(['level' => 9]);
         $city->update(['palace_level' => 9]);
         Building::updateOrCreate(['city_id' => $city->id, 'type' => 'wall', 'plot' => 0], ['level' => 9]);
-        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'barracks', 'plot' => 0], ['level' => 9]);
+        Building::updateOrCreate(['city_id' => $city->id, 'type' => 'infantry_camp', 'plot' => 0], ['level' => 9]);
         Building::updateOrCreate(['city_id' => $city->id, 'type' => 'warehouse', 'plot' => 0], ['level' => 9]);
 
         // Start upgrading Palace 9 -> 10: while running, player STILL has only 1 builder.
@@ -104,7 +104,7 @@ class Batch22bSecondBuilderTest extends TestCase
         $city->update(['palace_level' => 10]);
         $farm = Building::where('city_id', $city->id)->where('type', 'farm')->firstOrFail();
         $sawmill = Building::where('city_id', $city->id)->where('type', 'sawmill')->firstOrFail();
-        $barracks = Building::where('city_id', $city->id)->where('type', 'barracks')->firstOrFail();
+        $barracks = Building::where('city_id', $city->id)->where('type', 'infantry_camp')->firstOrFail();
 
         // Start 1st upgrade (farm)
         $this->withToken($token)->postJson("/api/v1/city/buildings/{$farm->id}/upgrade")->assertOk();
@@ -139,7 +139,7 @@ class Batch22bSecondBuilderTest extends TestCase
         $city->update(['palace_level' => 10]);
         $farm = Building::where('city_id', $city->id)->where('type', 'farm')->firstOrFail();
         $sawmill = Building::where('city_id', $city->id)->where('type', 'sawmill')->firstOrFail();
-        $barracks = Building::where('city_id', $city->id)->where('type', 'barracks')->firstOrFail();
+        $barracks = Building::where('city_id', $city->id)->where('type', 'infantry_camp')->firstOrFail();
 
         $service = app(BuildingService::class);
         DB::transaction(function () use ($service, $city, $farm, $sawmill, $barracks) {
@@ -167,7 +167,7 @@ class Batch22bSecondBuilderTest extends TestCase
         $cityA->update(['palace_level' => 10]);
         $farm = Building::where('city_id', $cityA->id)->where('type', 'farm')->firstOrFail();
         $sawmill = Building::where('city_id', $cityA->id)->where('type', 'sawmill')->firstOrFail();
-        $barracks = Building::where('city_id', $cityA->id)->where('type', 'barracks')->firstOrFail();
+        $barracks = Building::where('city_id', $cityA->id)->where('type', 'infantry_camp')->firstOrFail();
 
         // Put both players in the same alliance for alliance help test.
         $alliance = Alliance::create([

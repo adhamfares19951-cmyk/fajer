@@ -30,11 +30,12 @@ IconData troopIcon(String type) => switch (type) {
       _ => Icons.groups,
     };
 
-/// Opens the Army / Barracks / Hospital full-screen `Kit2Screen` (Screens 4 & 33).
+/// Opens the Army / Camp / Hospital full-screen `Kit2Screen` (Screens 4 & 33).
 /// Stays live as timers tick.
 Future<void> showArmySheet(
   BuildContext context, {
   ArmyTab initialTab = ArmyTab.overview,
+  String? initialTroopType,
 }) {
   final cubit = context.read<CityCubit>()..clearActionError();
 
@@ -43,16 +44,23 @@ Future<void> showArmySheet(
       fullscreenDialog: true,
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: _ArmyFullScreen(initialTab: initialTab),
+        child: _ArmyFullScreen(
+          initialTab: initialTab,
+          initialTroopType: initialTroopType,
+        ),
       ),
     ),
   );
 }
 
 class _ArmyFullScreen extends StatefulWidget {
-  const _ArmyFullScreen({required this.initialTab});
+  const _ArmyFullScreen({
+    required this.initialTab,
+    this.initialTroopType,
+  });
 
   final ArmyTab initialTab;
+  final String? initialTroopType;
 
   @override
   State<_ArmyFullScreen> createState() => _ArmyFullScreenState();
@@ -60,6 +68,15 @@ class _ArmyFullScreen extends StatefulWidget {
 
 class _ArmyFullScreenState extends State<_ArmyFullScreen> {
   late ArmyTab _tab = widget.initialTab;
+  late String _selectedType = widget.initialTroopType ??
+      (widget.initialTab == ArmyTab.siege ? 'siege' : 'infantry');
+
+  String _activeBuildingKey() {
+    if (_tab == ArmyTab.heal) return 'hospital';
+    if (_tab == ArmyTab.siege) return 'siege_workshop';
+    if (_tab == ArmyTab.train) return City.campTypeForTroop(_selectedType);
+    return 'infantry_camp';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,12 +84,11 @@ class _ArmyFullScreenState extends State<_ArmyFullScreen> {
     return BlocBuilder<CityCubit, CityState>(
       builder: (context, state) {
         final city = state.city;
-        final title = _tab == ArmyTab.heal
-            ? s.building('hospital')
-            : s.building('barracks');
-        final interior = GameArt.buildingInterior(
-          _tab == ArmyTab.heal ? 'hospital' : 'barracks',
-        );
+        final buildingKey = _activeBuildingKey();
+        final title = _tab == ArmyTab.overview
+            ? s.armyOverview
+            : s.building(buildingKey);
+        final interior = GameArt.buildingInterior(buildingKey);
 
         return Kit2Screen(
           title: title,
@@ -112,9 +128,15 @@ class _ArmyFullScreenState extends State<_ArmyFullScreen> {
               ),
               ArmySheet(
                 initialTab: _tab,
+                initialTroopType: _selectedType,
                 fullScreen: true,
                 onTabChanged: (t) {
                   if (_tab != t) setState(() => _tab = t);
+                },
+                onTroopTypeChanged: (type) {
+                  if (_selectedType != type) {
+                    setState(() => _selectedType = type);
+                  }
                 },
               ),
             ],
@@ -125,17 +147,23 @@ class _ArmyFullScreenState extends State<_ArmyFullScreen> {
   }
 }
 
+enum _CampMode { train, upgrade }
+
 class ArmySheet extends StatefulWidget {
   const ArmySheet({
     super.key,
     this.initialTab = ArmyTab.overview,
+    this.initialTroopType,
     this.fullScreen = false,
     this.onTabChanged,
+    this.onTroopTypeChanged,
   });
 
   final ArmyTab initialTab;
+  final String? initialTroopType;
   final bool fullScreen;
   final ValueChanged<ArmyTab>? onTabChanged;
+  final ValueChanged<String>? onTroopTypeChanged;
 
   @override
   State<ArmySheet> createState() => _ArmySheetState();
@@ -143,9 +171,13 @@ class ArmySheet extends StatefulWidget {
 
 class _ArmySheetState extends State<ArmySheet> {
   late ArmyTab _tab = widget.initialTab;
-  String _selectedType = 'infantry';
+  late String _selectedType = widget.initialTroopType ?? 'infantry';
   int _selectedTier = 1;
   int _trainCount = 100;
+
+  _CampMode _campMode = _CampMode.train;
+  int _upgradeFromTier = 1;
+  int _upgradeCount = 1;
 
   String? _healType;
   int? _healTier;
@@ -298,6 +330,14 @@ class _ArmySheetState extends State<ArmySheet> {
             action: action,
             state: state,
             title: s.trainingInProgress,
+          ),
+        ],
+        for (final action in army.upgradeActions) ...[
+          const SizedBox(height: 12),
+          _TroopTimerCard(
+            action: action,
+            state: state,
+            title: s.upgradingTroops,
           ),
         ],
         for (final action in army.healActions) ...[
@@ -453,55 +493,168 @@ class _ArmySheetState extends State<ArmySheet> {
     );
   }
 
-  // ---------------------------------------------------------------- Train
+  // ---------------------------------------------------------------- Camp Page (Train & Upgrade)
 
-  Widget _buildTrain(BuildContext context, CityState state, City city) {
+  List<int> _upgradeableLowerTiers(City city, String type, int targetTier) => [
+        for (var t = 1; t < targetTier; t++)
+          if (city.troopCount(type, t) > 0) t,
+      ];
+
+  int _resolveUpgradeFromTier(City city, String type, int targetTier) {
+    final opts = _upgradeableLowerTiers(city, type, targetTier);
+    if (opts.isEmpty) return 1;
+    if (opts.contains(_upgradeFromTier)) return _upgradeFromTier;
+    return opts.last;
+  }
+
+  int _maxAffordableUpgrade(
+    ArmyInfo army,
+    CityState state,
+    String type,
+    int fromTier,
+    int toTier,
+    int cap,
+  ) {
+    var low = 0;
+    var high = cap;
+    while (low < high) {
+      final mid = (low + high + 1) ~/ 2;
+      if (state.canAfford(army.upgradeCost(type, fromTier, toTier, mid))) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return low;
+  }
+
+  Widget _buildCampContent(
+    BuildContext context,
+    CityState state,
+    City city, {
+    required String type,
+    required bool showTypeSelector,
+  }) {
     final s = AppStrings.of(context);
     final army = city.army;
-
-    if (army.barracksLevel < 1) {
-      return _EmptyNotice(
-        icon: Icons.lock_outline,
-        text: s.needsBarracks(1),
-        to: const CityDestination.building('barracks'),
-      );
-    }
+    final campType = City.campTypeForTroop(type);
+    final campLvl = army.campLevelFor(type);
 
     final types = army.types.where((t) => !t.isMachine).toList();
-    if (types.isNotEmpty && !types.any((t) => t.type == _selectedType)) {
-      _selectedType = types.first.type;
-    }
-
     final tiers = army.tiers;
     final selectedTierInfo = army.tierInfo(_selectedTier);
-    final batchCap = math.max(1, army.batchCap);
-    final count = _trainCount.clamp(1, batchCap);
+    final batchCap = math.max(1, army.batchCapFor(type));
+    final campSpeedPct = (army.campSpeedBonusFor(type) * 100).round();
+    final bonus = army.trainingSpeedFor(
+      type,
+      city.bonuses['training_speed'] ?? 0.0,
+    );
+    final activeCampAction = army.activeActionFor(type);
+
+    final typeDef = army.typeInfo(type);
+    final researchLevels = {
+      for (final t in city.research.techs) t.key: t.level,
+    };
+    var researchUnlocked = true;
+    if (typeDef != null) {
+      for (final entry in typeDef.requiresResearch.entries) {
+        if ((researchLevels[entry.key] ?? 0) < entry.value) {
+          researchUnlocked = false;
+          break;
+        }
+      }
+    }
 
     final tierUnlocked = selectedTierInfo != null &&
-        army.barracksLevel >= selectedTierInfo.barracks;
-    final cost = army.trainingCost(_selectedType, _selectedTier, count);
-    final seconds = army.trainingSeconds(_selectedTier, count);
-    final afford = state.canAfford(cost);
-    final trainingBusy = army.trainActions.isNotEmpty;
-    final bonus = city.bonuses['training_speed'] ?? 0.0;
-    final boosted = bonus > 0
-        ? math.max(1, (seconds / (1.0 + bonus)).ceil())
-        : seconds;
+        campLvl >= selectedTierInfo.campLevel &&
+        researchUnlocked;
+    final stats = army.unitStats(type, _selectedTier);
+    final upgradeSources = _upgradeableLowerTiers(city, type, _selectedTier);
+    final canShowUpgradeMode = _selectedTier > 1 && tierUnlocked;
+    final effectiveMode =
+        canShowUpgradeMode ? _campMode : _CampMode.train;
+
+    final unitTitle = type == 'siege'
+        ? '${s.siegeTierName(_selectedTier)} · ${s.tier} $_selectedTier'
+        : '${s.troop(type)} · ${s.tier} $_selectedTier';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (trainingBusy) ...[
-          _TroopTimerCard(
-            action: army.trainActions.first,
-            state: state,
-            title: s.trainingInProgress,
+        if (showTypeSelector && types.isNotEmpty) ...[
+          Row(
+            children: [
+              for (final (i, t) in types.indexed) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: _SlimTypePill(
+                    label: s.troop(t.type),
+                    selected: type == t.type,
+                    onTap: () {
+                      setState(() {
+                        _selectedType = t.type;
+                        _campMode = _CampMode.train;
+                      });
+                      widget.onTroopTypeChanged?.call(t.type);
+                    },
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
-        // Large troop on hero platform with camp background visible behind (Screen 4).
+        if (activeCampAction != null) ...[
+          _TroopTimerCard(
+            action: activeCampAction,
+            state: state,
+            title: activeCampAction.isUpgrade
+                ? s.upgradingTroops
+                : s.trainingInProgress,
+          ),
+          const SizedBox(height: 6),
+        ],
+        // Camp perk bar: level, batch cap, and +X% camp speed bonus.
+        if (campLvl > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '${s.building(campType)} ${s.level} $campLvl',
+                  style: const TextStyle(
+                    color: Kit2Colors.title,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  '${s.batchCap}: ${s.compactAmount(batchCap)}',
+                  style: const TextStyle(
+                    color: AppTheme.ivory,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (campSpeedPct > 0)
+                  Text(
+                    AppStrings.ltr('+$campSpeedPct%'),
+                    key: ValueKey('camp_speed_badge_$type'),
+                    style: const TextStyle(
+                      color: Kit2Colors.mine,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        // Large troop portrait centered on platform with camp interior visible behind.
         SizedBox(
-          height: 158,
+          height: 150,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -510,7 +663,7 @@ class _ArmySheetState extends State<ArmySheet> {
                 child: GameAssetImage(
                   assetPath: GameArt.kit2('hero_platform'),
                   width: 212,
-                  height: 66,
+                  height: 64,
                   decodeWidth: 260,
                   fallback: const SizedBox.shrink(),
                 ),
@@ -518,12 +671,12 @@ class _ArmySheetState extends State<ArmySheet> {
               Positioned(
                 top: 0,
                 child: GameAssetImage(
-                  assetPath: GameArt.troopTier(_selectedType, _selectedTier),
-                  width: 146,
-                  height: 146,
+                  assetPath: GameArt.troopTier(type, _selectedTier),
+                  width: 140,
+                  height: 140,
                   decodeWidth: 240,
                   fallback: Icon(
-                    troopIcon(_selectedType),
+                    troopIcon(type),
                     size: 64,
                     color: Kit2Colors.title,
                   ),
@@ -532,24 +685,32 @@ class _ArmySheetState extends State<ArmySheet> {
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        // Compact troop types row (no wooden frames).
-        Row(
-          children: [
-            for (final (i, t) in types.indexed) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: _SlimTypePill(
-                  label: s.troop(t.type),
-                  selected: _selectedType == t.type,
-                  onTap: () => setState(() => _selectedType = t.type),
-                ),
-              ),
-            ],
-          ],
+        // Unit title + owned count.
+        Center(
+          child: Text(
+            '$unitTitle · ${s.youOwnShort(s.compactAmount(city.troopCount(type, _selectedTier)))}',
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Kit2Colors.title,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
-        // Single circular tier row (Screen 4).
+        const SizedBox(height: 6),
+        // Server-derived soldier stats strip (Attack / Defense / HP / Load).
+        if (stats.attack > 0 || stats.defense > 0 || stats.hp > 0) ...[
+          _UnitStatsStrip(
+            key: ValueKey('unit_stats_${type}_t$_selectedTier'),
+            attack: stats.attack,
+            defense: stats.defense,
+            hp: stats.hp,
+            load: stats.load,
+          ),
+          const SizedBox(height: 8),
+        ],
+        // Tier medallions row (T1..T5) with lock + required camp level under locked tiers.
         Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -559,109 +720,324 @@ class _ArmySheetState extends State<ArmySheet> {
                 for (final (i, tier) in tiers.indexed) ...[
                   if (i > 0) const SizedBox(width: 8),
                   _CircularTierMedallion(
-                    type: _selectedType,
+                    type: type,
                     tier: tier.tier,
+                    requiredCampLevel: tier.campLevel,
                     selected: _selectedTier == tier.tier,
-                    unlocked: army.barracksLevel >= tier.barracks,
-                    onTap: () => setState(() => _selectedTier = tier.tier),
+                    unlocked: campLvl >= tier.campLevel && researchUnlocked,
+                    onTap: () => setState(() {
+                      _selectedTier = tier.tier;
+                      if (_selectedTier <= 1) {
+                        _campMode = _CampMode.train;
+                      }
+                    }),
                   ),
                 ],
               ],
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        // Selected troop caption ("مشاة · رتبة 1 · عندك 0").
-        Center(
-          child: Text(
-            '${s.troop(_selectedType)} · ${s.tier} $_selectedTier · ${s.youOwnShort(s.compactAmount(city.troopCount(_selectedType, _selectedTier)))}',
-            style: const TextStyle(
-              color: Kit2Colors.title,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
         const SizedBox(height: 8),
-        if (!tierUnlocked && selectedTierInfo != null)
+        if (campLvl < 1)
           _EmptyNotice(
             icon: Icons.lock_outline,
-            text: s.needsBarracks(selectedTierInfo.barracks),
-            to: const CityDestination.building('barracks'),
+            text: s.needsCamp(campType, 1),
+            to: CityDestination.building(campType),
+          )
+        else if (!researchUnlocked)
+          _EmptyNotice(
+            icon: Icons.lock_outline,
+            text: s.needsSiegeResearch,
+            to: CityDestination.research,
+          )
+        else if (!tierUnlocked && selectedTierInfo != null)
+          _EmptyNotice(
+            icon: Icons.lock_outline,
+            text: s.needsCamp(campType, selectedTierInfo.campLevel),
+            to: CityDestination.building(campType),
           )
         else ...[
-          // Resource cost ItemTiles.
-          _CostTilesRow(cost: cost, state: state),
-          const SizedBox(height: 8),
-          // Inline count + minus / slider / plus + max (no GamePanel).
-          _InlineCountSlider(
-            fieldKey: const Key('train_count_field'),
-            label: s.count,
-            value: count,
-            min: 1,
-            max: batchCap,
-            accentColor: const Color(0xFFD9A441),
-            onChanged: (v) => setState(() => _trainCount = v),
-            onMax: () {
-              final maxAff = _maxAffordableTrain(
-                army,
-                state,
-                _selectedType,
-                _selectedTier,
-                batchCap,
+          // Train vs Upgrade mode toggle when a tier > 1 is unlocked.
+          if (canShowUpgradeMode) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _SlimTypePill(
+                    key: const ValueKey('camp_mode_train_btn'),
+                    label: s.troopModeTrain,
+                    selected: effectiveMode == _CampMode.train,
+                    onTap: () => setState(() => _campMode = _CampMode.train),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _SlimTypePill(
+                    key: const ValueKey('camp_mode_upgrade_btn'),
+                    label: s.troopModeUpgrade,
+                    selected: effectiveMode == _CampMode.upgrade,
+                    onTap: () => setState(() {
+                      _campMode = _CampMode.upgrade;
+                      _upgradeFromTier =
+                          _resolveUpgradeFromTier(city, type, _selectedTier);
+                      final avail = city.troopCount(type, _upgradeFromTier);
+                      _upgradeCount =
+                          math.max(1, math.min(avail, batchCap));
+                    }),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (effectiveMode == _CampMode.train) ...[
+            () {
+              final count = _trainCount.clamp(1, batchCap);
+              final cost = army.trainingCost(type, _selectedTier, count);
+              final seconds = army.trainingSeconds(_selectedTier, count);
+              final afford = state.canAfford(cost);
+              final boosted = bonus > 0
+                  ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+                  : seconds;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CostTilesRow(cost: cost, state: state),
+                  const SizedBox(height: 8),
+                  _InlineCountSlider(
+                    fieldKey: const Key('train_count_field'),
+                    label: s.count,
+                    value: count,
+                    min: 1,
+                    max: batchCap,
+                    accentColor: const Color(0xFFD9A441),
+                    onChanged: (v) => setState(() => _trainCount = v),
+                    onMax: () {
+                      final maxAff = _maxAffordableTrain(
+                        army,
+                        state,
+                        type,
+                        _selectedTier,
+                        batchCap,
+                      );
+                      setState(() => _trainCount = math.max(1, maxAff));
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      '${s.duration}: ${s.clockChange(seconds, boosted)}',
+                      style: const TextStyle(
+                        color: AppTheme.ivory,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: _UnitCostRow(
+                      type: type,
+                      tier: _selectedTier,
+                      army: army,
+                      speedBonus: bonus,
+                    ),
+                  ),
+                  if (!afford) ...[
+                    const SizedBox(height: 4),
+                    MissingResources(cost: cost, state: state),
+                  ],
+                ],
               );
-              setState(() => _trainCount = math.max(1, maxAff));
-            },
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              '${s.duration}: ${s.clockChange(seconds, boosted)}',
-              style: const TextStyle(
-                color: AppTheme.ivory,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          Center(
-            child: _UnitCostRow(
-              type: _selectedType,
-              tier: _selectedTier,
-              army: army,
-              speedBonus: bonus,
-            ),
-          ),
-          if (!afford) ...[
-            const SizedBox(height: 4),
-            MissingResources(cost: cost, state: state),
+            }(),
+          ] else ...[
+            if (upgradeSources.isEmpty)
+              _EmptyNotice(
+                icon: Icons.info_outline,
+                text: s.noLowerTierTroops,
+              )
+            else
+              () {
+                final fromTier =
+                    _resolveUpgradeFromTier(city, type, _selectedTier);
+                final available = city.troopCount(type, fromTier);
+                final maxUp = math.max(1, math.min(available, batchCap));
+                final count = _upgradeCount.clamp(1, maxUp);
+                final cost =
+                    army.upgradeCost(type, fromTier, _selectedTier, count);
+                final seconds =
+                    army.upgradeSeconds(fromTier, _selectedTier, count);
+                final boosted = bonus > 0
+                    ? math.max(1, (seconds / (1.0 + bonus)).ceil())
+                    : seconds;
+                final afford = state.canAfford(cost);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Text(
+                        s.upgradeCostDiffHint,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppTheme.sand,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final ft in upgradeSources)
+                          SizedBox(
+                            width: 108,
+                            child: _SlimTypePill(
+                              key: ValueKey('upgrade_from_tier_$ft'),
+                              label:
+                                  '${s.tier} $ft (${s.compactAmount(city.troopCount(type, ft))})',
+                              selected: fromTier == ft,
+                              onTap: () => setState(() {
+                                _upgradeFromTier = ft;
+                                final avail = city.troopCount(type, ft);
+                                _upgradeCount =
+                                    math.max(1, math.min(avail, batchCap));
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _CostTilesRow(cost: cost, state: state),
+                    const SizedBox(height: 8),
+                    _InlineCountSlider(
+                      fieldKey: const Key('upgrade_count_field'),
+                      label: s.count,
+                      value: count,
+                      min: 1,
+                      max: maxUp,
+                      accentColor: Kit2Colors.mine,
+                      onChanged: (v) => setState(() => _upgradeCount = v),
+                      onMax: () {
+                        final maxAff = _maxAffordableUpgrade(
+                          army,
+                          state,
+                          type,
+                          fromTier,
+                          _selectedTier,
+                          maxUp,
+                        );
+                        setState(() => _upgradeCount = math.max(1, maxAff));
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    Center(
+                      child: Text(
+                        '${s.duration}: ${s.clockChange(seconds, boosted)}',
+                        style: const TextStyle(
+                          color: AppTheme.ivory,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (!afford) ...[
+                      const SizedBox(height: 4),
+                      MissingResources(cost: cost, state: state),
+                    ],
+                  ],
+                );
+              }(),
           ],
         ],
       ],
     );
   }
 
-  Widget? _buildTrainBottomBar(
+  Widget _buildTrain(BuildContext context, CityState state, City city) {
+    final types = city.army.types.where((t) => !t.isMachine).toList();
+    if (types.isNotEmpty && !types.any((t) => t.type == _selectedType)) {
+      _selectedType = types.first.type;
+    }
+    return _buildCampContent(
+      context,
+      state,
+      city,
+      type: _selectedType,
+      showTypeSelector: true,
+    );
+  }
+
+  Widget? _buildCampBottomBar(
     BuildContext context,
     CityState state,
-    City city,
-  ) {
+    City city, {
+    required String type,
+  }) {
     final s = AppStrings.of(context);
     final army = city.army;
-    if (army.barracksLevel < 1) return null;
+    final campLvl = army.campLevelFor(type);
+    if (campLvl < 1) return null;
+
+    final typeDef = army.typeInfo(type);
+    final researchLevels = {
+      for (final t in city.research.techs) t.key: t.level,
+    };
+    if (typeDef != null) {
+      for (final entry in typeDef.requiresResearch.entries) {
+        if ((researchLevels[entry.key] ?? 0) < entry.value) return null;
+      }
+    }
+
     final selectedTierInfo = army.tierInfo(_selectedTier);
-    final tierUnlocked = selectedTierInfo != null &&
-        army.barracksLevel >= selectedTierInfo.barracks;
-    if (!tierUnlocked) return null;
+    if (selectedTierInfo == null || campLvl < selectedTierInfo.campLevel) {
+      return null;
+    }
 
-    final batchCap = math.max(1, army.batchCap);
+    final batchCap = math.max(1, army.batchCapFor(type));
+    final campBusy = army.activeActionFor(type) != null;
+    final effectiveMode =
+        _selectedTier > 1 ? _campMode : _CampMode.train;
+
+    if (effectiveMode == _CampMode.upgrade) {
+      final sources = _upgradeableLowerTiers(city, type, _selectedTier);
+      if (sources.isEmpty) return null;
+      final fromTier = _resolveUpgradeFromTier(city, type, _selectedTier);
+      final maxUp = math.max(
+        1,
+        math.min(city.troopCount(type, fromTier), batchCap),
+      );
+      final count = _upgradeCount.clamp(1, maxUp);
+      final cost = army.upgradeCost(type, fromTier, _selectedTier, count);
+      final afford = state.canAfford(cost);
+      final canUpgrade = !city.hungry && !campBusy && afford && !state.busy;
+
+      return _ArmyBottomBar(
+        primary: GameButton(
+          key: const ValueKey('upgrade_troops_btn'),
+          label: s.upgradeTroopsBtn,
+          icon: Icons.upgrade,
+          variant: GameButtonVariant.gold,
+          height: 46,
+          busy: state.busy,
+          onTap: canUpgrade
+              ? () => context.read<CityCubit>().upgradeTroops(
+                    type: type,
+                    fromTier: fromTier,
+                    toTier: _selectedTier,
+                    count: count,
+                  )
+              : null,
+        ),
+      );
+    }
+
     final count = _trainCount.clamp(1, batchCap);
-    final cost = army.trainingCost(_selectedType, _selectedTier, count);
+    final cost = army.trainingCost(type, _selectedTier, count);
     final afford = state.canAfford(cost);
-    final trainingBusy = army.trainActions.isNotEmpty;
-    final canTrain = !city.hungry && !trainingBusy && afford && !state.busy;
-
-    final guided = canTrain && GuideStep.waitsAt(city, 'army');
+    final canTrain = !city.hungry && !campBusy && afford && !state.busy;
+    final guided =
+        type != 'siege' && canTrain && GuideStep.waitsAt(city, 'army');
 
     return _ArmyBottomBar(
       guided: guided,
@@ -670,13 +1046,15 @@ class _ArmySheetState extends State<ArmySheet> {
         circular: false,
         child: GameButton(
           label: s.trainTroops,
-          icon: Icons.military_tech,
+          icon: type == 'siege'
+              ? Icons.precision_manufacturing
+              : Icons.military_tech,
           variant: GameButtonVariant.green,
           height: 46,
           busy: state.busy,
           onTap: canTrain
               ? () => context.read<CityCubit>().trainTroops(
-                    type: _selectedType,
+                    type: type,
                     tier: _selectedTier,
                     count: count,
                   )
@@ -684,6 +1062,18 @@ class _ArmySheetState extends State<ArmySheet> {
         ),
       ),
     );
+  }
+
+  Widget? _buildTrainBottomBar(
+    BuildContext context,
+    CityState state,
+    City city,
+  ) {
+    final types = city.army.types.where((t) => !t.isMachine).toList();
+    final type = types.isNotEmpty && !types.any((t) => t.type == _selectedType)
+        ? types.first.type
+        : _selectedType;
+    return _buildCampBottomBar(context, state, city, type: type);
   }
 
   int _maxAffordableTrain(
@@ -709,228 +1099,21 @@ class _ArmySheetState extends State<ArmySheet> {
 
   // ---------------------------------------------------------------- Siege
 
-  Widget _buildSiege(BuildContext context, CityState state, City city) {
-    final s = AppStrings.of(context);
-    final army = city.army;
-
-    if (army.barracksLevel < 1) {
-      return _EmptyNotice(
-        icon: Icons.lock_outline,
-        text: s.needsBarracks(1),
-        to: const CityDestination.building('barracks'),
+  Widget _buildSiege(BuildContext context, CityState state, City city) =>
+      _buildCampContent(
+        context,
+        state,
+        city,
+        type: 'siege',
+        showTypeSelector: false,
       );
-    }
-
-    final siegeDef = army.typeInfo('siege');
-    final researchLevels = {
-      for (final t in city.research.techs) t.key: t.level,
-    };
-    var researchUnlocked = true;
-    if (siegeDef != null) {
-      for (final entry in siegeDef.requiresResearch.entries) {
-        if ((researchLevels[entry.key] ?? 0) < entry.value) {
-          researchUnlocked = false;
-          break;
-        }
-      }
-    }
-
-    if (!researchUnlocked) {
-      return _EmptyNotice(
-        icon: Icons.lock_outline,
-        text: s.needsSiegeResearch,
-        to: CityDestination.research,
-      );
-    }
-
-    final tiers = army.tiers;
-    final selectedTierInfo = army.tierInfo(_selectedTier);
-    final batchCap = math.max(1, army.batchCap);
-    final count = _trainCount.clamp(1, batchCap);
-    final tierUnlocked = selectedTierInfo != null &&
-        army.barracksLevel >= selectedTierInfo.barracks;
-    final cost = army.trainingCost('siege', _selectedTier, count);
-    final seconds = army.trainingSeconds(_selectedTier, count);
-    final afford = state.canAfford(cost);
-    final trainingBusy = army.trainActions.isNotEmpty;
-    final bonus = city.bonuses['training_speed'] ?? 0.0;
-    final boosted = bonus > 0
-        ? math.max(1, (seconds / (1.0 + bonus)).ceil())
-        : seconds;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (trainingBusy) ...[
-          _TroopTimerCard(
-            action: army.trainActions.first,
-            state: state,
-            title: s.trainingInProgress,
-          ),
-          const SizedBox(height: 8),
-        ],
-        SizedBox(
-          height: 158,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned(
-                bottom: 0,
-                child: GameAssetImage(
-                  assetPath: GameArt.kit2('hero_platform'),
-                  width: 212,
-                  height: 66,
-                  decodeWidth: 260,
-                  fallback: const SizedBox.shrink(),
-                ),
-              ),
-              Positioned(
-                top: 0,
-                child: GameAssetImage(
-                  assetPath: GameArt.troopTier('siege', _selectedTier),
-                  width: 146,
-                  height: 146,
-                  decodeWidth: 240,
-                  fallback: const Icon(
-                    Icons.precision_manufacturing,
-                    size: 64,
-                    color: Kit2Colors.title,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (final (i, tier) in tiers.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              _CircularTierMedallion(
-                type: 'siege',
-                tier: tier.tier,
-                selected: _selectedTier == tier.tier,
-                unlocked: army.barracksLevel >= tier.barracks,
-                onTap: () => setState(() => _selectedTier = tier.tier),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: Text(
-            '${s.siegeTierName(_selectedTier)} · ${s.tier} $_selectedTier · ${s.youOwnShort(s.compactAmount(city.troopCount('siege', _selectedTier)))}',
-            style: const TextStyle(
-              color: Kit2Colors.title,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (!tierUnlocked && selectedTierInfo != null)
-          _EmptyNotice(
-            icon: Icons.lock_outline,
-            text: s.needsBarracks(selectedTierInfo.barracks),
-            to: const CityDestination.building('barracks'),
-          )
-        else ...[
-          _CostTilesRow(cost: cost, state: state),
-          const SizedBox(height: 8),
-          _InlineCountSlider(
-            fieldKey: const Key('train_count_field'),
-            label: s.count,
-            value: count,
-            min: 1,
-            max: batchCap,
-            accentColor: const Color(0xFFD9A441),
-            onChanged: (v) => setState(() => _trainCount = v),
-            onMax: () {
-              final maxAff = _maxAffordableTrain(
-                army,
-                state,
-                'siege',
-                _selectedTier,
-                batchCap,
-              );
-              setState(() => _trainCount = math.max(1, maxAff));
-            },
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              '${s.duration}: ${s.clockChange(seconds, boosted)}',
-              style: const TextStyle(
-                color: AppTheme.ivory,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          Center(
-            child: _UnitCostRow(
-              type: 'siege',
-              tier: _selectedTier,
-              army: army,
-              speedBonus: bonus,
-            ),
-          ),
-          if (!afford) ...[
-            const SizedBox(height: 4),
-            MissingResources(cost: cost, state: state),
-          ],
-        ],
-      ],
-    );
-  }
 
   Widget? _buildSiegeBottomBar(
     BuildContext context,
     CityState state,
     City city,
-  ) {
-    final s = AppStrings.of(context);
-    final army = city.army;
-    if (army.barracksLevel < 1) return null;
-    final siegeDef = army.typeInfo('siege');
-    final researchLevels = {
-      for (final t in city.research.techs) t.key: t.level,
-    };
-    if (siegeDef != null) {
-      for (final entry in siegeDef.requiresResearch.entries) {
-        if ((researchLevels[entry.key] ?? 0) < entry.value) return null;
-      }
-    }
-    final selectedTierInfo = army.tierInfo(_selectedTier);
-    if (selectedTierInfo == null ||
-        army.barracksLevel < selectedTierInfo.barracks) {
-      return null;
-    }
-    final batchCap = math.max(1, army.batchCap);
-    final count = _trainCount.clamp(1, batchCap);
-    final cost = army.trainingCost('siege', _selectedTier, count);
-    final afford = state.canAfford(cost);
-    final trainingBusy = army.trainActions.isNotEmpty;
-    final canTrain = !city.hungry && !trainingBusy && afford && !state.busy;
-
-    return _ArmyBottomBar(
-      primary: GameButton(
-        label: s.trainTroops,
-        icon: Icons.precision_manufacturing,
-        variant: GameButtonVariant.green,
-        height: 46,
-        busy: state.busy,
-        onTap: canTrain
-            ? () => context.read<CityCubit>().trainTroops(
-                  type: 'siege',
-                  tier: _selectedTier,
-                  count: count,
-                )
-            : null,
-      ),
-    );
-  }
+  ) =>
+      _buildCampBottomBar(context, state, city, type: 'siege');
 
   // ---------------------------------------------------------------- Heal
 
@@ -1646,6 +1829,7 @@ class _EmptyNotice extends StatelessWidget {
 
 class _SlimTypePill extends StatelessWidget {
   const _SlimTypePill({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -1696,10 +1880,85 @@ class _SlimTypePill extends StatelessWidget {
       );
 }
 
+class _UnitStatsStrip extends StatelessWidget {
+  const _UnitStatsStrip({
+    super.key,
+    required this.attack,
+    required this.defense,
+    required this.hp,
+    required this.load,
+  });
+
+  final double attack;
+  final double defense;
+  final double hp;
+  final double load;
+
+  String _fmt(double v) =>
+      (v - v.roundToDouble()).abs() < 0.05 ? '${v.round()}' : v.toStringAsFixed(1);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final cells = [
+      (s.statAttack, _fmt(attack)),
+      (s.statDefense, _fmt(defense)),
+      (s.statHp, _fmt(hp)),
+      (s.statLoad, _fmt(load)),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xAA0C1524),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x44D9A441)),
+      ),
+      child: Row(
+        children: [
+          for (final (label, val) in cells)
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: AppTheme.sand,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      AppStrings.ltr(val),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CircularTierMedallion extends StatelessWidget {
   const _CircularTierMedallion({
     required this.type,
     required this.tier,
+    this.requiredCampLevel = 1,
     required this.selected,
     required this.unlocked,
     required this.onTap,
@@ -1707,6 +1966,7 @@ class _CircularTierMedallion extends StatelessWidget {
 
   final String type;
   final int tier;
+  final int requiredCampLevel;
   final bool selected;
   final bool unlocked;
   final VoidCallback onTap;
@@ -1722,94 +1982,108 @@ class _CircularTierMedallion extends StatelessWidget {
       label: '${s.tier} $tier',
       child: GestureDetector(
         onTap: onTap,
-        child: SizedBox(
-          width: 54,
-          height: 54,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: selected
-                        ? const [Color(0xFF3E5984), Color(0xFF15243A)]
-                        : const [Color(0xFF1E2D45), Color(0xFF0C1524)],
-                  ),
-                  border: Border.all(
-                    color: selected
-                        ? const Color(0xFFFFE5A0)
-                        : const Color(0x77D9A441),
-                    width: selected ? 2.2 : 1.2,
-                  ),
-                  boxShadow: selected
-                      ? const [
-                          BoxShadow(
-                            color: Color(0x88E5B84B),
-                            blurRadius: 10,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 54,
+              height: 54,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: selected
+                            ? const [Color(0xFF3E5984), Color(0xFF15243A)]
+                            : const [Color(0xFF1E2D45), Color(0xFF0C1524)],
+                      ),
+                      border: Border.all(
+                        color: selected
+                            ? const Color(0xFFFFE5A0)
+                            : const Color(0x77D9A441),
+                        width: selected ? 2.2 : 1.2,
+                      ),
+                      boxShadow: selected
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x88E5B84B),
+                                blurRadius: 10,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: ClipOval(
+                      child: Opacity(
+                        opacity: unlocked ? 1.0 : 0.42,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: GameAssetImage(
+                            assetPath: GameArt.troopTier(type, tier),
+                            decodeWidth: 80,
+                            fallback: Icon(
+                              troopIcon(type),
+                              size: 20,
+                              color: Kit2Colors.title,
+                            ),
                           ),
-                        ]
-                      : null,
-                ),
-                child: ClipOval(
-                  child: Opacity(
-                    opacity: unlocked ? 1.0 : 0.42,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: GameAssetImage(
-                        assetPath: GameArt.troopTier(type, tier),
-                        decodeWidth: 80,
-                        fallback: Icon(
-                          troopIcon(type),
-                          size: 20,
-                          color: Kit2Colors.title,
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              PositionedDirectional(
-                top: 0,
-                end: 0,
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: unlocked
-                        ? const Color(0xFFE0A93C)
-                        : const Color(0xFF2B384B),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(
-                      color: unlocked
-                          ? const Color(0xFFFFF0C4)
-                          : const Color(0xFF6B7C8E),
-                      width: 0.8,
+                  PositionedDirectional(
+                    top: 0,
+                    end: 0,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: unlocked
+                            ? const Color(0xFFE0A93C)
+                            : const Color(0xFF2B384B),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: unlocked
+                              ? const Color(0xFFFFF0C4)
+                              : const Color(0xFF6B7C8E),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: unlocked
+                          ? Text(
+                              '$tier',
+                              style: const TextStyle(
+                                color: Color(0xFF2A1606),
+                                fontSize: 11,
+                                height: 1.1,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.lock,
+                              size: 10,
+                              color: Color(0xFFB5C2CF),
+                            ),
                     ),
                   ),
-                  child: unlocked
-                      ? Text(
-                          '$tier',
-                          style: const TextStyle(
-                            color: Color(0xFF2A1606),
-                            fontSize: 11,
-                            height: 1.1,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.lock,
-                          size: 10,
-                          color: Color(0xFFB5C2CF),
-                        ),
+                ],
+              ),
+            ),
+            if (!unlocked)
+              Text(
+                '${s.levelShort} $requiredCampLevel',
+                style: const TextStyle(
+                  color: Color(0xFFB5C2CF),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );

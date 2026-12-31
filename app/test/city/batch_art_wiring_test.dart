@@ -55,7 +55,10 @@ void main() {
         'hospital',
         'hero_hall',
         'market',
-        'barracks',
+        'infantry_camp',
+        'archery_camp',
+        'cavalry_camp',
+        'siege_workshop',
         'forge',
         'warehouse',
         'mews',
@@ -256,7 +259,7 @@ void main() {
       ],
       'buildings': [
         building(1, 'palace', 10),
-        building(2, 'barracks', 5, next: {
+        building(2, 'infantry_camp', 5, next: {
           'level': 6,
           'cost': {'wheat': 1000, 'wood': 1000},
           'seconds': 300,
@@ -265,7 +268,7 @@ void main() {
         }),
       ],
     });
-    final slot = CityLayout.slots.firstWhere((s) => s.type == 'barracks');
+    final slot = CityLayout.slots.firstWhere((s) => s.type == 'infantry_camp');
 
     await tester.pumpWidget(
       arabicApp(

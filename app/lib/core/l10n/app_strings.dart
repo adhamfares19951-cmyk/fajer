@@ -50,6 +50,7 @@ class AppStrings {
       'coordinates': 'الإحداثيات',
       'buildings': 'المباني',
       'level': 'مستوى',
+      'level_short': 'م',
       'per_hour': '/س',
       'plot': 'قطعة',
       'gold': 'ذهب',
@@ -66,6 +67,11 @@ class AppStrings {
       'b_market': 'السوق',
       'b_warehouse': 'المخزن',
       'b_barracks': 'الثكنة',
+      'b_infantry_camp': 'معسكر المشاة',
+      'b_archery_camp': 'معسكر الرماة',
+      'b_cavalry_camp': 'معسكر الفرسان',
+      'b_siege_workshop': 'ورشة الحصار',
+      'b_any_camp': 'أي معسكر',
       'b_drill_ground': 'ساحة التدريب',
       'b_hospital': 'دار الشفاء',
       'b_house_of_wisdom': 'بيت الحكمة',
@@ -220,15 +226,42 @@ class AppStrings {
       'no_wounded': 'لا يوجد جرحى حالياً.',
       'beats': 'قوي ضد',
       'weak_to': 'ضعيف ضد',
-      'needs_barracks': 'يحتاج الثكنة مستوى {n}',
+      'needs_barracks': 'يحتاج المعسكر مستوى {n}',
+      'needs_camp': 'يحتاج {b} مستوى {n}',
       'needs_hospital': 'ابنِ دار الشفاء أولاً لعلاج الجرحى.',
       'hospital_capacity': 'سعة دار الشفاء',
       'batch_cap': 'الحد الأقصى للدفعة',
+      'camp_speed_bonus': 'ميزة المعسكر: سرعة التدريب',
+      'troop_mode_train': 'تدريب',
+      'troop_mode_upgrade': 'ترقية الجنود',
+      'upgrade_troops_btn': 'ترقية الجنود',
+      'upgrading_troops': 'جاري ترقية الجنود',
+      'upgrade_from_tier': 'من الرتبة',
+      'upgrade_cost_diff_hint': 'التكلفة فرق السعر فقط وبوقت أسرع من تدريب جديد',
+      'no_lower_tier_troops': 'لا يوجد جنود سليمون من رتبة أقل لترقيتهم الآن.',
+      'stat_attack': 'الهجوم',
+      'stat_defense': 'الدفاع',
+      'stat_hp': 'الحيوية',
+      'stat_load': 'الحمولة',
+      'stat_power': 'القوة',
+      'demolish': 'هدم',
+      'demolishing': 'جاري الهدم',
+      'demolish_confirm_title': 'تأكيد هدم المبنى',
+      'demolish_confirm_level': 'سيُخفض مستوى {b} إلى {n} خلال {t}.',
+      'demolish_confirm_remove': 'سيُزال {b} بالكامل من القطعة خلال {t}.',
+      'demolish_refund_label': 'الاسترداد عند الانتهاء',
+      'demolish_no_refund': 'بدون استرداد موارد لمباني الموارد.',
+      'err_protected_building': 'لا يمكن هدم هذا المبنى الأساسي.',
+      'err_building_busy': 'لا يمكن هدم المبنى أثناء عمله أو وجود جرحى فيه.',
+      'err_required_by_palace': 'هذا المعسكر مطلوب لمستوى القصر الحالي ولا يمكن هدمه.',
+      'err_not_built': 'المبنى لم يكتمل بناؤه بعد.',
+      'err_invalid_upgrade_tier': 'اختر رتبة أعلى من الرتبة الحالية.',
+      'err_not_enough_troops': 'لا يوجد عدد كافٍ من الجنود السليمين داخل المدينة.',
       'err_city_hungry': 'القمح فارغ! اجمع قمحاً قبل تدريب جنود جدد.',
-      'err_no_barracks': 'ابنِ الثكنة أولاً.',
-      'err_barracks_too_low': 'ارفع مستوى الثكنة أولاً لفتح هذه الرتبة.',
+      'err_no_barracks': 'ابنِ المعسكر أولاً.',
+      'err_barracks_too_low': 'ارفع مستوى المعسكر أولاً لفتح هذه الرتبة.',
       'err_batch_too_large': 'العدد أكبر من سعة الدفعة الحالية.',
-      'err_training_busy': 'الثكنة مشغولة بتدريب دفعة حالياً.',
+      'err_training_busy': 'هذا المعسكر مشغول بدفعة حالياً.',
       'err_no_hospital': 'ابنِ دار الشفاء أولاً.',
       'err_healing_busy': 'دار الشفاء مشغولة بعلاج دفعة حالياً.',
       'err_not_enough_wounded': 'عدد الجرحى غير كافٍ.',
@@ -1523,6 +1556,7 @@ class AppStrings {
       'coordinates': 'Coordinates',
       'buildings': 'Buildings',
       'level': 'Lv',
+      'level_short': 'Lv',
       'per_hour': '/h',
       'plot': 'Plot',
       'gold': 'Gold',
@@ -1539,6 +1573,11 @@ class AppStrings {
       'b_market': 'Market',
       'b_warehouse': 'Warehouse',
       'b_barracks': 'Barracks',
+      'b_infantry_camp': 'Infantry Camp',
+      'b_archery_camp': 'Archery Camp',
+      'b_cavalry_camp': 'Cavalry Camp',
+      'b_siege_workshop': 'Siege Workshop',
+      'b_any_camp': 'Any Camp',
       'b_drill_ground': 'Drill ground',
       'b_hospital': 'Hospital',
       'b_house_of_wisdom': 'House of Wisdom',
@@ -1694,15 +1733,42 @@ class AppStrings {
       'no_wounded': 'No wounded soldiers right now.',
       'beats': 'Beats',
       'weak_to': 'Weak to',
-      'needs_barracks': 'Needs barracks Lv {n}',
+      'needs_barracks': 'Needs camp Lv {n}',
+      'needs_camp': 'Needs {b} Lv {n}',
       'needs_hospital': 'Build the hospital first to heal wounded troops.',
       'hospital_capacity': 'Hospital capacity',
       'batch_cap': 'Max batch',
+      'camp_speed_bonus': 'Camp perk: training speed',
+      'troop_mode_train': 'Train',
+      'troop_mode_upgrade': 'Upgrade',
+      'upgrade_troops_btn': 'Upgrade Troops',
+      'upgrading_troops': 'Upgrading troops',
+      'upgrade_from_tier': 'From tier',
+      'upgrade_cost_diff_hint': 'Costs only the price difference and finishes faster than fresh training',
+      'no_lower_tier_troops': 'No healthy lower-tier troops available in the city to upgrade.',
+      'stat_attack': 'Attack',
+      'stat_defense': 'Defense',
+      'stat_hp': 'HP',
+      'stat_load': 'Load',
+      'stat_power': 'Power',
+      'demolish': 'Demolish',
+      'demolishing': 'Demolishing',
+      'demolish_confirm_title': 'Confirm Demolition',
+      'demolish_confirm_level': 'Lowers {b} to level {n} in {t}.',
+      'demolish_confirm_remove': 'Removes {b} completely from its plot in {t}.',
+      'demolish_refund_label': 'Refund on completion',
+      'demolish_no_refund': 'Resource buildings give no refund.',
+      'err_protected_building': 'This core building cannot be demolished.',
+      'err_building_busy': 'Cannot demolish while this building is busy or holds wounded.',
+      'err_required_by_palace': 'This camp is required by your current Palace level.',
+      'err_not_built': 'Building is not finished yet.',
+      'err_invalid_upgrade_tier': 'Choose a higher tier than the current tier.',
+      'err_not_enough_troops': 'Not enough healthy troops of that tier in the city.',
       'err_city_hungry': 'Wheat is empty. Gather wheat before training.',
-      'err_no_barracks': 'Build the barracks first.',
-      'err_barracks_too_low': 'Upgrade the barracks first for this tier.',
+      'err_no_barracks': 'Build the camp first.',
+      'err_barracks_too_low': 'Upgrade the camp first for this tier.',
       'err_batch_too_large': 'Exceeds max training batch size.',
-      'err_training_busy': 'The barracks is already training troops.',
+      'err_training_busy': 'This camp is already busy.',
       'err_no_hospital': 'Build the hospital first.',
       'err_healing_busy': 'The hospital is already healing troops.',
       'err_not_enough_wounded': 'Not enough wounded troops.',
@@ -3005,6 +3071,7 @@ class AppStrings {
   String get coordinates => get('coordinates');
   String get buildings => get('buildings');
   String get level => get('level');
+  String get levelShort => get('level_short');
   String get perHour => get('per_hour');
   String get plot => get('plot');
   String get gold => get('gold');
@@ -3464,6 +3531,36 @@ class AppStrings {
     return exactAmount(value < 0 ? -exact : exact);
   }
   String needsBarracks(int level) => fill('needs_barracks', level);
+  String needsCamp(String campType, int level) => get('needs_camp')
+      .replaceAll('{b}', building(campType))
+      .replaceAll('{n}', '$level');
+  String get campSpeedBonus => get('camp_speed_bonus');
+  String get troopModeTrain => get('troop_mode_train');
+  String get troopModeUpgrade => get('troop_mode_upgrade');
+  String get upgradeTroopsBtn => get('upgrade_troops_btn');
+  String get upgradingTroops => get('upgrading_troops');
+  String get upgradeFromTier => get('upgrade_from_tier');
+  String get upgradeCostDiffHint => get('upgrade_cost_diff_hint');
+  String get noLowerTierTroops => get('no_lower_tier_troops');
+  String get statAttack => get('stat_attack');
+  String get statDefense => get('stat_defense');
+  String get statHp => get('stat_hp');
+  String get statLoad => get('stat_load');
+  String get statPower => get('stat_power');
+  String get demolish => get('demolish');
+  String get demolishing => get('demolishing');
+  String get demolishConfirmTitle => get('demolish_confirm_title');
+  String demolishConfirmLevel(String buildingType, int toLevel, String time) =>
+      get('demolish_confirm_level')
+          .replaceAll('{b}', building(buildingType))
+          .replaceAll('{n}', '$toLevel')
+          .replaceAll('{t}', time);
+  String demolishConfirmRemove(String buildingType, String time) =>
+      get('demolish_confirm_remove')
+          .replaceAll('{b}', building(buildingType))
+          .replaceAll('{t}', time);
+  String get demolishRefundLabel => get('demolish_refund_label');
+  String get demolishNoRefund => get('demolish_no_refund');
   String needsHouse(int level) => fill('needs_house', level);
   String opensAtPalace(int level) => fill('opens_at_palace', level);
   String finishGold(int gold) => fill('finish_gold', gold);

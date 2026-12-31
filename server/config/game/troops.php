@@ -11,16 +11,19 @@ return [
 
     'types' => [
         'infantry' => [
+            'camp' => 'infantry_camp',
             'beats' => 'cavalry',
             'weak_to' => 'archer',
             'base_cost' => ['wheat' => 5, 'wood' => 4, 'stone' => 0, 'dinar' => 0],
         ],
         'archer' => [
+            'camp' => 'archery_camp',
             'beats' => 'infantry',
             'weak_to' => 'cavalry',
             'base_cost' => ['wheat' => 4, 'wood' => 5, 'stone' => 0, 'dinar' => 0],
         ],
         'cavalry' => [
+            'camp' => 'cavalry_camp',
             'beats' => 'archer',
             'weak_to' => 'infantry',
             'base_cost' => ['wheat' => 6, 'wood' => 3.5, 'stone' => 0, 'dinar' => 0],
@@ -28,6 +31,7 @@ return [
         // 4th troop type: Siege Engines (outside 3-way counter triangle; unlocked via siege_engineering Lv1).
         // Repair uses wood & stone instead of wheat via the same hospital capacity & queue.
         'siege' => [
+            'camp' => 'siege_workshop',
             'beats' => null,
             'weak_to' => null,
             'is_machine' => true,
@@ -47,21 +51,29 @@ return [
         ],
     ],
 
-    // Tier definitions (CLAUDE.md §6.2–6.3).
+    // Tier definitions (CLAUDE.md §6.2–6.3; Batch 23: seconds scaled ×2.2 for 4 parallel camps -> ~1.82x net growth).
     'tiers' => [
-        1 => ['barracks' => 1, 'cost_mult' => 1.0, 'seconds' => 1.2, 'power' => 0.1, 'upkeep' => 0.02],
-        2 => ['barracks' => 5, 'cost_mult' => 2.2, 'seconds' => 2.2, 'power' => 0.2, 'upkeep' => 0.04],
-        3 => ['barracks' => 10, 'cost_mult' => 4.8, 'seconds' => 4.0, 'power' => 0.4, 'upkeep' => 0.06],
-        4 => ['barracks' => 16, 'cost_mult' => 10.6, 'seconds' => 7.2, 'power' => 0.8, 'upkeep' => 0.07],
-        5 => ['barracks' => 22, 'cost_mult' => 23.3, 'seconds' => 13.0, 'power' => 1.6, 'upkeep' => 0.08],
+        1 => ['camp_level' => 1, 'cost_mult' => 1.0, 'seconds' => 2.6, 'power' => 0.1, 'upkeep' => 0.02],
+        2 => ['camp_level' => 5, 'cost_mult' => 2.2, 'seconds' => 4.8, 'power' => 0.2, 'upkeep' => 0.04],
+        3 => ['camp_level' => 10, 'cost_mult' => 4.8, 'seconds' => 8.8, 'power' => 0.4, 'upkeep' => 0.06],
+        4 => ['camp_level' => 16, 'cost_mult' => 10.6, 'seconds' => 15.8, 'power' => 0.8, 'upkeep' => 0.07],
+        5 => ['camp_level' => 22, 'cost_mult' => 23.3, 'seconds' => 28.6, 'power' => 1.6, 'upkeep' => 0.08],
     ],
 
-    // Batch cap = batch_base + batch_per_barracks_level * barracks_level.
+    // Batch cap per camp = batch_base + batch_per_camp_level * camp_level.
     'batch_base' => 1000,
-    'batch_per_barracks_level' => 400,
+    'batch_per_camp_level' => 400,
 
-    // Queues.
-    'training_queues' => 1,
+    // Each camp grants +1% training speed per level to its OWN troop type only (max +25% at Lv25).
+    // Routed through BonusResolver under caps.php; zero combat stats.
+    'camp_training_speed_per_level' => 0.01,
+
+    // Troop promotion (upgrade lower tier -> higher unlocked tier):
+    // cost = cost(to) - cost(from); time = (seconds(to) - seconds(from)) * upgrade_time_factor.
+    'upgrade_time_factor' => 0.70,
+
+    // Queues: 4 parallel training queues (1 per camp), 1 hospital queue.
+    'training_queues' => 4,
     'healing_queues' => 1,
 
     // Hospital capacity = hospital_base + hospital_per_level * hospital_level.

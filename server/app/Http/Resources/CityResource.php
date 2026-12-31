@@ -109,6 +109,7 @@ class CityResource extends JsonResource
                     'max_level' => GameConfig::building($b->type)['max'],
                     'production_per_hour' => round($service->productionOf($b, $this->resource), 2),
                     'next' => $builder->nextLevel($b, $this->resource),
+                    'demolish' => $builder->demolishInfo($b, $this->resource),
                 ]),
             'actions' => $builder->pendingActions($this->resource)->map(fn (TimedAction $a) => [
                 'id' => $a->id,
@@ -144,58 +145,95 @@ class CityResource extends JsonResource
                     'count' => $t->count,
                     'wounded' => $t->wounded,
                 ]),
-            'army' => [
-                'upkeep_per_hour' => round($troopService->upkeepPerHour($this->resource), 2),
-                'batch_cap' => GameConfig::trainingBatchCap($troopService->barracksLevel($this->resource)),
-                'hospital_cap' => $troopService->hospitalCapacity($this->resource),
-                'hospital_level' => $troopService->hospitalLevel($this->resource),
-                'barracks_level' => $troopService->barracksLevel($this->resource),
-                'drill_ground_level' => $marchService->drillGroundLevel($this->resource),
-                'march_cap' => $marchService->marchCap($this->resource),
-                'defense_line_cap' => $marchService->defenseLineCap($this->resource),
-                'train_actions' => $troopService->pendingActions($this->resource, TroopService::TRAIN_ACTION)->map(fn (TimedAction $a) => [
-                    'id' => $a->id,
-                    'type' => $a->type,
-                    'troop_type' => $a->payload['troop_type'] ?? null,
-                    'tier' => $a->payload['tier'] ?? null,
-                    'count' => $a->payload['count'] ?? null,
-                    'started_at' => $a->started_at->toIso8601String(),
-                    'finishes_at' => $a->finishes_at->toIso8601String(),
-                ])->values(),
-                'heal_actions' => $troopService->pendingActions($this->resource, TroopService::HEAL_ACTION)->map(fn (TimedAction $a) => [
-                    'id' => $a->id,
-                    'type' => $a->type,
-                    'troop_type' => $a->payload['troop_type'] ?? null,
-                    'tier' => $a->payload['tier'] ?? null,
-                    'count' => $a->payload['count'] ?? null,
-                    'started_at' => $a->started_at->toIso8601String(),
-                    'finishes_at' => $a->finishes_at->toIso8601String(),
-                ])->values(),
-                'types' => collect(GameConfig::troopTypes())->map(function (string $type) {
-                    $def = GameConfig::troop($type);
+            'army' => (function () use ($troopService, $marchService, $bonusResolver) {
+                $campLevels = $troopService->campLevels($this->resource);
+                $batchCaps = [];
+                $campSpeedBonuses = [];
+                $trainingSpeedByType = [];
+                foreach ($campLevels as $t => $lvl) {
+                    $batchCaps[$t] = GameConfig::trainingBatchCap($lvl);
+                    $campSpeedBonuses[$t] = round($lvl * GameConfig::campTrainingSpeedPerLevel(), 4);
+                    $trainingSpeedByType[$t] = $bonusResolver->forStat($this->resource, 'training_speed', ['troop_type' => $t]);
+                }
+                $battleCfg = GameConfig::battleConfig();
+                $baseLoad = (float) (GameConfig::map()['march']['base_load_per_troop'] ?? 2.5);
 
-                    return [
-                        'type' => $type,
-                        'beats' => $def['beats'],
-                        'weak_to' => $def['weak_to'],
-                        'is_machine' => (bool) ($def['is_machine'] ?? false),
-                        'base_cost' => $def['base_cost'],
-                        'repair_cost_base' => $def['repair_cost_base'] ?? $def['base_cost'],
-                        'requires_research' => (object) ($def['requires_research'] ?? []),
-                        'tier_names' => (object) ($def['tier_names'] ?? []),
-                    ];
-                })->values(),
-                'tiers' => collect(GameConfig::troopTiers())->map(fn (array $tier, int $level) => [
-                    'tier' => $level,
-                    'barracks' => $tier['barracks'],
-                    'cost_mult' => $tier['cost_mult'],
-                    'seconds' => $tier['seconds'],
-                    'power' => $tier['power'],
-                    'upkeep' => $tier['upkeep'],
-                ])->values(),
-                'heal_cost_factor' => GameConfig::healCostFactor(),
-                'heal_time_factor' => GameConfig::healTimeFactor(),
-            ],
+                return [
+                    'upkeep_per_hour' => round($troopService->upkeepPerHour($this->resource), 2),
+                    'batch_cap' => GameConfig::trainingBatchCap($troopService->barracksLevel($this->resource)),
+                    'camp_levels' => $campLevels,
+                    'batch_caps' => $batchCaps,
+                    'camp_speed_bonuses' => $campSpeedBonuses,
+                    'training_speed_by_type' => $trainingSpeedByType,
+                    'hospital_cap' => $troopService->hospitalCapacity($this->resource),
+                    'hospital_level' => $troopService->hospitalLevel($this->resource),
+                    'barracks_level' => $troopService->barracksLevel($this->resource),
+                    'drill_ground_level' => $marchService->drillGroundLevel($this->resource),
+                    'march_cap' => $marchService->marchCap($this->resource),
+                    'defense_line_cap' => $marchService->defenseLineCap($this->resource),
+                    'train_actions' => $troopService->pendingActions($this->resource, TroopService::TRAIN_ACTION)->map(fn (TimedAction $a) => [
+                        'id' => $a->id,
+                        'type' => $a->type,
+                        'troop_type' => $a->payload['troop_type'] ?? null,
+                        'tier' => $a->payload['tier'] ?? null,
+                        'count' => $a->payload['count'] ?? null,
+                        'started_at' => $a->started_at->toIso8601String(),
+                        'finishes_at' => $a->finishes_at->toIso8601String(),
+                    ])->values(),
+                    'upgrade_actions' => $troopService->pendingActions($this->resource, TroopService::UPGRADE_ACTION)->map(fn (TimedAction $a) => [
+                        'id' => $a->id,
+                        'type' => $a->type,
+                        'troop_type' => $a->payload['troop_type'] ?? null,
+                        'from_tier' => $a->payload['from_tier'] ?? null,
+                        'to_tier' => $a->payload['to_tier'] ?? null,
+                        'tier' => $a->payload['to_tier'] ?? ($a->payload['tier'] ?? null),
+                        'count' => $a->payload['count'] ?? null,
+                        'started_at' => $a->started_at->toIso8601String(),
+                        'finishes_at' => $a->finishes_at->toIso8601String(),
+                    ])->values(),
+                    'heal_actions' => $troopService->pendingActions($this->resource, TroopService::HEAL_ACTION)->map(fn (TimedAction $a) => [
+                        'id' => $a->id,
+                        'type' => $a->type,
+                        'troop_type' => $a->payload['troop_type'] ?? null,
+                        'tier' => $a->payload['tier'] ?? null,
+                        'count' => $a->payload['count'] ?? null,
+                        'started_at' => $a->started_at->toIso8601String(),
+                        'finishes_at' => $a->finishes_at->toIso8601String(),
+                    ])->values(),
+                    'types' => collect(GameConfig::troopTypes())->map(function (string $type) use ($battleCfg) {
+                        $def = GameConfig::troop($type);
+
+                        return [
+                            'type' => $type,
+                            'camp' => $def['camp'] ?? 'infantry_camp',
+                            'beats' => $def['beats'],
+                            'weak_to' => $def['weak_to'],
+                            'is_machine' => (bool) ($def['is_machine'] ?? false),
+                            'base_cost' => $def['base_cost'],
+                            'repair_cost_base' => $def['repair_cost_base'] ?? $def['base_cost'],
+                            'upkeep_mult' => (float) ($def['upkeep_mult'] ?? 1.0),
+                            'load_mult' => (float) ($def['load_mult'] ?? 1.0),
+                            'base_stats' => $battleCfg['unit_stats'][$type] ?? ['attack' => 0, 'defense' => 0, 'hp' => 0],
+                            'requires_research' => (object) ($def['requires_research'] ?? []),
+                            'tier_names' => (object) ($def['tier_names'] ?? []),
+                        ];
+                    })->values(),
+                    'tiers' => collect(GameConfig::troopTiers())->map(fn (array $tier, int $level) => [
+                        'tier' => $level,
+                        'camp_level' => (int) ($tier['camp_level'] ?? $tier['barracks'] ?? 1),
+                        'barracks' => (int) ($tier['camp_level'] ?? $tier['barracks'] ?? 1),
+                        'cost_mult' => $tier['cost_mult'],
+                        'seconds' => $tier['seconds'],
+                        'power' => $tier['power'],
+                        'upkeep' => $tier['upkeep'],
+                        'stat_mult' => (float) ($battleCfg['tier_stat_mult'][$level] ?? 1.0),
+                        'load' => $baseLoad,
+                    ])->values(),
+                    'heal_cost_factor' => GameConfig::healCostFactor(),
+                    'heal_time_factor' => GameConfig::healTimeFactor(),
+                    'upgrade_time_factor' => GameConfig::troopUpgradeTimeFactor(),
+                ];
+            })(),
             'research' => [
                 'house_level' => $researchService->houseLevel($this->resource),
                 'queues' => GameConfig::researchQueues(),

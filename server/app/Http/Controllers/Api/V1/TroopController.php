@@ -34,6 +34,35 @@ class TroopController extends Controller
         return CityController::present($city);
     }
 
+    /** POST /api/v1/city/troops/upgrade — promote existing lower-tier troops to a higher unlocked tier. */
+    public function upgrade(
+        Request $request,
+        BuildingService $buildings,
+        TroopService $troops,
+        ResearchService $research,
+    ): CityResource {
+        $data = $request->validate([
+            'type' => ['required', 'string'],
+            'from_tier' => ['required', 'integer', 'min:1', 'max:4'],
+            'to_tier' => ['required', 'integer', 'min:2', 'max:5'],
+            'count' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $buildings->finishDue($city);
+        $research->finishDue($city);
+        $troops->upgrade(
+            $city,
+            $data['type'],
+            (int) $data['from_tier'],
+            (int) $data['to_tier'],
+            (int) $data['count'],
+        );
+        app(EventService::class)->recordProgress($city, 'train_troops', 1, 60);
+
+        return CityController::present($city);
+    }
+
     /** POST /api/v1/city/troops/heal */
     public function heal(
         Request $request,

@@ -134,6 +134,9 @@ class CityCubit extends Cubit<CityState> {
   Future<void> upgrade(BuildingInfo building) =>
       _act(() => _repository.upgrade(building.id));
 
+  Future<void> demolish(BuildingInfo building) =>
+      _act(() => _repository.demolish(building.id));
+
   Future<void> build(String type, {int? plot}) =>
       _act(() => _repository.build(type, plot: plot));
 
@@ -1006,6 +1009,19 @@ class CityCubit extends Cubit<CityState> {
     required int count,
   }) =>
       _act(() => _repository.trainTroops(type: type, tier: tier, count: count));
+
+  Future<void> upgradeTroops({
+    required String type,
+    required int fromTier,
+    required int toTier,
+    required int count,
+  }) =>
+      _act(() => _repository.upgradeTroops(
+            type: type,
+            fromTier: fromTier,
+            toTier: toTier,
+            count: count,
+          ));
 
   Future<void> healTroops({
     required String type,
