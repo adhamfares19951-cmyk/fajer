@@ -92,7 +92,7 @@ class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
   /// not exist yet. Jump by the average row height first, then centre the card
   /// once it is really in the tree.
   void _openAtMyLevel() {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
       final index = _rows.indexWhere(
         (row) => ((row['level'] as num?)?.toInt() ?? 0) == widget.myLevel,
@@ -103,17 +103,23 @@ class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
         final perRow = content / _rows.length;
         final target = (index * perRow).clamp(0.0, position.maxScrollExtent);
         _scroll.jumpTo(target);
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted) return;
+        // The row is laid out on the next frame; centre it once it exists.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _centreOnMyLevel());
+        return;
       }
-      final cardContext = _myLevelKey.currentContext;
-      if (cardContext == null) return;
-      Scrollable.ensureVisible(
-        cardContext,
-        alignment: 0.5,
-        duration: Duration.zero,
-      );
+      _centreOnMyLevel();
     });
+  }
+
+  void _centreOnMyLevel() {
+    if (!mounted) return;
+    final cardContext = _myLevelKey.currentContext;
+    if (cardContext == null) return;
+    Scrollable.ensureVisible(
+      cardContext,
+      alignment: 0.5,
+      duration: Duration.zero,
+    );
   }
 
   Widget _card(Map<String, dynamic> row, int index) {
