@@ -87,13 +87,29 @@ class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
   }
 
   /// Puts the player's own level card fully on screen as soon as it is laid out.
+  ///
+  /// A ListView only builds the rows near the viewport, so the player's row may
+  /// not exist yet. Jump by the average row height first, then centre the card
+  /// once it is really in the tree.
   void _openAtMyLevel() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final context = _myLevelKey.currentContext;
-      if (context == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !_scroll.hasClients) return;
+      final index = _rows.indexWhere(
+        (row) => ((row['level'] as num?)?.toInt() ?? 0) == widget.myLevel,
+      );
+      if (index > 0) {
+        final position = _scroll.position;
+        final content = position.maxScrollExtent + position.viewportDimension;
+        final perRow = content / _rows.length;
+        final target = (index * perRow).clamp(0.0, position.maxScrollExtent);
+        _scroll.jumpTo(target);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
+      final cardContext = _myLevelKey.currentContext;
+      if (cardContext == null) return;
       Scrollable.ensureVisible(
-        context,
+        cardContext,
         alignment: 0.5,
         duration: Duration.zero,
       );
@@ -104,11 +120,12 @@ class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
     final level = (row['level'] as num?)?.toInt() ?? index + 1;
     final mine = level == widget.myLevel;
 
-    return _LevelCard(
-      key: mine ? _myLevelKey : ValueKey('level_row_$level'),
+    final card = _LevelCard(
+      key: ValueKey('level_row_$level'),
       row: row,
       mine: mine,
     );
+    return mine ? KeyedSubtree(key: _myLevelKey, child: card) : card;
   }
 
   @override

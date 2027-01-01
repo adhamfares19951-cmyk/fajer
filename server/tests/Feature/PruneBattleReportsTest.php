@@ -75,6 +75,7 @@ class PruneBattleReportsTest extends TestCase
             'title' => 'تقرير قديم',
             'body' => '...',
             'battle_report_id' => $linked->id,
+            'expires_at' => now()->addDays(30),
         ]);
 
         $this->artisan('game:prune-battle-reports', ['--days' => 90])->assertSuccessful();

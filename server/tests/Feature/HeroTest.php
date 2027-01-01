@@ -89,7 +89,7 @@ class HeroTest extends TestCase
 
     public function test_summon_level_up_with_hall_cap_and_star_up(): void
     {
-        $city = $this->createPlayer(hallLevel: 1); // level cap = 1 * 2 = 2
+        $city = $this->createPlayer(hallLevel: 1); // night 2: hall 1 caps heroes at 5
 
         PlayerHero::create([
             'city_id' => $city->id,
@@ -112,7 +112,11 @@ class HeroTest extends TestCase
         // Level up from 1 -> 2 succeeds.
         $this->postJson('/api/v1/city/heroes/abd_al_rahman_iii/level-up')->assertOk();
 
-        // Level up from 2 -> 3 blocked by Hero Hall cap (2).
+        // Night 2 raised the hall-1 cap from 2 to 5, so take the hero to the cap
+        // and check the level after it is refused.
+        PlayerHero::where('city_id', $city->id)
+            ->where('hero_key', 'abd_al_rahman_iii')
+            ->update(['level' => 5]);
         $this->postJson('/api/v1/city/heroes/abd_al_rahman_iii/level-up')
             ->assertStatus(422)
             ->assertJsonPath('code', 'hero_level_capped');

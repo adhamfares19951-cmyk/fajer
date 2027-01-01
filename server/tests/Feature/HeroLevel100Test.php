@@ -211,7 +211,8 @@ class HeroLevel100Test extends TestCase
 
     public function test_the_migration_is_idempotent_and_never_drops_stats(): void
     {
-        $city = $this->city();
+        // Hall 25 is the only hall that allows level 100, so the remap can land there.
+        $city = $this->city(hallLevel: 25);
         $hero = $this->hero($city, 'tariq_ibn_ziyad', 50);
         $before = app(HeroService::class)->statsFor('tariq_ibn_ziyad', 50, 1);
 
