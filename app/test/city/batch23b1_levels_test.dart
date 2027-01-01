@@ -68,7 +68,7 @@ void main() {
   testWidgets('a failed load offers retry, then shows the ladder',
       (tester) async {
     phone(tester, const Size(360, 640));
-    final s = AppStrings(const Locale('ar'));
+    final s = const AppStrings(Locale('ar'));
     final cubit = mockCity(testCity());
     when(() => cubit.fetchBuildingLevels('warehouse')).thenThrow(
       const ApiException(message: 'network'),
