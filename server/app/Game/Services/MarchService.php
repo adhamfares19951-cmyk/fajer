@@ -12,6 +12,7 @@ use App\Models\AllianceMember;
 use App\Models\BattleReport;
 use App\Models\City;
 use App\Models\MapTile;
+use App\Models\InventoryItem;
 use App\Models\March;
 use App\Models\PlayerHero;
 use App\Models\Rally;
@@ -1927,6 +1928,18 @@ class MarchService
             }
             foreach ($loot['gems'] ?? [] as $gem) {
                 $this->gems->grantGem($city, $gem['gem_key'], (int) $gem['grade'], (int) $gem['quantity']);
+            }
+            foreach ($loot['items'] ?? [] as $item) {
+                $itemKey = (string) ($item['item_key'] ?? '');
+                $quantity = (int) ($item['quantity'] ?? 0);
+                if ($itemKey !== '' && $quantity > 0) {
+                    $row = InventoryItem::query()->firstOrCreate(
+                        ['city_id' => $city->id, 'item_key' => $itemKey],
+                        ['quantity' => 0],
+                    );
+                    $row->quantity += $quantity;
+                    $row->save();
+                }
             }
             if ((int) ($loot['xp'] ?? 0) > 0) {
                 $this->emir->addXp($city, (int) $loot['xp']);

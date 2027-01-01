@@ -70,6 +70,8 @@ Route::prefix('v1')->group(function () {
         Route::post('city/heroes/pull', [HeroController::class, 'pull']);
         Route::post('city/heroes/{heroKey}/recruit', [HeroController::class, 'recruit']);
         Route::post('city/heroes/{heroKey}/level-up', [HeroController::class, 'levelUp']);
+        Route::post('city/heroes/{heroKey}/books', [HeroController::class, 'useBooks']);
+        Route::post('city/heroes/{heroKey}/books/preview', [HeroController::class, 'previewBooks']);
         Route::post('city/heroes/{heroKey}/star-up', [HeroController::class, 'starUp']);
         Route::post('city/heroes/{heroKey}/convert-shards', [HeroController::class, 'convertShards']);
         Route::post('city/emir/chest/daily', [EmirController::class, 'dailyChest']);

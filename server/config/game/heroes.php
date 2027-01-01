@@ -9,9 +9,14 @@
 
 return [
 
-    'max_level' => 50,
-    'level_cap_per_hall' => 2,
-    'level_growth' => 0.04,
+    'max_level' => 100,
+    // Level cap per Hero Hall level (night 2, stage 3): fast at the start, slower after.
+    'level_cap_by_hall' => [
+        1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 25, 6 => 30, 7 => 35, 8 => 40, 9 => 45, 10 => 50,
+        11 => 53, 12 => 57, 13 => 60, 14 => 63, 15 => 67, 16 => 70, 17 => 73, 18 => 77, 19 => 80, 20 => 83,
+        21 => 87, 22 => 90, 23 => 93, 24 => 97, 25 => 100,
+    ],
+    'level_growth' => 1.96 / 99,
 
     // Starting summon seals granted to a new city (non-monetized hero summon currency).
     'starting_summon_seals' => 5,
@@ -29,7 +34,7 @@ return [
 
     // Level-up cost in dinars: base * growth^(toLevel - 2)
     'level_up_dinar_base' => 150,
-    'level_up_dinar_growth' => 1.22,
+    'level_up_dinar_growth' => 1.10,
 
     'star_mult' => [
         1 => 1.00,

@@ -40,6 +40,37 @@ class HeroController extends Controller
         ));
     }
 
+    /** POST /api/v1/city/heroes/{heroKey}/books — spend training books. */
+    public function useBooks(Request $request, string $heroKey, HeroService $heroes): JsonResponse
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*' => ['integer', 'min:1'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $result = $heroes->useBooks($city, $heroKey, $data['items']);
+
+        return response()->json(array_merge(
+            CityController::present($city)->resolve($request),
+            ['books' => $result],
+        ));
+    }
+
+    /** POST /api/v1/city/heroes/{heroKey}/books/preview — the same answer, nothing spent. */
+    public function previewBooks(Request $request, string $heroKey, HeroService $heroes): JsonResponse
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*' => ['integer', 'min:1'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $result = $heroes->previewBooks($city, $heroKey, $data['items']);
+
+        return response()->json(['books' => $result]);
+    }
+
     /** POST /api/v1/city/heroes/{heroKey}/recruit */
     public function recruit(Request $request, string $heroKey, HeroService $heroes): CityResource
     {

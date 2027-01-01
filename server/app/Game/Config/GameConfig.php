@@ -384,12 +384,25 @@ final class GameConfig
         return max(0, $embassyLevel) * $perLevel;
     }
 
-    /** Highest hero level a Hero Hall level allows. */
+    /** Highest hero level a Hero Hall level allows (table in heroes.php; hall 0 stays at 1). */
     public static function heroLevelCapForHall(int $hallLevel): int
     {
-        $cfg = self::heroesConfig();
+        if ($hallLevel <= 0) {
+            return 1;
+        }
 
-        return min((int) $cfg['max_level'], max(1, max(0, $hallLevel) * (int) $cfg['level_cap_per_hall']));
+        $cfg = self::heroesConfig();
+        $table = $cfg['level_cap_by_hall'] ?? [];
+        ksort($table);
+
+        $cap = 1;
+        foreach ($table as $minHall => $levelCap) {
+            if ($hallLevel >= (int) $minHall) {
+                $cap = (int) $levelCap;
+            }
+        }
+
+        return min((int) $cfg['max_level'], max(1, $cap));
     }
 
     /** How many research techs a House of Wisdom level opens. */

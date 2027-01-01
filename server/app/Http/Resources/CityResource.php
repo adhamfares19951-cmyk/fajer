@@ -306,7 +306,9 @@ class CityResource extends JsonResource
                         'shards' => $shards,
                         'recruit_shards' => (int) $rarityCfg['recruit_shards'],
                         'next_star_shards' => $recruited ? $heroService->starUpCost($def['rarity'], $stars) : null,
-                        'level_up_dinar' => $recruited ? $heroService->levelUpCost($level) : null,
+                        'xp' => (int) ($row?->xp ?? 0),
+                        'xp_needed' => $recruited ? $heroService->levelUpCost($level) : null,
+                        'level_up_dinar' => $recruited ? $heroService->levelUpDinar($row) : null,
                         'stats' => $heroService->statsFor($key, $level, $stars),
                         'skills' => $heroService->skillsFor($key, $stars, $recruited),
                     ];

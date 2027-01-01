@@ -35,6 +35,28 @@ return [
             'minutes' => 15,
         ],
 
+        // --- Hero training books (كتب تدريب الأبطال) — night 2, stage 3. Power only: never sold. ---
+        'hero_book_small' => [
+            'category' => 'hero_book',
+            'name' => ['ar' => 'كتاب تدريب صغير', 'en' => 'Small Training Book'],
+            'hero_xp' => 5000,
+        ],
+        'hero_book_medium' => [
+            'category' => 'hero_book',
+            'name' => ['ar' => 'كتاب تدريب متوسط', 'en' => 'Medium Training Book'],
+            'hero_xp' => 20000,
+        ],
+        'hero_book_large' => [
+            'category' => 'hero_book',
+            'name' => ['ar' => 'كتاب تدريب كبير', 'en' => 'Large Training Book'],
+            'hero_xp' => 100000,
+        ],
+        'hero_book_royal' => [
+            'category' => 'hero_book',
+            'name' => ['ar' => 'كتاب تدريب ملكي', 'en' => 'Royal Training Book'],
+            'hero_xp' => 500000,
+        ],
+
         // --- Resource Chests (صناديق موارد) ---
         'chest_wheat_small' => [
             'category' => 'resource_chest',

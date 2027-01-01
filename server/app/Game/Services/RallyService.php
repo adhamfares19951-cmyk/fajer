@@ -2134,7 +2134,7 @@ class RallyService
                 continue;
             }
 
-            $pLoot = ['resources' => [], 'materials' => [], 'gems' => [], 'xp' => 0];
+            $pLoot = ['resources' => [], 'materials' => [], 'gems' => [], 'items' => [], 'xp' => 0];
             $rewardCapped = false;
 
             if ($victory) {
@@ -2151,6 +2151,7 @@ class RallyService
                         'resources' => $rewardDef['resources'] ?? [],
                         'materials' => $rewardDef['materials'] ?? [],
                         'gems' => $rewardDef['gems'] ?? [],
+                        'items' => $rewardDef['items'] ?? [],
                         'xp' => (int) ($rewardDef['xp'] ?? 0),
                     ];
                 } else {
@@ -2169,6 +2170,7 @@ class RallyService
                     'loot' => $pLoot['resources'],
                     'materials' => $pLoot['materials'],
                     'gems' => $pLoot['gems'],
+                    'items' => $pLoot['items'],
                     'xp' => (int) $pLoot['xp'],
                     'reward_capped' => $rewardCapped,
                 ],

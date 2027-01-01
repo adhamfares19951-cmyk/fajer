@@ -6,6 +6,7 @@ use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\HeroRecruitState;
+use App\Models\InventoryItem;
 use App\Models\PlayerHero;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -410,6 +411,149 @@ class HeroService
     }
 
     /** Level up a recruited hero by 1 using Dinars (capped at Hero Hall level × 2). */
+    /** XP still needed to reach the next level (1 dinar = 1 xp). */
+    public function xpNeeded(PlayerHero $hero): int
+    {
+        return $this->levelUpCost((int) $hero->level);
+    }
+
+    /** Dinar left to pay for the next level after the xp already stored on the hero. */
+    public function levelUpDinar(PlayerHero $hero): int
+    {
+        return max(0, $this->xpNeeded($hero) - max(0, (int) $hero->xp));
+    }
+
+    /**
+     * Spend training books on one hero (night 2, stage 3).
+     *
+     * @param array<string, int> $items item key => how many the player wants to use
+     * @return array<string, mixed>
+     */
+    public function useBooks(City $city, string $heroKey, array $items): array
+    {
+        return DB::transaction(fn (): array => $this->applyBooks($city, $heroKey, $items, false));
+    }
+
+    /**
+     * What the books would do, without changing a single row.
+     *
+     * @param array<string, int> $items
+     * @return array<string, mixed>
+     */
+    public function previewBooks(City $city, string $heroKey, array $items): array
+    {
+        return $this->applyBooks($city, $heroKey, $items, true);
+    }
+
+    /** @param array<string, int> $items @return array<string, mixed> */
+    private function applyBooks(City $city, string $heroKey, array $items, bool $dryRun): array
+    {
+        if (! isset(GameConfig::heroRoster()[$heroKey])) {
+            throw new GameRuleViolation('unknown_hero', "Unknown hero [{$heroKey}].");
+        }
+
+        $catalog = GameConfig::itemsConfig()['catalog'] ?? [];
+        $wanted = [];
+        foreach ($items as $itemKey => $quantity) {
+            $def = $catalog[$itemKey] ?? null;
+            if ($def === null || ($def['category'] ?? '') !== 'hero_book') {
+                throw new GameRuleViolation('invalid_item', "Item [{$itemKey}] is not a training book.");
+            }
+            $quantity = (int) $quantity;
+            if ($quantity <= 0) {
+                throw new GameRuleViolation('invalid_item_quantity', 'Quantity must be a positive number.');
+            }
+            $wanted[$itemKey] = $quantity;
+        }
+
+        if ($wanted === []) {
+            throw new GameRuleViolation('invalid_request', 'Choose at least one book.');
+        }
+
+        $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+        if ($this->hallLevel($city) < 1) {
+            throw new GameRuleViolation('no_hero_hall', 'Build the Hero Hall first.');
+        }
+
+        $hero = PlayerHero::query()
+            ->where('city_id', $city->id)
+            ->where('hero_key', $heroKey)
+            ->lockForUpdate()
+            ->first();
+
+        if ($hero === null || ! $hero->recruited) {
+            throw new GameRuleViolation('hero_not_recruited', 'Recruit this hero first.');
+        }
+
+        $cap = $this->levelCap($city);
+        if ($hero->level >= $cap) {
+            throw new GameRuleViolation('hero_level_capped', "Upgrade Hero Hall to raise the level cap above {$cap}.");
+        }
+
+        $rows = InventoryItem::query()
+            ->where('city_id', $city->id)
+            ->whereIn('item_key', array_keys($wanted))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('item_key');
+
+        foreach (array_keys($wanted) as $itemKey) {
+            if ((int) ($rows[$itemKey]->quantity ?? 0) < $wanted[$itemKey]) {
+                throw new GameRuleViolation('not_enough_items', "Not enough of [{$itemKey}].");
+            }
+        }
+
+        $levelBefore = (int) $hero->level;
+        $powerBefore = $this->statsFor($heroKey, $levelBefore, (int) $hero->stars)['power'];
+        $level = $levelBefore;
+        $xp = max(0, (int) $hero->xp);
+        $used = [];
+
+        // Biggest book first, and stop the moment the hero reaches the hall cap.
+        $order = array_keys($wanted);
+        usort($order, static fn (string $a, string $b): int => (int) $catalog[$b]['hero_xp'] <=> (int) $catalog[$a]['hero_xp']);
+
+        foreach ($order as $itemKey) {
+            $remaining = $wanted[$itemKey];
+            while ($remaining > 0 && $level < $cap) {
+                $xp += (int) $catalog[$itemKey]['hero_xp'];
+                $remaining--;
+                $used[$itemKey] = ($used[$itemKey] ?? 0) + 1;
+
+                while ($level < $cap && $xp >= $this->levelUpCost($level)) {
+                    $xp -= $this->levelUpCost($level);
+                    $level++;
+                }
+            }
+        }
+
+        if (! $dryRun) {
+            foreach ($used as $itemKey => $count) {
+                InventoryItem::query()
+                    ->where('city_id', $city->id)
+                    ->where('item_key', $itemKey)
+                    ->decrement('quantity', $count);
+            }
+
+            $hero->level = $level;
+            $hero->xp = $xp;
+            $hero->save();
+
+            $this->syncCityAfterHeroChange($city);
+        }
+
+        return [
+            'level_before' => $levelBefore,
+            'level_after' => $level,
+            'xp' => $xp,
+            'xp_needed' => $level < $cap ? $this->levelUpCost($level) : 0,
+            'books_used' => $used,
+            'power_before' => (int) $powerBefore,
+            'power_after' => (int) $this->statsFor($heroKey, $level, (int) $hero->stars)['power'],
+        ];
+    }
+
     public function levelUp(City $city, string $heroKey): PlayerHero
     {
         if (! isset(GameConfig::heroRoster()[$heroKey])) {
@@ -438,7 +582,21 @@ class HeroService
                 throw new GameRuleViolation('hero_level_capped', "Upgrade Hero Hall to raise the level cap above {$cap}.");
             }
 
-            $dinarCost = $this->levelUpCost($hero->level);
+            $needed = $this->levelUpCost((int) $hero->level);
+            $storedXp = max(0, (int) $hero->xp);
+
+            // Stored training xp covers the level: it goes up for free.
+            if ($storedXp >= $needed) {
+                $hero->xp = $storedXp - $needed;
+                $hero->level = (int) $hero->level + 1;
+                $hero->save();
+
+                $this->syncCityAfterHeroChange($city);
+
+                return $hero;
+            }
+
+            $dinarCost = $needed - $storedXp;
             $live = $this->resources->current($city);
             if (($live['dinar']['amount'] ?? 0) < $dinarCost) {
                 throw new GameRuleViolation('not_enough_resources', 'Not enough dinar.');
@@ -446,7 +604,8 @@ class HeroService
 
             $this->resources->change($city, 'dinar', -$dinarCost, 'hero_level_up', $hero);
 
-            $hero->level += 1;
+            $hero->xp = 0;
+            $hero->level = (int) $hero->level + 1;
             $hero->save();
 
             $this->syncCityAfterHeroChange($city);
