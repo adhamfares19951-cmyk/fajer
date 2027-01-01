@@ -12,7 +12,7 @@ class SimulateGrowthTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function run(): string
+    private function report(): string
     {
         Artisan::call('game:simulate-growth', ['--markdown' => true]);
 
@@ -23,7 +23,7 @@ class SimulateGrowthTest extends TestCase
     {
         $this->assertSame(0, DB::table('users')->count());
 
-        $output = $this->run();
+        $output = $this->report();
 
         $this->assertStringContainsString('Growth simulation', $output);
         $this->assertSame(0, DB::table('users')->count());
@@ -33,8 +33,8 @@ class SimulateGrowthTest extends TestCase
 
     public function test_the_same_inputs_give_the_same_output(): void
     {
-        $first = $this->run();
-        $second = $this->run();
+        $first = $this->report();
+        $second = $this->report();
 
         // Printed so a human can read the report straight from the job log.
         fwrite(STDOUT, "\n".$first."\n");
@@ -44,7 +44,7 @@ class SimulateGrowthTest extends TestCase
 
     public function test_every_milestone_row_is_there_and_stays_there(): void
     {
-        $output = $this->run();
+        $output = $this->report();
         $lines = preg_split('/\R/', $output) ?: [];
 
         $rows = array_values(array_filter(
@@ -55,7 +55,7 @@ class SimulateGrowthTest extends TestCase
         // Three styles over the nine milestone days.
         $this->assertCount(27, $rows);
 
-        $again = preg_split('/\R/', $this->run()) ?: [];
+        $again = preg_split('/\R/', $this->report()) ?: [];
         $rowsAgain = array_values(array_filter(
             $again,
             static fn (string $line): bool => (bool) preg_match('/^\| \d+ \| (normal|active|spender) \|/', $line),
@@ -66,7 +66,7 @@ class SimulateGrowthTest extends TestCase
 
     public function test_the_suggestion_tables_are_filled(): void
     {
-        $output = $this->run();
+        $output = $this->report();
 
         $this->assertStringContainsString('Hero level 100', $output);
         $this->assertStringContainsString('Hero power for 26 heroes', $output);
