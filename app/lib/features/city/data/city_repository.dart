@@ -820,6 +820,10 @@ class CityRepository {
   Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
       await _api.get('/city/bonuses');
 
+  /// The whole level ladder of one building type (night 1, stage 1).
+  Future<Map<String, dynamic>> fetchBuildingLevels(String type) async =>
+      await _api.get('/buildings/$type/levels');
+
   /// [battleReportId] finds the player's own mail of that battle, however old it is.
   Future<MailboxData> fetchMail({String? category, int? battleReportId}) async {
     final query = [

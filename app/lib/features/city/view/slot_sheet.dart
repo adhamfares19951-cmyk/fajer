@@ -16,6 +16,7 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import 'army_sheet.dart';
 import 'building_sprite.dart';
+import 'building_levels_screen.dart';
 import 'city_iso_scene.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
@@ -400,6 +401,31 @@ class _BuildingDetails extends StatelessWidget {
           ),
         ],
       ],
+      const SizedBox(height: 2),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const ValueKey('all_levels_button'),
+          onPressed: () => showBuildingLevelsScreen(
+            context,
+            type: building.type,
+            myLevel: building.level,
+          ),
+          icon: const Icon(
+            Icons.format_list_numbered,
+            size: 18,
+            color: Kit2Colors.title,
+          ),
+          label: Text(
+            s.buildingLevels,
+            style: const TextStyle(
+              color: Kit2Colors.title,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
       if (next != null && action == null)
         _StatLine(
           label: s.powerGain,

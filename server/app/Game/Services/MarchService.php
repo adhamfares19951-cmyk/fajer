@@ -50,9 +50,7 @@ class MarchService
 
     public function embassyCapacity(City $city): int
     {
-        $perLevel = (int) (GameConfig::allianceConfig()['reinforcement_capacity_per_embassy_level'] ?? 2000);
-
-        return $this->embassyLevel($city) * $perLevel;
+        return GameConfig::reinforcementCapacityForLevel($this->embassyLevel($city));
     }
 
     public function drillGroundLevel(City $city): int
@@ -63,22 +61,15 @@ class MarchService
     /** Max troops per single march: 5,000 + 3,000 * drill_ground_level (level 0 => 5,000). */
     public function marchCap(City $city): int
     {
-        $cfg = GameConfig::map()['march'];
-        $base = (int) ($cfg['march_cap_base'] ?? 5000);
-        $perLevel = (int) ($cfg['march_cap_per_drill_ground_level'] ?? 3000);
-
-        return $base + max(0, $this->drillGroundLevel($city)) * $perLevel;
+        return GameConfig::marchCapForLevel($this->drillGroundLevel($city));
     }
 
     /** Max defending city troops per battle: 150,000 + 20,000 * wall_level (650,000 at wall 25). */
     public function defenseLineCap(City $city): int
     {
-        $cfg = GameConfig::map()['march'];
-        $base = (int) ($cfg['defense_line_base'] ?? 150000);
-        $perLevel = (int) ($cfg['defense_line_per_wall_level'] ?? 20000);
         $wallLevel = (int) ($city->buildings()->where('type', 'wall')->value('level') ?? 0);
 
-        return $base + max(0, $wallLevel) * $perLevel;
+        return GameConfig::defenseLineCapForLevel($wallLevel);
     }
 
     /** Reject PvP attacks or rallies against cities whose Palace is 5+ levels lower. */

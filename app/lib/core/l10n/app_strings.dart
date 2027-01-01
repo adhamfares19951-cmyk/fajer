@@ -54,6 +54,21 @@ class AppStrings {
       'power_part_heroes': 'الأبطال',
       'power_part_emir': 'الأمير وعتاده',
       'power_part_pets': 'الحيوانات',
+      'building_levels': 'كل المستويات',
+      'levels_my_level': 'مستواي',
+      'levels_cost': 'الكلفة',
+      'eff_production_per_hour': 'الإنتاج بالساعة',
+      'eff_capacity': 'سعة المخزن',
+      'eff_protected': 'المحمي من النهب',
+      'eff_training_batch_cap': 'دفعة التدريب',
+      'eff_training_speed': 'سرعة التدريب',
+      'eff_top_tier': 'أعلى رتبة',
+      'eff_hospital_capacity': 'سعة دار الشفاء',
+      'eff_march_cap': 'سعة المسير',
+      'eff_reinforcement_capacity': 'سعة التعزيز',
+      'eff_defense_line_cap': 'سعة خط الدفاع',
+      'eff_hero_level_cap': 'أعلى مستوى بطل',
+      'eff_research_unlocked': 'أبحاث مفتوحة',
       'palace_level': 'مستوى القصر',
       'kingdom': 'المملكة',
       'coordinates': 'الإحداثيات',
@@ -1569,6 +1584,21 @@ class AppStrings {
       'power_part_heroes': 'Heroes',
       'power_part_emir': 'Emir and gear',
       'power_part_pets': 'Pets',
+      'building_levels': 'All levels',
+      'levels_my_level': 'My level',
+      'levels_cost': 'Cost',
+      'eff_production_per_hour': 'Production per hour',
+      'eff_capacity': 'Warehouse capacity',
+      'eff_protected': 'Protected from raiding',
+      'eff_training_batch_cap': 'Training batch',
+      'eff_training_speed': 'Training speed',
+      'eff_top_tier': 'Top tier',
+      'eff_hospital_capacity': 'Hospital capacity',
+      'eff_march_cap': 'March capacity',
+      'eff_reinforcement_capacity': 'Reinforcement capacity',
+      'eff_defense_line_cap': 'Defense line',
+      'eff_hero_level_cap': 'Hero level cap',
+      'eff_research_unlocked': 'Research open',
       'palace_level': 'Palace level',
       'kingdom': 'Kingdom',
       'coordinates': 'Coordinates',
@@ -3088,6 +3118,10 @@ class AppStrings {
   String get powerBreakdown => get('power_breakdown');
   String get powerBreakdownNote => get('power_breakdown_note');
   String powerPart(String key) => get('power_part_$key');
+  String get buildingLevels => get('building_levels');
+  String get levelsMyLevel => get('levels_my_level');
+  String get levelsCost => get('levels_cost');
+  String effectLabel(String key) => get('eff_$key');
   String get palaceLevel => get('palace_level');
   String get kingdom => get('kingdom');
   String get coordinates => get('coordinates');

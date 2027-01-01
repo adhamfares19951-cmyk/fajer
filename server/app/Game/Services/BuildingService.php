@@ -702,7 +702,8 @@ class BuildingService
     }
 
     /** A building other than the palace can't go above the palace level. */
-    private function palaceNeededFor(string $type, int $level): ?int
+    /** Palace level this upgrade needs, or null when it needs none. */
+    public function palaceNeededFor(string $type, int $level): ?int
     {
         return $type === 'palace' || $level <= 1 ? null : $level;
     }

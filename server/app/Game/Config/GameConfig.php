@@ -350,6 +350,74 @@ final class GameConfig
         return (float) config('game.troops.camp_training_speed_per_level', 0.01);
     }
 
+    /** Training speed a camp level grants, as a fraction (0.05 = +5%). */
+    public static function campTrainingSpeedForLevel(int $campLevel): float
+    {
+        return round(max(0, $campLevel) * self::campTrainingSpeedPerLevel(), 4);
+    }
+
+    /** Max troops in one march at a given drill-ground level. */
+    public static function marchCapForLevel(int $drillGroundLevel): int
+    {
+        $cfg = self::map()['march'];
+        $base = (int) ($cfg['march_cap_base'] ?? 5000);
+        $perLevel = (int) ($cfg['march_cap_per_drill_ground_level'] ?? 3000);
+
+        return $base + max(0, $drillGroundLevel) * $perLevel;
+    }
+
+    /** Max defending city troops at a given wall level. */
+    public static function defenseLineCapForLevel(int $wallLevel): int
+    {
+        $cfg = self::map()['march'];
+        $base = (int) ($cfg['defense_line_base'] ?? 150000);
+        $perLevel = (int) ($cfg['defense_line_per_wall_level'] ?? 20000);
+
+        return $base + max(0, $wallLevel) * $perLevel;
+    }
+
+    /** Reinforcement capacity an embassy level grants. */
+    public static function reinforcementCapacityForLevel(int $embassyLevel): int
+    {
+        $perLevel = (int) (self::allianceConfig()['reinforcement_capacity_per_embassy_level'] ?? 2000);
+
+        return max(0, $embassyLevel) * $perLevel;
+    }
+
+    /** Highest hero level a Hero Hall level allows. */
+    public static function heroLevelCapForHall(int $hallLevel): int
+    {
+        $cfg = self::heroesConfig();
+
+        return min((int) $cfg['max_level'], max(1, max(0, $hallLevel) * (int) $cfg['level_cap_per_hall']));
+    }
+
+    /** How many research techs a House of Wisdom level opens. */
+    public static function researchUnlockedCount(int $houseLevel): int
+    {
+        $count = 0;
+        foreach (self::researchTechs() as $tech) {
+            if ((int) ($tech['house_level'] ?? 0) <= $houseLevel) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /** Highest troop tier a camp level opens; 0 when none. */
+    public static function topTierForCampLevel(int $campLevel): int
+    {
+        $top = 0;
+        foreach (self::troopTiers() as $tier => $def) {
+            if (self::troopTierCampLevel((int) $tier) <= $campLevel) {
+                $top = max($top, (int) $tier);
+            }
+        }
+
+        return $top;
+    }
+
     public static function troopUpgradeTimeFactor(): float
     {
         return (float) config('game.troops.upgrade_time_factor', 1.0);

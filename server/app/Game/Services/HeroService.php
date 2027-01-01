@@ -24,10 +24,7 @@ class HeroService
 
     public function levelCap(City $city): int
     {
-        $cfg = GameConfig::heroesConfig();
-        $hall = $this->hallLevel($city);
-
-        return min((int) $cfg['max_level'], max(1, $hall * (int) $cfg['level_cap_per_hall']));
+        return GameConfig::heroLevelCapForHall($this->hallLevel($city));
     }
 
     /** Dinar cost to level a hero from $currentLevel to $currentLevel + 1. */
