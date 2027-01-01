@@ -33,7 +33,13 @@ class SimulateGrowthTest extends TestCase
 
     public function test_the_same_inputs_give_the_same_output(): void
     {
-        $this->assertSame($this->run(), $this->run());
+        $first = $this->run();
+        $second = $this->run();
+
+        // Printed so a human can read the report straight from the job log.
+        fwrite(STDOUT, "\n".$first."\n");
+
+        $this->assertSame($first, $second);
     }
 
     public function test_every_milestone_row_is_there_and_stays_there(): void
