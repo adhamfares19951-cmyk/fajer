@@ -282,7 +282,7 @@ void main() {
         .thenAnswer((_) async => detail);
     when(() => cubit.respondAllianceRequest(91, approve: false))
         .thenAnswer((_) async => detail);
-    when(() => cubit.setAllianceMemberRank(3, 4))
+    when(() => cubit.setAllianceMemberRank(3, 3))
         .thenAnswer((_) async => detail);
     when(() => cubit.setAllianceMemberRank(2, 1))
         .thenAnswer((_) async => detail);
