@@ -96,6 +96,17 @@ class CityRepository {
   Future<City> levelUpHero(String heroKey) async =>
       _read(await _api.post('/city/heroes/$heroKey/level-up'));
 
+  /// Spend training books on one hero (night 2, stage 4).
+  Future<City> useHeroBooks(String heroKey, Map<String, int> items) async =>
+      _read(await _api.post('/city/heroes/$heroKey/books', {'items': items}));
+
+  /// What the books would do, without spending them.
+  Future<Map<String, dynamic>> previewHeroBooks(
+    String heroKey,
+    Map<String, int> items,
+  ) async =>
+      await _api.post('/city/heroes/$heroKey/books/preview', {'items': items});
+
   Future<City> starUpHero(String heroKey) async =>
       _read(await _api.post('/city/heroes/$heroKey/star-up'));
 

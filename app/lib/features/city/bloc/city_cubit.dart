@@ -193,6 +193,15 @@ class CityCubit extends Cubit<CityState> {
   Future<void> starUpHero(String heroKey) =>
       _act(() => _repository.starUpHero(heroKey));
 
+  Future<void> useHeroBooks(String heroKey, Map<String, int> items) =>
+      _act(() => _repository.useHeroBooks(heroKey, items));
+
+  Future<Map<String, dynamic>> previewHeroBooks(
+    String heroKey,
+    Map<String, int> items,
+  ) =>
+      _repository.previewHeroBooks(heroKey, items);
+
   Future<void> convertUniversalShards({
     required String heroKey,
     required int count,

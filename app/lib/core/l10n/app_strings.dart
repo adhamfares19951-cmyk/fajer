@@ -117,6 +117,13 @@ class AppStrings {
       'power_part_heroes': 'الأبطال',
       'power_part_emir': 'الأمير وعتاده',
       'power_part_pets': 'الحيوانات',
+      'hero_books': 'كتب التدريب',
+      'hero_books_hint': 'بتيجي من معسكرات الغزاة الكبيرة',
+      'hero_books_max': 'الأقصى',
+      'hero_books_use': 'استعمال',
+      'hero_books_result': 'المستوى {from} ← {to}',
+      'hero_books_power': 'القوة {from} ← {to}',
+      'hero_xp': 'الخبرة',
       'emir_info': 'معلومات الأمير',
       'emir_info_power': 'القوة',
       'emir_info_record': 'سجل المعارك',
@@ -1728,6 +1735,13 @@ class AppStrings {
       'power_part_heroes': 'Heroes',
       'power_part_emir': 'Emir and gear',
       'power_part_pets': 'Pets',
+      'hero_books': 'Training books',
+      'hero_books_hint': 'They come from Big Raider Camps',
+      'hero_books_max': 'Max',
+      'hero_books_use': 'Use',
+      'hero_books_result': 'Level {from} to {to}',
+      'hero_books_power': 'Power {from} to {to}',
+      'hero_xp': 'XP',
       'emir_info': 'Emir info',
       'emir_info_power': 'Power',
       'emir_info_record': 'Battle record',
@@ -3288,6 +3302,15 @@ class AppStrings {
   String get buildingLevels => get('building_levels');
   String get palaceMilestones => get('palace_milestones');
   String get emirInfo => get('emir_info');
+  String get heroBooks => get('hero_books');
+  String get heroBooksHint => get('hero_books_hint');
+  String get heroBooksMax => get('hero_books_max');
+  String get heroBooksUse => get('hero_books_use');
+  String get heroXp => get('hero_xp');
+  String heroBooksResult(int from, int to) =>
+      fillAll('hero_books_result', {'from': exactAmount(from), 'to': exactAmount(to)});
+  String heroBooksPower(int from, int to) =>
+      fillAll('hero_books_power', {'from': exactAmount(from), 'to': exactAmount(to)});
   String get emirInfoPower => get('emir_info_power');
   String get emirInfoRecord => get('emir_info_record');
   String get emirInfoEconomy => get('emir_info_economy');

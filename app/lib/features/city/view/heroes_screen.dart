@@ -12,6 +12,7 @@ import '../../../core/ui/game_ui_kit.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/game_asset_image.dart';
 import '../bloc/city_cubit.dart';
+import 'hero_books_sheet.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
 import '../data/guide_step.dart';
@@ -1341,7 +1342,18 @@ class _HeroDetailScreenState extends State<HeroDetailScreen> {
                     enabled: canRecruit,
                     onTap: () => cubit.recruitHero(hero.key),
                   )
-                : Row(
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (hero.xpNeeded != null)
+                        _HeroXpBar(
+                          xp: hero.xp,
+                          needed: hero.xpNeeded!,
+                          atCap: hero.level >= heroes.levelCap,
+                        ),
+                      const SizedBox(height: 8),
+                      Row(
                     children: [
                       Expanded(
                         child: GameButton(
@@ -1370,6 +1382,23 @@ class _HeroDetailScreenState extends State<HeroDetailScreen> {
                           enabled: canStarUp,
                           onTap: () => cubit.starUpHero(hero.key),
                         ),
+                      ),
+                      const SizedBox(width: 6),
+                      SizedBox(
+                        width: 46,
+                        height: 48,
+                        child: IconButton(
+                          key: const ValueKey('hero_books_open'),
+                          tooltip: s.heroBooks,
+                          icon: const Icon(
+                            Icons.menu_book,
+                            color: Color(0xFFF2E2B8),
+                          ),
+                          onPressed: () =>
+                              showHeroBooksSheet(context, heroKey: hero.key),
+                        ),
+                      ),
+                    ],
                       ),
                     ],
                   ),
@@ -1930,4 +1959,52 @@ Future<void> _confirmConvert(
   );
   if (!sure) return;
   await cubit.convertUniversalShards(heroKey: heroKey, count: count);
+}
+
+/// Thin xp line under the hero's level-up button: how far the next level is.
+class _HeroXpBar extends StatelessWidget {
+  const _HeroXpBar({
+    required this.xp,
+    required this.needed,
+    required this.atCap,
+  });
+
+  final int xp;
+  final int needed;
+  final bool atCap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final ratio = atCap || needed <= 0 ? 1.0 : (xp / needed).clamp(0.0, 1.0);
+    return Column(
+      key: const ValueKey('hero_xp_bar'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              s.heroXp,
+              style: const TextStyle(fontSize: 11, color: Color(0xFFB9C4D2)),
+            ),
+            const Spacer(),
+            Text(
+              '${s.compactAmount(xp)} / ${s.compactAmount(needed)}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFFB9C4D2)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 6,
+            backgroundColor: const Color(0xFF1B2A3C),
+            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF3FA45B)),
+          ),
+        ),
+      ],
+    );
+  }
 }

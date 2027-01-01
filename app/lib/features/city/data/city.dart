@@ -1106,6 +1106,8 @@ class HeroInfo extends Equatable {
     this.id,
     this.nextStarShards,
     this.levelUpDinar,
+    this.xp = 0,
+    this.xpNeeded,
   });
 
   factory HeroInfo.fromJson(Map<String, dynamic> json) {
@@ -1125,6 +1127,8 @@ class HeroInfo extends Equatable {
       recruitShards: (json['recruit_shards'] as num?)?.toInt() ?? 10,
       nextStarShards: (json['next_star_shards'] as num?)?.toInt(),
       levelUpDinar: (json['level_up_dinar'] as num?)?.toInt(),
+      xp: (json['xp'] as num?)?.toInt() ?? 0,
+      xpNeeded: (json['xp_needed'] as num?)?.toInt(),
       stats: HeroStats.fromJson(json['stats'] as Map<String, dynamic>),
       skills: ((json['skills'] as List?) ?? const [])
           .map((e) => HeroSkill.fromJson(e as Map<String, dynamic>))
@@ -1145,6 +1149,10 @@ class HeroInfo extends Equatable {
   final int recruitShards;
   final int? nextStarShards;
   final int? levelUpDinar;
+
+  /// Training xp stored on the hero (1 dinar = 1 xp) and what the next level needs.
+  final int xp;
+  final int? xpNeeded;
   final HeroStats stats;
   final List<HeroSkill> skills;
 
