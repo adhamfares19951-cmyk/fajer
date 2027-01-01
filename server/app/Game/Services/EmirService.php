@@ -243,6 +243,25 @@ class EmirService
         return $power;
     }
 
+    /**
+     * Displayed emir power (night 2, stage 5): emir_power_cube × (level³ − 1) plus the equipped
+     * gear, about 6,000,000 from the level and 12,000,000 from eight red pieces.
+     * emirPower() above stays the old estimate and is never changed.
+     */
+    public function displayedEmirPower(City $city): int
+    {
+        $emir = $city->emir;
+        $cube = (int) (GameConfig::powerConfig()['emir_power_cube'] ?? 6);
+        $level = $emir ? max(0, (int) $emir->level) : 0;
+        $power = $level > 0 ? $cube * (($level ** 3) - 1) : 0;
+
+        foreach ($city->emirItems()->whereNotNull('equipped_slot')->get() as $item) {
+            $power += (int) GameConfig::forgeQuality($item->quality)['power'];
+        }
+
+        return $power;
+    }
+
     /** Equip an item into its matching slot (or specified accessory slot). */
     public function equip(City $city, EmirItem $item, ?string $slot = null): EmirItem
     {

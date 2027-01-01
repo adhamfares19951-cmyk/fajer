@@ -190,6 +190,34 @@ class TroopService
      */
     public function troopPower(City $city): int
     {
+        return $this->stacksPower($this->stacks($city));
+    }
+
+    /**
+     * Displayed troop power (night 2, stage 5): the tier ladder in config/game/power.php,
+     * floored once after the whole army is summed. troopPower() above stays the difficulty
+     * estimate and is never changed.
+     */
+    public function displayedTroopPower(City $city): int
+    {
+        $tiers = (array) (GameConfig::powerConfig()['troop_tier_power'] ?? []);
+        $total = 0.0;
+        foreach ($this->stacks($city) as $stack) {
+            $tier = (int) ($stack['tier'] ?? 1);
+            $per = (float) ($tiers[$tier] ?? $tiers[1] ?? 0.0);
+            $total += $per * (int) ($stack['count'] ?? 0);
+        }
+
+        return (int) floor($total);
+    }
+
+    /**
+     * Every stack that counts: at home, on a march, or mid-upgrade.
+     *
+     * @return list<array{tier: int, count: int}>
+     */
+    private function stacks(City $city): array
+    {
         $stacks = [];
         foreach ($city->troops()->get() as $troop) {
             $stacks[] = ['tier' => (int) $troop->tier, 'count' => (int) $troop->count];
@@ -212,7 +240,7 @@ class TroopService
             ];
         }
 
-        return $this->stacksPower($stacks);
+        return $stacks;
     }
 
     /** Wounded soldiers currently carried by this city's garrisoned reinforcements at allies. */

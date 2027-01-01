@@ -114,6 +114,35 @@ class HeroService
     }
 
     /**
+     * Displayed hero power (night 2, stage 5):
+     *   the old power + round(hero_full_power[rarity] × (level / 100)⁴ × hero_star_power[stars]).
+     *
+     * At level 100 and five stars the 26 heroes add up to 132,000,000. A star multiplier
+     * above 1.00 (a later batch) is multiplied in as it is; nothing here is capped.
+     * heroPower() above stays the battle estimate and is never changed.
+     */
+    public function displayedHeroPower(City $city): int
+    {
+        $config = GameConfig::powerConfig();
+        $full = (array) ($config['hero_full_power'] ?? []);
+        $starPower = (array) ($config['hero_star_power'] ?? []);
+        $total = 0;
+
+        foreach ($city->heroes()->where('recruited', true)->get() as $hero) {
+            $stars = (int) $hero->stars;
+            $level = max(1, (int) $hero->level);
+            $rarity = (string) (GameConfig::heroDef($hero->hero_key)['rarity'] ?? 'common');
+            $fullPower = (float) ($full[$rarity] ?? 0.0);
+            $star = (float) ($starPower[$stars] ?? 1.0);
+
+            $total += $this->statsFor($hero->hero_key, $level, $stars)['power']
+                + (int) round($fullPower * (($level / 100) ** 4) * $star);
+        }
+
+        return $total;
+    }
+
+    /**
      * Raw (uncapped) hero bonuses for BonusResolver::heroBonuses().
      * City-scope recruited heroes always contribute their unlocked skills;
      * when context['hero_id'] is provided (e.g. a march), that hero's combat stats + skills are included.

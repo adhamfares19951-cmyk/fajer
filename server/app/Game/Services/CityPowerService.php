@@ -17,10 +17,10 @@ class CityPowerService
     {
         return [
             'buildings' => app(BuildingService::class)->powerOf($city),
-            'troops' => app(TroopService::class)->troopPower($city),
+            'troops' => app(TroopService::class)->displayedTroopPower($city),
             'research' => app(ResearchService::class)->researchPower($city),
-            'heroes' => app(HeroService::class)->heroPower($city),
-            'emir' => app(EmirService::class)->emirPower($city),
+            'heroes' => app(HeroService::class)->displayedHeroPower($city),
+            'emir' => app(EmirService::class)->displayedEmirPower($city),
             'pets' => app(PetHuntService::class)->petPower($city),
         ];
     }

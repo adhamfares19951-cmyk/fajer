@@ -224,7 +224,7 @@ class CityResource extends JsonResource
                         'barracks' => (int) ($tier['camp_level'] ?? $tier['barracks'] ?? 1),
                         'cost_mult' => $tier['cost_mult'],
                         'seconds' => $tier['seconds'],
-                        'power' => $tier['power'],
+                        'power' => (float) (GameConfig::powerConfig()['troop_tier_power'][$level] ?? $tier['power']),
                         'upkeep' => $tier['upkeep'],
                         'stat_mult' => (float) ($battleCfg['tier_stat_mult'][$level] ?? 1.0),
                         'load' => $baseLoad,
