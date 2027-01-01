@@ -425,9 +425,16 @@ class _CityPageState extends State<CityPage> {
             icon: Icons.logout,
             variant: GameButtonVariant.red,
             height: 42,
-            onTap: () {
+            onTap: () async {
+              final auth = context.read<AuthCubit>();
               Navigator.of(dialogContext).pop();
-              context.read<AuthCubit>().logout();
+              final sure = await confirmAction(
+                context,
+                title: s.logout,
+                message: s.logoutConfirm,
+                confirmLabel: s.logout,
+              );
+              if (sure) await auth.logout();
             },
           ),
         ],

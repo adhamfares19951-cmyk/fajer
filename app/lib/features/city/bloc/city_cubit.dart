@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/api/request_id.dart';
 import '../../../core/clock/server_clock.dart';
 import '../data/alliance_chat_message.dart';
 import '../data/city.dart';
@@ -367,6 +368,9 @@ class CityCubit extends Cubit<CityState> {
       emit(state.copyWith(clearErrors: true));
       return true;
     }
+    // An army whose answer was lost keeps its number: if it did leave, the server
+    // answers with that same army instead of sending a second one.
+    final request = _marchRequest.forTarget('$purpose:$toX:$toY');
     _lostMarch = null;
     final known = {...?state.city?.marches.map((m) => m.id)};
     emit(state.copyWith(busy: true, clearErrors: true));
@@ -378,9 +382,12 @@ class CityCubit extends Cubit<CityState> {
         troops: troops,
         formation: formation,
         heroId: heroId,
+        requestId: request,
       ));
+      _marchRequest.clear();
       return true;
     } on ApiException catch (e) {
+      if (!e.isNetwork) _marchRequest.clear();
       if (e.isNetwork) {
         _lostMarch = (x: toX, y: toY, purpose: purpose, known: known);
       }
@@ -388,6 +395,8 @@ class CityCubit extends Cubit<CityState> {
       return false;
     }
   }
+
+  final RetryRequestId _marchRequest = RetryRequestId();
 
   /// The last army whose answer never came: the city it left tells whether it went out.
   ({int x, int y, String purpose, Set<int> known})? _lostMarch;
@@ -411,7 +420,10 @@ class CityCubit extends Cubit<CityState> {
             m.toY == toY &&
             m.purpose == purpose) ??
         false;
-    if (out) _lostMarch = null;
+    if (out) {
+      _lostMarch = null;
+      _marchRequest.clear();
+    }
     return out;
   }
 

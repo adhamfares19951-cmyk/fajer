@@ -121,8 +121,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
     expect(find.byType(GameDialog), findsOneWidget);
-    expect(find.text(l.promoteR4), findsOneWidget);
-    expect(find.text(l.demoteR1), findsNothing, reason: 'already R1');
+    expect(find.text(l.changeRank), findsOneWidget);
     await tester.tap(find.text(l.kick));
     await tester.pumpAndSettle();
     verifyNever(() => cubit.kickAllianceMember(any()));

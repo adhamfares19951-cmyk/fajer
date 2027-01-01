@@ -48,6 +48,7 @@ class March extends Model
         'returns_at',
         'status',
         'battle_report_id',
+        'request_id',
     ];
 
     protected function casts(): array

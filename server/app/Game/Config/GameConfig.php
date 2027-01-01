@@ -331,7 +331,7 @@ final class GameConfig
 
     public static function troopUpgradeTimeFactor(): float
     {
-        return (float) config('game.troops.upgrade_time_factor', 0.70);
+        return (float) config('game.troops.upgrade_time_factor', 1.0);
     }
 
     public static function troopTierCampLevel(int $tier): int

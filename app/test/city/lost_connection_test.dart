@@ -1,4 +1,5 @@
 import 'package:fajr_andalus/core/api/api_exception.dart';
+import 'package:fajr_andalus/core/api/request_id.dart';
 import 'package:fajr_andalus/core/clock/server_clock.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/data/city.dart';
@@ -42,6 +43,7 @@ void main() {
             troops: any(named: 'troops'),
             formation: any(named: 'formation'),
             heroId: any(named: 'heroId'),
+            requestId: any(named: 'requestId'),
           )).thenAnswer((_) => reply());
 
   VerificationResult sent() => verify(() => repository.dispatchMarch(
@@ -51,7 +53,18 @@ void main() {
         troops: any(named: 'troops'),
         formation: any(named: 'formation'),
         heroId: any(named: 'heroId'),
+        requestId: any(named: 'requestId'),
       ));
+
+  List<Object?> sentNumbers() => verify(() => repository.dispatchMarch(
+        toX: any(named: 'toX'),
+        toY: any(named: 'toY'),
+        purpose: any(named: 'purpose'),
+        troops: any(named: 'troops'),
+        formation: any(named: 'formation'),
+        heroId: any(named: 'heroId'),
+        requestId: captureAny(named: 'requestId'),
+      )).captured;
 
   setUp(() async {
     repository = _Repository();
@@ -153,6 +166,32 @@ void main() {
         }));
     expect(await send(), isTrue);
     sent().called(2);
+  });
+
+  test('a retry keeps its number, and the next army gets a new one', () async {
+    answer(() async => throw lost);
+    expect(await send(), isFalse);
+    await pumpEventQueue();
+    answer(() async => testCity());
+    expect(await send(), isTrue);
+    expect(await send(), isTrue);
+
+    final numbers = sentNumbers();
+    expect(numbers, hasLength(3));
+    expect(numbers[0], isNotNull);
+    expect(numbers[1], numbers[0]);
+    expect(numbers[2], isNot(numbers[0]));
+  });
+
+  test('a kept number is forgotten after a while and for another target', () {
+    var now = DateTime.utc(2027);
+    final ids = RetryRequestId(clock: () => now);
+    final first = ids.forTarget('a');
+    expect(ids.forTarget('a'), first);
+    expect(ids.forTarget('b'), isNot(first));
+    final second = ids.forTarget('a');
+    now = now.add(const Duration(minutes: 3));
+    expect(ids.forTarget('a'), isNot(second));
   });
 
   test('nothing is sent until the true city is known again', () async {

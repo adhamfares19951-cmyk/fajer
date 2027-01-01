@@ -131,6 +131,7 @@ void main() {
     when(() => repo.sendReinforcement(
           targetCityId: any(named: 'targetCityId'),
           troops: any(named: 'troops'),
+          requestId: any(named: 'requestId'),
         )).thenThrow(_refused);
     final send = SendReinforcementCubit(repo)..loadTarget(5);
     addTearDown(send.close);

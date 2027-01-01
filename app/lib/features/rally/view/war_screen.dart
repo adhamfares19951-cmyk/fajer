@@ -127,6 +127,16 @@ class _WarScreenState extends State<WarScreen> {
     super.dispose();
   }
 
+  /// The attacks still on their way. One that reached its city is over: the card goes at
+  /// 0:00 and never waits for an answer that may be late.
+  List<IncomingAttackInfo> _onTheWay(WarOverview? overview) {
+    final now = context.read<ServerClock>().now();
+    return [
+      for (final inc in overview?.incomingAttacks ?? const <IncomingAttackInfo>[])
+        if (inc.arrivesAt == null || inc.arrivesAt!.isAfter(now)) inc,
+    ];
+  }
+
   /// Rule 7: Refresh ONCE when any countdown reaches zero (no repeated polling loop).
   void _checkExpiredCountdowns() {
     final cubit = context.read<WarCubit>();
@@ -343,7 +353,7 @@ class _WarScreenState extends State<WarScreen> {
               (
                 value: 1,
                 label: s.warTabDefense,
-                count: overview?.incomingAttacks.length ?? 0,
+                count: _onTheWay(overview).length,
               ),
               (value: 2, label: s.warTabHistory, count: 0),
             ],
@@ -370,7 +380,7 @@ class _WarScreenState extends State<WarScreen> {
                                 s,
                               ),
                             1 => _buildDefenseTab(
-                                overview?.incomingAttacks ?? const [],
+                                _onTheWay(overview),
                                 s,
                               ),
                             _ => _buildHistoryTab(
@@ -720,7 +730,11 @@ class _WarScreenState extends State<WarScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Kit2Badge(s.formatClock(left),
+                        // A rally that should have left by now: its new time is on the way.
+                        Kit2Badge(
+                            targetTime != null && left == Duration.zero
+                                ? s.warUpdating
+                                : s.formatClock(left),
                             color: Kit2Colors.title),
                       ],
                     ),

@@ -101,8 +101,10 @@ class _InventoryScreenState extends State<InventoryScreen>
     for (final a in city.actions) {
       out.add(_RunningTimerOption(
         actionId: a.id,
-        type: 'building_upgrade', // the server's own name for it
-        label: '${s.building(a.buildingType)} · ${s.level} ${a.toLevel}',
+        type: a.type, // the server's own name: upgrade or demolish
+        label: a.isDemolish
+            ? '${s.demolishing}: ${s.building(a.buildingType)}'
+            : '${s.building(a.buildingType)} · ${s.level} ${a.toLevel}',
         finishesAt: a.finishesAt,
       ));
     }
@@ -119,6 +121,16 @@ class _InventoryScreenState extends State<InventoryScreen>
         actionId: a.id,
         type: a.type,
         label: '${s.troop(a.troopType)} T${a.tier} ×${formatCount(a.count)}',
+        finishesAt: a.finishesAt,
+      ));
+    }
+    for (final a in city.army.upgradeActions) {
+      out.add(_RunningTimerOption(
+        actionId: a.id,
+        type: a.type,
+        label: '${s.bagTroopUpgrade}: ${s.troop(a.troopType)} '
+            '${AppStrings.ltr('T${a.fromTier ?? 1} → T${a.toTier ?? a.tier}')} '
+            '×${formatCount(a.count)}',
         finishesAt: a.finishesAt,
       ));
     }

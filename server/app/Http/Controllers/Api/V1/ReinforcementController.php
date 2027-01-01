@@ -41,6 +41,7 @@ class ReinforcementController extends Controller
             'troops.*.tier' => ['required', 'integer', 'min:1', 'max:5'],
             'troops.*.count' => ['required', 'integer', 'min:1'],
             'hero_id' => ['nullable', 'integer'],
+            'request_id' => ['nullable', 'string', 'max:64'],
         ]);
 
         $city = CityController::cityOf($request);
@@ -56,6 +57,7 @@ class ReinforcementController extends Controller
             $data['troops'],
             'balanced',
             isset($data['hero_id']) ? (int) $data['hero_id'] : null,
+            $data['request_id'] ?? null,
         );
 
         return response()->json(array_merge(

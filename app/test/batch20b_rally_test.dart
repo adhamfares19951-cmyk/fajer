@@ -740,6 +740,13 @@ void main() {
       expect(find.textContaining('إشبيلية'), findsOneWidget);
       expect(find.text(ar.reinforceSendButton), findsOneWidget);
 
+      // At 0:00 the attack is over: its card goes even though the server's list still has it.
+      clock.sync(testNow.add(const Duration(minutes: 3, seconds: 1)));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.textContaining('إشبيلية'), findsNothing);
+      expect(find.text(ar.warEmptyDefense), findsOneWidget);
+
       // History tab: winner + translated cancel_reason + View Report ONLY for id=21.
       await tester.tap(find.text(ar.warTabHistory));
       await tester.pump();

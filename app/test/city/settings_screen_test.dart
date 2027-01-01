@@ -32,6 +32,7 @@ void main() {
   late MockCityCubit cubit;
   late LocaleCubit locale;
   late MemoryLocaleStorage storage;
+  late _MockAuthCubit auth;
 
   Future<void> pump(WidgetTester tester, {City? city}) async {
     phone(tester, const Size(400, 2000));
@@ -40,7 +41,8 @@ void main() {
     storage = MemoryLocaleStorage();
     locale = LocaleCubit(storage);
     addTearDown(locale.close);
-    final auth = _MockAuthCubit();
+    auth = _MockAuthCubit();
+    when(() => auth.logout()).thenAnswer((_) async {});
     whenListen(auth, const Stream<AuthState>.empty(),
         initialState: const AuthState());
     await tester.pumpWidget(MultiBlocProvider(
@@ -66,6 +68,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
     expect(storage.languageCode, 'en');
+  });
+
+  testWidgets('signing out asks first and sits away from delete account',
+      (tester) async {
+    await pump(tester);
+    // Reading order, right to left: sign out, then privacy, then delete account.
+    double place(String label) {
+      final at = tester.getCenter(find.text(label));
+      return at.dy * 10000 - at.dx;
+    }
+
+    expect(place(ar.logout), lessThan(place(ar.privacyPolicy)));
+    expect(place(ar.privacyPolicy), lessThan(place(ar.deleteAccount)));
+
+    await tester.tap(find.text(ar.logout));
+    await tester.pumpAndSettle();
+    expect(find.text(ar.logoutConfirm), findsOneWidget);
+    await tester.tap(find.text(ar.cancel));
+    await tester.pumpAndSettle();
+    verifyNever(() => auth.logout());
+
+    await tester.tap(find.text(ar.logout));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ar.logout).last);
+    await tester.pumpAndSettle();
+    verify(() => auth.logout()).called(1);
   });
 
   testWidgets('help opens and brings a skipped guide back', (tester) async {

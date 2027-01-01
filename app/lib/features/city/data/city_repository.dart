@@ -268,6 +268,7 @@ class CityRepository {
     required List<Map<String, dynamic>> troops,
     String formation = 'balanced',
     int? heroId,
+    String? requestId,
   }) async =>
       _read(await _api.post('/map/march', {
         'to_x': toX,
@@ -276,6 +277,7 @@ class CityRepository {
         'troops': troops,
         'formation': formation,
         if (heroId != null) 'hero_id': heroId,
+        if (requestId != null) 'request_id': requestId,
       }));
 
   Future<MarchPreview> previewMarch({

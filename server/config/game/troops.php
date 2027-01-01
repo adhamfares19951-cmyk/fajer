@@ -70,7 +70,8 @@ return [
 
     // Troop promotion (upgrade lower tier -> higher unlocked tier):
     // cost = cost(to) - cost(from); time = (seconds(to) - seconds(from)) * upgrade_time_factor.
-    'upgrade_time_factor' => 0.70,
+    // Must stay >= 1.0: below it, training T1 and promoting beats training the high tier directly.
+    'upgrade_time_factor' => 1.0,
 
     // Queues: 4 parallel training queues (1 per camp), 1 hospital queue.
     'training_queues' => 4,

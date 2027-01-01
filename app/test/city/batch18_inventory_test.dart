@@ -146,4 +146,79 @@ void main() {
         .called(1);
     expect(find.text(ar.congrats), findsOneWidget);
   });
+
+  testWidgets('a speedup reaches a demolition and a troop upgrade',
+      (tester) async {
+    phone(tester);
+    final started = testNow.toIso8601String();
+    final ends = testNow.add(const Duration(minutes: 20)).toIso8601String();
+    final cubit = mockCity(testCity({
+      'actions': [
+        {
+          'id': 81,
+          'type': 'building_demolish',
+          'building_id': 4,
+          'building_type': 'farm',
+          'to_level': 3,
+          'started_at': started,
+          'finishes_at': ends,
+        },
+      ],
+      'army': {
+        'upgrade_actions': [
+          {
+            'id': 82,
+            'type': 'troop_upgrade',
+            'troop_type': 'infantry',
+            'from_tier': 1,
+            'to_tier': 2,
+            'tier': 2,
+            'count': 100,
+            'started_at': started,
+            'finishes_at': ends,
+          },
+        ],
+      },
+    }));
+    const bag = [
+      BagItem(
+        itemKey: 'speedup_15m',
+        category: 'speedup',
+        nameAr: 'تسريع 15 دقيقة',
+        nameEn: '15m Speedup',
+        quantity: 5,
+        minutes: 15,
+      ),
+    ];
+    when(() => cubit.fetchInventory()).thenAnswer((_) async => bag);
+    when(() => cubit.useItem(
+          itemKey: any(named: 'itemKey'),
+          target: any(named: 'target'),
+        )).thenAnswer(
+        (_) async => (items: bag, usedItem: null, errorCode: null));
+
+    Future<void> speedUp(String label) async {
+      await tester.pumpWidget(
+          arabicApp(InventoryScreen(key: ValueKey(label)), cubit: cubit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ItemTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(ar.bagUse));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(label));
+      await tester.pumpAndSettle();
+    }
+
+    await speedUp(ar.demolishing);
+    verify(() => cubit.useItem(
+          itemKey: 'speedup_15m',
+          target: {'action_id': 81, 'type': 'building_demolish'},
+        )).called(1);
+
+    await speedUp('${ar.bagTroopUpgrade}:');
+    verify(() => cubit.useItem(
+          itemKey: 'speedup_15m',
+          target: {'action_id': 82, 'type': 'troop_upgrade'},
+        )).called(1);
+  });
 }

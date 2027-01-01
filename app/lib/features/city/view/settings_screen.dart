@@ -8,6 +8,7 @@ import '../../../core/config.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_cubit.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/confirm_dialog.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../../../core/ui/game_polish.dart';
 import '../../../core/ui/game_ui_kit.dart';
@@ -207,6 +208,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 _SettingsGridTile(
+                  icon: Icons.logout,
+                  label: s.logout,
+                  onTap: () => _logout(context, s),
+                ),
+                _SettingsGridTile(
                   icon: Icons.privacy_tip_outlined,
                   label: s.privacyPolicy,
                   onTap: () => _openSheet(
@@ -214,15 +220,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: s.privacyPolicy,
                     builder: (_, __) => _privacySection(s),
                   ),
-                ),
-                _SettingsGridTile(
-                  icon: Icons.logout,
-                  label: s.logout,
-                  onTap: () {
-                    final auth = context.read<AuthCubit>();
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                    auth.logout();
-                  },
                 ),
                 _SettingsGridTile(
                   icon: Icons.delete_forever,
@@ -236,6 +233,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _logout(BuildContext context, AppStrings s) async {
+    final auth = context.read<AuthCubit>();
+    final navigator = Navigator.of(context);
+    final sure = await confirmAction(
+      context,
+      title: s.logout,
+      message: s.logoutConfirm,
+      confirmLabel: s.logout,
+    );
+    if (!sure) return;
+    navigator.popUntil((route) => route.isFirst);
+    await auth.logout();
   }
 
   Widget _languages(BuildContext context) {

@@ -155,7 +155,14 @@ class MarchService
         array $troops,
         string $formation = 'balanced',
         ?int $heroId = null,
+        ?string $requestId = null,
     ): March {
+        // A retry of a send whose answer was lost: hand back the army that already left.
+        $sent = $this->findByRequestId($city, $requestId);
+        if ($sent !== null) {
+            return $sent;
+        }
+
         if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city', March::PURPOSE_REINFORCE], true)) {
             throw new GameRuleViolation('invalid_purpose', "Unknown march purpose [{$purpose}].");
         }
@@ -200,7 +207,7 @@ class MarchService
             $preTargetCityId = (int) $preTile->owner_city_id;
         }
 
-        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId, $preTargetCityId) {
+        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId, $preTargetCityId, $requestId) {
             $lockedTargetCity = null;
             if ($preTargetCityId !== null) {
                 $ids = array_values(array_unique([$city->id, $preTargetCityId]));
@@ -213,6 +220,12 @@ class MarchService
                 }
             } else {
                 $city = City::query()->lockForUpdate()->findOrFail($city->id);
+            }
+
+            // Again under the city lock: two copies of the same request may arrive together.
+            $sent = $this->findByRequestId($city, $requestId);
+            if ($sent !== null) {
+                return $sent;
             }
 
             $activeCount = March::query()
@@ -349,10 +362,24 @@ class MarchService
                 'arrives_at' => $now->copy()->addSeconds($travelSeconds),
                 'returns_at' => null,
                 'status' => March::STATUS_MARCHING,
+                'request_id' => $requestId,
             ]);
 
             return $march;
         });
+    }
+
+    /** The march this city already sent with the same client request number, if any. */
+    private function findByRequestId(City $city, ?string $requestId): ?March
+    {
+        if ($requestId === null || $requestId === '') {
+            return null;
+        }
+
+        return March::query()
+            ->where('city_id', $city->id)
+            ->where('request_id', $requestId)
+            ->first();
     }
 
     /**

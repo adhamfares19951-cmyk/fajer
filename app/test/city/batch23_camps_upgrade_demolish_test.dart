@@ -149,7 +149,7 @@ City _batch23City() => testCity({
           'cavalry': 0.07,
           'siege': 0.04,
         },
-        'upgrade_time_factor': 0.70,
+        'upgrade_time_factor': 1.0,
         'hospital_level': 4,
         'types': [
           {
@@ -251,8 +251,8 @@ void main() {
     expect(cost['wheat'], 600);
     expect(cost['wood'], 480);
 
-    // Upgrade seconds: (4.8 - 2.6) * 0.70 * 100 = 154s.
-    expect(army.upgradeSeconds(1, 2, 100), 154);
+    // Upgrade seconds: (4.8 - 2.6) * 100 = 220s, the exact difference.
+    expect(army.upgradeSeconds(1, 2, 100), 220);
 
     // Stats for T2 infantry: 10*1.6=16.0, 12*1.6=19.2, 100*1.6=160.0, load=3.75*1=3.75.
     final stats = army.unitStats('infantry', 2);

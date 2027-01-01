@@ -635,7 +635,7 @@ class ArmyInfo extends Equatable {
     this.tiers = const [],
     this.healCostFactor = 0.3,
     this.healTimeFactor = 0.2,
-    this.upgradeTimeFactor = 0.70,
+    this.upgradeTimeFactor = 1.0,
   });
 
   factory ArmyInfo.fromJson(Map<String, dynamic>? json) {
@@ -667,7 +667,7 @@ class ArmyInfo extends Equatable {
       healCostFactor: (json['heal_cost_factor'] as num?)?.toDouble() ?? 0.3,
       healTimeFactor: (json['heal_time_factor'] as num?)?.toDouble() ?? 0.2,
       upgradeTimeFactor:
-          (json['upgrade_time_factor'] as num?)?.toDouble() ?? 0.70,
+          (json['upgrade_time_factor'] as num?)?.toDouble() ?? 1.0,
     );
   }
 

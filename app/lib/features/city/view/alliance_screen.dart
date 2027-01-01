@@ -1093,10 +1093,13 @@ class _AllianceScreenState extends State<AllianceScreen>
               Icons.shield_outlined,
               GameButtonVariant.green,
             ),
-            if (myRank == 5 && rank < 4)
-              ('r4', s.promoteR4, Icons.arrow_upward, GameButtonVariant.green),
-            if (myRank == 5 && rank > 1)
-              ('r1', s.demoteR1, Icons.arrow_downward, GameButtonVariant.gold),
+            if (myRank == 5 && rank < 5)
+              (
+                'rank',
+                s.changeRank,
+                Icons.military_tech,
+                GameButtonVariant.green,
+              ),
             if (myRank == 5)
               (
                 'transfer',
@@ -1151,15 +1154,51 @@ class _AllianceScreenState extends State<AllianceScreen>
       );
       return;
     }
+    if (action == 'rank') {
+      final picked = await _pickRank(member, rank);
+      if (picked == null || !mounted) return;
+      final updated = await cubit.setAllianceMemberRank(id, picked);
+      if (mounted && updated != null) setState(() => _detail = updated);
+      return;
+    }
     if (!await _confirmMemberAction(action, member, d)) return;
 
     final updated = switch (action) {
-      'r4' => await cubit.setAllianceMemberRank(id, 4),
-      'r1' => await cubit.setAllianceMemberRank(id, 1),
       'transfer' => await cubit.transferAllianceLeadership(id),
       _ => await cubit.kickAllianceMember(id),
     };
     if (mounted && updated != null) setState(() => _detail = updated);
+  }
+
+  /// The ranks a leader may give, R4 down to R1. The member's own rank is switched off;
+  /// R5 moves only by handing over leadership.
+  Future<int?> _pickRank(Map<String, dynamic> member, int current) {
+    final s = AppStrings.of(context);
+    return showDialog<int>(
+      context: context,
+      builder: (ctx) => GameDialog(
+        title: s.changeRank,
+        actions: [
+          for (var r = 4; r >= 1; r--)
+            GameButton(
+              key: ValueKey('alliance_rank_pick_$r'),
+              label: 'R$r ${s.allianceRankTitle(r)}',
+              variant:
+                  r > current ? GameButtonVariant.green : GameButtonVariant.gold,
+              onTap: r == current ? null : () => Navigator.of(ctx).pop(r),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(s.cancel, style: const TextStyle(color: AppTheme.sand)),
+          ),
+        ],
+        child: Text(
+          '${member['city_name']} · R$current',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppTheme.sand, fontSize: 13),
+        ),
+      ),
+    );
   }
 
   /// Kicking and handing over leadership can't be undone by the one who does them.

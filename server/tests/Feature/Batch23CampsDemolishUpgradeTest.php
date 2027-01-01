@@ -217,10 +217,10 @@ class Batch23CampsDemolishUpgradeTest extends TestCase
         $this->assertSame($t2Cost['wheat'] - $t1Cost['wheat'], $expectedCost['wheat']);
         $this->assertSame($t2Cost['wood'] - $t1Cost['wood'], $expectedCost['wood']);
 
-        // Upgrade time is strictly faster than training fresh T2: (4.8 - 2.6) * 100 * 0.70 = 154s base, /1.10 = 140s.
+        // Upgrade time is the exact difference: (4.8 - 2.6) * 100 = 220s base, /1.10 = 200s.
         $upgradeSec = $troops->upgradeSeconds(1, 2, 100, $city, 'infantry');
         $freshT2Sec = $troops->trainingSeconds(2, 100, $city, 'infantry');
-        $this->assertSame(140, $upgradeSec);
+        $this->assertSame(200, $upgradeSec);
         $this->assertLessThan($freshT2Sec, $upgradeSec);
 
         // Rejects locked tier (T4 requires camp Lv16) and invalid tier direction.
@@ -258,12 +258,47 @@ class Batch23CampsDemolishUpgradeTest extends TestCase
         ])->assertStatus(422)->assertJsonPath('code', 'training_busy');
 
         // Advance past upgrade time -> 100 T2 arrive, power increases.
-        Carbon::setTestNow(now()->addSeconds(150));
+        Carbon::setTestNow(now()->addSeconds(210));
         $after = $this->getJson('/api/v1/city')->assertOk()->json();
         $this->assertCount(0, $after['army']['upgrade_actions']);
         $this->assertSame(200, (int) Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 1)->value('count'));
         $this->assertSame(100, (int) Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 2)->value('count'));
         $this->assertSame(app(CityPowerService::class)->totalPower($city->fresh()), (int) $city->fresh()->power);
+    }
+
+    public function test_training_low_and_upgrading_never_beats_training_directly(): void
+    {
+        $troops = app(TroopService::class);
+        $count = 1000;
+        $top = max(array_map('intval', array_keys(config('game.troops.tiers'))));
+        $this->assertSame(5, $top);
+
+        foreach (GameConfig::troopTypes() as $type) {
+            for ($from = 1; $from < $top; $from++) {
+                for ($to = $from + 1; $to <= $top; $to++) {
+                    $directSeconds = $troops->trainingSeconds($to, $count);
+                    $directCost = $troops->trainingCost($type, $to, $count);
+
+                    // One jump, then tier by tier.
+                    foreach ([[$from, $to], range($from, $to)] as $path) {
+                        $seconds = $troops->trainingSeconds($from, $count);
+                        $cost = $troops->trainingCost($type, $from, $count);
+                        for ($i = 1; $i < count($path); $i++) {
+                            $seconds += $troops->upgradeSeconds($path[$i - 1], $path[$i], $count);
+                            foreach ($troops->upgradeCost($type, $path[$i - 1], $path[$i], $count) as $res => $amount) {
+                                $cost[$res] += $amount;
+                            }
+                        }
+
+                        $label = "{$type} T{$from} -> T{$to} via ".implode(',', $path);
+                        $this->assertGreaterThanOrEqual($directSeconds, $seconds, $label);
+                        foreach ($directCost as $res => $amount) {
+                            $this->assertGreaterThanOrEqual($amount, $cost[$res], "{$label} {$res}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public function test_demolish_enforces_protections_caps_time_at_30min_and_refunds_properly(): void

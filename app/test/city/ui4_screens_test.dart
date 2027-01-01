@@ -342,23 +342,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('أحمد'), findsOneWidget);
 
-    // Open R4 member menu -> demote R1
+    // Open R4 member menu -> change rank to R1
     await tester.tap(find.text('أحمد'));
     await tester.pumpAndSettle();
     expect(find.text(ar.allianceOpenProfile), findsOneWidget);
     expect(find.text(ar.reinforceTitle), findsOneWidget);
-    expect(find.text(ar.demoteR1), findsOneWidget);
+    expect(find.text(ar.changeRank), findsOneWidget);
     expect(find.text(ar.transferLeader), findsOneWidget);
-    await tester.tap(find.text(ar.demoteR1));
+    await tester.tap(find.text(ar.changeRank));
+    await tester.pumpAndSettle();
+    for (var r = 1; r <= 4; r++) {
+      expect(find.byKey(ValueKey('alliance_rank_pick_$r')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('alliance_rank_pick_1')));
     await tester.pumpAndSettle();
     verify(() => cubit.setAllianceMemberRank(2, 1)).called(1);
 
-    // Open R1 member menu -> promote R4
+    // Open R1 member menu -> change rank to R3
     await tester.tap(find.text('سالم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(ar.promoteR4));
+    await tester.tap(find.text(ar.changeRank));
     await tester.pumpAndSettle();
-    verify(() => cubit.setAllianceMemberRank(3, 4)).called(1);
+    await tester.tap(find.byKey(const ValueKey('alliance_rank_pick_3')));
+    await tester.pumpAndSettle();
+    verify(() => cubit.setAllianceMemberRank(3, 3)).called(1);
 
     // Tech (16): shows "تبرعت X من Y اليوم", opens resource picker, donates
     await tester.pumpWidget(arabicApp(

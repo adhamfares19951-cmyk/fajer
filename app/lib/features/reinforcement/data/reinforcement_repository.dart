@@ -24,10 +24,12 @@ class ReinforcementRepository {
   Future<ReinforcementOverview> sendReinforcement({
     required int targetCityId,
     required List<Map<String, dynamic>> troops,
+    String? requestId,
   }) async {
     final data = await _api.post('/alliance/reinforcements/send', {
       'target_city_id': targetCityId,
       'troops': troops,
+      if (requestId != null) 'request_id': requestId,
     });
     return ReinforcementOverview.fromJson(
       (data['reinforcements'] as Map<String, dynamic>?) ?? const {},

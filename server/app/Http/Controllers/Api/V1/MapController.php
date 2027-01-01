@@ -104,6 +104,7 @@ class MapController extends Controller
             'troops.*.count' => ['required', 'integer', 'min:1'],
             'formation' => ['nullable', 'string'],
             'hero_id' => ['nullable', 'integer'],
+            'request_id' => ['nullable', 'string', 'max:64'],
         ]);
 
         $city = CityController::cityOf($request);
@@ -115,6 +116,7 @@ class MapController extends Controller
             $data['troops'],
             $data['formation'] ?? 'balanced',
             isset($data['hero_id']) ? (int) $data['hero_id'] : null,
+            $data['request_id'] ?? null,
         );
 
         return response()->json(array_merge(

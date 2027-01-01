@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/api/request_id.dart';
 import '../data/reinforcement_models.dart';
 import '../data/reinforcement_repository.dart';
 
@@ -138,6 +139,7 @@ class SendReinforcementCubit extends Cubit<SendReinforcementState> {
   SendReinforcementCubit(this._repo) : super(const SendReinforcementState());
 
   final ReinforcementRepository _repo;
+  final RetryRequestId _request = RetryRequestId();
 
   Future<void> loadTarget(int cityId) async {
     emit(state.copyWith(loading: true, clearError: true));
@@ -159,12 +161,18 @@ class SendReinforcementCubit extends Cubit<SendReinforcementState> {
   }) async {
     emit(state.copyWith(sending: true, clearActionError: true));
     try {
-      await _repo.sendReinforcement(targetCityId: targetCityId, troops: troops);
+      await _repo.sendReinforcement(
+        targetCityId: targetCityId,
+        troops: troops,
+        requestId: _request.forTarget('$targetCityId'),
+      );
+      _request.clear();
       if (!isClosed) {
         emit(state.copyWith(sending: false));
       }
       return true;
     } on ApiException catch (e) {
+      if (!e.isNetwork) _request.clear();
       if (!isClosed) {
         emit(state.copyWith(sending: false, actionError: e));
       }

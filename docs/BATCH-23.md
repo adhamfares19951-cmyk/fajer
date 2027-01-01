@@ -13,7 +13,7 @@
 | **1. كلفة ووقت المعسكرات الأربعة** | `40%` من الثكنة السابقة (`wheat: 100, wood: 100, stone: 20, base_time: 24s`) مع `base_power = 3+3+2+2 = 10` لعدم حدوث قفزة قوة عند الترحيل. | `server/config/game/buildings.php` |
 | **2. زمن التدريب وسعة الدفعة** | معامل زمن التدريب `×2.2` (`2.6 / 4.8 / 8.8 / 15.8 / 28.6` ثانية للرتب 1..5). بقاء `batch_cap = 1000 + 400 × level`. | `server/config/game/troops.php`، `GameConfig.php` |
 | **3. ميزة المعسكر لنوعه** | `+1%` سرعة تدريب لكل مستوى (حتى `+25%` عند مستوى 25) لنوعه فقط عبر `BonusResolver` وتحت سقف `caps.php` (`camp => 0.25`)، بدون أي بونص هجوم أو دفاع أو حيوية. | `BonusResolver.php`، `caps.php`، `TroopService.php` |
-| **4. ترقية الجنود القدامى** | فرق السعر فقط `max(0, cost(to) - cost(from))`، والزمن `(seconds(to) - seconds(from)) × 0.70` مع تطبيق بونص سرعة التدريب (شاملاً ميزة المعسكر). (الترقية المجانية خارج النطاق.) | `TroopService::upgrade`، `POST /api/v1/city/troops/upgrade` |
+| **4. ترقية الجنود القدامى** | فرق السعر فقط `max(0, cost(to) - cost(from))`، والزمن `(seconds(to) - seconds(from)) × 1.0` (كان 0.70، وتغيّر بـ batch-23-fix لأن التدريب الواطي ثم الترقية كان أسرع من التدريب المباشر) مع تطبيق بونص سرعة التدريب (شاملاً ميزة المعسكر). (الترقية المجانية خارج النطاق.) | `TroopService::upgrade`، `POST /api/v1/city/troops/upgrade` |
 | **5. هدم المباني** | مسموح لقطع الموارد `1–8` والمباني غير الأساسية. حماية: `palace`, `wall`, `warehouse`, `iron_mine`, `infantry_camp` + منع هدم آخر معسكر متبقٍ أو مبنى مشغول أو مطلوب للقصر. ينقّص مستوىً واحداً بكل مرة (حتى 0 فيُحذف)، زمن `50%` بحد أقصى `30 دقيقة (1800s)`، واسترداد `0%` لمباني الموارد و`10%` لغيرها. | `BuildingService::demolish`، `POST /api/v1/city/buildings/{building}/demolish` |
 
 ---
@@ -21,7 +21,7 @@
 ## 2) ملخص التعديلات
 
 ### السيرفر (`server/`)
-- **الإعدادات:** `buildings.php` (استبدال `barracks` بالمعسكرات الأربعة `infantry_camp`, `archery_camp`, `cavalry_camp`, `siege_workshop`، شروط القصر `any_camp`، وإعدادات `demolish`)، `troops.php` (ربط كل نوع بمعسكره، `seconds ×2.2`، `training_queues = 4`، `camp_training_speed_per_level = 0.01`، `upgrade_time_factor = 0.70`)، `caps.php` (`camp => 0.25`)، و`GameConfig.php`.
+- **الإعدادات:** `buildings.php` (استبدال `barracks` بالمعسكرات الأربعة `infantry_camp`, `archery_camp`, `cavalry_camp`, `siege_workshop`، شروط القصر `any_camp`، وإعدادات `demolish`)، `troops.php` (ربط كل نوع بمعسكره، `seconds ×2.2`، `training_queues = 4`، `camp_training_speed_per_level = 0.01`، `upgrade_time_factor = 1.0`)، `caps.php` (`camp => 0.25`)، و`GameConfig.php`.
 - **الترحيل الآمن:** `database/migrations/2026_12_31_100000_split_barracks_into_four_camps.php`:
   - معرّف idempotent في `data_migrations` (`batch23_split_barracks_into_four_camps`) ومتوافق مع MySQL 8.4 (لا DDL داخل المعاملة).
   - يحسم أي ترقية ثكنة منتهية، ثم يحوّل `barracks` إلى `infantry_camp` في مكانه (يحفظ `id` ومؤقت الترقية الجاري)، وينشئ المعسكرات الثلاثة الأخرى بنفس المستوى `L`، دون المساس بالجنود أو مؤقتات التدريب الجارية، ومع قفزة قوة تساوي **0**.

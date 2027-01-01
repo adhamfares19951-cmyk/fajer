@@ -29,6 +29,7 @@ class AppStrings {
       'login': 'تسجيل الدخول',
       'register': 'حساب جديد',
       'logout': 'تسجيل الخروج',
+      'logout_confirm': 'بدك تطلع من حسابك؟ مدينتك بتضل زي ما هي، وبترجعلها لما تسجّل دخولك.',
       'email': 'البريد الإلكتروني',
       'password': 'كلمة المرور',
       'player_name': 'اسم الأمير',
@@ -793,8 +794,7 @@ class AppStrings {
       'pending_requests': 'طلبات الانضمام',
       'approve': 'قبول',
       'reject': 'رفض',
-      'promote_r4': 'ترقية R4',
-      'demote_r1': 'خفض R1',
+      'change_rank': 'تغيير الرتبة',
       'kick': 'طرد',
       'member_actions': 'خيارات العضو',
       'transfer_leader': 'نقل القيادة',
@@ -1138,6 +1138,7 @@ class AppStrings {
       'bag_cat_shield': 'الدروع',
       'bag_use': 'استخدام',
       'bag_pick_timer': 'اختر إجراءً جارياً لتسريعه',
+      'bag_troop_upgrade': 'ترقية',
       'bag_no_running_timers': 'لا توجد إجراءات جارية حالياً',
       'bag_confirm_chest': 'فتح الصندوق وإضافة موارده لمدينتك؟',
       'bag_confirm_shield': 'تفعيل درع الحماية الآن؟',
@@ -1196,6 +1197,7 @@ class AppStrings {
       'war_tab_history': 'السجل',
       'war_empty_rallies': 'لا توجد حشود جارية حالياً.',
       'war_empty_defense': 'لا توجد هجمات قادمة على مدن الحلف.',
+      'war_updating': 'يتم التحديث…',
       'incoming_attack_banner_one': 'هجوم قادم على مدينتك · {t}',
       'incoming_attack_banner_two': 'هجومان قادمان على مدينتك · {t}',
       'incoming_attack_banner_few': '{n} هجمات قادمة على مدينتك · {t}',
@@ -1533,6 +1535,7 @@ class AppStrings {
       'login': 'Sign in',
       'register': 'Create account',
       'logout': 'Sign out',
+      'logout_confirm': 'Sign out of your account? Your city stays as it is and waits for your next sign-in.',
       'email': 'Email',
       'password': 'Password',
       'player_name': 'Emir name',
@@ -2301,8 +2304,7 @@ class AppStrings {
       'pending_requests': 'Join Requests',
       'approve': 'Approve',
       'reject': 'Reject',
-      'promote_r4': 'Promote R4',
-      'demote_r1': 'Demote R1',
+      'change_rank': 'Change rank',
       'kick': 'Kick',
       'member_actions': 'Member options',
       'transfer_leader': 'Transfer R5',
@@ -2647,6 +2649,7 @@ class AppStrings {
       'bag_cat_shield': 'Shields',
       'bag_use': 'Use',
       'bag_pick_timer': 'Choose a running timer to speed up',
+      'bag_troop_upgrade': 'Upgrade',
       'bag_no_running_timers': 'No running timers right now',
       'bag_confirm_chest': 'Open this chest and add its resources to your city?',
       'bag_confirm_shield': 'Activate this peace shield now?',
@@ -2707,6 +2710,7 @@ class AppStrings {
       'war_tab_history': 'History',
       'war_empty_rallies': 'No active rallies right now.',
       'war_empty_defense': 'No incoming attacks on alliance cities.',
+      'war_updating': 'Updating…',
       'incoming_attack_banner_one': 'Incoming attack on your city · {t}',
       'incoming_attack_banner_many': '{n} incoming attacks on your city · {t}',
       'incoming_attacks_sheet_title': 'Incoming Attacks on Your City',
@@ -3051,6 +3055,7 @@ class AppStrings {
   String get login => get('login');
   String get register => get('register');
   String get logout => get('logout');
+  String get logoutConfirm => get('logout_confirm');
   String get email => get('email');
   String get password => get('password');
   String get playerName => get('player_name');
@@ -3270,8 +3275,7 @@ class AppStrings {
   String get pendingRequests => get('pending_requests');
   String get approve => get('approve');
   String get reject => get('reject');
-  String get promoteR4 => get('promote_r4');
-  String get demoteR1 => get('demote_r1');
+  String get changeRank => get('change_rank');
   String get kick => get('kick');
   String get transferLeader => get('transfer_leader');
   String get recentEvents => get('recent_events');
@@ -3781,6 +3785,7 @@ class AppStrings {
   String bagCategory(String cat) => get('bag_cat_$cat');
   String get bagUse => get('bag_use');
   String get bagPickTimer => get('bag_pick_timer');
+  String get bagTroopUpgrade => get('bag_troop_upgrade');
   String get bagNoRunningTimers => get('bag_no_running_timers');
   String get bagConfirmChest => get('bag_confirm_chest');
   String get bagConfirmShield => get('bag_confirm_shield');
@@ -3822,6 +3827,7 @@ class AppStrings {
   String get warTabHistory => get('war_tab_history');
   String get warEmptyRallies => get('war_empty_rallies');
   String get warEmptyDefense => get('war_empty_defense');
+  String get warUpdating => get('war_updating');
   String get incomingAttacksSheetTitle => get('incoming_attacks_sheet_title');
   String get incomingAttacksSheetEmpty => get('incoming_attacks_sheet_empty');
   String incomingAttackBanner(int count, String remaining) {
