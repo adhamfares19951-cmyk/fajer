@@ -71,7 +71,7 @@ class _PalaceMilestonesScreenState extends State<PalaceMilestonesScreen> {
     final value = (open['value'] as num?)?.toInt() ?? 0;
     return switch (open['kind']) {
       'building' => '${s.milestoneKindBuilding}: ${s.building(key)}',
-      'plot' => '${s.milestoneKindPlot}: ${AppStrings.ltr('$key')}',
+      'plot' => '${s.milestoneKindPlot}: ${AppStrings.ltr(key)}',
       'builder' => '${s.milestoneKindBuilder}: ${AppStrings.ltr('$value')}',
       'requires' =>
         '${s.milestoneKindRequires}: '
