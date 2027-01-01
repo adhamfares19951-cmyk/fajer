@@ -82,8 +82,11 @@ final class Formulas
         }
 
         // Night 2, stage 6: wheat stops at the Warehouse's protected amount. A stock that is
-        // already below the floor stays exactly where it is.
-        if ($floor > 0.0 && $amount > $floor) {
+        // already at or below the floor does not move at all, up or down.
+        if ($floor > 0.0) {
+            if ($amount <= $floor) {
+                return $amount;
+            }
             $next = max($floor, $next);
         }
 

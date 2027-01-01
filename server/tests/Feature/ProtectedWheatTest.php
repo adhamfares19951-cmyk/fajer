@@ -28,7 +28,7 @@ class ProtectedWheatTest extends TestCase
         ]);
 
         $this->postJson('/api/v1/auth/register', [
-            'name' => 'أمير القمح',
+            'name' => 'أمير '.substr(md5($email), 0, 6),
             'email' => $email,
             'password' => 'password123',
             'password_confirmation' => 'password123',
@@ -69,7 +69,9 @@ class ProtectedWheatTest extends TestCase
 
     public function test_a_stock_already_below_the_protected_amount_stays_put(): void
     {
+        // Below the protected amount nothing moves: not down (the army), not up (no income here).
         $this->assertSame(200.0, Formulas::accrue(200.0, -100.0, 10_000, 3600 * 24, 300.0));
+        $this->assertSame(300.0, Formulas::accrue(300.0, -100.0, 10_000, 3600 * 24, 300.0));
     }
 
     public function test_a_rising_stock_is_unchanged_by_the_floor(): void
@@ -93,15 +95,30 @@ class ProtectedWheatTest extends TestCase
     public function test_the_live_wheat_stops_at_the_warehouse_amount(): void
     {
         $city = $this->city();
-        $this->wheat($city, 5000.0, -1000.0);
 
         $service = app(ResourceService::class);
-        $protected = $service->protectedPerResource($city);
+        $protected = (float) $service->protectedPerResource($city);
         $this->assertGreaterThan(0, $protected);
 
-        $live = $service->current($city, Carbon::now()->addHours(24));
+        // Start above the protected amount, so the army can eat its way down to it.
+        $this->wheat($city, $protected + 50_000.0, -1000.0);
 
-        $this->assertSame((float) $protected, $live['wheat']['amount']);
+        $live = $service->current($city, Carbon::now()->addHours(240));
+
+        $this->assertSame($protected, $live['wheat']['amount']);
+    }
+
+    public function test_live_wheat_below_the_protected_amount_does_not_move(): void
+    {
+        $city = $this->city();
+        $service = app(ResourceService::class);
+        $protected = (float) $service->protectedPerResource($city);
+
+        $this->wheat($city, $protected - 5000.0, -1000.0);
+
+        $live = $service->current($city, Carbon::now()->addHours(240));
+
+        $this->assertSame($protected - 5000.0, $live['wheat']['amount']);
     }
 
     public function test_a_bigger_warehouse_raises_the_stopping_point(): void

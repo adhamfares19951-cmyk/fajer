@@ -209,6 +209,31 @@ class HeroLevel100Test extends TestCase
         }
     }
 
+    public function test_a_hero_keeps_its_level_when_its_hall_is_gone_or_too_low(): void
+    {
+        // One city with no hero hall at all, one with a hall that is far below the hero.
+        $noHall = $this->city('hero-nohall@andalus.test', 0);
+        $lowHall = $this->city('hero-lowhall@andalus.test', 3);
+
+        $heroA = $this->hero($noHall, 'tariq_ibn_ziyad', 30);
+        $heroB = $this->hero($lowHall, 'tariq_ibn_ziyad', 30);
+        $before = app(HeroService::class)->statsFor('tariq_ibn_ziyad', 30, 1);
+
+        $migration = require database_path('migrations/2027_01_02_100000_rescale_hero_levels_to_100.php');
+        DB::table('data_migrations')->where('key', 'night2_rescale_hero_levels_to_100')->delete();
+        $migration->up();
+
+        // ceil(1 + (30 - 1) * 99 / 49) = 60, whatever the hall says.
+        foreach ([$heroA, $heroB] as $hero) {
+            $after = (int) $hero->fresh()->level;
+            $this->assertSame(60, $after);
+            $this->assertGreaterThanOrEqual(
+                $before['attack'],
+                app(HeroService::class)->statsFor('tariq_ibn_ziyad', $after, 1)['attack'],
+            );
+        }
+    }
+
     public function test_the_migration_is_idempotent_and_never_drops_stats(): void
     {
         // Hall 25 is the only hall that allows level 100, so the remap can land there.
