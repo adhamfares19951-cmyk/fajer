@@ -41,6 +41,9 @@ class BuildingLevelsScreen extends StatefulWidget {
 
 class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
   final ScrollController _scroll = ScrollController();
+
+  /// The player's own level card, so the list can open exactly on it.
+  final GlobalKey _myLevelKey = GlobalKey();
   List<Map<String, dynamic>> _rows = const [];
   ApiException? _error;
   bool _loading = true;
@@ -83,19 +86,30 @@ class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
     }
   }
 
-  /// Puts the player's own level on screen as soon as the list has a size.
+  /// Puts the player's own level card fully on screen as soon as it is laid out.
   void _openAtMyLevel() {
-    if (widget.myLevel <= 1) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final target = (widget.myLevel - 1) * _rowHeight;
-      final max = _scroll.position.maxScrollExtent;
-      _scroll.jumpTo(target.clamp(0.0, max));
+      if (!mounted) return;
+      final context = _myLevelKey.currentContext;
+      if (context == null) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: Duration.zero,
+      );
     });
   }
 
-  /// Rough height of one level card; only used to open near the player's level.
-  static const double _rowHeight = 92;
+  Widget _card(Map<String, dynamic> row, int index) {
+    final level = (row['level'] as num?)?.toInt() ?? index + 1;
+    final mine = level == widget.myLevel;
+
+    return _LevelCard(
+      key: mine ? _myLevelKey : ValueKey('level_row_$level'),
+      row: row,
+      mine: mine,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -111,20 +125,15 @@ class _BuildingLevelsScreenState extends State<BuildingLevelsScreen> {
                 )
               : _rows.isEmpty
                   ? Kit2Empty(s.comingSoon)
-                  : ListView.separated(
+                  : ListView(
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-                      itemCount: _rows.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final row = _rows[index];
-                        final level = (row['level'] as num?)?.toInt() ?? index + 1;
-                        return _LevelCard(
-                          key: ValueKey('level_row_$level'),
-                          row: row,
-                          mine: level == widget.myLevel,
-                        );
-                      },
+                      children: [
+                        for (var index = 0; index < _rows.length; index++) ...[
+                          if (index > 0) const SizedBox(height: 8),
+                          _card(_rows[index], index),
+                        ],
+                      ],
                     ),
     );
   }

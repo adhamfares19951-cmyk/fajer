@@ -92,4 +92,35 @@ void main() {
     expect(find.byKey(const ValueKey('level_row_1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final myLevel in const [1, 13, 25]) {
+    testWidgets(
+        'the ladder opens on my own level, fully on screen ($myLevel)',
+        (tester) async {
+      phone(tester, const Size(360, 640));
+      final cubit = mockCity(testCity());
+      when(() => cubit.fetchBuildingLevels('warehouse'))
+          .thenAnswer((_) async => answer);
+
+      await tester.pumpWidget(arabicApp(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 640),
+            textScaler: TextScaler.linear(1.3),
+          ),
+          child: BuildingLevelsScreen(type: 'warehouse', myLevel: myLevel),
+        ),
+        cubit: cubit,
+      ));
+      await tester.pumpAndSettle();
+
+      final badge = find.byKey(ValueKey('level_mine_$myLevel'));
+      expect(badge, findsOneWidget);
+
+      final rect = tester.getRect(badge);
+      expect(rect.top, greaterThanOrEqualTo(0.0));
+      expect(rect.bottom, lessThanOrEqualTo(640.0));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
