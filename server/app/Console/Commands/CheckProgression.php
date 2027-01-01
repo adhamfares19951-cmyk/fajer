@@ -454,12 +454,12 @@ class CheckProgression extends Command
         $heroPower = ($rareHeroKey !== '' ? $heroService->statsFor($rareHeroKey, 5, 1)['power'] : 0)
             + ($commonHeroKey !== '' ? $heroService->statsFor($commonHeroKey, 1, 1)['power'] : 0);
 
-        $estPower = Formulas::power($palaceDef['base_power'], $targetPalace)
-            + Formulas::power(GameConfig::building('infantry_camp')['base_power'], 2)
-            + Formulas::power(GameConfig::building('warehouse')['base_power'], 1)
-            + Formulas::power(GameConfig::building('hero_hall')['base_power'], 1)
-            + Formulas::power(GameConfig::building('house_of_wisdom')['base_power'], 1)
-            + Formulas::power(GameConfig::building('hospital')['base_power'], 1)
+        $estPower = GameConfig::buildingPower('palace', $targetPalace)
+            + GameConfig::buildingPower('infantry_camp', 2)
+            + GameConfig::buildingPower('warehouse', 1)
+            + GameConfig::buildingPower('hero_hall', 1)
+            + GameConfig::buildingPower('house_of_wisdom', 1)
+            + GameConfig::buildingPower('hospital', 1)
             + app(TroopService::class)->stacksPower([['tier' => 1, 'count' => 300]])
             + $heroPower;
 

@@ -83,7 +83,7 @@ class BuildingTest extends TestCase
         $city = $this->city();
 
         $this->assertSame(2, $city['palace_level']);
-        $this->assertSame(213, $city['power']);
+        $this->assertSame(216, $city['power']);
         $this->assertSame([], $city['actions']);
         $this->assertDatabaseHas('timed_actions', ['type' => 'building_upgrade', 'status' => 'done']);
     }

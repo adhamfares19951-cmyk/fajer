@@ -942,6 +942,9 @@ class CityCubit extends Cubit<CityState> {
   Future<void> claimStarterQuest(String questKey) =>
       _claim(() => _repository.claimStarterQuest(questKey));
 
+  Future<Map<String, dynamic>> fetchPowerBreakdown() =>
+      _repository.fetchPowerBreakdown();
+
   Future<Map<String, dynamic>> fetchBonusBreakdown() =>
       _repository.fetchBonusBreakdown();
 

@@ -46,6 +46,14 @@ class AppStrings {
       'retry': 'إعادة المحاولة',
       'my_city': 'مدينتي',
       'power': 'القوة',
+      'power_breakdown': 'تفصيل القوة',
+      'power_breakdown_note': 'جنودك اللي برّا المدينة أو بالترقية محسوبين. الجرحى بينحسبوا لما يتعالجوا.',
+      'power_part_buildings': 'المباني',
+      'power_part_troops': 'الجنود',
+      'power_part_research': 'الأبحاث',
+      'power_part_heroes': 'الأبطال',
+      'power_part_emir': 'الأمير وعتاده',
+      'power_part_pets': 'الحيوانات',
       'palace_level': 'مستوى القصر',
       'kingdom': 'المملكة',
       'coordinates': 'الإحداثيات',
@@ -243,7 +251,7 @@ class AppStrings {
       'stat_attack': 'الهجوم',
       'stat_defense': 'الدفاع',
       'stat_hp': 'الحيوية',
-      'stat_load': 'الحمولة',
+      'stat_load': 'سعة الغنائم',
       'stat_power': 'القوة',
       'demolish': 'هدم',
       'demolishing': 'جاري الهدم',
@@ -1102,7 +1110,7 @@ class AppStrings {
       'settings_title': 'الإعدادات',
       'settings_language': 'اللغة',
       'march_travel_time': 'وقت المسير',
-      'march_load': 'الحمولة',
+      'march_load': 'سعة الغنائم',
       'march_slots': 'الحملات',
       'march_recall': 'إرجاع',
       'march_recalled': 'تم إرجاع الحملة',
@@ -1553,6 +1561,14 @@ class AppStrings {
       'retry': 'Retry',
       'my_city': 'My city',
       'power': 'Power',
+      'power_breakdown': 'Power breakdown',
+      'power_breakdown_note': 'Soldiers on the march or being upgraded count. Wounded ones count again once healed.',
+      'power_part_buildings': 'Buildings',
+      'power_part_troops': 'Troops',
+      'power_part_research': 'Research',
+      'power_part_heroes': 'Heroes',
+      'power_part_emir': 'Emir and gear',
+      'power_part_pets': 'Pets',
       'palace_level': 'Palace level',
       'kingdom': 'Kingdom',
       'coordinates': 'Coordinates',
@@ -1751,7 +1767,7 @@ class AppStrings {
       'stat_attack': 'Attack',
       'stat_defense': 'Defense',
       'stat_hp': 'HP',
-      'stat_load': 'Load',
+      'stat_load': 'Loot capacity',
       'stat_power': 'Power',
       'demolish': 'Demolish',
       'demolishing': 'Demolishing',
@@ -2613,7 +2629,7 @@ class AppStrings {
       'settings_title': 'Settings',
       'settings_language': 'Language',
       'march_travel_time': 'Travel time',
-      'march_load': 'Load',
+      'march_load': 'Loot capacity',
       'march_slots': 'Marches',
       'march_recall': 'Recall',
       'march_recalled': 'March recalled',
@@ -3069,6 +3085,9 @@ class AppStrings {
   String get retry => get('retry');
   String get myCity => get('my_city');
   String get power => get('power');
+  String get powerBreakdown => get('power_breakdown');
+  String get powerBreakdownNote => get('power_breakdown_note');
+  String powerPart(String key) => get('power_part_$key');
   String get palaceLevel => get('palace_level');
   String get kingdom => get('kingdom');
   String get coordinates => get('coordinates');

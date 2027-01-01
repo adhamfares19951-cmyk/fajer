@@ -103,6 +103,27 @@ final class GameConfig
         return array_keys(config('game.buildings.types'));
     }
 
+    /** Displayed-power numbers (config/game/power.php). @return array<string, mixed> */
+    public static function powerConfig(): array
+    {
+        return config('game.power');
+    }
+
+    /** Displayed power of one building at $level; 0 before it is built. */
+    public static function buildingPower(string $type, int $level): int
+    {
+        if ($level <= 0) {
+            return 0;
+        }
+
+        $curve = self::powerConfig()['building_curve'];
+        if (! isset($curve[$level])) {
+            throw new \InvalidArgumentException("No power for building level [{$level}].");
+        }
+
+        return (int) round((float) self::building($type)['base_power'] * $curve[$level]);
+    }
+
     /** @return list<array{0: string, 1: int|null, 2: int}> */
     public static function startingBuildings(): array
     {

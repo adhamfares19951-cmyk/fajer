@@ -5,7 +5,8 @@
 |
 | cost(n)  = base_cost × cost_growth^(n−1)
 | time(n)  = base_time × time_growth^(n−1)   (seconds)
-| power(n) = base_power × n²
+| power(n) = base_power × building_curve[n]   (config/game/power.php). base_power is the weight:
+|            military buildings weigh more than civil ones.
 | production_per_hour(n) = production_base × n × production_growth^(n−1)
 */
 
@@ -76,43 +77,43 @@ return [
     'types' => [
         'palace' => ['max' => 25, 'unlock' => 0, 'base_time' => 120, 'base_power' => 50,
             'base_cost' => ['wheat' => 600, 'wood' => 600, 'stone' => 300, 'dinar' => 0]],
-        'farm' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 5,
+        'farm' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 4,
             'base_cost' => ['wheat' => 50, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
-        'sawmill' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 5,
+        'sawmill' => ['max' => 25, 'unlock' => 0, 'base_time' => 30, 'base_power' => 4,
             'base_cost' => ['wheat' => 120, 'wood' => 50, 'stone' => 0, 'dinar' => 0]],
-        'quarry' => ['max' => 25, 'unlock' => 3, 'base_time' => 30, 'base_power' => 5,
+        'quarry' => ['max' => 25, 'unlock' => 3, 'base_time' => 30, 'base_power' => 4,
             'base_cost' => ['wheat' => 120, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
-        'iron_mine' => ['max' => 25, 'unlock' => 15, 'base_time' => 30, 'base_power' => 5,
+        'iron_mine' => ['max' => 25, 'unlock' => 15, 'base_time' => 30, 'base_power' => 4,
             'production_multiplier' => 0.5, 'only_plot' => 9,
             'base_cost' => ['wheat' => 120, 'wood' => 120, 'stone' => 0, 'dinar' => 0]],
-        'market' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 8,
+        'market' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 6,
             'base_cost' => ['wheat' => 200, 'wood' => 200, 'stone' => 100, 'dinar' => 0]],
         'warehouse' => ['max' => 25, 'unlock' => 2, 'base_time' => 60, 'base_power' => 6,
             'base_cost' => ['wheat' => 150, 'wood' => 250, 'stone' => 100, 'dinar' => 0]],
-        // Batch 23: 4 parallel camps (40% of legacy barracks cost & time; base_power 3+3+2+2 = 10 -> 0 power jump).
-        'infantry_camp' => ['max' => 25, 'unlock' => 0, 'base_time' => 24, 'base_power' => 3,
+        // Batch 23: 4 parallel camps (40% of legacy barracks cost & time; the 0 power jump of that batch used weights 3+3+2+2 = 10).
+        'infantry_camp' => ['max' => 25, 'unlock' => 0, 'base_time' => 24, 'base_power' => 8,
             'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
-        'archery_camp' => ['max' => 25, 'unlock' => 2, 'base_time' => 24, 'base_power' => 2,
+        'archery_camp' => ['max' => 25, 'unlock' => 2, 'base_time' => 24, 'base_power' => 8,
             'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
-        'cavalry_camp' => ['max' => 25, 'unlock' => 3, 'base_time' => 24, 'base_power' => 3,
+        'cavalry_camp' => ['max' => 25, 'unlock' => 3, 'base_time' => 24, 'base_power' => 8,
             'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
-        'siege_workshop' => ['max' => 25, 'unlock' => 5, 'base_time' => 24, 'base_power' => 2,
+        'siege_workshop' => ['max' => 25, 'unlock' => 5, 'base_time' => 24, 'base_power' => 8,
             'base_cost' => ['wheat' => 100, 'wood' => 100, 'stone' => 20, 'dinar' => 0]],
-        'drill_ground' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 10,
+        'drill_ground' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 14,
             'base_cost' => ['wheat' => 250, 'wood' => 300, 'stone' => 100, 'dinar' => 0]],
-        'hospital' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 8,
+        'hospital' => ['max' => 25, 'unlock' => 4, 'base_time' => 60, 'base_power' => 12,
             'base_cost' => ['wheat' => 300, 'wood' => 250, 'stone' => 100, 'dinar' => 0]],
-        'house_of_wisdom' => ['max' => 25, 'unlock' => 3, 'base_time' => 60, 'base_power' => 10,
+        'house_of_wisdom' => ['max' => 25, 'unlock' => 3, 'base_time' => 60, 'base_power' => 12,
             'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 100, 'dinar' => 50]],
-        'wall' => ['max' => 25, 'unlock' => 6, 'base_time' => 60, 'base_power' => 12,
+        'wall' => ['max' => 25, 'unlock' => 6, 'base_time' => 60, 'base_power' => 16,
             'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 400, 'dinar' => 0]],
-        'hero_hall' => ['max' => 25, 'unlock' => 2, 'base_time' => 60, 'base_power' => 10,
+        'hero_hall' => ['max' => 25, 'unlock' => 2, 'base_time' => 60, 'base_power' => 14,
             'base_cost' => ['wheat' => 300, 'wood' => 300, 'stone' => 100, 'dinar' => 100]],
-        'forge' => ['max' => 25, 'unlock' => 6, 'base_time' => 60, 'base_power' => 10,
+        'forge' => ['max' => 25, 'unlock' => 6, 'base_time' => 60, 'base_power' => 12,
             'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 400, 'dinar' => 100]],
-        'embassy' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 6,
+        'embassy' => ['max' => 25, 'unlock' => 5, 'base_time' => 60, 'base_power' => 10,
             'base_cost' => ['wheat' => 250, 'wood' => 250, 'stone' => 150, 'dinar' => 50]],
-        'watchtower' => ['max' => 25, 'unlock' => 7, 'base_time' => 60, 'base_power' => 6,
+        'watchtower' => ['max' => 25, 'unlock' => 7, 'base_time' => 60, 'base_power' => 8,
             'base_cost' => ['wheat' => 200, 'wood' => 300, 'stone' => 200, 'dinar' => 0]],
         'mews' => ['max' => 25, 'unlock' => 8, 'base_time' => 60, 'base_power' => 6,
             'base_cost' => ['wheat' => 300, 'wood' => 300, 'stone' => 100, 'dinar' => 100]],

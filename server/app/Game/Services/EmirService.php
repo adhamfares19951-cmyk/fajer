@@ -234,7 +234,7 @@ class EmirService
     public function emirPower(City $city): int
     {
         $emir = $city->emir;
-        $power = $emir ? max(0, $emir->level - 1) * 20 : 0;
+        $power = $emir ? max(0, $emir->level - 1) * (int) GameConfig::powerConfig()['emir_per_level'] : 0;
 
         foreach ($city->emirItems()->whereNotNull('equipped_slot')->get() as $item) {
             $power += (int) GameConfig::forgeQuality($item->quality)['power'];

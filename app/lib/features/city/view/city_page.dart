@@ -31,6 +31,7 @@ import 'heroes_screen.dart';
 import 'inventory_screen.dart';
 import 'mail_screen.dart';
 import 'pets_hunt_screen.dart';
+import 'power_breakdown_screen.dart';
 import 'rankings_screen.dart';
 import 'research_sheet.dart';
 import 'reward_dialog.dart';
@@ -411,6 +412,16 @@ class _CityPageState extends State<CityPage> {
       builder: (dialogContext) => Kit2Dialog(
         title: city.name,
         actions: [
+          GameButton(
+            key: const ValueKey('city_info_power'),
+            label: s.powerBreakdown,
+            icon: Icons.bar_chart,
+            height: 42,
+            onTap: () {
+              Navigator.of(dialogContext).pop();
+              showPowerBreakdownScreen(context);
+            },
+          ),
           GameButton(
             label: s.settingsTitle,
             icon: Icons.settings,

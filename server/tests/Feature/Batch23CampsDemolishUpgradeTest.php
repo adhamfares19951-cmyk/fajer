@@ -115,10 +115,13 @@ class Batch23CampsDemolishUpgradeTest extends TestCase
         }
         $this->assertSame($barracksId, (int) Building::where('city_id', $city->id)->where('type', 'infantry_camp')->value('id'));
 
-        // Exact zero power jump across every single level 1..25 (3+3+2+2 = 10).
+        // Exact zero power jump across every single level 1..25 (3+3+2+2 = 10), with the weights
+        // and the level² curve of that batch. Batch 23b-1 then moved to its own curve.
+        $batch23Weights = ['infantry_camp' => 3, 'archery_camp' => 2, 'cavalry_camp' => 3, 'siege_workshop' => 2];
+        $this->assertEqualsCanonicalizing(GameConfig::campTypes(), array_keys($batch23Weights));
         for ($lvl = 1; $lvl <= 25; $lvl++) {
             $sum4 = array_sum(array_map(
-                fn (string $t) => Formulas::power(GameConfig::building($t)['base_power'], $lvl),
+                fn (string $t) => Formulas::power($batch23Weights[$t], $lvl),
                 GameConfig::campTypes(),
             ));
             $this->assertSame(Formulas::power(10, $lvl), $sum4, "Power jump at level {$lvl}");
@@ -126,7 +129,7 @@ class Batch23CampsDemolishUpgradeTest extends TestCase
         $migratedCampPower = Building::where('city_id', $city->id)
             ->whereIn('type', GameConfig::campTypes())
             ->get()
-            ->sum(fn (Building $b) => Formulas::power(GameConfig::building($b->type)['base_power'], $b->level));
+            ->sum(fn (Building $b) => Formulas::power($batch23Weights[$b->type], $b->level));
         $this->assertSame($legacyCampPower, $migratedCampPower);
 
         // Troops and running training timer untouched; barracks upgrade points to infantry_camp.

@@ -814,6 +814,9 @@ class CityRepository {
     );
   }
 
+  Future<Map<String, dynamic>> fetchPowerBreakdown() async =>
+      await _api.get('/city/power');
+
   Future<Map<String, dynamic>> fetchBonusBreakdown() async =>
       await _api.get('/city/bonuses');
 

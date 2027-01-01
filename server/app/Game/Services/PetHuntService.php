@@ -97,6 +97,7 @@ class PetHuntService
                 ->where('active', true)
                 ->exists();
 
+            $starterIsNew = false;
             $starter = PlayerPet::query()->firstOrCreate(
                 ['city_id' => $city->id, 'pet_key' => $starterKey],
                 ['unlocked' => true, 'level' => 1, 'shards' => 0, 'active' => ! $hasAnyActive],
@@ -108,6 +109,11 @@ class PetHuntService
                     $starter->active = true;
                 }
                 $starter->save();
+                $starterIsNew = true;
+            }
+
+            if ($starterIsNew || $starter->wasRecentlyCreated) {
+                app(CityPowerService::class)->sync($city);
             }
         }
 
@@ -187,6 +193,18 @@ class PetHuntService
         return $bonuses;
     }
 
+    /** Displayed power of every unlocked pet. Levels are kept when a pet rests, so its power is too. */
+    public function petPower(City $city): int
+    {
+        $weight = (float) GameConfig::powerConfig()['pet_weight'];
+
+        return (int) round(PlayerPet::query()
+            ->where('city_id', $city->id)
+            ->where('unlocked', true)
+            ->get()
+            ->sum(fn (PlayerPet $pet) => $weight * $pet->level ** 3));
+    }
+
     /** Unlock a locked pet using shards. */
     public function unlockPet(City $city, string $petKey): PlayerPet
     {
@@ -219,6 +237,7 @@ class PetHuntService
             $pet->unlocked = true;
             $pet->level = 1;
             $pet->save();
+            app(CityPowerService::class)->sync($city);
 
             return $pet;
         });
@@ -298,6 +317,7 @@ class PetHuntService
 
             $pet->level += 1;
             $pet->save();
+            app(CityPowerService::class)->sync($city);
 
             return $pet;
         });

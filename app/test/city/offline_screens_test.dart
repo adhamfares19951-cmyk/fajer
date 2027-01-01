@@ -11,6 +11,7 @@ import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
 import 'package:fajr_andalus/features/city/view/map_tools.dart';
 import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
+import 'package:fajr_andalus/features/city/view/power_breakdown_screen.dart';
 import 'package:fajr_andalus/features/city/view/rankings_screen.dart';
 import 'package:fajr_andalus/features/city/view/shop_vip_screen.dart';
 import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
@@ -52,6 +53,7 @@ void main() {
     when(() => cubit.fetchInventory()).thenAnswer(fail);
     when(() => cubit.fetchPets()).thenAnswer(fail);
     when(() => cubit.fetchBonusBreakdown()).thenAnswer(fail);
+    when(() => cubit.fetchPowerBreakdown()).thenAnswer(fail);
     when(() => cubit.fetchBattleReports()).thenAnswer(fail);
     when(() => cubit.fetchFavorites()).thenAnswer(fail);
     when(() => cubit.fetchRankings(type: any(named: 'type'))).thenAnswer(fail);
@@ -66,6 +68,7 @@ void main() {
     'bag': const InventoryScreen(),
     'pets': const PetsHuntScreen(),
     'bonuses': const BonusBreakdownScreen(),
+    'power': const PowerBreakdownScreen(),
     'reports': const BattleScreen(reports: true),
     'favorites': Scaffold(
       body: SingleChildScrollView(

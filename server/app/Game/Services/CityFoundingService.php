@@ -3,7 +3,6 @@
 namespace App\Game\Services;
 
 use App\Game\Config\GameConfig;
-use App\Game\Domain\Formulas;
 use App\Game\Exceptions\NoKingdomAvailable;
 use App\Game\Exceptions\NoFreeSpot;
 use App\Models\Building;
@@ -60,7 +59,7 @@ class CityFoundingService
                     'plot' => $plot ?? Building::INSIDE_WALL,
                     'level' => $level,
                 ]);
-                $power += Formulas::power(GameConfig::building($type)['base_power'], $level);
+                $power += GameConfig::buildingPower($type, $level);
             }
 
             $now = now();

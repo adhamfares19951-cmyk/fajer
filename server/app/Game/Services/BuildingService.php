@@ -89,14 +89,14 @@ class BuildingService
             return null;
         }
 
-        $currentPower = $building->level > 0 ? Formulas::power($definition['base_power'], $building->level) : 0;
+        $currentPower = GameConfig::buildingPower($building->type, (int) $building->level);
 
         return [
             'level' => $next,
             'cost' => $this->costFor($building->type, $next),
             'base_seconds' => $this->secondsFor($building->type, $next),
             'seconds' => $this->secondsFor($building->type, $next, $city),
-            'power_gain' => Formulas::power($definition['base_power'], $next) - $currentPower,
+            'power_gain' => GameConfig::buildingPower($building->type, $next) - $currentPower,
             'requires_palace' => $this->palaceNeededFor($building->type, $next),
             'requires_buildings' => $this->requiredBuildingsFor($building->type, $next),
         ];
@@ -537,7 +537,7 @@ class BuildingService
     public function powerOf(City $city): int
     {
         return (int) $city->buildings()->where('level', '>', 0)->get()->sum(
-            fn (Building $b) => Formulas::power(GameConfig::building($b->type)['base_power'], $b->level),
+            fn (Building $b) => GameConfig::buildingPower($b->type, (int) $b->level),
         );
     }
 

@@ -1282,7 +1282,8 @@ class AllianceService
         $member->save();
     }
 
-    private function syncAlliancePower(Alliance $alliance): void
+    /** Stored alliance power = the sum of its members' stored power. */
+    public function syncAlliancePower(Alliance $alliance): void
     {
         $cityIds = AllianceMember::query()->where('alliance_id', $alliance->id)->pluck('city_id');
         $alliance->power = (int) City::query()->whereIn('id', $cityIds)->sum('power');

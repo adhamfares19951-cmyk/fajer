@@ -183,6 +183,11 @@ class TroopService
         return round($total, 4);
     }
 
+    /**
+     * Displayed power of every healthy soldier the city owns, wherever they are: at home, on the road,
+     * garrisoned, waiting in a rally, or being promoted in a camp (at their old tier until it ends).
+     * So sending an army never lowers the number, and nobody can read from it that a city is empty.
+     */
     public function troopPower(City $city): int
     {
         $stacks = [];
@@ -190,10 +195,21 @@ class TroopService
             $stacks[] = ['tier' => (int) $troop->tier, 'count' => (int) $troop->count];
         }
 
-        foreach ($this->garrisonedMarches($city) as $march) {
+        $marches = March::query()
+            ->where('city_id', $city->id)
+            ->whereIn('status', March::ACTIVE_STATUSES)
+            ->get();
+        foreach ($marches as $march) {
             foreach ($march->troops ?? [] as $stack) {
                 $stacks[] = $stack;
             }
+        }
+
+        foreach ($this->pendingActions($city, self::UPGRADE_ACTION) as $action) {
+            $stacks[] = [
+                'tier' => (int) ($action->payload['from_tier'] ?? 1),
+                'count' => (int) ($action->payload['count'] ?? 0),
+            ];
         }
 
         return $this->stacksPower($stacks);

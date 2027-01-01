@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\MailController;
 use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
 use App\Http\Controllers\Api\V1\PlayerController;
+use App\Http\Controllers\Api\V1\PowerController;
 use App\Http\Controllers\Api\V1\RallyController;
 use App\Http\Controllers\Api\V1\RankingController;
 use App\Http\Controllers\Api\V1\ReinforcementController;
@@ -50,6 +51,7 @@ Route::prefix('v1')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::get('city', [CityController::class, 'show']);
         Route::get('city/bonuses', [BonusController::class, 'show']);
+        Route::get('city/power', [PowerController::class, 'show']);
         Route::post('city/buildings', [BuildingController::class, 'store']);
         Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
         Route::post('city/buildings/{building}/demolish', [BuildingController::class, 'demolish']);
