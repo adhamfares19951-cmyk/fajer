@@ -55,7 +55,12 @@ class _InventoryScreenState extends State<InventoryScreen>
     _load();
   }
 
-  static const _categoryOrder = ['resource_chest', 'speedup', 'shield'];
+  static const _categoryOrder = [
+    'resource_chest',
+    'speedup',
+    'shield',
+    'hero_book',
+  ];
 
   List<BagItem> _items = const [];
   bool _loading = true;
@@ -259,6 +264,7 @@ class _InventoryScreenState extends State<InventoryScreen>
         'speedup' => Icons.fast_forward_rounded,
         'resource_chest' => Icons.inventory_2_outlined,
         'shield' => Icons.shield_outlined,
+        'hero_book' => Icons.menu_book,
         _ => Icons.category_outlined,
       };
 

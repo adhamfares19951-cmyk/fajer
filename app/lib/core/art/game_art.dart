@@ -114,6 +114,12 @@ abstract final class GameArt {
       'shield_8h' => 'assets/items/shield_bronze.webp',
       'shield_24h' => 'assets/items/shield_silver.webp',
       'shield_3d' => 'assets/items/shield_gold.webp',
+      // Hero training books. The art is not drawn yet; callers pass a
+      // `fallback` icon, so the path is wired now and picks up the file later.
+      'hero_book_small' => 'assets/items/hero_book_small.webp',
+      'hero_book_medium' => 'assets/items/hero_book_medium.webp',
+      'hero_book_large' => 'assets/items/hero_book_large.webp',
+      'hero_book_royal' => 'assets/items/hero_book_royal.webp',
       _ => null,
     };
   }
