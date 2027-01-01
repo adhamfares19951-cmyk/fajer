@@ -369,6 +369,14 @@ class _BuildingDetails extends StatelessWidget {
               ? '${s.compactAmount(city.warehouse!.protectedPerResource)} ${s.arrow} ${s.compactAmount(city.warehouse!.nextProtectedPerResource!)}'
               : s.compactAmount(city.warehouse!.protectedPerResource),
         ),
+        Padding(
+          key: const ValueKey('warehouse_wheat_note'),
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+          child: Text(
+            s.warehouseWheatNote,
+            style: const TextStyle(fontSize: 12, color: AppTheme.sand),
+          ),
+        ),
         if (city.resources.any((r) => state.amountOf(r) > r.capacity)) ...[
           const SizedBox(height: 6),
           Container(

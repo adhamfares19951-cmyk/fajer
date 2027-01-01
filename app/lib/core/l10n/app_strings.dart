@@ -214,6 +214,7 @@ class AppStrings {
       'needs_building': 'يحتاج {b} مستوى {n}',
       'warehouse_capacity': 'سعة المخزن',
       'warehouse_protected': 'الحماية من النهب',
+      'warehouse_wheat_note': 'جيشك ما بياكل القمح المحمي.',
       'warehouse_after_upgrade': 'بعد الترقية',
       'production_paused_over_capacity': 'الإنتاج متوقف حتى تصرف',
       'exact_balance': 'الرصيد الحالي',
@@ -1835,6 +1836,7 @@ class AppStrings {
       'needs_building': 'Needs {b} level {n}',
       'warehouse_capacity': 'Storage capacity',
       'warehouse_protected': 'Loot protection',
+      'warehouse_wheat_note': 'Your army does not eat the protected wheat.',
       'warehouse_after_upgrade': 'After upgrade',
       'production_paused_over_capacity': 'Production paused until you spend',
       'exact_balance': 'Current balance',
@@ -3732,6 +3734,7 @@ class AppStrings {
 
   String get warehouseCapacity => get('warehouse_capacity');
   String get warehouseProtected => get('warehouse_protected');
+  String get warehouseWheatNote => get('warehouse_wheat_note');
   String get warehouseAfterUpgrade => get('warehouse_after_upgrade');
   String get productionPausedOverCapacity =>
       get('production_paused_over_capacity');

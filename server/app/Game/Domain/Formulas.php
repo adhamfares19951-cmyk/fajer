@@ -67,13 +67,24 @@ final class Formulas
      * Lazy resource value: min(capacity, amount + rate × hours), never below zero (CLAUDE.md §3.2).
      * A stock already above capacity (e.g. from rewards) is not cut, it just stops growing.
      */
-    public static function accrue(float $amount, float $ratePerHour, int $capacity, float $elapsedSeconds): float
-    {
+    public static function accrue(
+        float $amount,
+        float $ratePerHour,
+        int $capacity,
+        float $elapsedSeconds,
+        float $floor = 0.0,
+    ): float {
         $elapsedSeconds = max(0.0, $elapsedSeconds);
         $next = $amount + $ratePerHour * ($elapsedSeconds / 3600);
 
         if ($ratePerHour > 0) {
             $next = $amount >= $capacity ? $amount : min($capacity, $next);
+        }
+
+        // Night 2, stage 6: wheat stops at the Warehouse's protected amount. A stock that is
+        // already below the floor stays exactly where it is.
+        if ($floor > 0.0 && $amount > $floor) {
+            $next = max($floor, $next);
         }
 
         return max(0.0, $next);

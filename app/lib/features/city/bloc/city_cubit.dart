@@ -50,7 +50,14 @@ class CityState extends Equatable {
   double amountOf(ResourceStock stock) {
     final city = this.city;
     if (city == null || now == null) return stock.amount;
-    return stock.amountAfter(now!.difference(city.serverTime.toUtc()));
+    // The army never eats the Warehouse's protected wheat (server, night 2 stage 6).
+    final floor = stock.type == 'wheat'
+        ? (city.warehouse?.protectedPerResource ?? 0).toDouble()
+        : 0.0;
+    return stock.amountAfter(
+      now!.difference(city.serverTime.toUtc()),
+      floor: floor,
+    );
   }
 
   double amountOfType(String type) {

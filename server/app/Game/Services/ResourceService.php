@@ -27,10 +27,18 @@ class ResourceService
     {
         $now ??= now();
         $result = [];
+        // The army never eats the Warehouse's protected wheat (owner, night 2).
+        $wheatFloor = (float) $this->protectedPerResource($city);
 
         foreach ($city->resources()->get() as $row) {
             $result[$row->resource] = [
-                'amount' => Formulas::accrue($row->amount, $row->rate_per_hour, $row->capacity, $this->elapsed($row, $now)),
+                'amount' => Formulas::accrue(
+                    $row->amount,
+                    $row->rate_per_hour,
+                    $row->capacity,
+                    $this->elapsed($row, $now),
+                    $row->resource === 'wheat' ? $wheatFloor : 0.0,
+                ),
                 'rate_per_hour' => $row->rate_per_hour,
                 'capacity' => $row->capacity,
             ];
@@ -48,13 +56,20 @@ class ResourceService
 
         DB::transaction(function () use ($city, $now) {
             $rows = CityResource::query()->where('city_id', $city->id)->lockForUpdate()->get();
+            $wheatFloor = (float) $this->protectedPerResource($city);
 
             foreach ($rows as $row) {
                 if ($row->settled_at !== null && $now->lte($row->settled_at)) {
                     continue;
                 }
 
-                $row->amount = Formulas::accrue($row->amount, $row->rate_per_hour, $row->capacity, $this->elapsed($row, $now));
+                $row->amount = Formulas::accrue(
+                    $row->amount,
+                    $row->rate_per_hour,
+                    $row->capacity,
+                    $this->elapsed($row, $now),
+                    $row->resource === 'wheat' ? $wheatFloor : 0.0,
+                );
                 $row->settled_at = $now;
                 $row->save();
             }

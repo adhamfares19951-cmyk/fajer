@@ -39,11 +39,17 @@ class ResourceStock extends Equatable {
 
   /// Same rule as the server (Formulas::accrue): grows with time, stops at capacity,
   /// never cuts a stock that is already above it, never below zero.
-  double amountAfter(Duration elapsed) {
+  ///
+  /// [floor] is the Warehouse's protected amount (wheat only): a falling stock stops there,
+  /// and a stock already below it stays where it is.
+  double amountAfter(Duration elapsed, {double floor = 0}) {
     final seconds = math.max(0, elapsed.inMilliseconds) / 1000;
     var next = amount + ratePerHour * seconds / 3600;
     if (ratePerHour > 0) {
       next = amount >= capacity ? amount : math.min(capacity.toDouble(), next);
+    }
+    if (floor > 0 && amount > floor) {
+      next = math.max(floor, next);
     }
     return math.max(0.0, next);
   }
