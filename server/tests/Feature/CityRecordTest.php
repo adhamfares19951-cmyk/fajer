@@ -54,6 +54,11 @@ class CityRecordTest extends TestCase
         ]);
     }
 
+    private function actAs(string $email): void
+    {
+        Sanctum::actingAs(User::where('email', $email)->firstOrFail());
+    }
+
     /** @return array<string, int> */
     private function record(): array
     {
@@ -72,6 +77,8 @@ class CityRecordTest extends TestCase
         $this->report($other, $mine, 'pvp', 'attacker'); // defense loss
         $this->report($mine, null, 'pve', 'attacker');   // pve win
         $this->report($mine, null, 'pve', 'defender');   // pve loss
+
+        $this->actAs('record-me@andalus.test');
 
         $this->assertSame([
             'attack_wins' => 2,
@@ -103,6 +110,8 @@ class CityRecordTest extends TestCase
         $other = $this->register('record-b@andalus.test');
 
         $this->report($other, $mine, 'pvp', 'attacker');
+
+        $this->actAs('record-a@andalus.test');
 
         $this->assertSame(0, $this->record()['defense_losses']);
     }
