@@ -46,7 +46,7 @@ void main() {
   });
 
   test('other resources still fall to zero', () {
-    final stock = ResourceStock(
+    const stock = ResourceStock(
       type: 'wood',
       amount: 500,
       ratePerHour: -100,
