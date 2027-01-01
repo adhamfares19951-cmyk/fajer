@@ -26,6 +26,7 @@ import 'city_hud.dart';
 import 'city_iso_scene.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
+import 'emir_info_screen.dart';
 import 'events_screen.dart';
 import 'heroes_screen.dart';
 import 'inventory_screen.dart';
@@ -420,6 +421,16 @@ class _CityPageState extends State<CityPage> {
             onTap: () {
               Navigator.of(dialogContext).pop();
               showPowerBreakdownScreen(context);
+            },
+          ),
+          GameButton(
+            key: const ValueKey('city_info_emir'),
+            label: s.emirInfo,
+            icon: Icons.person_pin,
+            height: 42,
+            onTap: () {
+              Navigator.of(dialogContext).pop();
+              showEmirInfoScreen(context);
             },
           ),
           GameButton(

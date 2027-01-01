@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\BonusController;
 use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\BuildingLevelsController;
 use App\Http\Controllers\Api\V1\CityController;
+use App\Http\Controllers\Api\V1\CityRecordController;
 use App\Http\Controllers\Api\V1\EmirController;
 use App\Http\Controllers\Api\V1\EmirExtrasController;
 use App\Http\Controllers\Api\V1\EventController;
@@ -56,6 +57,7 @@ Route::prefix('v1')->group(function () {
         Route::get('city/power', [PowerController::class, 'show']);
         Route::get('buildings/{type}/levels', [BuildingLevelsController::class, 'show']);
         Route::get('city/palace-milestones', [PalaceMilestonesController::class, 'show']);
+        Route::get('city/record', [CityRecordController::class, 'show']);
         Route::post('city/buildings', [BuildingController::class, 'store']);
         Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
         Route::post('city/buildings/{building}/demolish', [BuildingController::class, 'demolish']);
