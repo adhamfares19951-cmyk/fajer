@@ -111,9 +111,16 @@ class CityRecordTest extends TestCase
 
         $this->report($other, $mine, 'pvp', 'attacker');
 
+        // Each player sees only their own side of the same battle.
         $this->actAs('record-a@andalus.test');
+        $mineRecord = $this->record();
+        $this->assertSame(1, $mineRecord['defense_losses']);
+        $this->assertSame(0, $mineRecord['attack_wins']);
 
-        $this->assertSame(0, $this->record()['defense_losses']);
+        $this->actAs('record-b@andalus.test');
+        $otherRecord = $this->record();
+        $this->assertSame(1, $otherRecord['attack_wins']);
+        $this->assertSame(0, $otherRecord['defense_losses']);
     }
 
     public function test_it_needs_a_signed_in_player(): void
