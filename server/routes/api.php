@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HeroController;
 use App\Http\Controllers\Api\V1\InventoryController;
 use App\Http\Controllers\Api\V1\MailController;
+use App\Http\Controllers\Api\V1\PalaceMilestonesController;
 use App\Http\Controllers\Api\V1\MapController;
 use App\Http\Controllers\Api\V1\PetHuntController;
 use App\Http\Controllers\Api\V1\PlayerController;
@@ -54,6 +55,7 @@ Route::prefix('v1')->group(function () {
         Route::get('city/bonuses', [BonusController::class, 'show']);
         Route::get('city/power', [PowerController::class, 'show']);
         Route::get('buildings/{type}/levels', [BuildingLevelsController::class, 'show']);
+        Route::get('city/palace-milestones', [PalaceMilestonesController::class, 'show']);
         Route::post('city/buildings', [BuildingController::class, 'store']);
         Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
         Route::post('city/buildings/{building}/demolish', [BuildingController::class, 'demolish']);

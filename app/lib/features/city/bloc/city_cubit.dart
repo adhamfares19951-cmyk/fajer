@@ -951,6 +951,12 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>> fetchBuildingLevels(String type) =>
       _repository.fetchBuildingLevels(type);
 
+  Future<Map<String, dynamic>> fetchPalaceMilestones() =>
+      _repository.fetchPalaceMilestones();
+
+  Future<Map<String, dynamic>> fetchCityRecord() =>
+      _repository.fetchCityRecord();
+
   Future<MailboxData> fetchMail({String? category, int? battleReportId}) =>
       _repository.fetchMail(category: category, battleReportId: battleReportId);
 

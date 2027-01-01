@@ -17,6 +17,7 @@ import '../data/guide_step.dart';
 import 'army_sheet.dart';
 import 'building_sprite.dart';
 import 'building_levels_screen.dart';
+import 'palace_milestones_screen.dart';
 import 'city_iso_scene.dart';
 import 'city_scene.dart';
 import 'emir_forge_screen.dart';
@@ -400,6 +401,29 @@ class _BuildingDetails extends StatelessWidget {
             ),
           ),
         ],
+      ],
+      if (building.type == 'palace') ...[
+        const SizedBox(height: 2),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('palace_milestones_button'),
+            onPressed: () => showPalaceMilestonesScreen(context),
+            icon: const Icon(
+              Icons.flag_outlined,
+              size: 18,
+              color: Kit2Colors.title,
+            ),
+            label: Text(
+              s.palaceMilestones,
+              style: const TextStyle(
+                color: Kit2Colors.title,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
       ],
       const SizedBox(height: 2),
       Align(

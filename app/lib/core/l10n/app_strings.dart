@@ -54,6 +54,29 @@ class AppStrings {
       'power_part_heroes': 'الأبطال',
       'power_part_emir': 'الأمير وعتاده',
       'power_part_pets': 'الحيوانات',
+      'emir_info': 'معلومات الأمير',
+      'emir_info_power': 'القوة',
+      'emir_info_record': 'سجل المعارك',
+      'emir_info_economy': 'الاقتصاد',
+      'emir_info_military': 'الخصائص العسكرية',
+      'emir_no_battles': 'لسا ما خضت ولا معركة',
+      'emir_open_power': 'تفصيل القوة',
+      'emir_open_bonuses': 'تفصيل البونص',
+      'record_attack_wins': 'انتصارات هجومية',
+      'record_attack_losses': 'خسائر هجومية',
+      'record_defense_wins': 'انتصارات دفاعية',
+      'record_defense_losses': 'خسائر دفاعية',
+      'record_pve_wins': 'انتصارات على المعسكرات',
+      'record_pve_losses': 'خسائر ضد المعسكرات',
+      'record_win_rate': 'نسبة الفوز',
+      'palace_milestones': 'محطات القصر',
+      'milestone_kind_building': 'مبنى جديد',
+      'milestone_kind_plot': 'أرض جديدة',
+      'milestone_kind_builder': 'بنّاء إضافي',
+      'milestone_kind_requires': 'شرط ترقية',
+      'milestone_levels_left': 'باقي {n} مستوى',
+      'milestone_reached': 'وصلت',
+      'milestone_any_camp': 'أي معسكر',
       'building_levels': 'كل المستويات',
       'levels_my_level': 'مستواي',
       'levels_cost': 'الكلفة',
@@ -1584,6 +1607,29 @@ class AppStrings {
       'power_part_heroes': 'Heroes',
       'power_part_emir': 'Emir and gear',
       'power_part_pets': 'Pets',
+      'emir_info': 'Emir info',
+      'emir_info_power': 'Power',
+      'emir_info_record': 'Battle record',
+      'emir_info_economy': 'Economy',
+      'emir_info_military': 'Military bonuses',
+      'emir_no_battles': 'No battles yet',
+      'emir_open_power': 'Power breakdown',
+      'emir_open_bonuses': 'Bonus breakdown',
+      'record_attack_wins': 'Attack wins',
+      'record_attack_losses': 'Attack losses',
+      'record_defense_wins': 'Defense wins',
+      'record_defense_losses': 'Defense losses',
+      'record_pve_wins': 'Camp wins',
+      'record_pve_losses': 'Camp losses',
+      'record_win_rate': 'Win rate',
+      'palace_milestones': 'Palace milestones',
+      'milestone_kind_building': 'New building',
+      'milestone_kind_plot': 'New plot',
+      'milestone_kind_builder': 'Extra builder',
+      'milestone_kind_requires': 'Upgrade needs',
+      'milestone_levels_left': '{n} levels to go',
+      'milestone_reached': 'Reached',
+      'milestone_any_camp': 'Any camp',
       'building_levels': 'All levels',
       'levels_my_level': 'My level',
       'levels_cost': 'Cost',
@@ -3119,6 +3165,29 @@ class AppStrings {
   String get powerBreakdownNote => get('power_breakdown_note');
   String powerPart(String key) => get('power_part_$key');
   String get buildingLevels => get('building_levels');
+  String get palaceMilestones => get('palace_milestones');
+  String get emirInfo => get('emir_info');
+  String get emirInfoPower => get('emir_info_power');
+  String get emirInfoRecord => get('emir_info_record');
+  String get emirInfoEconomy => get('emir_info_economy');
+  String get emirInfoMilitary => get('emir_info_military');
+  String get emirNoBattles => get('emir_no_battles');
+  String get emirOpenPower => get('emir_open_power');
+  String get emirOpenBonuses => get('emir_open_bonuses');
+  String get recordAttackWins => get('record_attack_wins');
+  String get recordAttackLosses => get('record_attack_losses');
+  String get recordDefenseWins => get('record_defense_wins');
+  String get recordDefenseLosses => get('record_defense_losses');
+  String get recordPveWins => get('record_pve_wins');
+  String get recordPveLosses => get('record_pve_losses');
+  String get recordWinRate => get('record_win_rate');
+  String get milestoneKindBuilding => get('milestone_kind_building');
+  String get milestoneKindPlot => get('milestone_kind_plot');
+  String get milestoneKindBuilder => get('milestone_kind_builder');
+  String get milestoneKindRequires => get('milestone_kind_requires');
+  String get milestoneReached => get('milestone_reached');
+  String get milestoneAnyCamp => get('milestone_any_camp');
+  String milestoneLevelsLeft(int n) => fill('milestone_levels_left', n);
   String get levelsMyLevel => get('levels_my_level');
   String get levelsCost => get('levels_cost');
   String effectLabel(String key) => get('eff_$key');
