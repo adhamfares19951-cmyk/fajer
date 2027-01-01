@@ -83,7 +83,7 @@ void main() {
 
   testWidgets('no books in the bag: says where they come from', (tester) async {
     phone(tester, const Size(360, 640));
-    final s = AppStrings(const Locale('ar'));
+    const s = AppStrings(Locale('ar'));
     final cubit = mockCity(testCity());
     when(() => cubit.fetchInventory()).thenAnswer((_) async => []);
 
