@@ -117,24 +117,27 @@ class SimulateGrowth extends Command
 
             $guard = 0;
             while ($guard++ < 60) {
-                $target = $this->nextUpgrade($levels);
-                if ($target === null) {
+                $applied = false;
+                foreach ($this->upgradeCandidates($levels) as [$type, $toLevel]) {
+                    $seconds = $buildings->secondsFor($type, $toLevel);
+                    if ($builderCarry < $seconds) {
+                        continue;
+                    }
+                    $cost = $buildings->costFor($type, $toLevel);
+                    $short = $this->shortResource($resources, $cost);
+                    if ($short !== null) {
+                        $shortCounts[$short] = ($shortCounts[$short] ?? 0) + 1;
+                        continue;
+                    }
+                    $this->pay($resources, $cost);
+                    $levels[$type] = $toLevel;
+                    $builderCarry -= $seconds;
+                    $applied = true;
                     break;
                 }
-                [$type, $toLevel] = $target;
-                $seconds = $buildings->secondsFor($type, $toLevel);
-                if ($builderCarry < $seconds) {
+                if (! $applied) {
                     break;
                 }
-                $cost = $buildings->costFor($type, $toLevel);
-                $short = $this->shortResource($resources, $cost);
-                if ($short !== null) {
-                    $shortCounts[$short] = ($shortCounts[$short] ?? 0) + 1;
-                    break;
-                }
-                $this->pay($resources, $cost);
-                $levels[$type] = $toLevel;
-                $builderCarry -= $seconds;
             }
 
             $researchCarry += 86400 * $profile['research'] * GameConfig::researchQueues();
@@ -197,16 +200,23 @@ class SimulateGrowth extends Command
         return $rows;
     }
 
-    /** @param array<string, int> $levels */
-    private function nextUpgrade(array $levels): ?array
+    /**
+     * Palace first, then every other unlocked building from the lowest level up,
+     * so one unaffordable step never freezes the whole city.
+     *
+     * @param array<string, int> $levels
+     * @return list<array{0: string, 1: int}>
+     */
+    private function upgradeCandidates(array $levels): array
     {
-        $palaceMax = (int) GameConfig::building('palace')['max'];
         $palace = $levels['palace'] ?? 0;
-        if ($palace < $palaceMax) {
-            return ['palace', $palace + 1];
+        $out = [];
+
+        if ($palace < (int) GameConfig::building('palace')['max']) {
+            $out[] = ['palace', $palace + 1];
         }
 
-        $best = null;
+        $others = [];
         foreach (GameConfig::buildingTypes() as $type) {
             if ($type === 'palace') {
                 continue;
@@ -217,12 +227,16 @@ class SimulateGrowth extends Command
             if ($unlock > $palace || $level >= (int) $definition['max']) {
                 continue;
             }
-            if ($best === null || $level < $levels[$best]) {
-                $best = $type;
-            }
+            $others[] = [$level, (string) $type];
         }
 
-        return $best === null ? null : [$best, ($levels[$best] ?? 0) + 1];
+        sort($others);
+
+        foreach ($others as [$level, $type]) {
+            $out[] = [$type, $level + 1];
+        }
+
+        return $out;
     }
 
     /** @param array<string, int> $researchLevels */
