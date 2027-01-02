@@ -1823,13 +1823,15 @@ class _StageLink extends StatelessWidget {
     final color = unlocked ? Kit2Colors.mine : const Color(0xFF4F5E72);
     return SizedBox(
       height: 34,
-      child: Center(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 2, height: 28, color: color),
-            const SizedBox(width: 6),
-            Container(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // The trunk runs straight through the middle, so the line sits exactly on the
+          // axis of the tree above and below it, with the requirement beside it.
+          Center(child: Container(width: 2, height: 34, color: color)),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14),
+            child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
                 color: const Color(0xFF0A121C),
@@ -1854,8 +1856,8 @@ class _StageLink extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1882,6 +1884,10 @@ class _SkillStageTree extends StatelessWidget {
   static const cellHeight = 96.0;
   static const circleCenterY = 33.0;
 
+  /// Room above the first row for the trunk and its fork, so the branches run over the
+  /// skills instead of cutting across the circles.
+  static const headRoom = 14.0;
+
   @override
   Widget build(BuildContext context) {
     final cols = nodes.length < columns ? nodes.length : columns;
@@ -1889,7 +1895,7 @@ class _SkillStageTree extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return SizedBox(
       width: cellWidth * cols,
-      height: cellHeight * rows,
+      height: cellHeight * rows + headRoom,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -1907,7 +1913,7 @@ class _SkillStageTree extends StatelessWidget {
           for (var i = 0; i < nodes.length; i++)
             PositionedDirectional(
               start: (i % columns) * cellWidth,
-              top: (i ~/ columns) * cellHeight,
+              top: (i ~/ columns) * cellHeight + headRoom,
               width: cellWidth,
               child: _SkillCircleNode(
                 node: nodes[i],
@@ -1936,7 +1942,7 @@ class _SkillTreeLines extends CustomPainter {
   final bool unlocked;
   final bool rtl;
 
-  static const _trunkEnd = 16.0;
+  static const _trunkEnd = _SkillStageTree.headRoom - 2;
 
   double _centerX(int i, double width) {
     final column = i % _SkillStageTree.columns;
@@ -1946,7 +1952,8 @@ class _SkillTreeLines extends CustomPainter {
   }
 
   double _topY(int i) =>
-      (i ~/ _SkillStageTree.columns) * _SkillStageTree.cellHeight;
+      (i ~/ _SkillStageTree.columns) * _SkillStageTree.cellHeight +
+      _SkillStageTree.headRoom;
 
   @override
   void paint(Canvas canvas, Size size) {

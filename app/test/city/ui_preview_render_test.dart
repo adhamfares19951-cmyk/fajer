@@ -3341,15 +3341,39 @@ void main() {
             {'key': 'master_smith', 'unlocked': false, 'equipped': false},
             {'key': 'ally_of_honor', 'unlocked': false, 'equipped': false},
           ],
+          // The real achievements behind these titles, from server/config/game/events.php.
           'achievements': [
             {
-              'key': 'palace_builder',
-              'current': 3,
-              'target': 5,
+              'key': 'forge_master',
+              'title': 'master_smith',
+              'current': 0,
+              'target': 1,
               'claimed': false,
               'ready': false,
               'reward': {
                 'resources': {'dinar': 1500}
+              },
+            },
+            {
+              'key': 'wisdom_seeker',
+              'title': 'scholar_of_cordoba',
+              'current': 2,
+              'target': 3,
+              'claimed': false,
+              'ready': false,
+              'reward': {
+                'resources': {'wood': 800}
+              },
+            },
+            {
+              'key': 'brotherhood_pillar',
+              'title': 'ally_of_honor',
+              'current': 0,
+              'target': 1,
+              'claimed': false,
+              'ready': false,
+              'reward': {
+                'resources': {'stone': 800}
               },
             },
           ],
@@ -3374,9 +3398,6 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // What a locked medal opens: the achievement behind it and how far it has got.
-      // A taller viewport so the whole panel is inside the picture.
-      tester.view.physicalSize = const Size(360, 900);
-      await tester.pump();
       await tester.tap(find.text(ar.titleName('master_smith')));
       await tester.pumpAndSettle();
       // The sheet slides up: give the animation its last frames before the picture.
@@ -3384,6 +3405,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
       }
       await _snap(tester, eventsKey, '39_title_sheet_locked');
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(180, 20));
+      await tester.pumpAndSettle();
+
+      // And what an unlocked medal opens: the same panel, with the action to wear it.
+      await tester.tap(find.text(ar.titleName('architect_of_zahra')));
+      await tester.pumpAndSettle();
+      await _snap(tester, eventsKey, '40_title_sheet_unlocked');
       expect(tester.takeException(), isNull);
       await tester.tapAt(const Offset(180, 20));
       await tester.pumpAndSettle();
@@ -3430,7 +3459,8 @@ void main() {
                     ('emir_research', 2),
                     ('emir_infantry', 1),
                     ('emir_training', 2),
-                    ('emir_cavalry', 3),
+                    // A locked stage shows its skills at zero, not part-way.
+                    ('emir_cavalry', 0),
                   ])
                     {
                       'key': k,
@@ -3455,9 +3485,12 @@ void main() {
                   'key': 'zahra_builders',
                   'enemy': 'caravan_events',
                   'recipe_materials': {},
+                  // forge.php, zahra_builders: 2 pieces construction 4%, 4 pieces stone
+                  // and wood 5%, 6 pieces construction 8%.
                   'set_bonuses': {
-                    '2': {'all_attack': 0.02},
-                    '4': {'all_attack': 0.03},
+                    '2': {'construction_speed': 0.04},
+                    '4': {'stone_production': 0.05, 'wood_production': 0.05},
+                    '6': {'construction_speed': 0.08},
                   },
                 },
               ],

@@ -14,6 +14,7 @@ import '../data/guide_step.dart';
 import '../data/reward.dart';
 import 'guide_spotlight.dart';
 import 'reconnect_reload.dart';
+import 'title_sheet_body.dart';
 import 'reward_dialog.dart';
 
 enum EventsTab { daily, starter, signIn, titles, calendar }
@@ -1036,6 +1037,9 @@ class TasksScreen extends StatefulWidget {
 
 class _TasksScreenState extends State<TasksScreen>
     with ReconnectReload {
+  /// A title request is in flight; the panel does not send a second one.
+  bool _titleBusy = false;
+
   @override
   void reloadAfterReconnect() {
     _load();
@@ -1615,21 +1619,30 @@ class _TasksScreenState extends State<TasksScreen>
     Map<String, dynamic> title,
     List<Map<String, dynamic>> achievements,
   ) async {
-    final s = AppStrings.of(context);
     final cubit = context.read<CityCubit>();
     final key = (title['key'] as String?) ?? '';
-    final unlocked = title['unlocked'] == true;
-    final equipped = title['equipped'] == true;
     // The achievement that hands out this title, straight from the same response.
     final source = achievements
         .where((a) => (a['title'] as String?) == key)
         .cast<Map<String, dynamic>?>()
         .firstWhere((a) => true, orElse: () => null);
 
+    // One request at a time: a second tap while the server is answering does nothing.
+    Future<void> apply(Future<Map<String, dynamic>?> call) async {
+      if (_titleBusy) return;
+      setState(() => _titleBusy = true);
+      try {
+        final updated = await call;
+        // The player may have closed the panel already; the answer still counts.
+        if (mounted && updated != null) setState(() => _data = updated);
+      } finally {
+        if (mounted) setState(() => _titleBusy = false);
+      }
+    }
+
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF0E1A28),
-      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -1637,125 +1650,25 @@ class _TasksScreenState extends State<TasksScreen>
         child: SingleChildScrollView(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-            Container(
-              width: 92,
-              height: 92,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF0A121C),
-                border: Border.all(
-                  color: unlocked ? Kit2Colors.title : const Color(0xFF4F5E72),
-                  width: 2,
-                ),
-              ),
-              child: Opacity(
-                opacity: unlocked ? 1 : 0.55,
-                child: unlocked
-                    ? GameAssetImage(
-                        assetPath: GameArt.title(key),
-                        width: 84,
-                        height: 84,
-                        decodeWidth: 128,
-                        fallback: const Icon(Icons.workspace_premium,
-                            color: Kit2Colors.title),
-                      )
-                    : ColorFiltered(
-                        colorFilter: _TitleBadge._grey,
-                        child: GameAssetImage(
-                          assetPath: GameArt.title(key),
-                          width: 84,
-                          height: 84,
-                          decodeWidth: 128,
-                          fallback: const Icon(Icons.lock,
-                              color: Colors.white38),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              s.titleName(key),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Kit2Colors.title,
-                fontWeight: FontWeight.w900,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (unlocked)
-              SizedBox(
-                width: double.infinity,
-                child: GameButton(
-                  label: equipped ? s.unequip : s.equip,
-                  variant: equipped
-                      ? GameButtonVariant.red
-                      : GameButtonVariant.green,
-                  height: 42,
-                  onTap: () async {
-                    final updated = equipped
-                        ? await cubit.equipTitle(null)
-                        : await cubit.equipTitle(key);
-                    if (!context.mounted) return;
-                    Navigator.of(sheetContext).pop();
-                    if (mounted && updated != null) {
-                      setState(() => _data = updated);
-                    }
-                  },
-                ),
-              )
-            else if (source != null) ...[
-              Text(
-                s.achievementName((source['key'] as String?) ?? ''),
-                style: const TextStyle(
-                  color: AppTheme.ivory,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: ((source['current'] as num?) ?? 0) /
-                      ((source['target'] as num?) ?? 1).clamp(1, 1 << 30),
-                  minHeight: 8,
-                  backgroundColor: const Color(0xFF0A111A),
-                  color: const Color(0xFF4F5E72),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                AppStrings.ltr(
-                    '${s.exactAmount((source['current'] as num?) ?? 0)} / ${s.exactAmount((source['target'] as num?) ?? 0)}'),
-                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
-              ),
-              if (source['ready'] == true) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: GameButton(
-                    label: s.claim,
-                    variant: GameButtonVariant.gold,
-                    height: 42,
-                    onTap: () async {
-                      final updated = await cubit
-                          .claimAchievement((source['key'] as String?) ?? '');
-                      if (!context.mounted) return;
-                      Navigator.of(sheetContext).pop();
-                      if (mounted && updated != null) {
-                        setState(() => _data = updated);
-                      }
-                    },
-                  ),
-                ),
-              ],
-                ],
-              ],
+            child: TitleSheetBody(
+              titleKey: key,
+              unlocked: title['unlocked'] == true,
+              equipped: title['equipped'] == true,
+              source: source,
+              // The panel may already be gone when the server answers, so the pop is
+              // guarded by the panel's own context and the update happens either way.
+              onEquip: () {
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                apply(cubit.equipTitle(key));
+              },
+              onUnequip: () {
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                apply(cubit.equipTitle(null));
+              },
+              onClaim: () {
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                apply(cubit.claimAchievement((source?['key'] as String?) ?? ''));
+              },
             ),
           ),
         ),
@@ -2232,14 +2145,6 @@ class _TitleBadge extends StatelessWidget {
   final bool equipped;
   final VoidCallback onTap;
 
-  /// Drains the colour out of a medal the player has not earned yet.
-  static const _grey = ColorFilter.matrix(<double>[
-    0.2126, 0.7152, 0.0722, 0, 0, //
-    0.2126, 0.7152, 0.0722, 0, 0, //
-    0.2126, 0.7152, 0.0722, 0, 0, //
-    0, 0, 0, 1, 0, //
-  ]);
-
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -2288,7 +2193,7 @@ class _TitleBadge extends StatelessWidget {
                       opacity: unlocked ? 1 : 0.55,
                       child: unlocked
                           ? medal
-                          : ColorFiltered(colorFilter: _grey, child: medal),
+                          : ColorFiltered(colorFilter: TitleSheetBody.grey, child: medal),
                     ),
                   ),
                   // A locked medal says so on the medal itself, not only in the fallback.

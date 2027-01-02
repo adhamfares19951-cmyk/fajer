@@ -44,6 +44,18 @@ class WorldMapIso {
     h = ((h ^ (h >> 13)) * 12741) & 0x7fffffff;
     h ^= h >> 16;
 
+    // The two tallest pieces belong to the mountains, but only as landmarks: about one
+    // per screenful, and buildMapScene keeps every piece of scenery away from a target,
+    // so none of them can stand on a castle or hide it.
+    if (region == 'mountains') {
+      final landmark = (h >> 20) % 100;
+      if (landmark < 3) {
+        return (landmark & 1) == 0
+            ? 'assets/map_iso/deco_mountain.webp'
+            : 'assets/map_iso/deco_rocks.webp';
+      }
+    }
+
     // Pictures are wider than a tile: ~13% of empty tiles is enough scenery.
     // The mountains are the busiest ground on the map, and the castles standing on
     // them were drowning in it: they get less scenery, and none of the two tallest

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/features/city/view/title_sheet_body.dart';
 import 'package:fajr_andalus/features/city/view/emir_forge_screen.dart';
 import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
 import 'package:fajr_andalus/features/city/view/events_screen.dart';
@@ -18,7 +21,7 @@ Map<String, dynamic> _gear(int id, String slot, {List<Map<String, dynamic>> gems
       'slot_type': slot,
       'quality': 'green',
       'equipped_slot': slot,
-      'stats': {'all_attack': 0.01},
+      'stats': {'construction_speed': 0.015},
       'power': 400,
       'gems': gems,
     };
@@ -70,10 +73,11 @@ final _forge = {
       'key': 'zahra_builders',
       'enemy': 'caravan_events',
       'recipe_materials': {},
+      // server/config/game/forge.php, zahra_builders, copied and not invented.
       'set_bonuses': {
-        '2': {'all_attack': 0.02},
-        '4': {'all_attack': 0.03},
-        '6': {'all_attack': 0.04},
+        '2': {'construction_speed': 0.04},
+        '4': {'stone_production': 0.05, 'wood_production': 0.05},
+        '6': {'construction_speed': 0.08},
       },
     },
   ],
@@ -98,7 +102,7 @@ Map<String, dynamic> _hero(String key, String rarity, int level, int stars) => {
     };
 
 void main() {
-  testWidgets('the set total adds every threshold reached, like the server',
+  testWidgets('four pieces give the four-piece bonuses, added up like the server',
       (tester) async {
     phone(tester);
     final city = testCity({
@@ -117,10 +121,32 @@ void main() {
     await tester.pumpWidget(arabicApp(const EmirForgeScreen(), cubit: mockCity(city)));
     await tester.pump();
 
-    // Four pieces of one set: the server's 2-piece bonus and its 4-piece bonus both
-    // count, so the total is 5%, never just the last threshold's 3%.
-    expect(find.textContaining('+5%', skipOffstage: false), findsWidgets);
-    expect(find.textContaining('+3%', skipOffstage: false), findsNothing);
+    // forge.php: four pieces give stone +5% and wood +5%, and the two-piece
+    // construction bonus is separate, so nothing about construction is reached here.
+    expect(find.textContaining('+5%', skipOffstage: false), findsNWidgets(2));
+    expect(find.textContaining('+12%', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('six pieces add the two-piece and six-piece construction bonuses',
+      (tester) async {
+    phone(tester);
+    final city = testCity({
+      'gold': 28368,
+      'emir': _emir(
+        setCounts: {'zahra_builders': 6},
+        items: [
+          for (final slot in ['head', 'chest', 'weapon', 'gloves', 'boots', 'accessory_1'])
+            _gear(slot.hashCode.abs() % 900, slot),
+        ],
+      ),
+      'forge': _forge,
+    });
+    await tester.pumpWidget(arabicApp(const EmirForgeScreen(), cubit: mockCity(city)));
+    await tester.pump();
+
+    // 4% at two pieces plus 8% at six: twelve, not eight.
+    expect(find.textContaining('+12%', skipOffstage: false), findsWidgets);
+    expect(find.textContaining('+8%', skipOffstage: false), findsNothing);
   });
 
   testWidgets('all four stones of a piece show, each in its grade colour',
@@ -265,10 +291,10 @@ void main() {
       ],
       'achievements': [
         {
-          'key': 'palace_builder',
+          'key': 'forge_master',
           'title': 'master_smith',
-          'current': 3,
-          'target': 5,
+          'current': 0,
+          'target': 1,
           'claimed': false,
           'ready': false,
           'reward': {'resources': {'dinar': 1500}},
@@ -332,6 +358,99 @@ void main() {
         verify(() => cubit.equipTitle(null)).called(1);
       });
 
+      testWidgets('a ready locked medal claims exactly once ($locale)',
+          (tester) async {
+        phone(tester);
+        final ready = {
+          'titles': [
+            {'key': 'master_smith', 'unlocked': false, 'equipped': false},
+          ],
+          'achievements': [
+            {
+              'key': 'forge_master',
+              'title': 'master_smith',
+              'current': 1,
+              'target': 1,
+              'claimed': false,
+              'ready': true,
+              'reward': {'resources': {'dinar': 1500}},
+            },
+          ],
+        };
+        final cubit = mockCity(testCity({'gold': 100}));
+        when(() => cubit.fetchEvents()).thenAnswer((_) async => ready);
+        when(() => cubit.claimAchievement(any())).thenAnswer((_) async => ready);
+
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.text(strings.titleName('master_smith')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.descendant(
+          of: find.byType(TitleSheetBody),
+          matching: find.text(strings.claim),
+        ));
+        await tester.pumpAndSettle();
+
+        verify(() => cubit.claimAchievement('forge_master')).called(1);
+      });
+
+      testWidgets('the panel is as wide as the screen ($locale)', (tester) async {
+        phone(tester, const Size(360, 640));
+        final cubit = titlesCubit();
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        for (final key in ['sword_of_andalus', 'master_smith']) {
+          await tester.tap(find.text(strings.titleName(key)));
+          await tester.pumpAndSettle();
+          final sheet = tester.getRect(find.byType(BottomSheet));
+          expect(sheet.width, 360,
+              reason: 'the panel for $key is not the full screen width');
+          expect(sheet.left, 0);
+          await tester.tapAt(const Offset(180, 12));
+          await tester.pumpAndSettle();
+        }
+      });
+
+      testWidgets('closing the panel before the server answers stays safe ($locale)',
+          (tester) async {
+        phone(tester);
+        final cubit = titlesCubit();
+        final answer = Completer<Map<String, dynamic>?>();
+        when(() => cubit.equipTitle(any())).thenAnswer((_) => answer.future);
+
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.text(strings.titleName('sword_of_andalus')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.equip));
+        await tester.pump();
+
+        // The panel is gone and the answer arrives afterwards.
+        answer.complete(titlesData);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        verify(() => cubit.equipTitle('sword_of_andalus')).called(1);
+      });
+
       testWidgets('a locked medal shows its lock and its progress ($locale)',
           (tester) async {
         phone(tester);
@@ -356,11 +475,11 @@ void main() {
 
         // Twice: once in the panel that just opened, once in the achievements list
         // below it, which is where the same name already lived.
-        expect(find.text(strings.achievementName('palace_builder')),
+        expect(find.text(strings.achievementName('forge_master')),
             findsNWidgets(2));
         expect(
           find.text(AppStrings.ltr(
-              '${strings.exactAmount(3)} / ${strings.exactAmount(5)}')),
+              '${strings.exactAmount(0)} / ${strings.exactAmount(1)}')),
           findsOneWidget,
         );
         expect(find.text(strings.equip), findsNothing);
