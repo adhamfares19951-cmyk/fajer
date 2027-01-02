@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Game\Services\BuildingService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\TroopService;
 use App\Models\Building;
@@ -169,5 +170,23 @@ class CancelTimersTest extends TestCase
         $this->postJson("/api/v1/city/troops/upgrade/{$action->id}/cancel")
             ->assertStatus(422)
             ->assertJsonPath('code', 'action_done');
+    }
+
+    public function test_cancelling_a_building_upgrade_gives_the_cost_back(): void
+    {
+        $city = $this->player('cancel-building@andalus.test');
+        $palace = Building::where('city_id', $city->id)->where('type', 'palace')->firstOrFail();
+
+        $before = $this->amount($city, 'wheat');
+        $this->postJson("/api/v1/city/buildings/{$palace->id}/upgrade")->assertOk();
+
+        $action = TimedAction::where('city_id', $city->id)->where('type', BuildingService::ACTION_TYPE)->firstOrFail();
+        $res = $this->postJson("/api/v1/city/actions/{$action->id}/cancel")->assertOk();
+        $res->assertJsonPath('speedups_not_refunded', true);
+
+        $this->assertNotEmpty($res->json('refunded'));
+        $this->assertEqualsWithDelta($before, $this->amount($city, 'wheat'), 0.01);
+        $this->assertSame(TimedAction::STATUS_CANCELLED, $action->fresh()->status);
+        $this->assertSame(1, (int) $palace->fresh()->level);
     }
 }

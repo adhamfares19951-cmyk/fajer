@@ -78,6 +78,19 @@ class BuildingController extends Controller
         ]);
     }
 
+    /** POST /api/v1/city/actions/{action}/cancel — stop a build or a demolition and take the cost back. */
+    public function cancel(Request $request, TimedAction $action): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $refunded = $this->buildings->cancel($city, $action);
+
+        return response()->json([
+            'refunded' => $refunded,
+            'speedups_not_refunded' => true,
+            'city' => CityController::present($city)->resolve($request),
+        ]);
+    }
+
     public function speedup(Request $request, TimedAction $action): CityResource
     {
         $data = $request->validate(['mode' => ['required', Rule::in(['free', 'gold', 'beginner_free'])]]);
