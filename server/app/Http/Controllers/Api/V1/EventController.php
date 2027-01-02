@@ -93,4 +93,12 @@ class EventController extends Controller
             ['reward' => $reward, 'events' => $events->presentEvents($city)],
         ));
     }
+
+    /** GET /api/v1/events/week — the next seven days in the kingdom's timezone. */
+    public function week(Request $request, EventService $events): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+
+        return response()->json($events->weekSchedule($city));
+    }
 }

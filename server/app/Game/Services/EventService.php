@@ -338,6 +338,66 @@ class EventService
     }
 
     /** Full payload for the Daily / Sign-In / Achievements & Titles / Events Calendar screen. */
+    /**
+     * Night 3 / stage 8: the next seven days, today first, in the kingdom's own timezone.
+     * Everything comes from config/game/events.php and the seasonal windows this service already
+     * computes; no new event is invented here.
+     *
+     * @return array{timezone: string, days: array<int, array<string, mixed>>}
+     */
+    public function weekSchedule(City $city, ?Carbon $now = null): array
+    {
+        $cfg = GameConfig::eventsConfig();
+        $tz = (string) $city->kingdom->timezone;
+        $now ??= now();
+        $start = $now->copy()->setTimezone($tz)->startOfDay();
+
+        $raceDays = (array) ($cfg['weekly_race']['days'] ?? []);
+        $seasonal = (array) ($cfg['seasonal_events'] ?? []);
+
+        $days = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $start->copy()->addDays($i);
+            $date = $day->format('Y-m-d');
+            $weekday = (int) $day->dayOfWeekIso;
+
+            $events = [];
+            foreach ($seasonal as $key => $ev) {
+                if (($ev['enabled'] ?? true) === false) {
+                    continue;
+                }
+
+                $win = $this->resolveSeasonalWindow((array) $ev, $day->copy()->setTime(12, 0), $tz);
+                $state = null;
+
+                if ($win['starts_at'] === $date) {
+                    $state = 'starts';
+                } elseif ($win['ends_at'] === $date) {
+                    $state = 'ends';
+                } elseif ($date > $win['starts_at'] && $date < $win['ends_at']) {
+                    $state = 'running';
+                }
+
+                if ($state !== null) {
+                    $events[] = ['key' => (string) $key, 'state' => $state];
+                }
+            }
+
+            $race = $raceDays[$weekday] ?? null;
+
+            $days[] = [
+                'date' => $date,
+                'weekday' => $weekday,
+                'today' => $i === 0,
+                'race_key' => $race['key'] ?? null,
+                'race_quest' => $race['quest'] ?? null,
+                'events' => $events,
+            ];
+        }
+
+        return ['timezone' => $tz, 'days' => $days];
+    }
+
     public function presentEvents(City $city, ?Carbon $now = null): array
     {
         $cfg = GameConfig::eventsConfig();

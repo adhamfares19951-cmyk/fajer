@@ -182,6 +182,7 @@ Route::prefix('v1')->group(function () {
         Route::post('alliance/chat', [AllianceChatController::class, 'store']);
         Route::get('players/{cityId}', [PlayerController::class, 'show'])->whereNumber('cityId');
         Route::get('events', [EventController::class, 'show']);
+        Route::get('events/week', [EventController::class, 'week']);
         Route::post('events/daily/chest', [EventController::class, 'claimDailyChest']);
         Route::post('events/sign-in', [EventController::class, 'claimSignIn']);
         Route::post('events/achievements/claim', [EventController::class, 'claimAchievement']);
