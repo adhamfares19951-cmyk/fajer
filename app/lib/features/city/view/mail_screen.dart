@@ -540,6 +540,8 @@ class _MailScreenState extends State<MailScreen> {
         mail.createdAt == null ? null : s.dayMark(mail.createdAt!, now);
 
     switch (mail.category) {
+      // A favourite keeps its own category, so this case is only here to keep the switch total.
+      case MailCategory.starred:
       case MailCategory.battle:
         final view = BattleReportView(mail.data);
         final color = view.won

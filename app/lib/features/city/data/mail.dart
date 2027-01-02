@@ -47,6 +47,8 @@ class MailUnreadCounts extends Equatable {
         MailCategory.battle => battle,
         MailCategory.scout => scout,
         MailCategory.system => system,
+        // Favourites are not a server-side unread bucket of their own.
+        MailCategory.starred => 0,
       };
 
   @override
