@@ -108,7 +108,7 @@ class BattleShareService
     public function reportFor(City $viewer, AllianceMessage $message): array
     {
         if ((int) $message->alliance_id !== (int) ($viewer->alliance_id ?? 0) || (int) ($viewer->alliance_id ?? 0) === 0) {
-            throw new GameRuleViolation('not_in_alliance', 'That message is not in your alliance.');
+            throw new GameRuleViolation('message_not_in_alliance', 'That message is not in your alliance.');
         }
 
         if ((string) $message->type !== 'battle_report_share') {
