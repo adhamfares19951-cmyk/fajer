@@ -30,6 +30,7 @@ ENV APP_ENV=production \
     QUEUE_CONNECTION=database \
     GAME_BILLING_ENABLED=false \
     GAME_BILLING_MODE=google_play \
+    GAME_TRIAL_TOOLS=true \
     PHP_CLI_SERVER_WORKERS=4 \
     DATA_DIR=/data
 

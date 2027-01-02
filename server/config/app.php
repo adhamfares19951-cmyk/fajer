@@ -126,4 +126,7 @@ return [
     // Secret header (`X-Health-Secret`) required to view detailed /api/v1/health diagnostics.
     'health_secret' => env('HEALTH_CHECK_SECRET'),
 
+    // Opens game:trial-boost, which gives free power. Trial servers only, never the live one.
+    'trial_tools' => (bool) env('GAME_TRIAL_TOOLS', false),
+
 ];

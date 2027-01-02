@@ -27,6 +27,11 @@ fi
 export DB_DATABASE="$DATA_DIR/fajr.sqlite"
 [ -e "$DB_DATABASE" ] || : > "$DB_DATABASE"
 
+# The Railway console opens its own shell, so commands typed there read these from .env.
+if [ ! -e .env ]; then
+    (umask 077 && printf 'APP_KEY=%s\nDB_DATABASE=%s\n' "$APP_KEY" "$DB_DATABASE" > .env)
+fi
+
 php artisan migrate --force
 php artisan db:seed --class=KingdomSeeder --force
 
