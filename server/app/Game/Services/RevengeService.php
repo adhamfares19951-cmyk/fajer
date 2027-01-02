@@ -3,7 +3,7 @@
 namespace App\Game\Services;
 
 use App\Models\BattleReport;
-use App\Game\GameConfig;
+use App\Game\Config\GameConfig;
 use App\Models\City;
 use Illuminate\Support\Carbon;
 

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
@@ -39,6 +38,10 @@ class ExposedBanner extends StatefulWidget {
     return city.resources.any((r) => r.amount > protected);
   }
 
+  /// Forgets the "put away for the day" choice. Tests only.
+  @visibleForTesting
+  static void resetDismissed() => _ExposedBannerState._dismissedOn = null;
+
   @override
   State<ExposedBanner> createState() => _ExposedBannerState();
 }
@@ -46,9 +49,6 @@ class ExposedBanner extends StatefulWidget {
 class _ExposedBannerState extends State<ExposedBanner> {
   /// Put away for the rest of the day, in memory only.
   static DateTime? _dismissedOn;
-
-  @visibleForTesting
-  static void resetDismissed() => _dismissedOn = null;
 
   bool get _dismissed {
     final at = _dismissedOn;
