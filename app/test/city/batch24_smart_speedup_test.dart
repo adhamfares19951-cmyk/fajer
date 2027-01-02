@@ -81,7 +81,7 @@ void main() {
     final cubit = mockCity(testCity());
     when(() => cubit.smartSpeedupPreview(any()))
         .thenAnswer((_) async => <String, dynamic>{'item_key': null, 'reason': 'no_speedup'});
-    final s = AppStrings(const Locale('ar'));
+    const s = AppStrings(Locale('ar'));
 
     await pumpTrigger(tester, const Size(320, 568), const Locale('ar'), cubit,
         (context) => showSmartSpeedupDialog(context, actionId: 3));
@@ -128,7 +128,7 @@ void main() {
   }
 
   test('a refunded map becomes one readable line', () {
-    final s = AppStrings(const Locale('ar'));
+    const s = AppStrings(Locale('ar'));
     final lines = refundLinesFrom(s, {'wheat': 120, 'wood': 0, 'stone': 80});
     expect(lines.single, contains('120'));
     expect(lines.single, contains('80'));

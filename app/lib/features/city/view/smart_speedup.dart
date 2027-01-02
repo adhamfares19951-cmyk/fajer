@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/ui/game_kit2.dart';
 import '../bloc/city_cubit.dart';
 
 /// Night 3 / stage 5: one tap, the server picks the speedup that wastes least, and the

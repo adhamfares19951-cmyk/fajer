@@ -45,7 +45,7 @@ Future<bool> confirmCancelTimer(
 }
 
 /// Turns a server `refunded` map into "قمح ١٢٠ · خشب ٨٠" lines.
-List<String> refundLinesFrom(AppStrings s, Map<String, dynamic> refunded) {
+List<String> refundLinesFrom(AppStrings s, Map<dynamic, dynamic> refunded) {
   final lines = <String>[];
   refunded.forEach((resource, amount) {
     final value = (amount as num?)?.toInt() ?? 0;
