@@ -693,6 +693,10 @@ class _RosterView extends StatefulWidget {
 class _RosterViewState extends State<_RosterView> {
   String _filter = 'all';
 
+  /// How the roster is ordered. Rarity was the only order before; a player who is
+  /// hunting a star-up or a level wants to see those first.
+  String _sort = 'rarity';
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -706,6 +710,15 @@ class _RosterViewState extends State<_RosterView> {
     ];
 
     int sortHeroes(HeroInfo a, HeroInfo b) {
+      if (_sort == 'level') {
+        final byLevel = b.level.compareTo(a.level);
+        if (byLevel != 0) return byLevel;
+      } else if (_sort == 'stars') {
+        final byStars = b.stars.compareTo(a.stars);
+        if (byStars != 0) return byStars;
+        final byLevel = b.level.compareTo(a.level);
+        if (byLevel != 0) return byLevel;
+      }
       final r = _rarityRank(b.rarity).compareTo(_rarityRank(a.rarity));
       if (r != 0) return r;
       if (a.recruited) return b.level.compareTo(a.level);
@@ -735,6 +748,29 @@ class _RosterViewState extends State<_RosterView> {
                     label: label,
                     selected: _filter == key,
                     onTap: () => setState(() => _filter = key),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          child: Row(
+            children: [
+              const Padding(
+                padding: EdgeInsetsDirectional.only(end: 6),
+                child: Icon(Icons.sort, size: 15, color: AppTheme.sand),
+              ),
+              for (final (key, label) in <(String, String)>[
+                ('rarity', s.sortByRarity),
+                ('level', s.sortByLevel),
+                ('stars', s.sortByStars),
+              ])
+                Expanded(
+                  child: _FilterChip(
+                    label: label,
+                    selected: _sort == key,
+                    onTap: () => setState(() => _sort = key),
                   ),
                 ),
             ],

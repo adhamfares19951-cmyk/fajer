@@ -487,6 +487,9 @@ class AppStrings {
       'hero_summon': 'تجنيد البطل',
       'hero_level_up': 'رفع المستوى',
       'hero_star_up': 'رفع النجوم',
+      'sort_by_level': 'المستوى',
+      'sort_by_stars': 'النجوم',
+      'sort_by_rarity': 'الندرة',
       'hero_max_stars': 'وصل لأعلى نجوم (★5)',
       'hero_level_cap': 'الحد الأقصى {n}',
       'banner_basic': 'استدعاء عادي',
@@ -2265,6 +2268,9 @@ class AppStrings {
       'hero_summon': 'Recruit hero',
       'hero_level_up': 'Level up',
       'hero_star_up': 'Star up',
+      'sort_by_level': 'Level',
+      'sort_by_stars': 'Stars',
+      'sort_by_rarity': 'Rarity',
       'hero_max_stars': 'Max stars reached (★5)',
       'hero_level_cap': 'Max Lv {n}',
       'banner_basic': 'Basic Recruit',
@@ -3658,6 +3664,9 @@ class AppStrings {
   String get coordinates => get('coordinates');
   String get buildings => get('buildings');
   String get level => get('level');
+  String get sortByLevel => get('sort_by_level');
+  String get sortByStars => get('sort_by_stars');
+  String get sortByRarity => get('sort_by_rarity');
   String get levelShort => get('level_short');
   String get perHour => get('per_hour');
   String get plot => get('plot');
