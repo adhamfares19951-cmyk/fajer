@@ -9,39 +9,12 @@ import 'reward_dialog.dart';
 /// Night 3 / stage 6: type a gift code, then the congratulations window shows what came.
 Future<void> showGiftCodeDialog(BuildContext context) async {
   final cubit = context.read<CityCubit>();
-  final controller = TextEditingController();
 
   final code = await showDialog<String>(
     context: context,
-    builder: (dialogContext) {
-      final s = AppStrings.of(dialogContext);
-      return AlertDialog(
-        key: const ValueKey('gift_code_dialog'),
-        title: Text(s.giftCode),
-        content: TextField(
-          key: const ValueKey('gift_code_field'),
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(hintText: s.giftCodeHint),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(s.cancelKeep),
-          ),
-          TextButton(
-            key: const ValueKey('gift_code_redeem'),
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: Text(s.giftCodeRedeem),
-          ),
-        ],
-      );
-    },
+    builder: (_) => const _GiftCodeDialog(),
   );
 
-  controller.dispose();
   if (code == null || code.isEmpty || !context.mounted) return;
 
   try {
@@ -60,5 +33,50 @@ Future<void> showGiftCodeDialog(BuildContext context) async {
     };
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Owns its controller so the text field never outlives it during the closing animation.
+class _GiftCodeDialog extends StatefulWidget {
+  const _GiftCodeDialog();
+
+  @override
+  State<_GiftCodeDialog> createState() => _GiftCodeDialogState();
+}
+
+class _GiftCodeDialogState extends State<_GiftCodeDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return AlertDialog(
+      key: const ValueKey('gift_code_dialog'),
+      title: Text(s.giftCode),
+      content: TextField(
+        key: const ValueKey('gift_code_field'),
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.characters,
+        decoration: InputDecoration(hintText: s.giftCodeHint),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.cancelKeep),
+        ),
+        TextButton(
+          key: const ValueKey('gift_code_redeem'),
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(s.giftCodeRedeem),
+        ),
+      ],
+    );
   }
 }

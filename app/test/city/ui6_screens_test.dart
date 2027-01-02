@@ -456,7 +456,7 @@ void main() {
 
   group('UI-6 Piece 4: Settings 3x3 grid', () {
     testWidgets(
-        'SettingsScreen renders 3x3 grid without gift code or account linking',
+        'SettingsScreen renders its grid, now with the gift code field and no account linking',
         (tester) async {
       phone(tester, const Size(360, 640));
       final cubit = mockCity(testCity());
@@ -482,7 +482,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(GamePanel), findsNothing);
-      expect(find.textContaining('هدية'), findsNothing);
+      // Night 3 / stage 6 put a gift code field in settings; account linking is still absent.
+      expect(find.textContaining('كود الهدية'), findsOneWidget);
       expect(find.textContaining('Google'), findsNothing);
       expect(tester.takeException(), isNull);
       await localeCubit.close();
