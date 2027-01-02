@@ -13,6 +13,7 @@ use App\Models\TimedAction;
 use App\Models\Troop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -20,6 +21,19 @@ use Tests\TestCase;
 class CancelTimersTest extends TestCase
 {
     use RefreshDatabase;
+
+    // Frozen time keeps resource production from nudging the before/after amounts.
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-26 12:00:00'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
 
     private function player(string $email = 'cancel@andalus.test'): City
     {
