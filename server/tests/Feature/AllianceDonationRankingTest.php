@@ -94,10 +94,10 @@ class AllianceDonationRankingTest extends TestCase
         $this->assertSame(now('Asia/Riyadh')->startOfWeek()->toDateString(), $res->json('week_start'));
         $this->assertNull($res->json('recorded_from'));
 
-        // Donate once with whatever the config allows first.
-        $rules = $this->getJson('/api/v1/alliance')->assertOk()->json();
-        $tech = array_key_first((array) (($rules['rules']['techs'] ?? []) ?: ['farming' => true]));
-        $resource = array_key_first((array) (($rules['rules']['donations'] ?? []) ?: ['wheat' => true]));
+        // Donate once with the first tech and resource the config allows.
+        $cfg = (array) config('game.alliance');
+        $tech = (string) array_key_first((array) $cfg['techs']);
+        $resource = (string) array_key_first((array) $cfg['donations']);
 
         $donation = $this->postJson('/api/v1/alliance/donate', [
             'tech_key' => $tech,

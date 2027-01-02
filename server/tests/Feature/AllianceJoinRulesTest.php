@@ -110,9 +110,9 @@ class AllianceJoinRulesTest extends TestCase
         $this->player('rules-ok@andalus.test', 9, 3000);
         Sanctum::actingAs(User::where('email', 'rules-ok@andalus.test')->firstOrFail());
 
-        $this->postJson("/api/v1/alliances/{$alliance->id}/join")
-            ->assertOk()
-            ->assertJsonPath('status', 'joined');
+        $this->postJson("/api/v1/alliances/{$alliance->id}/join")->assertOk();
+
+        $this->assertSame(2, DB::table('alliance_members')->where('alliance_id', $alliance->id)->count());
     }
 
     public function test_the_search_card_says_what_the_player_still_lacks(): void
