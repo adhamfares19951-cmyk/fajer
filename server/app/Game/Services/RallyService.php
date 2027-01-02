@@ -5,12 +5,14 @@ namespace App\Game\Services;
 use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSimulator;
 use App\Game\Domain\BattleSummary;
+use App\Game\Domain\CityAssaultLosses;
 use App\Game\Domain\DefenseLineSelector;
 use App\Game\Domain\ReinforcementSplitter;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\AllianceMember;
 use App\Models\BattleReport;
 use App\Models\City;
+use App\Models\Mail;
 use App\Models\MapTile;
 use App\Models\March;
 use App\Models\PlayerHero;
@@ -936,7 +938,7 @@ class RallyService
         $mailReportIdMap = $reportIds === []
             ? []
             : array_flip(
-                \App\Models\Mail::query()
+                Mail::query()
                     ->where('city_id', $city->id)
                     ->whereIn('battle_report_id', $reportIds)
                     ->pluck('battle_report_id')
@@ -1093,7 +1095,7 @@ class RallyService
         $hasReportMail = $rally->battle_report_id !== null
             ? ($mailReportIdMap !== null
                 ? isset($mailReportIdMap[(int) $rally->battle_report_id])
-                : \App\Models\Mail::query()
+                : Mail::query()
                     ->where('city_id', $viewer->id)
                     ->where('battle_report_id', $rally->battle_report_id)
                     ->exists())
@@ -1621,6 +1623,9 @@ class RallyService
             seed: $this->battleSeed,
         );
 
+        // What the city costs the attackers; each participant's own beds are applied in the split below.
+        $res = CityAssaultLosses::apply($res, $atkBonuses, $this->bonuses->all($defenderCity), $wallLevel * 0.02, $battleCfg);
+
         // Split attacker losses across participants; excess over each owner's free beds dies (ratio = 1.0).
         $atkAllocated = ReinforcementSplitter::split(
             $res['attacker']['stacks'],
@@ -1782,6 +1787,7 @@ class RallyService
                 $key = "participant:{$p->id}";
                 if ($p->city_id === null || ! $lockedCities->has($p->city_id)) {
                     $survivingLoadByParticipant[$key] = 0;
+
                     continue;
                 }
                 $survivingStacks = array_map(fn ($s) => [
@@ -1837,6 +1843,7 @@ class RallyService
             $battleCfg,
             GameConfig::mailConfig()['reason_thresholds'] ?? [],
         );
+        $reasons = CityAssaultLosses::explain($reasons, $res['attacker'], (int) (GameConfig::mailConfig()['reason_thresholds']['max_reasons'] ?? 3));
 
         $reportAttackerCityId = $rally->leader_city_id
             ?? $participants->first(fn (RallyParticipant $p) => $p->city_id !== null)?->city_id
@@ -1909,6 +1916,7 @@ class RallyService
             if ($pCity === null) {
                 $p->status = RallyParticipant::STATUS_DONE;
                 $p->save();
+
                 continue;
             }
 
@@ -2133,6 +2141,7 @@ class RallyService
             if ($pCity === null) {
                 $p->status = RallyParticipant::STATUS_DONE;
                 $p->save();
+
                 continue;
             }
 
@@ -2276,6 +2285,7 @@ class RallyService
             if ($pCity === null) {
                 $p->status = RallyParticipant::STATUS_DONE;
                 $p->save();
+
                 continue;
             }
 

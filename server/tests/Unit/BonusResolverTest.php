@@ -12,7 +12,7 @@ class BonusResolverTest extends TestCase
         $resolver = app(BonusResolver::class);
 
         $expected = [
-            'research' => 0.30,
+            'research' => 0.60,
             'hero' => 0.35,
             'emir_gear' => 0.40,
             'emir_skills' => 0.15,
@@ -40,9 +40,9 @@ class BonusResolverTest extends TestCase
     {
         $resolver = app(BonusResolver::class);
 
-        // Sum of individual caps is 0.30 + 0.35 + 0.40 + 0.15 + 0.10 + 0.10 + 0.20 = 1.60 -> global cap 1.00.
+        // Sum of individual caps is 0.60 + 0.35 + 0.40 + 0.15 + 0.10 + 0.10 + 0.20 = 1.90 -> war stats stop at 1.50.
         $result = $resolver->aggregate([
-            'research' => ['infantry_attack' => 0.50],
+            'research' => ['infantry_attack' => 0.90],
             'hero' => ['infantry_attack' => 0.50],
             'emir_gear' => ['infantry_attack' => 0.60],
             'emir_skills' => ['infantry_attack' => 0.30],
@@ -51,7 +51,22 @@ class BonusResolverTest extends TestCase
             'buffs' => ['infantry_attack' => 0.40],
         ]);
 
-        $this->assertEqualsWithDelta(1.00, $result['infantry_attack'], 0.0001);
+        $this->assertEqualsWithDelta(1.50, $result['infantry_attack'], 0.0001);
+    }
+
+    public function test_only_war_stats_get_the_higher_ceilings(): void
+    {
+        $sources = ['research', 'hero', 'emir_gear', 'emir_skills', 'pets', 'titles', 'buffs', 'alliance', 'camp'];
+        $resolver = app(BonusResolver::class);
+
+        foreach (['construction_speed', 'research_speed', 'training_speed', 'wheat_production', 'wall_defense', 'hospital_capacity'] as $stat) {
+            $this->assertEqualsWithDelta(0.30, $resolver->aggregate(['research' => [$stat => 0.9]])[$stat], 0.0001);
+            $this->assertEqualsWithDelta(1.00, $resolver->aggregate(array_fill_keys($sources, [$stat => 0.9]))[$stat], 0.0001);
+        }
+        foreach (['all_attack', 'all_defense', 'siege_defense'] as $stat) {
+            $this->assertEqualsWithDelta(0.60, $resolver->aggregate(['research' => [$stat => 0.9]])[$stat], 0.0001);
+            $this->assertEqualsWithDelta(1.50, $resolver->aggregate(array_fill_keys($sources, [$stat => 0.9]))[$stat], 0.0001);
+        }
     }
 
     public function test_speed_and_multiplier_helpers(): void

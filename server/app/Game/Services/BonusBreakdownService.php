@@ -52,8 +52,8 @@ class BonusBreakdownService
                     continue;
                 }
 
-                $cap = $this->bonuses->sourceCap($source);
-                $effective = round($this->bonuses->clampSourceValue($source, $raw), 4);
+                $cap = $this->bonuses->sourceCap($source, $stat);
+                $effective = round($this->bonuses->clampSourceValue($source, $stat, $raw), 4);
                 $sumEffective += $effective;
 
                 $sources[] = [
@@ -66,11 +66,12 @@ class BonusBreakdownService
             }
 
             $total = (float) ($totals[$stat] ?? 0.0);
+            $statCap = GameConfig::bonusGlobalCapFor($stat);
             $rows[] = [
                 'stat' => $stat,
                 'total' => $total,
-                'global_cap' => $globalCap,
-                'capped_by_global' => round($sumEffective, 4) > $globalCap,
+                'global_cap' => $statCap,
+                'capped_by_global' => round($sumEffective, 4) > $statCap,
                 'sources' => $sources,
             ];
         }

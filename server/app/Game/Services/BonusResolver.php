@@ -103,19 +103,16 @@ class BonusResolver
         return $this->collectBySource($city, $context);
     }
 
-    /** Per-source cap fraction for a single bonus source. */
-    public function sourceCap(string $source): float
+    /** Cap fraction of one bonus source for one stat (war stats have their own). */
+    public function sourceCap(string $source, string $stat): float
     {
-        $sourceCaps = GameConfig::bonusSourceCaps();
-        $globalCap = GameConfig::bonusGlobalCap();
-
-        return (float) ($sourceCaps[$source] ?? $globalCap);
+        return GameConfig::bonusSourceCapFor($source, $stat);
     }
 
-    /** Clamp a raw source value to [0, sourceCap($source)] — single source of truth shared with breakdown UI. */
-    public function clampSourceValue(string $source, float $value): float
+    /** Clamp a raw source value to [0, sourceCap()] — single source of truth shared with breakdown UI. */
+    public function clampSourceValue(string $source, string $stat, float $value): float
     {
-        return min($this->sourceCap($source), max(0.0, $value));
+        return min($this->sourceCap($source, $stat), max(0.0, $value));
     }
 
     /**
@@ -127,12 +124,11 @@ class BonusResolver
      */
     public function aggregate(array $bySource): array
     {
-        $globalCap = GameConfig::bonusGlobalCap();
         $totals = [];
 
         foreach ($bySource as $source => $stats) {
             foreach ($stats as $stat => $value) {
-                $clamped = $this->clampSourceValue($source, (float) $value);
+                $clamped = $this->clampSourceValue($source, $stat, (float) $value);
                 if ($clamped <= 0.0) {
                     continue;
                 }
@@ -142,7 +138,7 @@ class BonusResolver
         }
 
         foreach ($totals as $stat => $sum) {
-            $totals[$stat] = round(min($globalCap, $sum), 4);
+            $totals[$stat] = round(min(GameConfig::bonusGlobalCapFor($stat), $sum), 4);
         }
 
         return $totals;

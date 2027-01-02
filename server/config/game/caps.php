@@ -21,4 +21,12 @@ return [
 
     'global' => 1.00,
 
+    // War stats (attack and defense of all troops or one type) have their own ceilings (owner,
+    // 2027-01-02). Everything else, such as building or training speed, keeps the numbers above.
+    // Each stat is limited alone: all_attack and infantry_attack are two stats.
+    'combat' => [
+        'sources' => ['research' => 0.60],
+        'global' => 1.50,
+    ],
+
 ];

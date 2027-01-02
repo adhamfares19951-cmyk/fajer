@@ -8,6 +8,17 @@ Version 3 — 2026-12-13 (mobile-first: Flutter app + Laravel API).
 
 ---
 
+
+## ⚠️ Newer decisions win over this file (2027-01-02)
+
+This spec is older than the code in places. When they disagree, follow `server/config/game`, then `docs/HANDOFF.md`, `docs/WAR-1.md` and `docs/IDEAS-ROADMAP.md`. Known differences:
+
+- **No `barracks`.** Each troop type has its own camp: `infantry_camp`, `archery_camp`, `cavalry_camp`, `siege_workshop`.
+- **Displayed power** comes from `config/game/power.php` (one building curve, hero, pet, troop and emir tables), not `base_power × n²`. It never feeds a battle.
+- **War caps:** research 60% and 150% in total for each attack or defense stat. Every other stat keeps 30% and 100%.
+- **Attacker losses at a player's city** grow with the wall and the strength gap, up to all dead.
+- **Heroes** reach level 100, limited by the hero hall.
+
 ## 0. How to work with the owner (mandatory)
 
 - The owner is a senior Laravel developer. He does **not** edit files by hand:

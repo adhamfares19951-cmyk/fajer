@@ -488,6 +488,28 @@ final class GameConfig
         return (float) config('game.caps.global');
     }
 
+    /** Attack or defense of all troops or of one type: these have their own ceilings. */
+    public static function isCombatStat(string $stat): bool
+    {
+        return preg_match('/^(all|infantry|archer|cavalry|siege)_(attack|defense)$/', $stat) === 1;
+    }
+
+    /** The most one source may add to one stat. */
+    public static function bonusSourceCapFor(string $source, string $stat): float
+    {
+        $combat = self::isCombatStat($stat) ? (config('game.caps.combat.sources')[$source] ?? null) : null;
+
+        return (float) ($combat ?? self::bonusSourceCaps()[$source] ?? self::bonusGlobalCapFor($stat));
+    }
+
+    /** The most all sources together may add to one stat. */
+    public static function bonusGlobalCapFor(string $stat): float
+    {
+        return self::isCombatStat($stat)
+            ? (float) (config('game.caps.combat.global') ?? self::bonusGlobalCap())
+            : self::bonusGlobalCap();
+    }
+
     public static function researchQueues(): int
     {
         return (int) config('game.research.queues');
@@ -582,7 +604,7 @@ final class GameConfig
 
         if ($total !== self::PROBABILITY_SUM) {
             throw new \InvalidArgumentException(
-                "Probability table [{$tableName}] must sum to " . self::PROBABILITY_SUM . ", got {$total}."
+                "Probability table [{$tableName}] must sum to ".self::PROBABILITY_SUM.", got {$total}."
             );
         }
     }

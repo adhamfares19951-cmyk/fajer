@@ -106,6 +106,15 @@ return [
         'kingdom_war' => ['attacker_dead' => 0.0, 'defender_dead' => 0.0],
     ],
 
+    // What attacking a player's city costs the attacker (CityAssaultLosses, after the battle).
+    'city_assault' => [
+        'pursuit_gap_start' => 1.25, // the defender is this much stronger: the chase begins
+        'pursuit_gap_full' => 3.0,   // and here nobody gets home
+        'wall_dead_max' => 0.20,     // a full wall adds this to the dead share of the losses
+        'wall_full_bonus' => 0.50,   // wall level 25
+        'gap_dead_max' => 0.50,      // a full chase adds this, so 0.30 + 0.20 + 0.50 = all dead
+    ],
+
     // Practice PvE presets (usable from the simulator before the world map is added).
     'practice_presets' => [
         'bandits_1' => [

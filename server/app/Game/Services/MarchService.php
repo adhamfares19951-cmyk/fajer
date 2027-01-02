@@ -5,14 +5,15 @@ namespace App\Game\Services;
 use App\Game\Config\GameConfig;
 use App\Game\Domain\BattleSimulator;
 use App\Game\Domain\BattleSummary;
+use App\Game\Domain\CityAssaultLosses;
 use App\Game\Domain\DefenseLineSelector;
 use App\Game\Domain\ReinforcementSplitter;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\AllianceMember;
 use App\Models\BattleReport;
 use App\Models\City;
-use App\Models\MapTile;
 use App\Models\InventoryItem;
+use App\Models\MapTile;
 use App\Models\March;
 use App\Models\PlayerHero;
 use App\Models\Rally;
@@ -1758,6 +1759,16 @@ class MarchService
             }
         }
 
+        // What the city costs the attacker; the winner and the defender's losses stay as they are.
+        $res = CityAssaultLosses::apply(
+            $res,
+            $this->bonuses->all($attackerCity, $march->hero_id ? ['hero_id' => $march->hero_id] : []),
+            $this->bonuses->all($defenderCity),
+            $wallLevel * 0.02,
+            $battleCfg,
+            $atkHospFree,
+        );
+
         // Auto 8h shield if defender lost > 40% of total combat troop power (fighting + reserve, excluding defender siege).
         $reservePower = 0.0;
         foreach ($defenseLine['reserve'] as $st) {
@@ -1825,6 +1836,7 @@ class MarchService
             $battleCfg,
             GameConfig::mailConfig()['reason_thresholds'] ?? [],
         );
+        $reasons = CityAssaultLosses::explain($reasons, $res['attacker'], (int) (GameConfig::mailConfig()['reason_thresholds']['max_reasons'] ?? 3));
 
         $report = BattleReport::create([
             'attacker_city_id' => $attackerCity->id,

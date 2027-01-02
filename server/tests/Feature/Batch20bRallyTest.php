@@ -2,15 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Game\Exceptions\GameRuleViolation;
 use App\Game\Services\AccountDeletionService;
 use App\Game\Services\AllianceService;
 use App\Game\Services\MarchService;
 use App\Game\Services\RallyService;
-use App\Game\Services\ShieldService;
 use App\Game\Services\TroopService;
 use App\Models\Alliance;
-use App\Models\AllianceMember;
 use App\Models\AllianceMessage;
+use App\Models\BattleReport;
 use App\Models\Building;
 use App\Models\City;
 use App\Models\CityBattleRecord;
@@ -20,7 +20,6 @@ use App\Models\Kingdom;
 use App\Models\Mail;
 use App\Models\MapTile;
 use App\Models\March;
-use App\Models\PlayerHero;
 use App\Models\Rally;
 use App\Models\RallyDailyReward;
 use App\Models\RallyParticipant;
@@ -28,7 +27,6 @@ use App\Models\Troop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class Batch20bRallyTest extends TestCase
@@ -653,6 +651,72 @@ class Batch20bRallyTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_a_weak_solo_march_and_a_weak_rally_at_a_high_wall_lose_everyone(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        $l = $this->registerPlayer('wipe_l@example.com', 'WipeL', 12);
+        $p = $this->registerPlayer('wipe_p@example.com', 'WipeP', 12);
+        $def = $this->registerPlayer('wipe_d@example.com', 'WipeD', 12);
+        $this->placeCityAt($l['city'], 250, 250);
+        $this->placeCityAt($p['city'], 251, 250);
+        $this->placeCityAt($def['city'], 255, 250);
+        $this->putInAlliance($l['city'], [$p['city']], 'ATK');
+        $this->setBuilding($def['city'], 'wall', 25);
+        $this->setBuilding($l['city'], 'hospital', 10);
+        $this->setBuilding($p['city'], 'hospital', 10);
+
+        foreach ([$l, $p] as $who) {
+            Troop::where('city_id', $who['city']->id)->delete();
+            $this->grantTroops($who['city'], 'infantry', 1, 2000);
+        }
+        Troop::where('city_id', $def['city']->id)->delete();
+        $this->grantTroops($def['city'], 'infantry', 1, 60000);
+
+        // Alone.
+        $march = $this->actingAs($l['user'], 'sanctum')->postJson('/api/v1/map/march', [
+            'to_x' => 255, 'to_y' => 250, 'purpose' => 'attack_city',
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 1000]],
+        ])->assertOk();
+        Carbon::setTestNow(Carbon::parse($march->json('march.arrives_at'))->addSecond());
+        app(MarchService::class)->finishAllDue();
+
+        $report = BattleReport::query()->latest('id')->firstOrFail();
+        $this->assertSame('defender', $report->winner);
+        $this->assertSame(1000, (int) $report->result['attacker']['dead_total']);
+        $this->assertSame('pursuit', $report->result['reasons'][0]['code']);
+        $this->assertLessThanOrEqual(3, count($report->result['reasons']));
+
+        // The empty march still goes home and frees its slot.
+        Carbon::setTestNow(now()->addHours(2));
+        app(MarchService::class)->finishAllDue();
+        $this->assertSame(1000, $this->totalOwnedTroops($l['city']->fresh()));
+
+        // Together, and still far too weak.
+        $def['city']->fresh()->update(['shield_until' => null]);
+        $rallyId = (int) $this->actingAs($l['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => 'city', 'to_x' => 255, 'to_y' => 250, 'duration_minutes' => 5,
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 800]],
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($p['user'], 'sanctum')->postJson("/api/v1/alliance/rallies/{$rallyId}/join", [
+            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => 900]],
+        ])->assertOk();
+        Carbon::setTestNow(now()->addMinutes(5));
+        app(RallyService::class)->finishAllDue();
+        Carbon::setTestNow(Rally::findOrFail($rallyId)->arrives_at->copy()->addSecond());
+        app(MarchService::class)->finishAllDue();
+        Carbon::setTestNow(now()->addHours(2));
+        app(MarchService::class)->finishAllDue();
+        app(RallyService::class)->finishAllDue();
+
+        $report = BattleReport::query()->latest('id')->firstOrFail();
+        $this->assertSame(1700, (int) $report->result['attacker']['dead_total']);
+        $this->assertSame(0, (int) $report->result['attacker']['wounded_total']);
+        $this->assertSame(200, $this->totalOwnedTroops($l['city']->fresh()));
+        $this->assertSame(1100, $this->totalOwnedTroops($p['city']->fresh()));
+
+        Carbon::setTestNow();
+    }
+
     public function test_rule17_leader_leave_pre_launch_cancels_and_post_launch_delete_preserves_participants(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
@@ -862,7 +926,7 @@ class Batch20bRallyTest extends TestCase
                     Carbon::setTestNow(now()->addSeconds(mt_rand(60, 420)));
                     $marchService->finishAllDue();
                 }
-            } catch (\App\Game\Exceptions\GameRuleViolation) {
+            } catch (GameRuleViolation) {
                 // Expected rule rejections in randomized fuzzing.
             }
         }
