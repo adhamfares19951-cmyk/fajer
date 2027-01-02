@@ -14,23 +14,6 @@ use App\Models\City;
 class BonusResolver
 {
     /**
-     * One resolved map per city instance and context, for as long as that instance lives.
-     *
-     * The city payload asks for a single stat dozens of times (one per building, one per catalog
-     * entry, one per research node, one per troop type), and every ask used to re-read the research,
-     * the heroes, the gear, the gems, the pets, the titles and the alliance tech. A new city needed
-     * 537 queries for one screen. The map depends only on the rows behind that city instance, and a
-     * payload is always rendered from a fresh instance (CityController::present() calls fresh()), so
-     * caching against the instance keeps every value identical while reading those rows once.
-     *
-     * The keys are held weakly, so an instance that goes out of scope takes its entry with it: no
-     * stale bonus can outlive the object it was read from.
-     *
-     * @var \WeakMap<City, array<string, array<string, float>>>|null
-     */
-    private static ?\WeakMap $resolved = null;
-
-    /**
      * Resolve all active bonuses for a city, applying per-source and global caps.
      *
      * @param  array<string, mixed>  $context  Optional context (e.g. hero_id for march-scoped bonuses).
@@ -38,20 +21,7 @@ class BonusResolver
      */
     public function all(City $city, array $context = []): array
     {
-        $slot = $context === [] ? '' : json_encode($context);
-        if ($slot === false) {
-            return $this->aggregate($this->collectBySource($city, $context));
-        }
-
-        self::$resolved ??= new \WeakMap();
-        $perCity = self::$resolved[$city] ?? [];
-
-        if (! array_key_exists($slot, $perCity)) {
-            $perCity[$slot] = $this->aggregate($this->collectBySource($city, $context));
-            self::$resolved[$city] = $perCity;
-        }
-
-        return $perCity[$slot];
+        return $this->aggregate($this->collectBySource($city, $context));
     }
 
     /** Resolve a single stat bonus for a city. */
