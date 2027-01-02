@@ -17,6 +17,7 @@ class CityBadges extends Equatable {
     this.tasks = 0,
     this.events = 0,
     this.mail = 0,
+    this.social = 0,
     this.titlesOnly = false,
     this.readyBuildings = const {},
   });
@@ -69,6 +70,7 @@ class CityBadges extends Equatable {
           server('starter_quests'),
       events: server('race') + server('seasonal'),
       mail: server('mail_unread'),
+      social: server('social_unread'),
       titlesOnly: server('daily_chests') == 0 &&
           server('starter_quests') == 0 &&
           server('achievements') > 0,
@@ -94,6 +96,9 @@ class CityBadges extends Equatable {
   final int tasks;
   final int events;
   final int mail;
+
+  /// Private messages not read yet.
+  final int social;
 
   /// The tasks badge is only about achievements, which live in their own tab.
   final bool titlesOnly;
@@ -176,6 +181,7 @@ class CityBadges extends Equatable {
         tasks,
         events,
         mail,
+        social,
         titlesOnly,
         readyBuildings,
       ];

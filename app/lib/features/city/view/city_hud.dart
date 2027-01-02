@@ -49,6 +49,7 @@ class CityHud extends StatelessWidget {
     required this.onSettingsTap,
     required this.onGo,
     this.onMailTap,
+    this.onSocialTap,
     this.onRankingsTap,
     this.onTopHeight,
     this.badges = const CityBadges(),
@@ -73,6 +74,7 @@ class CityHud extends StatelessWidget {
   final VoidCallback onSettingsTap;
   final void Function(CityDestination to) onGo;
   final VoidCallback? onMailTap;
+  final VoidCallback? onSocialTap;
   final VoidCallback? onRankingsTap;
 
   /// Told how tall the bars at the top are, so the city can start below them.
@@ -228,6 +230,16 @@ class CityHud extends StatelessWidget {
                             badge: badges.mail,
                             onTap: onMailTap!,
                           ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      if (onSocialTap != null) ...[
+                        _SmallTopButton(
+                          key: const ValueKey('hud_social'),
+                          icon: Icons.forum,
+                          label: s.socialTitle,
+                          badge: badges.social,
+                          onTap: onSocialTap!,
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -847,6 +859,7 @@ class _Pill extends StatelessWidget {
 /// The 48×32 pills on top of the side column: fold arrow and settings.
 class _SmallTopButton extends StatelessWidget {
   const _SmallTopButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,

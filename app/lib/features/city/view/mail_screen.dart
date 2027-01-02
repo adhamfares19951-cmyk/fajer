@@ -291,6 +291,25 @@ class _MailScreenState extends State<MailScreen> {
     ));
   }
 
+  /// Who attacked me; "show on map" leaves the mailbox and opens the map there.
+  void _openRevenge() {
+    final cubit = context.read<CityCubit>();
+    final nav = Navigator.of(context);
+    nav.push(MaterialPageRoute<void>(
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: RevengeScreen(
+          onShowOnMap: (x, y) {
+            nav
+              ..pop()
+              ..pop();
+            showWorldMapScreen(context, initialX: x, initialY: y);
+          },
+        ),
+      ),
+    ));
+  }
+
   Future<void> _claimOne(MailItem mail) async {
     if (_acting) return;
     setState(() => _acting = true);
@@ -489,11 +508,7 @@ class _MailScreenState extends State<MailScreen> {
           (
             icon: Icons.shield_outlined,
             label: s.revengeTitle,
-            onTap: _acting
-                ? null
-                : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const RevengeScreen(),
-                    )),
+            onTap: _acting ? null : _openRevenge,
           ),
           (
             icon: Icons.star_border,

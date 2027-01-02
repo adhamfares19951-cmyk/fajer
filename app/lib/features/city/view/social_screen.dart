@@ -8,6 +8,18 @@ import '../../../core/ui/game_kit2.dart';
 import '../bloc/city_cubit.dart';
 import '../data/social.dart';
 
+/// Opens friends and private messages, and refreshes the city's unread badge afterwards.
+Future<void> showSocialScreen(BuildContext context) async {
+  final cubit = context.read<CityCubit>();
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          BlocProvider.value(value: cubit, child: const SocialScreen()),
+    ),
+  );
+  await cubit.refreshOnReturn();
+}
+
 /// Friends and private messages (night 3, stage 3).
 class SocialScreen extends StatefulWidget {
   const SocialScreen({super.key});
@@ -81,6 +93,20 @@ class _SocialScreenState extends State<SocialScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// One conversation; the list is read again on the way back, since reading clears its badge.
+  Future<void> _openChat(SocialPlayer player) async {
+    final cubit = context.read<CityCubit>();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: cubit,
+          child: PrivateChatScreen(player: player),
+        ),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _doSearch() async {
@@ -160,7 +186,11 @@ class _SocialScreenState extends State<SocialScreen> {
         onChanged: (t) => setState(() => _tab = t),
         items: [
           (value: 0, label: s.socialFriends, count: _friends.incoming.length),
-          (value: 1, label: s.socialMessages, count: 0),
+          (
+            value: 1,
+            label: s.socialMessages,
+            count: _conversations.fold(0, (sum, c) => sum + c.unread),
+          ),
         ],
       ),
       body: _loading
@@ -257,11 +287,7 @@ class _SocialScreenState extends State<SocialScreen> {
             _playerRow(player, actions: [
               TextButton(
                 key: ValueKey('social_message_${player.id}'),
-                onPressed: _busy
-                    ? null
-                    : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => PrivateChatScreen(player: player),
-                        )),
+                onPressed: _busy ? null : () => _openChat(player),
                 child: Text(s.socialMessage),
               ),
               TextButton(
@@ -328,9 +354,7 @@ class _SocialScreenState extends State<SocialScreen> {
                     ),
                   ),
                 ),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => PrivateChatScreen(player: c.player),
-          )),
+          onTap: () => _openChat(c.player),
         );
       },
     );

@@ -535,7 +535,7 @@ class TroopService
 
         $this->finishDue($city);
 
-        return DB::transaction(function () use ($city, $action) {
+        $result = DB::transaction(function () use ($city, $action) {
             $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
 
             if ($action->type !== self::UPGRADE_ACTION || $action->status !== TimedAction::STATUS_PENDING) {
@@ -588,6 +588,12 @@ class TroopService
                 'troops_back' => ['type' => $type, 'tier' => $fromTier, 'count' => $count],
             ];
         });
+
+        // Starting the upgrade paid quest and race points (TroopController::upgrade), so cancelling
+        // takes the same back from the day it started, or start/cancel would farm points for free.
+        app(EventService::class)->revertProgress($city, 'train_troops', 1, 60, $action->started_at);
+
+        return $result;
     }
 
     /** Start healing wounded troops of ($type, $tier) at the hospital. */

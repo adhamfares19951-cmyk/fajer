@@ -2494,7 +2494,12 @@ class City extends Equatable {
       tutorial: json['tutorial'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['tutorial'] as Map)
           : null,
-      badges: _costFrom(json['badges']),
+      badges: {
+        ..._costFrom(json['badges']),
+        // Sent beside the badges map: private messages waiting to be read.
+        if (json['social_unread'] case final num unread)
+          'social_unread': unread.toInt(),
+      },
       rules: GameRules.fromJson(json['rules'] as Map<String, dynamic>?),
       serverTime: DateTime.parse(json['server_time'] as String),
     );

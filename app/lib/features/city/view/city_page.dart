@@ -40,6 +40,7 @@ import 'reward_dialog.dart';
 import 'settings_screen.dart';
 import 'shop_vip_screen.dart';
 import 'slot_sheet.dart';
+import 'social_screen.dart';
 import 'world_map_screen.dart';
 
 /// The city screen: the whole screen is the city, with the game interface floating on top.
@@ -298,6 +299,7 @@ class _CityPageState extends State<CityPage> {
                     onBagTap: () => showInventoryScreen(context),
                     onForgeTap: () => _openEmir(city, EmirForgeTab.forge),
                     onMailTap: () => showMailScreen(context),
+                    onSocialTap: () => showSocialScreen(context),
                     onRankingsTap: () => showRankingsScreen(context),
                     onSettingsTap: () => showSettingsScreen(context),
                     onGo: context.read<CityCubit>().goTo,

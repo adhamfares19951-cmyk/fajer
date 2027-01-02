@@ -12,11 +12,16 @@ Future<void> showHeroBooksSheet(
   BuildContext context, {
   required String heroKey,
 }) {
+  // The city lives inside the city route; a sheet opens above it.
+  final cubit = context.read<CityCubit>();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xF50A1220),
-    builder: (_) => HeroBooksSheet(heroKey: heroKey),
+    builder: (_) => BlocProvider.value(
+      value: cubit,
+      child: HeroBooksSheet(heroKey: heroKey),
+    ),
   );
 }
 
