@@ -1,0 +1,36 @@
+# Phone trial on Railway: one container with the web server, the scheduler and a SQLite file
+# on a volume. The real launch uses Dockerfile + docker-compose.yml (docs/DEPLOY.md), not this.
+FROM php:8.4-cli
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip libicu-dev libzip-dev \
+    && docker-php-ext-install -j"$(nproc)" bcmath intl zip opcache \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-scripts --prefer-dist --no-autoloader
+
+COPY . .
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && composer dump-autoload --optimize --no-dev \
+    && sed -i 's/\r$//' railway-start.sh
+
+# Nothing here is secret: the app key is made on the first start and kept on the volume.
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    APP_LOCALE=ar \
+    LOG_CHANNEL=stderr \
+    LOG_LEVEL=warning \
+    DB_CONNECTION=sqlite \
+    CACHE_STORE=database \
+    SESSION_DRIVER=database \
+    QUEUE_CONNECTION=database \
+    GAME_BILLING_ENABLED=false \
+    GAME_BILLING_MODE=google_play \
+    PHP_CLI_SERVER_WORKERS=4 \
+    DATA_DIR=/data
+
+CMD ["sh", "railway-start.sh"]
