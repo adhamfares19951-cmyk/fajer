@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
 import 'package:fajr_andalus/features/city/view/cancel_timer.dart';
@@ -8,37 +10,24 @@ import 'package:mocktail/mocktail.dart';
 
 import '../support/city_harness.dart';
 
-void main() {
-  setUpAll(() {
-    registerFallbackValue(0);
-  });
+/// Pumps an empty city screen and returns its context, so a dialog can open on it.
+Future<BuildContext> _openCity(
+  WidgetTester tester,
+  Size size,
+  Locale locale,
+  CityCubit cubit,
+) async {
+  phone(tester, size);
+  await tester.pumpWidget(arabicApp(
+    const Scaffold(body: SizedBox.shrink()),
+    cubit: cubit,
+    locale: locale,
+  ));
+  return tester.element(find.byType(Scaffold));
+}
 
-  Future<void> pumpTrigger(
-    WidgetTester tester,
-    Size size,
-    Locale locale,
-    CityCubit cubit,
-    Future<void> Function(BuildContext) onTap,
-  ) async {
-    phone(tester, size);
-    await tester.pumpWidget(arabicApp(
-      Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: TextButton(
-              key: const ValueKey('trigger'),
-              onPressed: () => onTap(context),
-              child: const Text('go'),
-            ),
-          ),
-        ),
-      ),
-      cubit: cubit,
-      locale: locale,
-    ));
-    await tester.tap(find.byKey(const ValueKey('trigger')));
-    await tester.pumpAndSettle();
-  }
+void main() {
+  setUpAll(() => registerFallbackValue(0));
 
   for (final locale in const [Locale('ar'), Locale('en')]) {
     for (final size in const [Size(320, 568), Size(360, 640)]) {
@@ -61,11 +50,18 @@ void main() {
         when(() => cubit.smartSpeedup(any())).thenAnswer((_) async {});
         final s = AppStrings(locale);
 
-        await pumpTrigger(tester, size, locale, cubit,
-            (context) => showSmartSpeedupDialog(context, actionId: 7));
+        final context = await _openCity(tester, size, locale, cubit);
+        unawaited(showSmartSpeedupDialog(context, actionId: 7));
+        await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('smart_speedup_preview')), findsOneWidget);
-        expect(find.text(s.smartSpeedupSpends(s.speedupMinutes(15))), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('smart_speedup_preview')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(s.smartSpeedupSpends(s.speedupMinutes(15))),
+          findsOneWidget,
+        );
         expect(find.text(s.smartSpeedupLeft(2)), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -79,12 +75,14 @@ void main() {
 
   testWidgets('an empty bag says so instead of spending', (tester) async {
     final cubit = mockCity(testCity());
-    when(() => cubit.smartSpeedupPreview(any()))
-        .thenAnswer((_) async => <String, dynamic>{'item_key': null, 'reason': 'no_speedup'});
+    when(() => cubit.smartSpeedupPreview(any())).thenAnswer(
+      (_) async => <String, dynamic>{'item_key': null, 'reason': 'no_speedup'},
+    );
     const s = AppStrings(Locale('ar'));
 
-    await pumpTrigger(tester, const Size(320, 568), const Locale('ar'), cubit,
-        (context) => showSmartSpeedupDialog(context, actionId: 3));
+    final context = await _openCity(tester, const Size(320, 568), const Locale('ar'), cubit);
+    unawaited(showSmartSpeedupDialog(context, actionId: 3));
+    await tester.pumpAndSettle();
 
     expect(find.text(s.smartSpeedupNone), findsOneWidget);
     verifyNever(() => cubit.smartSpeedup(any()));
@@ -93,22 +91,17 @@ void main() {
   for (final locale in const [Locale('ar'), Locale('en')]) {
     testWidgets('cancelling states the refund first (${locale.languageCode})',
         (tester) async {
-      bool? answer;
       final cubit = mockCity(testCity());
       final s = AppStrings(locale);
+      bool? answer;
 
-      await pumpTrigger(
-        tester,
-        const Size(360, 640),
-        locale,
-        cubit,
-        (context) async {
-          answer = await confirmCancelTimer(
-            context,
-            refundLines: [s.cancelRefundFull],
-          );
-        },
-      );
+      final context =
+          await _openCity(tester, const Size(360, 640), locale, cubit);
+      unawaited(confirmCancelTimer(
+        context,
+        refundLines: [s.cancelRefundFull],
+      ).then((value) => answer = value));
+      await tester.pumpAndSettle();
 
       expect(find.text(s.cancelConfirmTitle), findsOneWidget);
       expect(find.text(s.cancelRefundFull), findsOneWidget);
@@ -117,15 +110,25 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cancel_timer_yes')));
       await tester.pumpAndSettle();
       expect(answer, isTrue);
-
-      // And "keep it" leaves the timer alone.
-      await tester.tap(find.byKey(const ValueKey('trigger')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(s.cancelKeep));
-      await tester.pumpAndSettle();
-      expect(answer, isFalse);
     });
   }
+
+  testWidgets('keeping the timer answers no', (tester) async {
+    final cubit = mockCity(testCity());
+    const s = AppStrings(Locale('ar'));
+    bool? answer;
+
+    final context = await _openCity(tester, const Size(320, 568), const Locale('ar'), cubit);
+    unawaited(confirmCancelTimer(
+      context,
+      refundLines: [s.cancelRefundFull],
+    ).then((value) => answer = value));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(s.cancelKeep));
+    await tester.pumpAndSettle();
+    expect(answer, isFalse);
+  });
 
   test('a refunded map becomes one readable line', () {
     const s = AppStrings(Locale('ar'));

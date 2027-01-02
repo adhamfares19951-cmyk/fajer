@@ -1010,7 +1010,7 @@ class _ActiveResearchBanner extends StatelessWidget {
               Expanded(
                 child: GameButton(
                   key: const ValueKey('cancel_timer_button'),
-                  label: s.cancelAction,
+                  label: s.cancelTimerButton,
                   variant: GameButtonVariant.red,
                   height: 38,
                   onTap: state.busy

@@ -558,7 +558,7 @@ class _BuildingDetails extends StatelessWidget {
               Expanded(
                 child: GameButton(
                   key: const ValueKey('cancel_timer_button'),
-                  label: s.cancelAction,
+                  label: s.cancelTimerButton,
                   variant: GameButtonVariant.red,
                   height: 40,
                   onTap: state.busy

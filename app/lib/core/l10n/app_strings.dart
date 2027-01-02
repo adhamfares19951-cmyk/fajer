@@ -1557,6 +1557,7 @@ class AppStrings {
       'smart_speedup_use': 'استعمل',
       'speedup_minutes': 'تسريع {n} دقيقة',
       'cancel_action': 'إلغاء',
+      'cancel_timer_button': 'إلغاء المؤقت',
       'cancel_confirm_title': 'تلغي المؤقت؟',
       'cancel_refund': 'بيرجعلك: {r}',
       'cancel_no_speedup_refund': 'التسريعات اللي انصرفت عليه ما بترجع.',
@@ -3269,6 +3270,7 @@ class AppStrings {
       'smart_speedup_use': 'Use it',
       'speedup_minutes': '{n}-minute speedup',
       'cancel_action': 'Cancel',
+      'cancel_timer_button': 'Cancel timer',
       'cancel_confirm_title': 'Cancel this timer?',
       'cancel_refund': 'You get back: {r}',
       'cancel_no_speedup_refund': 'Speedups already spent on it do not come back.',
@@ -4431,6 +4433,7 @@ class AppStrings {
   String get smartSpeedupNone => get('smart_speedup_none');
   String get smartSpeedupUse => get('smart_speedup_use');
   String get cancelAction => get('cancel_action');
+  String get cancelTimerButton => get('cancel_timer_button');
   String get cancelConfirmTitle => get('cancel_confirm_title');
   String get cancelNoSpeedupRefund => get('cancel_no_speedup_refund');
   String get cancelConfirmYes => get('cancel_confirm_yes');
