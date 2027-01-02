@@ -1569,6 +1569,14 @@ class AppStrings {
       'alliance_lacks': 'بينقصك: {x}',
       'alliance_lacks_palace': '{n} مستوى قصر',
       'alliance_lacks_power': '{n} قوة',
+      'alliance_settings': 'إعدادات الحلف',
+      'alliance_settings_desc': 'الوصف',
+      'alliance_settings_mode': 'طريقة الانضمام',
+      'alliance_settings_palace': 'أقل قصر للانضمام',
+      'alliance_settings_power': 'أقل قوة للانضمام',
+      'alliance_settings_none': 'بدون شرط',
+      'alliance_settings_save': 'احفظ',
+      'alliance_settings_saved': 'انحفظت إعدادات الحلف.',
       'alliance_donations_card': 'ترتيب التبرعات',
       'alliance_donations_sub': 'هالأسبوع والمجموع',
       'alliance_donations_week': 'هالأسبوع',
@@ -3310,6 +3318,14 @@ class AppStrings {
       'alliance_lacks': 'You still need: {x}',
       'alliance_lacks_palace': '{n} palace levels',
       'alliance_lacks_power': '{n} power',
+      'alliance_settings': 'Alliance settings',
+      'alliance_settings_desc': 'Description',
+      'alliance_settings_mode': 'Join mode',
+      'alliance_settings_palace': 'Lowest Palace to join',
+      'alliance_settings_power': 'Lowest power to join',
+      'alliance_settings_none': 'No condition',
+      'alliance_settings_save': 'Save',
+      'alliance_settings_saved': 'Alliance settings saved.',
       'alliance_donations_card': 'Donation ranking',
       'alliance_donations_sub': 'This week and all time',
       'alliance_donations_week': 'This week',
@@ -4510,6 +4526,15 @@ class AppStrings {
 
   String cancelRefund(String refund) =>
       get('cancel_refund').replaceAll('{r}', refund);
+
+  String get allianceSettings => get('alliance_settings');
+  String get allianceSettingsDesc => get('alliance_settings_desc');
+  String get allianceSettingsMode => get('alliance_settings_mode');
+  String get allianceSettingsPalace => get('alliance_settings_palace');
+  String get allianceSettingsPower => get('alliance_settings_power');
+  String get allianceSettingsNone => get('alliance_settings_none');
+  String get allianceSettingsSave => get('alliance_settings_save');
+  String get allianceSettingsSaved => get('alliance_settings_saved');
 
   String get allianceDonationsCard => get('alliance_donations_card');
   String get allianceDonationsSub => get('alliance_donations_sub');

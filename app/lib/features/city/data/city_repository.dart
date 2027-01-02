@@ -459,6 +459,21 @@ class CityRepository {
   }
 
   /// Night 3 / stage 7: donations this week and all time.
+  /// Night 3 / stage 7: R4/R5 edit the description, join mode and the floor.
+  Future<Map<String, dynamic>> updateAllianceSettings(
+    int allianceId, {
+    String? description,
+    String? joinMode,
+    int? minPalaceLevel,
+    int? minPower,
+  }) async =>
+      await _api.put('/alliances/$allianceId/settings', {
+        'description': description,
+        'join_mode': joinMode,
+        'min_palace_level': minPalaceLevel,
+        'min_power': minPower,
+      });
+
   Future<Map<String, dynamic>> fetchAllianceDonations() async =>
       await _api.get('/alliance/donations');
 

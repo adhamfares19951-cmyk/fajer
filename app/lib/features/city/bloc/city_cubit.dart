@@ -598,6 +598,21 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>> fetchAllianceDonations() =>
       _repository.fetchAllianceDonations();
 
+  Future<Map<String, dynamic>> updateAllianceSettings(
+    int allianceId, {
+    String? description,
+    String? joinMode,
+    int? minPalaceLevel,
+    int? minPower,
+  }) =>
+      _repository.updateAllianceSettings(
+        allianceId,
+        description: description,
+        joinMode: joinMode,
+        minPalaceLevel: minPalaceLevel,
+        minPower: minPower,
+      );
+
   /// Night 3 / stage 6: a gift code pays once; the reward is shown by the caller.
   Future<Reward?> redeemGiftCode(String code) async {
     if (_mustWait()) return null;

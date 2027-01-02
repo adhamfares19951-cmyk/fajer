@@ -923,6 +923,140 @@ class _AllianceScreenState extends State<AllianceScreen>
 
   // ---------------------------------------------------------------- Manage (Requests, Events, Leave)
 
+  /// Night 3 / stage 7: R4/R5 set the description, the join mode and the floor.
+  Future<void> _openAllianceSettings(
+      BuildContext context, Map<String, dynamic> d) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    final id = (d['id'] as num?)?.toInt() ?? 0;
+    final descCtrl = TextEditingController(
+      text: (d['description'] as String?) ?? '',
+    );
+    final palaceCtrl = TextEditingController(
+      text: (d['min_palace_level'] as num?)?.toInt().toString() ?? '',
+    );
+    final powerCtrl = TextEditingController(
+      text: (d['min_power'] as num?)?.toInt().toString() ?? '',
+    );
+    var mode = (d['join_mode'] as String?) ?? 'open';
+    var saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (innerCtx, setSheet) => Kit2Sheet(
+          title: s.allianceSettings,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.allianceSettingsDesc,
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 12)),
+              TextField(
+                key: const ValueKey('alliance_settings_desc'),
+                controller: descCtrl,
+                maxLength: 200,
+                decoration: const InputDecoration(counterText: ''),
+              ),
+              const SizedBox(height: 8),
+              Text(s.allianceSettingsMode,
+                  style: const TextStyle(color: AppTheme.sand, fontSize: 12)),
+              Row(
+                children: [
+                  Expanded(
+                    child: GameButton(
+                      label: s.joinOpen,
+                      variant: mode == 'open'
+                          ? GameButtonVariant.green
+                          : GameButtonVariant.gold,
+                      height: 36,
+                      onTap: () => setSheet(() => mode = 'open'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: GameButton(
+                      label: s.joinApproval,
+                      variant: mode == 'approval'
+                          ? GameButtonVariant.green
+                          : GameButtonVariant.gold,
+                      height: 36,
+                      onTap: () => setSheet(() => mode = 'approval'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('alliance_settings_palace'),
+                      controller: palaceCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: s.allianceSettingsPalace,
+                        hintText: s.allianceSettingsNone,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('alliance_settings_power'),
+                      controller: powerCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: s.allianceSettingsPower,
+                        hintText: s.allianceSettingsNone,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              GameButton(
+                key: const ValueKey('alliance_settings_save'),
+                label: s.allianceSettingsSave,
+                variant: GameButtonVariant.green,
+                height: 42,
+                onTap: saving
+                    ? null
+                    : () async {
+                        setSheet(() => saving = true);
+                        try {
+                          await cubit.updateAllianceSettings(
+                            id,
+                            description: descCtrl.text.trim(),
+                            joinMode: mode,
+                            minPalaceLevel:
+                                int.tryParse(palaceCtrl.text.trim()) ?? 0,
+                            minPower: int.tryParse(powerCtrl.text.trim()) ?? 0,
+                          );
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(s.allianceSettingsSaved)),
+                            );
+                            setState(() {});
+                          }
+                        } catch (_) {
+                          if (sheetCtx.mounted) setSheet(() => saving = false);
+                        }
+                      },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    descCtrl.dispose();
+    palaceCtrl.dispose();
+    powerCtrl.dispose();
+  }
+
   /// Night 3 / stage 7: donations this week and all time, with my row and the total pinned below.
   Widget _buildDonationsScreen(BuildContext context, Map<String, dynamic> d) {
     final s = AppStrings.of(context);
@@ -956,6 +1090,16 @@ class _AllianceScreenState extends State<AllianceScreen>
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
               children: [
                 if (myRank >= 4) ...[
+                  Kit2Section(s.allianceSettings),
+                  Kit2Card(
+                    child: GameButton(
+                      key: const ValueKey('alliance_settings_btn'),
+                      label: s.allianceSettings,
+                      height: 40,
+                      onTap: () => _openAllianceSettings(context, d),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Kit2Section(s.pendingRequests),
                   if (requests.isEmpty)
                     Kit2Card(
