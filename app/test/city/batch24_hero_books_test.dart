@@ -119,7 +119,12 @@ void main() {
       'recruit_shards': 10,
       'xp': 4000,
       'xp_needed': 9000,
-      'stats': <String, dynamic>{},
+      'stats': {
+        'attack': 250,
+        'defense': 200,
+        'leadership': 230,
+        'power': 340,
+      },
       'skills': <dynamic>[],
     });
     expect(hero.xp, 4000);

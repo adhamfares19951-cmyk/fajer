@@ -62,8 +62,10 @@ void main() {
         stock('wheat', 5000, rate: -1000),
       ],
       'warehouse': {
+        'level': 5,
         'capacity': 10000,
         'protected_per_resource': 700,
+        'protected_ratio': 0.07,
       },
     });
     final state = CityState(city: city, now: testNow.add(const Duration(hours: 24)));
