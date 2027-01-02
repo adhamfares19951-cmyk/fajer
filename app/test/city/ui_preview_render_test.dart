@@ -3372,6 +3372,122 @@ void main() {
       }
       await _snap(tester, eventsKey, '36_events_titles');
       expect(tester.takeException(), isNull);
+
+      // What a locked medal opens: the achievement behind it and how far it has got.
+      // A taller viewport so the whole panel is inside the picture.
+      tester.view.physicalSize = const Size(360, 900);
+      await tester.pump();
+      await tester.tap(find.text(ar.titleName('master_smith')));
+      await tester.pumpAndSettle();
+      // The sheet slides up: give the animation its last frames before the picture.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await _snap(tester, eventsKey, '39_title_sheet_locked');
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(180, 20));
+      await tester.pumpAndSettle();
+
+      // The two states the owner asked to see: a locked stage in the skill tree, and the
+      // set-bonus total under the ready loadouts.
+      final emirCubit = _PreviewCubit(mailbox, bag);
+      whenListen(
+        emirCubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(
+          city: testCity({
+            'gold': 28368,
+            'emir': {
+              'level': 42,
+              'xp': 7400,
+              'xp_next': 10000,
+              'set_counts': {'zahra_builders': 4},
+              'items': [
+                for (final slot in ['head', 'chest', 'weapon', 'gloves'])
+                  {
+                    'id': slot.hashCode.abs() % 900,
+                    'set_key': 'zahra_builders',
+                    'slot_type': slot,
+                    'quality': 'blue',
+                    'equipped_slot': slot,
+                    'stats': {'all_attack': 0.012},
+                    'power': 420,
+                    'gems': [
+                      {'socket': 0, 'gem_key': 'ruby_infantry', 'grade': 3},
+                      {'socket': 1, 'gem_key': 'onyx_defense', 'grade': 4},
+                    ],
+                  },
+              ],
+              'loadout_slots': 2,
+              'loadout_max_slots': 4,
+              'skills': {
+                'available_points': 6,
+                'spent_points': 8,
+                'stage_requirements': {'1': 0, '2': 5, '3': 10},
+                'nodes': [
+                  for (final (k, lvl) in [
+                    ('emir_construction', 3),
+                    ('emir_research', 2),
+                    ('emir_infantry', 1),
+                    ('emir_training', 2),
+                    ('emir_cavalry', 3),
+                  ])
+                    {
+                      'key': k,
+                      'stage': switch (k) {
+                        'emir_training' => 2,
+                        'emir_cavalry' => 3,
+                        _ => 1,
+                      },
+                      'level': lvl,
+                      'max_level': 5,
+                      'stat': 'construction_speed',
+                      'per_level': 0.02,
+                    },
+                ],
+                'active': [],
+              },
+            },
+            'forge': {
+              'level': 6,
+              'sets': [
+                {
+                  'key': 'zahra_builders',
+                  'enemy': 'caravan_events',
+                  'recipe_materials': {},
+                  'set_bonuses': {
+                    '2': {'all_attack': 0.02},
+                    '4': {'all_attack': 0.03},
+                  },
+                },
+              ],
+            },
+          }),
+          now: now,
+        ),
+      );
+
+      // A tall phone, so the whole screen is in one picture without scrolling.
+      tester.view.physicalSize = const Size(360, 1500);
+
+      final emirKey = GlobalKey();
+      await tester.pumpWidget(_app(
+        const EmirForgeScreen(),
+        cubit: emirCubit,
+        key: emirKey,
+      ));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      await _snap(tester, emirKey, '37_set_bonus_total');
+      expect(tester.takeException(), isNull);
+
+      tester.view.physicalSize = const Size(360, 2000);
+      await tester.tap(find.text(ar.skillsTab));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await _snap(tester, emirKey, '38_skills_stage3_locked');
+      expect(tester.takeException(), isNull);
     },
     skip: !_runPreview,
   );

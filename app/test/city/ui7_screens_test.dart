@@ -1,9 +1,11 @@
 import 'package:fajr_andalus/core/l10n/app_strings.dart';
 import 'package:fajr_andalus/features/city/view/emir_forge_screen.dart';
 import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
+import 'package:fajr_andalus/features/city/view/events_screen.dart';
 import 'package:fajr_andalus/features/city/view/quality_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/city_harness.dart';
 
@@ -252,5 +254,119 @@ void main() {
     await tester.tap(find.text(ar.sortByStars));
     await tester.pump();
     expect(order(), [ar.hero('al_mansur'), ar.hero('yusuf_ibn_tashfin'), ar.hero('tariq_ibn_ziyad')]);
+  });
+
+  group('titles', () {
+    final titlesData = {
+      'titles': [
+        {'key': 'sword_of_andalus', 'unlocked': true, 'equipped': false},
+        {'key': 'banner_bearer', 'unlocked': true, 'equipped': true},
+        {'key': 'master_smith', 'unlocked': false, 'equipped': false},
+      ],
+      'achievements': [
+        {
+          'key': 'palace_builder',
+          'title': 'master_smith',
+          'current': 3,
+          'target': 5,
+          'claimed': false,
+          'ready': false,
+          'reward': {'resources': {'dinar': 1500}},
+        },
+      ],
+    };
+
+    MockCityCubit titlesCubit() {
+      final cubit = mockCity(testCity({'gold': 28368}));
+      when(() => cubit.fetchEvents()).thenAnswer((_) async => titlesData);
+      when(() => cubit.equipTitle(any())).thenAnswer((_) async => titlesData);
+      when(() => cubit.claimAchievement(any()))
+          .thenAnswer((_) async => titlesData);
+      return cubit;
+    }
+
+    for (final locale in [const Locale('ar'), const Locale('en')]) {
+      final strings = AppStrings(locale);
+
+      testWidgets('a medal tap asks, it does not wear anything ($locale)',
+          (tester) async {
+        phone(tester);
+        final cubit = titlesCubit();
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.text(strings.titleName('sword_of_andalus')));
+        await tester.pumpAndSettle();
+
+        verifyNever(() => cubit.equipTitle(any()));
+        expect(find.text(strings.equip), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text(strings.equip));
+        await tester.pumpAndSettle();
+        verify(() => cubit.equipTitle('sword_of_andalus')).called(1);
+      });
+
+      testWidgets('taking a title off asks the server for none ($locale)',
+          (tester) async {
+        phone(tester);
+        final cubit = titlesCubit();
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.text(strings.titleName('banner_bearer')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(strings.unequip));
+        await tester.pumpAndSettle();
+
+        verify(() => cubit.equipTitle(null)).called(1);
+      });
+
+      testWidgets('a locked medal shows its lock and its progress ($locale)',
+          (tester) async {
+        phone(tester);
+        final cubit = titlesCubit();
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        // The lock sits on the medal itself, not only inside a fallback picture.
+        expect(
+          find.byWidgetPredicate((w) =>
+              w is Icon && w.icon == Icons.lock && w.size == 13),
+          findsWidgets,
+        );
+
+        await tester.tap(find.text(strings.titleName('master_smith')));
+        await tester.pumpAndSettle();
+
+        // Twice: once in the panel that just opened, once in the achievements list
+        // below it, which is where the same name already lived.
+        expect(find.text(strings.achievementName('palace_builder')),
+            findsNWidgets(2));
+        expect(
+          find.text(AppStrings.ltr(
+              '${strings.exactAmount(3)} / ${strings.exactAmount(5)}')),
+          findsOneWidget,
+        );
+        expect(find.text(strings.equip), findsNothing);
+        expect(find.text(strings.unequip), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

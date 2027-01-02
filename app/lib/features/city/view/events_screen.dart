@@ -1608,6 +1608,161 @@ class _TasksScreenState extends State<TasksScreen>
     );
   }
 
+  /// The small panel a medal opens: its picture, its name and bonus, and the one action
+  /// that belongs to it — wear it, take it off, or see what still unlocks it.
+  Future<void> _openTitleSheet(
+    BuildContext context,
+    Map<String, dynamic> title,
+    List<Map<String, dynamic>> achievements,
+  ) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    final key = (title['key'] as String?) ?? '';
+    final unlocked = title['unlocked'] == true;
+    final equipped = title['equipped'] == true;
+    // The achievement that hands out this title, straight from the same response.
+    final source = achievements
+        .where((a) => (a['title'] as String?) == key)
+        .cast<Map<String, dynamic>?>()
+        .firstWhere((a) => true, orElse: () => null);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF0E1A28),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+            Container(
+              width: 92,
+              height: 92,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF0A121C),
+                border: Border.all(
+                  color: unlocked ? Kit2Colors.title : const Color(0xFF4F5E72),
+                  width: 2,
+                ),
+              ),
+              child: Opacity(
+                opacity: unlocked ? 1 : 0.55,
+                child: unlocked
+                    ? GameAssetImage(
+                        assetPath: GameArt.title(key),
+                        width: 84,
+                        height: 84,
+                        decodeWidth: 128,
+                        fallback: const Icon(Icons.workspace_premium,
+                            color: Kit2Colors.title),
+                      )
+                    : ColorFiltered(
+                        colorFilter: _TitleBadge._grey,
+                        child: GameAssetImage(
+                          assetPath: GameArt.title(key),
+                          width: 84,
+                          height: 84,
+                          decodeWidth: 128,
+                          fallback: const Icon(Icons.lock,
+                              color: Colors.white38),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              s.titleName(key),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Kit2Colors.title,
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (unlocked)
+              SizedBox(
+                width: double.infinity,
+                child: GameButton(
+                  label: equipped ? s.unequip : s.equip,
+                  variant: equipped
+                      ? GameButtonVariant.red
+                      : GameButtonVariant.green,
+                  height: 42,
+                  onTap: () async {
+                    final updated = equipped
+                        ? await cubit.equipTitle(null)
+                        : await cubit.equipTitle(key);
+                    if (!context.mounted) return;
+                    Navigator.of(sheetContext).pop();
+                    if (mounted && updated != null) {
+                      setState(() => _data = updated);
+                    }
+                  },
+                ),
+              )
+            else if (source != null) ...[
+              Text(
+                s.achievementName((source['key'] as String?) ?? ''),
+                style: const TextStyle(
+                  color: AppTheme.ivory,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: ((source['current'] as num?) ?? 0) /
+                      ((source['target'] as num?) ?? 1).clamp(1, 1 << 30),
+                  minHeight: 8,
+                  backgroundColor: const Color(0xFF0A111A),
+                  color: const Color(0xFF4F5E72),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                AppStrings.ltr(
+                    '${s.exactAmount((source['current'] as num?) ?? 0)} / ${s.exactAmount((source['target'] as num?) ?? 0)}'),
+                style: const TextStyle(color: AppTheme.sand, fontSize: 12),
+              ),
+              if (source['ready'] == true) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: GameButton(
+                    label: s.claim,
+                    variant: GameButtonVariant.gold,
+                    height: 42,
+                    onTap: () async {
+                      final updated = await cubit
+                          .claimAchievement((source['key'] as String?) ?? '');
+                      if (!context.mounted) return;
+                      Navigator.of(sheetContext).pop();
+                      if (mounted && updated != null) {
+                        setState(() => _data = updated);
+                      }
+                    },
+                  ),
+                ),
+              ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAchievementsTitlesTab(
     BuildContext context,
     Map<String, dynamic> data,
@@ -1633,15 +1788,8 @@ class _TasksScreenState extends State<TasksScreen>
                 titleKey: (t['key'] as String?) ?? '',
                 unlocked: t['unlocked'] == true,
                 equipped: t['equipped'] == true,
-                onTap: () async {
-                  final cubit = context.read<CityCubit>();
-                  final updated = t['equipped'] == true
-                      ? await cubit.equipTitle(null)
-                      : await cubit.equipTitle((t['key'] as String?) ?? '');
-                  if (mounted && updated != null) {
-                    setState(() => _data = updated);
-                  }
-                },
+                // A tap only opens the medal; wearing it is a decision the sheet asks for.
+                onTap: () => _openTitleSheet(context, t, achievements),
               ),
           ],
         ),
@@ -2106,11 +2254,13 @@ class _TitleBadge extends StatelessWidget {
       ),
     );
     return Semantics(
-      button: unlocked,
+      button: true,
       label: s.titleName(titleKey),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: unlocked ? onTap : null,
+        // A locked medal opens the same panel: it is where the player learns what
+        // still has to happen to earn it.
+        onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2130,11 +2280,33 @@ class _TitleBadge extends StatelessWidget {
                   width: equipped ? 2 : 1,
                 ),
               ),
-              child: Opacity(
-                opacity: unlocked ? 1 : 0.55,
-                child: unlocked
-                    ? medal
-                    : ColorFiltered(colorFilter: _grey, child: medal),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: unlocked ? 1 : 0.55,
+                      child: unlocked
+                          ? medal
+                          : ColorFiltered(colorFilter: _grey, child: medal),
+                    ),
+                  ),
+                  // A locked medal says so on the medal itself, not only in the fallback.
+                  if (!unlocked)
+                    PositionedDirectional(
+                      end: -2,
+                      bottom: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF0A121C),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.lock,
+                            size: 13, color: Color(0xFFB8C4D6)),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 3),
