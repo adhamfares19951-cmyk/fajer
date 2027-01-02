@@ -214,6 +214,10 @@ class SimulateGrowth extends Command
                 $rows[$day] = [
                     'palace' => $levels['palace'] ?? 0,
                     'power' => $this->buildingPower($levels),
+                    'power_buildings' => $this->buildingPower($levels),
+                    'power_troops' => (int) floor($troops * (float) (GameConfig::powerConfig()['troop_tier_power'][$topTier] ?? 0)),
+                    'power_heroes' => $this->heroDisplayedPower($heroLevel),
+                    'power_research' => $this->researchDisplayedPower($researchLevels),
                     'troops' => $troops,
                     'tier' => $topTier,
                     'hero' => $heroLevel,
@@ -224,6 +228,37 @@ class SimulateGrowth extends Command
         }
 
         return ['rows' => $rows, 'hero_days' => $heroDays, 'capped_days' => $cappedDays, 'books_per_day' => $booksPerDay];
+    }
+
+    /**
+     * Displayed power of one hero at a given level and one star, from config/game/power.php.
+     * The old base term is left out on purpose: it is a rounding error next to the new one.
+     */
+    private function heroDisplayedPower(int $level): int
+    {
+        $power = GameConfig::powerConfig();
+        $rarity = 'legendary';
+
+        return (int) round(
+            (float) ($power['hero_full_power'][$rarity] ?? 0)
+            * (($level / 100) ** 4)
+            * (float) ($power['hero_star_power'][1] ?? 0),
+        );
+    }
+
+    /** @param array<string, int> $researchLevels */
+    private function researchDisplayedPower(array $researchLevels): int
+    {
+        $techs = GameConfig::researchTechs();
+        $total = 0;
+        foreach ($researchLevels as $tech => $level) {
+            if ($level <= 0 || ! isset($techs[$tech])) {
+                continue;
+            }
+            $total += Formulas::power((float) ($techs[$tech]['base_power'] ?? 0), (int) $level);
+        }
+
+        return $total;
     }
 
     /**
@@ -400,7 +435,16 @@ class SimulateGrowth extends Command
                     $day,
                     $key,
                     $row['palace'],
-                    number_format($row['power']),
+                    number_format($row['power_buildings'] ?? $row['power']),
+                    number_format($row['power_troops'] ?? 0),
+                    number_format($row['power_heroes'] ?? 0),
+                    number_format($row['power_research'] ?? 0),
+                    number_format(
+                        (int) ($row['power_buildings'] ?? $row['power'])
+                        + (int) ($row['power_troops'] ?? 0)
+                        + (int) ($row['power_heroes'] ?? 0)
+                        + (int) ($row['power_research'] ?? 0),
+                    ),
                     number_format($row['troops']),
                     'T'.$row['tier'],
                     $row['hero'],
@@ -436,8 +480,11 @@ class SimulateGrowth extends Command
         $lines[] = '';
         $lines[] = '## Where each style stands';
         $lines[] = '';
-        $lines[] = '| day | style | palace | building power | troops | tier | hero | research levels | first bottleneck |';
-        $lines[] = '| --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+        $lines[] = 'Power by source. Buildings, troops, heroes and research are simulated; the emir and';
+        $lines[] = 'pets are not in this model yet, so they are missing from the total on purpose.';
+        $lines[] = '';
+        $lines[] = '| day | style | palace | buildings | troops | heroes | research | total (4 sources) | soldiers | tier | hero level | research levels | first bottleneck |';
+        $lines[] = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
         foreach ($this->flatRows($results) as $row) {
             $lines[] = '| '.implode(' | ', $row).' |';
         }
@@ -471,10 +518,14 @@ class SimulateGrowth extends Command
         return $lines;
     }
 
-    /** The paper exercise the task asked for: hero, research, troop, emir and the final mix. */
+    /**
+     * Night 2, stage 8: every number here is read from config, not typed in twice.
+     * Nothing is applied; this is the proposal the report carries.
+     */
     private function suggestionLines(): array
     {
         $lines = [];
+        $power = GameConfig::powerConfig();
         $heroCfg = GameConfig::heroesConfig();
         $base = (int) $heroCfg['level_up_dinar_base'];
 
@@ -487,71 +538,101 @@ class SimulateGrowth extends Command
             return $total;
         };
 
-        $lines[] = '### 1. Hero level 100';
+        $lines[] = '### 1. Hero level 100 (dinar only, no books)';
         $lines[] = '';
         $lines[] = '| growth per level | total dinar to 50 | total dinar to 100 |';
         $lines[] = '| --- | --- | --- |';
-        foreach ([1.22, 1.09, 1.10, 1.11] as $growth) {
+        foreach ([1.10, 1.11, 1.12] as $growth) {
             $lines[] = '| '.$growth.' | '.number_format($sum($growth, 50)).' | '.number_format($sum($growth, 100)).' |';
         }
         $lines[] = '';
-        $lines[] = '### 2. Hero power for 26 heroes at level 100 and 5 stars (target 132,000,000)';
+
+        $lines[] = '### 2. Hero power (config/game/power.php)';
         $lines[] = '';
-        $rarityWeight = ['legendary' => 4.0, 'rare' => 2.0, 'common' => 1.0];
-        $counts = ['legendary' => 5, 'rare' => 11, 'common' => 10];
-        $starMultipliers = [1 => 0.10, 2 => 0.20, 3 => 0.35, 4 => 0.60, 5 => 1.00];
-        $weightSum = 0.0;
-        foreach ($counts as $rarity => $count) {
-            $weightSum += $count * $rarityWeight[$rarity];
-        }
-        $perWeight = 132000000 / $weightSum;
-        $lines[] = '| level | legendary | rare | common | 26-hero total at 5 stars |';
+        $lines[] = 'One hero at five stars, by rarity, at four levels; the last column is the whole roster.';
+        $lines[] = '';
+        $lines[] = '| level | legendary | rare | common | 26 heroes at 5 stars |';
         $lines[] = '| --- | --- | --- | --- | --- |';
+        $counts = ['legendary' => 0, 'rare' => 0, 'common' => 0];
+        foreach (array_keys(GameConfig::heroRoster()) as $key) {
+            $rarity = (string) (GameConfig::heroDef($key)['rarity'] ?? 'common');
+            $counts[$rarity] = ($counts[$rarity] ?? 0) + 1;
+        }
         foreach ([10, 25, 50, 75, 100] as $level) {
-            $levelFactor = ($level / 100) ** 3;
-            $legendary = (int) round($perWeight * $rarityWeight['legendary'] * $levelFactor * $starMultipliers[5]);
-            $rare = (int) round($perWeight * $rarityWeight['rare'] * $levelFactor * $starMultipliers[5]);
-            $common = (int) round($perWeight * $rarityWeight['common'] * $levelFactor * $starMultipliers[5]);
-            $total = $counts['legendary'] * $legendary + $counts['rare'] * $rare + $counts['common'] * $common;
-            $lines[] = '| '.$level.' | '.number_format($legendary).' | '.number_format($rare).' | '.number_format($common).' | '.number_format($total).' |';
+            $factor = (($level / 100) ** 4) * $power['hero_star_power'][5];
+            $row = [];
+            $total = 0;
+            foreach (['legendary', 'rare', 'common'] as $rarity) {
+                $one = (int) round($power['hero_full_power'][$rarity] * $factor);
+                $row[$rarity] = $one;
+                $total += $one * ($counts[$rarity] ?? 0);
+            }
+            $lines[] = '| '.$level.' | '.number_format($row['legendary']).' | '.number_format($row['rare'])
+                .' | '.number_format($row['common']).' | '.number_format($total).' |';
         }
         $lines[] = '';
-        $lines[] = '### 3. Research power (20 techs, 10 more levels each, target 54,000,000)';
+
+        // Research: find the multiplier that lands the 20 extra levels on 54,000,000.
+        $lines[] = '### 3. Research power: a curve that actually reaches 54,000,000';
         $lines[] = '';
         $techs = GameConfig::researchTechs();
         $basePower = 0;
         foreach ($techs as $tech) {
             $basePower += (int) ($tech['base_power'] ?? 0);
         }
-        $lines[] = '- Today: '.count($techs).' techs with base power sum '.number_format($basePower).'.';
-        $lines[] = '- Proposed second stage: power(n) = base_power * 1.9^(n-1) for the 10 extra levels, so the stage adds about '.number_format($basePower * 6).' power in total.';
+        $target = (int) round($power['target_total'] * $power['target_shares']['research']);
+        $growth = 1.35;
+        $levels = 10;
+        $series = 0.0;
+        for ($n = 1; $n <= $levels; $n++) {
+            $series += $growth ** ($n - 1);
+        }
+        $k = (int) round($target / ($basePower * $series));
+        $lines[] = '- '.count($techs).' techs, base power sum '.number_format($basePower).'.';
+        $lines[] = '- Proposal: the 10 extra levels of each tech are worth base_power × '.$k.' × '.$growth.'^(n-1).';
+        $lines[] = '- That lands the stage on '.number_format((int) round($basePower * $k * $series)).' (target '.number_format($target).').';
         $lines[] = '';
-        $lines[] = '### 4. Troop power (5,000,000 T5 at 9.6 each = 48,000,000)';
-        $lines[] = '';
-        $lines[] = '| tier | today | suggested |';
-        $lines[] = '| --- | --- | --- |';
-        $suggested = [1 => 0.1, 2 => 0.3, 3 => 1.0, 4 => 3.1, 5 => 9.6];
-        foreach (GameConfig::troopTiers() as $tier => $definition) {
-            $lines[] = '| T'.$tier.' | '.$definition['power'].' | '.$suggested[$tier].' |';
+        $lines[] = '| extra level | added by all 20 techs | running total | one tech with base 25 |';
+        $lines[] = '| --- | --- | --- | --- |';
+        $running = 0.0;
+        for ($n = 1; $n <= $levels; $n++) {
+            $added = $basePower * $k * ($growth ** ($n - 1));
+            $running += $added;
+            $lines[] = '| '.$n.' | '.number_format((int) round($added)).' | '.number_format((int) round($running))
+                .' | '.number_format((int) round(25 * $k * ($growth ** ($n - 1)))).' |';
         }
         $lines[] = '';
-        $lines[] = '### 5. Emir and gear (target 18,000,000)';
+
+        $lines[] = '### 4. Troop power (config/game/power.php troop_tier_power)';
         $lines[] = '';
-        $lines[] = '- Suggested split: emir level 6,000,000 (level 1-25) and gear 12,000,000 (6 slots, quality and gems).';
+        $lines[] = '| tier | today (troops.php) | displayed (power.php) |';
+        $lines[] = '| --- | --- | --- |';
+        foreach (GameConfig::troopTiers() as $tier => $definition) {
+            $lines[] = '| T'.$tier.' | '.$definition['power'].' | '.($power['troop_tier_power'][$tier] ?? '-').' |';
+        }
         $lines[] = '';
+
+        $lines[] = '### 5. Emir and gear (config/game/power.php and forge.php)';
+        $lines[] = '';
+        $lines[] = '- Emir level: '.$power['emir_power_cube'].' × (level³ − 1) = '
+            .number_format($power['emir_power_cube'] * ((100 ** 3) - 1)).' at level 100.';
+        $qualities = ['grey', 'green', 'blue', 'purple', 'gold', 'red'];
+        $slots = ['head', 'chest', 'weapon', 'gloves', 'boots', 'accessory'];
+        $lines[] = '- Gear: '.count($slots).' slots, eight pieces when the two accessory slots are both filled.';
+        $lines[] = '- One piece per quality: '
+            .implode(', ', array_map(
+                fn (string $q) => $q.' '.(int) GameConfig::forgeQuality($q)['power'],
+                $qualities,
+            )).'.';
+        $lines[] = '- Eight red pieces = '.number_format(8 * (int) GameConfig::forgeQuality('red')['power']).'.';
+        $lines[] = '';
+
         $lines[] = '### 6. Target mix at completion';
         $lines[] = '';
         $lines[] = '| source | target share | target power |';
         $lines[] = '| --- | --- | --- |';
-        foreach ([
-            'heroes' => 0.44,
-            'research' => 0.18,
-            'troops' => 0.16,
-            'buildings' => 0.12,
-            'emir' => 0.06,
-            'pets' => 0.04,
-        ] as $source => $share) {
-            $lines[] = '| '.$source.' | '.($share * 100).'% | '.number_format($share * 300000000).' |';
+        foreach ($power['target_shares'] as $source => $share) {
+            $lines[] = '| '.$source.' | '.($share * 100).'% | '.number_format((int) round($share * $power['target_total'])).' |';
         }
 
         return $lines;
