@@ -204,4 +204,22 @@ class AllianceController extends Controller
             ],
         ));
     }
+
+    /** PATCH /api/v1/alliances/{alliance}/settings — R4/R5 set the description, join mode and floor. */
+    public function updateSettings(Request $request, Alliance $alliance, AllianceService $alliances): JsonResponse
+    {
+        $data = $request->validate([
+            'description' => ['nullable', 'string', 'max:200'],
+            'join_mode' => ['nullable', 'string', 'max:16'],
+            'min_palace_level' => ['nullable', 'integer', 'min:0', 'max:25'],
+            'min_power' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $city = CityController::cityOf($request);
+        $updated = $alliances->updateSettings($city, $alliance, $data);
+
+        return response()->json([
+            'alliance' => $alliances->presentPublicAlliance($city, $updated->fresh()),
+        ]);
+    }
 }

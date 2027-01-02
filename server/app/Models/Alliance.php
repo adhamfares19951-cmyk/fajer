@@ -20,6 +20,8 @@ class Alliance extends Model
         'join_mode',
         'leader_city_id',
         'description',
+        'min_palace_level',
+        'min_power',
         'power',
     ];
 
@@ -27,6 +29,8 @@ class Alliance extends Model
     {
         return [
             'power' => 'integer',
+            'min_palace_level' => 'integer',
+            'min_power' => 'integer',
         ];
     }
 

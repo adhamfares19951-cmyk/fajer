@@ -149,6 +149,7 @@ Route::prefix('v1')->group(function () {
         Route::post('alliances', [AllianceController::class, 'store']);
         Route::get('alliances/{alliance}', [AllianceController::class, 'showPublic'])->whereNumber('alliance');
         Route::post('alliances/{alliance}/join', [AllianceController::class, 'join']);
+        Route::patch('alliances/{alliance}/settings', [AllianceController::class, 'updateSettings']);
         Route::get('alliance', [AllianceController::class, 'show']);
         Route::get('alliance/reinforcements', [ReinforcementController::class, 'index']);
         Route::get('alliance/reinforcements/target/{cityId}', [ReinforcementController::class, 'targetCapacity'])->whereNumber('cityId');

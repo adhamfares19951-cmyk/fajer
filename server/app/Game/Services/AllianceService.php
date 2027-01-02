@@ -69,6 +69,9 @@ class AllianceService
             'emblem' => $a->emblem,
             'join_mode' => $a->join_mode,
             'description' => $a->description,
+            'min_palace_level' => $a->min_palace_level,
+            'min_power' => $a->min_power,
+            'lacks' => $this->joinShortfall($city, $a),
             'power' => (int) $a->power,
             'members_count' => (int) $a->members_count,
             'max_members' => $maxMembers,
@@ -200,6 +203,9 @@ class AllianceService
                 throw new GameRuleViolation('alliance_full', 'This alliance is full.');
             }
 
+            // Night 3 / stage 7: the alliance's own floor, for a direct join and for a request.
+            $this->assertJoinRequirements($city, $alliance);
+
             if ($alliance->join_mode === Alliance::JOIN_APPROVAL) {
                 AllianceJoinRequest::query()->updateOrCreate(
                     ['alliance_id' => $alliance->id, 'city_id' => $city->id],
@@ -224,6 +230,112 @@ class AllianceService
             $this->logEvent($alliance, 'joined', $city->name);
 
             return ['status' => 'joined', 'alliance_id' => $alliance->id];
+        });
+    }
+
+
+    /**
+     * Night 3 / stage 7: the alliance's floor on palace level and power.
+     * The error carries what the player still needs, so the app can say it plainly.
+     */
+    public function assertJoinRequirements(City $city, Alliance $alliance): void
+    {
+        $minPalace = $alliance->min_palace_level;
+        if ($minPalace !== null && (int) $city->palace_level < (int) $minPalace) {
+            throw new GameRuleViolation(
+                'alliance_palace_too_low',
+                "This alliance asks for Palace {$minPalace} or higher.",
+            );
+        }
+
+        $minPower = $alliance->min_power;
+        if ($minPower !== null && (int) $city->power < (int) $minPower) {
+            throw new GameRuleViolation(
+                'alliance_power_too_low',
+                "This alliance asks for {$minPower} power or more.",
+            );
+        }
+    }
+
+    /** What this player is still short of, for the card in the search list. */
+    public function joinShortfall(City $city, Alliance $alliance): array
+    {
+        $out = [];
+
+        if ($alliance->min_palace_level !== null && (int) $city->palace_level < (int) $alliance->min_palace_level) {
+            $out['palace_level'] = (int) $alliance->min_palace_level - (int) $city->palace_level;
+        }
+
+        if ($alliance->min_power !== null && (int) $city->power < (int) $alliance->min_power) {
+            $out['power'] = (int) $alliance->min_power - (int) $city->power;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Night 3 / stage 7: R4 or R5 edits the description, the join mode and the floor.
+     *
+     * @param  array{description?: string|null, join_mode?: string|null, min_palace_level?: int|null, min_power?: int|null}  $data
+     */
+    public function updateSettings(City $actor, Alliance $alliance, array $data): Alliance
+    {
+        return DB::transaction(function () use ($actor, $alliance, $data) {
+            $member = $this->requireMember($actor, lock: true);
+            if ((int) $member->alliance_id !== (int) $alliance->id) {
+                throw new GameRuleViolation('not_in_alliance', 'You are not in this alliance.');
+            }
+            if ((int) $member->rank < AllianceMember::RANK_R4) {
+                throw new GameRuleViolation('insufficient_rank', 'Requires R4 or R5 rank.');
+            }
+
+            $alliance = Alliance::query()->lockForUpdate()->findOrFail($alliance->id);
+
+            if (array_key_exists('description', $data)) {
+                $description = $data['description'];
+                if ($description !== null && trim((string) $description) !== '') {
+                    app(ContentModerationService::class)->assertClean((string) $description, 'description');
+                    $alliance->description = mb_substr(trim((string) $description), 0, 200);
+                } else {
+                    $alliance->description = null;
+                }
+            }
+
+            if (array_key_exists('join_mode', $data) && $data['join_mode'] !== null) {
+                $modes = (array) GameConfig::allianceConfig()['join_modes'];
+                if (! in_array((string) $data['join_mode'], $modes, true)) {
+                    throw new GameRuleViolation('invalid_join_mode', 'Unknown join mode.');
+                }
+                $alliance->join_mode = (string) $data['join_mode'];
+            }
+
+            if (array_key_exists('min_palace_level', $data)) {
+                $value = $data['min_palace_level'];
+                if ($value === null || (int) $value <= 0) {
+                    $alliance->min_palace_level = null;
+                } else {
+                    $maxPalace = (int) GameConfig::building('palace')['max'];
+                    if ((int) $value > $maxPalace) {
+                        throw new GameRuleViolation('invalid_min_palace', "The Palace cap is {$maxPalace}.");
+                    }
+                    $alliance->min_palace_level = (int) $value;
+                }
+            }
+
+            if (array_key_exists('min_power', $data)) {
+                $value = $data['min_power'];
+                $alliance->min_power = $value === null || (int) $value <= 0 ? null : (int) $value;
+            }
+
+            $alliance->save();
+
+            $this->logEvent($alliance, 'settings_changed', (string) $actor->name, [
+                'join_mode' => $alliance->join_mode,
+                'min_palace_level' => $alliance->min_palace_level,
+                'min_power' => $alliance->min_power,
+            ]);
+
+            return $alliance;
         });
     }
 
@@ -265,6 +377,9 @@ class AllianceService
             if ($applicant->alliance_cooldown_until !== null && $applicant->alliance_cooldown_until->isFuture()) {
                 throw new GameRuleViolation('alliance_cooldown', 'Applicant is still on a 24-hour alliance rejoin cooldown.');
             }
+
+            // Night 3 / stage 7: the floor is checked again at approval, not only when they asked.
+            $this->assertJoinRequirements($applicant, $alliance);
 
             AllianceMember::create([
                 'alliance_id' => $alliance->id,
