@@ -240,7 +240,9 @@ class SimulateGrowth extends Command
             return 0;
         }
 
-        $reward = GameConfig::rallyConfig()['rewards_by_level'][$level] ?? null;
+        // The camp loot lives under big_raider_camp, not at the top of rally.php.
+        $camp = GameConfig::rallyConfig()['big_raider_camp'] ?? [];
+        $reward = $camp['rewards_by_level'][$level] ?? null;
         if (! is_array($reward)) {
             return 0;
         }

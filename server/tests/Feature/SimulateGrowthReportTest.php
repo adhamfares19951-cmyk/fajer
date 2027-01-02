@@ -39,5 +39,8 @@ class SimulateGrowthReportTest extends TestCase
 
         $this->assertStringContainsString('## Where each style stands', $first);
         $this->assertStringContainsString('## Hero levels: dinar plus camp books', $first);
+
+        // 2 camps at level 2 give 2 x 2 small books = 20,000 hero xp a day.
+        $this->assertStringContainsString('| عادي / normal | 20,000 |', $first);
     }
 }
