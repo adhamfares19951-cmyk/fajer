@@ -1564,6 +1564,19 @@ class AppStrings {
       'cancel_confirm_yes': 'إلغاء',
       'cancel_keep': 'خليه',
       'cancel_refund_full': 'بيرجعلك كل اللي دفعته على هالمؤقت.',
+      'alliance_needs_palace': 'قصر {n}+',
+      'alliance_needs_power': 'قوة {n}+',
+      'alliance_lacks': 'بينقصك: {x}',
+      'alliance_lacks_palace': '{n} مستوى قصر',
+      'alliance_lacks_power': '{n} قوة',
+      'alliance_donations_card': 'ترتيب التبرعات',
+      'alliance_donations_sub': 'هالأسبوع والمجموع',
+      'alliance_donations_week': 'هالأسبوع',
+      'alliance_donations_total': 'المجموع',
+      'alliance_donations_since': 'بنسجّل من {d}',
+      'alliance_donations_none': 'ما في تبرعات مسجّلة بعد.',
+      'alliance_donations_me': 'أنا',
+      'alliance_donations_all': 'مجموع الحلف',
       'err_alliance_palace_too_low': 'قصرك أقل من المطلوب بهالحلف.',
       'err_alliance_power_too_low': 'قوتك أقل من المطلوب بهالحلف.',
       'err_invalid_join_mode': 'طريقة الانضمام غير معروفة.',
@@ -3292,6 +3305,19 @@ class AppStrings {
       'cancel_confirm_yes': 'Cancel it',
       'cancel_keep': 'Keep it',
       'cancel_refund_full': 'Everything you paid for this timer comes back.',
+      'alliance_needs_palace': 'Palace {n}+',
+      'alliance_needs_power': 'Power {n}+',
+      'alliance_lacks': 'You still need: {x}',
+      'alliance_lacks_palace': '{n} palace levels',
+      'alliance_lacks_power': '{n} power',
+      'alliance_donations_card': 'Donation ranking',
+      'alliance_donations_sub': 'This week and all time',
+      'alliance_donations_week': 'This week',
+      'alliance_donations_total': 'All time',
+      'alliance_donations_since': 'Recording since {d}',
+      'alliance_donations_none': 'No donations recorded yet.',
+      'alliance_donations_me': 'Me',
+      'alliance_donations_all': 'Alliance total',
       'err_alliance_palace_too_low': 'Your Palace is below what this alliance asks for.',
       'err_alliance_power_too_low': 'Your power is below what this alliance asks for.',
       'err_invalid_join_mode': 'Unknown join mode.',
@@ -4484,6 +4510,32 @@ class AppStrings {
 
   String cancelRefund(String refund) =>
       get('cancel_refund').replaceAll('{r}', refund);
+
+  String get allianceDonationsCard => get('alliance_donations_card');
+  String get allianceDonationsSub => get('alliance_donations_sub');
+  String get allianceDonationsWeek => get('alliance_donations_week');
+  String get allianceDonationsTotal => get('alliance_donations_total');
+  String get allianceDonationsNone => get('alliance_donations_none');
+  String get allianceDonationsMe => get('alliance_donations_me');
+  String get allianceDonationsAll => get('alliance_donations_all');
+
+  String allianceNeedsPalace(int level) =>
+      get('alliance_needs_palace').replaceAll('{n}', '$level');
+
+  String allianceNeedsPower(String power) =>
+      get('alliance_needs_power').replaceAll('{n}', power);
+
+  String allianceLacks(String what) =>
+      get('alliance_lacks').replaceAll('{x}', what);
+
+  String allianceLacksPalace(int levels) =>
+      get('alliance_lacks_palace').replaceAll('{n}', '$levels');
+
+  String allianceLacksPower(String power) =>
+      get('alliance_lacks_power').replaceAll('{n}', power);
+
+  String allianceDonationsSince(String date) =>
+      get('alliance_donations_since').replaceAll('{d}', date);
 
   String get giftCode => get('gift_code');
   String get giftCodeHint => get('gift_code_hint');

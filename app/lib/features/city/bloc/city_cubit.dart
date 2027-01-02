@@ -595,6 +595,9 @@ class CityCubit extends Cubit<CityState> {
 
   Future<List<NextStep>> fetchNextSteps() => _repository.fetchNextSteps();
 
+  Future<Map<String, dynamic>> fetchAllianceDonations() =>
+      _repository.fetchAllianceDonations();
+
   /// Night 3 / stage 6: a gift code pays once; the reward is shown by the caller.
   Future<Reward?> redeemGiftCode(String code) async {
     if (_mustWait()) return null;

@@ -20,7 +20,7 @@ import 'player_profile_dialog.dart';
 import 'reconnect_reload.dart';
 import 'troop_count_field.dart';
 
-enum AllianceSection { hub, members, tech, help, shop, manage }
+enum AllianceSection { hub, members, tech, help, shop, manage, donations }
 
 /// [replace] takes the place of the screen it is opened from.
 Future<void> showAllianceScreen(
@@ -378,6 +378,15 @@ class _AllianceScreenState extends State<AllianceScreen>
                     final power = (a['power'] as num?)?.toInt() ?? 0;
                     final count = (a['members_count'] as num?)?.toInt() ?? 0;
                     final max = (a['max_members'] as num?)?.toInt() ?? 50;
+                    final lacks = (a['lacks'] as Map?) ?? const {};
+                    final lacksParts = <String>[
+                      if ((lacks['palace_level'] as num?) != null)
+                        s.allianceLacksPalace(
+                            (lacks['palace_level'] as num).toInt()),
+                      if ((lacks['power'] as num?) != null)
+                        s.allianceLacksPower(
+                            formatCount((lacks['power'] as num).toInt())),
+                    ];
 
                     return Kit2Card(
                       padding: const EdgeInsets.symmetric(
@@ -427,8 +436,36 @@ class _AllianceScreenState extends State<AllianceScreen>
                                       open ? s.joinOpen : s.joinApproval,
                                       good: open ? true : null,
                                     ),
+                                    if ((a['min_palace_level'] as num?) != null)
+                                      Kit2Chip(
+                                        s.allianceNeedsPalace(
+                                            (a['min_palace_level'] as num)
+                                                .toInt()),
+                                        good: !lacks.containsKey('palace_level')
+                                            ? true
+                                            : null,
+                                      ),
+                                    if ((a['min_power'] as num?) != null)
+                                      Kit2Chip(
+                                        s.allianceNeedsPower(formatCount(
+                                            (a['min_power'] as num).toInt())),
+                                        good: !lacks.containsKey('power')
+                                            ? true
+                                            : null,
+                                      ),
                                   ],
                                 ),
+                                if (lacksParts.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    s.allianceLacks(lacksParts.join(' · ')),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFE05246),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -583,6 +620,7 @@ class _AllianceScreenState extends State<AllianceScreen>
       AllianceSection.help => _buildHelpScreen(context, d),
       AllianceSection.shop => _buildShopScreen(context, d, myHonor),
       AllianceSection.manage => _buildManageScreen(context, d, myRank, myHonor),
+      AllianceSection.donations => _buildDonationsScreen(context, d),
     };
 
     return PopScope(
@@ -788,6 +826,17 @@ class _AllianceScreenState extends State<AllianceScreen>
                       ),
                       const SizedBox(height: 8),
                       _HubPictureTile(
+                        key: const ValueKey('open_alliance_donations_btn'),
+                        picture: GameArt.buildingInterior('embassy')!,
+                        title: s.allianceDonationsCard,
+                        subtitle: s.allianceDonationsSub,
+                        onTap: () => setState(() {
+                          _section = AllianceSection.donations;
+                          _actionError = null;
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      _HubPictureTile(
                         key: const ValueKey('open_alliance_help_btn'),
                         picture: GameArt.buildingInterior('embassy')!,
                         title: s.allianceHelpCard,
@@ -873,6 +922,18 @@ class _AllianceScreenState extends State<AllianceScreen>
   }
 
   // ---------------------------------------------------------------- Manage (Requests, Events, Leave)
+
+  /// Night 3 / stage 7: donations this week and all time, with my row and the total pinned below.
+  Widget _buildDonationsScreen(BuildContext context, Map<String, dynamic> d) {
+    final s = AppStrings.of(context);
+    final week = _donationsWeekTab;
+
+    return DonationsPanel(
+      key: ValueKey('alliance_donations_$week'),
+      weekTab: week,
+      onTab: (value) => setState(() => _donationsWeekTab = value),
+    );
+  }
 
   Widget _buildManageScreen(BuildContext context, Map<String, dynamic> d,
       int myRank, int myHonor) {
@@ -2564,6 +2625,231 @@ class _FixedBottomButton extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(width: double.infinity, child: child),
+        ),
+      );
+}
+
+/// Night 3 / stage 7: the donation ranking, with the player's row and the alliance total pinned.
+class DonationsPanel extends StatefulWidget {
+  const DonationsPanel({
+    super.key,
+    required this.weekTab,
+    required this.onTab,
+  });
+
+  final bool weekTab;
+  final ValueChanged<bool> onTab;
+
+  @override
+  State<DonationsPanel> createState() => DonationsPanelState();
+}
+
+class DonationsPanelState extends State<DonationsPanel> {
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await context.read<CityCubit>().fetchAllianceDonations();
+      if (!mounted) return;
+      setState(() {
+        _data = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = ApiException.of(e).message;
+        _loading = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get _rows {
+    final key = widget.weekTab ? 'week' : 'total';
+    return ((_data?[key] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    if (_loading) {
+      return const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(_error!, style: const TextStyle(color: AppTheme.sand)),
+          TextButton(onPressed: _load, child: Text(s.retry)),
+        ],
+      );
+    }
+
+    final rows = _rows;
+    final me = (_data?['me'] as Map?) ?? const {};
+    final myAmount = (me[widget.weekTab ? 'week' : 'total'] as num?)?.toInt() ?? 0;
+    final total = rows.fold<int>(
+        0, (sum, row) => sum + ((row['amount'] as num?)?.toInt() ?? 0));
+    final recordedFrom = _data?['recorded_from'] as String?;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: GameButton(
+                key: const ValueKey('donations_tab_week'),
+                label: s.allianceDonationsWeek,
+                variant: widget.weekTab
+                    ? GameButtonVariant.green
+                    : GameButtonVariant.gold,
+                height: 36,
+                onTap: () => widget.onTab(true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: GameButton(
+                key: const ValueKey('donations_tab_total'),
+                label: s.allianceDonationsTotal,
+                variant: widget.weekTab
+                    ? GameButtonVariant.gold
+                    : GameButtonVariant.green,
+                height: 36,
+                onTap: () => widget.onTab(false),
+              ),
+            ),
+          ],
+        ),
+        if (widget.weekTab && recordedFrom != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              s.allianceDonationsSince(recordedFrom),
+              style: const TextStyle(fontSize: 11, color: AppTheme.sand),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: rows.isEmpty
+              ? Center(
+                  child: Text(
+                    s.allianceDonationsNone,
+                    style: const TextStyle(color: AppTheme.sand),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 4),
+                  itemBuilder: (_, i) {
+                    final row = rows[i];
+                    final isMe = (row['city_id'] as num?)?.toInt() ==
+                        (me['city_id'] as num?)?.toInt();
+                    return _DonationRow(
+                      rank: i + 1,
+                      name: (row['name'] as String?) ?? '',
+                      amount: (row['amount'] as num?)?.toInt() ?? 0,
+                      highlight: isMe,
+                    );
+                  },
+                ),
+        ),
+        const Divider(height: 1),
+        _DonationRow(
+          key: const ValueKey('donations_pinned_me'),
+          rank: 0,
+          name: s.allianceDonationsMe,
+          amount: myAmount,
+          highlight: true,
+        ),
+        _DonationRow(
+          key: const ValueKey('donations_pinned_total'),
+          rank: 0,
+          name: s.allianceDonationsAll,
+          amount: total,
+          highlight: false,
+        ),
+      ],
+    );
+  }
+}
+
+class _DonationRow extends StatelessWidget {
+  const _DonationRow({
+    super.key,
+    required this.rank,
+    required this.name,
+    required this.amount,
+    required this.highlight,
+  });
+
+  final int rank;
+  final String name;
+  final int amount;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: highlight ? const Color(0x223F7D46) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            if (rank > 0)
+              SizedBox(
+                width: 24,
+                child: Text(
+                  AppStrings.ltr('$rank'),
+                  style: const TextStyle(fontSize: 12, color: AppTheme.sand),
+                ),
+              ),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.ivory,
+                  fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              formatCount(amount),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.ivory,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       );
 }

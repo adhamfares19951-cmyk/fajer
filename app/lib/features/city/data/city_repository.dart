@@ -458,6 +458,10 @@ class CityRepository {
     return await _api.get('/alliances$query');
   }
 
+  /// Night 3 / stage 7: donations this week and all time.
+  Future<Map<String, dynamic>> fetchAllianceDonations() async =>
+      await _api.get('/alliance/donations');
+
   Future<Map<String, dynamic>?> fetchMyAlliance() async {
     final res = await _api.get('/alliance');
     return res['alliance'] as Map<String, dynamic>?;
