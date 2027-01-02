@@ -844,6 +844,29 @@ class CityRepository {
       await _api.get('/city/record');
 
   /// [battleReportId] finds the player's own mail of that battle, however old it is.
+  /// One card per mail section (night 3, stage 2).
+  Future<List<MailSection>> fetchMailSections() async {
+    final res = await _api.get('/mail/sections');
+    return ((res['sections'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => MailSection.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// Star or unstar a mail. The list is capped on the server.
+  Future<MailItem> starMail(int mailId, {required bool starred}) async {
+    final res = starred
+        ? await _api.post('/mail/$mailId/star')
+        : await _api.delete('/mail/$mailId/star');
+    return MailItem.fromJson(Map<String, dynamic>.from(res['mail'] as Map));
+  }
+
+  /// Share a battle report with the alliance chat.
+  Future<Map<String, dynamic>> shareMail(int mailId) async {
+    final res = await _api.post('/mail/$mailId/share');
+    return Map<String, dynamic>.from(res['message'] as Map);
+  }
+
   Future<MailboxData> fetchMail({String? category, int? battleReportId}) async {
     final query = [
       if (category != null && category.isNotEmpty)

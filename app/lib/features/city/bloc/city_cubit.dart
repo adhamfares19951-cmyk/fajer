@@ -552,6 +552,15 @@ class CityCubit extends Cubit<CityState> {
 
   Future<List<BagItem>> fetchInventory() => _repository.fetchInventory();
 
+  Future<List<MailSection>> fetchMailSections() =>
+      _repository.fetchMailSections();
+
+  Future<MailItem> starMail(int mailId, {required bool starred}) =>
+      _repository.starMail(mailId, starred: starred);
+
+  Future<Map<String, dynamic>> shareMail(int mailId) =>
+      _repository.shareMail(mailId);
+
   Future<
       ({
         List<BagItem>? items,

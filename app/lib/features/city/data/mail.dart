@@ -147,11 +147,39 @@ class MailItem extends Equatable {
       ];
 }
 
+/// One card on the mail home screen (night 3, stage 2).
+class MailSection extends Equatable {
+  const MailSection({
+    required this.category,
+    required this.unread,
+    this.lastLine,
+    this.lastAt,
+  });
+
+  factory MailSection.fromJson(Map<String, dynamic> json) => MailSection(
+        category: json['category'] as String,
+        unread: (json['unread'] as num?)?.toInt() ?? 0,
+        lastLine: json['last_line'] as String?,
+        lastAt: json['last_at'] == null
+            ? null
+            : DateTime.parse(json['last_at'] as String).toUtc(),
+      );
+
+  final String category;
+  final int unread;
+  final String? lastLine;
+  final DateTime? lastAt;
+
+  @override
+  List<Object?> get props => [category, unread, lastLine, lastAt];
+}
+
 class MailboxData extends Equatable {
   const MailboxData({
     required this.mails,
     required this.unread,
     required this.unclaimedCount,
+    this.sections = const [],
   });
 
   factory MailboxData.fromJson(Map<String, dynamic> json) {
@@ -163,6 +191,10 @@ class MailboxData extends Equatable {
       mails: list,
       unread: MailUnreadCounts.fromJson(json['unread']),
       unclaimedCount: (json['unclaimed_count'] as num?)?.toInt() ?? 0,
+      sections: ((json['sections'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => MailSection.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
   }
 
@@ -170,6 +202,9 @@ class MailboxData extends Equatable {
   final MailUnreadCounts unread;
   final int unclaimedCount;
 
+  /// Cards for the home screen; empty when the server did not send them.
+  final List<MailSection> sections;
+
   @override
-  List<Object?> get props => [mails, unread, unclaimedCount];
+  List<Object?> get props => [mails, unread, unclaimedCount, sections];
 }
