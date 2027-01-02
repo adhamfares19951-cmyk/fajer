@@ -563,7 +563,7 @@ class SimulateGrowth extends Command
         }
         $lines[] = '';
 
-        $lines[] = '### 2. Hero power (config/game/power.php)';
+        $lines[] = '### 2. Hero power for 26 heroes (config/game/power.php)';
         $lines[] = '';
         $lines[] = 'One hero at five stars, by rarity, at four levels; the last column is the whole roster.';
         $lines[] = '';
