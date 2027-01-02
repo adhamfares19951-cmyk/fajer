@@ -525,6 +525,71 @@ class TroopService
         });
     }
 
+    /**
+     * Night 3 / stage 5: cancel a running troop upgrade. The cost comes back in full and the
+     * soldiers return at the tier they were upgrading from. A speedup already spent is not refunded.
+     */
+    public function cancelUpgrade(City $city, TimedAction $action): array
+    {
+        abort_if((int) $action->city_id !== (int) $city->id, 404);
+
+        $this->finishDue($city);
+
+        return DB::transaction(function () use ($city, $action) {
+            $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
+
+            if ($action->type !== self::UPGRADE_ACTION || $action->status !== TimedAction::STATUS_PENDING) {
+                throw new GameRuleViolation('action_done', 'This upgrade has already finished.');
+            }
+
+            if ($action->finishes_at->lte(now())) {
+                throw new GameRuleViolation('action_done', 'This upgrade has already finished.');
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+            $payload = $action->payload ?? [];
+            $type = (string) ($payload['troop_type'] ?? '');
+            $fromTier = (int) ($payload['from_tier'] ?? 1);
+            $toTier = (int) ($payload['to_tier'] ?? 2);
+            $count = (int) ($payload['count'] ?? 0);
+
+            $action->status = TimedAction::STATUS_CANCELLED;
+            $action->save();
+
+            $refunded = [];
+            if ($type !== '' && $count > 0) {
+                foreach ($this->upgradeCost($type, $fromTier, $toTier, $count) as $resource => $amount) {
+                    $amt = (int) $amount;
+                    if ($amt > 0) {
+                        $this->resources->change($city, (string) $resource, $amt, 'troop_upgrade_cancel', $action);
+                        $refunded[(string) $resource] = $amt;
+                    }
+                }
+
+                $row = Troop::query()
+                    ->where('city_id', $city->id)
+                    ->where('type', $type)
+                    ->where('tier', $fromTier)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($row === null) {
+                    $row = Troop::create(['city_id' => $city->id, 'type' => $type, 'tier' => $fromTier, 'count' => 0, 'wounded' => 0]);
+                }
+
+                // The soldiers never left the city: they come back at their old tier.
+                $row->count = (int) $row->count + $count;
+                $row->save();
+            }
+
+            return [
+                'refunded' => $refunded,
+                'troops_back' => ['type' => $type, 'tier' => $fromTier, 'count' => $count],
+            ];
+        });
+    }
+
     /** Start healing wounded troops of ($type, $tier) at the hospital. */
     public function heal(City $city, string $type, int $tier, int $count): TimedAction
     {

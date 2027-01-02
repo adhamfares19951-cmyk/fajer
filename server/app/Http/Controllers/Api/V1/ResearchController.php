@@ -8,6 +8,8 @@ use App\Game\Services\ResearchService;
 use App\Game\Services\TroopService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CityResource;
+use App\Models\TimedAction;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ResearchController extends Controller
@@ -30,5 +32,18 @@ class ResearchController extends Controller
         app(EventService::class)->recordProgress($city, 'start_research', 1, 60);
 
         return CityController::present($city);
+    }
+
+    /** POST /api/v1/city/research/{action}/cancel — give the research back. */
+    public function cancel(Request $request, TimedAction $action, ResearchService $research): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $refunded = $research->cancel($city, $action);
+
+        return response()->json([
+            'refunded' => $refunded,
+            'speedups_not_refunded' => true,
+            'city' => CityController::present($city)->resolve($request),
+        ]);
     }
 }

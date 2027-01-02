@@ -219,6 +219,63 @@ class ResearchService
         });
     }
 
+    /**
+     * Night 3 / stage 5: cancel a running research and give back what it cost.
+     * Same lock order as BuildingService::cancel (timer first, then the city).
+     * A speedup already spent on it is not refunded, and the answer says so.
+     */
+    public function cancel(City $city, TimedAction $action): array
+    {
+        abort_if((int) $action->city_id !== (int) $city->id, 404);
+
+        // Settle due timers first so a finished research cannot be cancelled.
+        $this->finishDue($city);
+
+        $startedAt = null;
+
+        $refunded = DB::transaction(function () use ($city, $action, &$startedAt) {
+            $action = TimedAction::query()->lockForUpdate()->findOrFail($action->id);
+
+            if ($action->type !== self::ACTION_TYPE || $action->status !== TimedAction::STATUS_PENDING) {
+                throw new GameRuleViolation('action_done', 'This research has already finished.');
+            }
+
+            if ($action->finishes_at->lte(now())) {
+                throw new GameRuleViolation('action_done', 'This research has already finished.');
+            }
+
+            $city = City::query()->lockForUpdate()->findOrFail($city->id);
+
+            $payload = $action->payload ?? [];
+            $techKey = (string) ($payload['tech_key'] ?? '');
+            $toLevel = (int) ($payload['to_level'] ?? 0);
+
+            $action->status = TimedAction::STATUS_CANCELLED;
+            $action->save();
+
+            $startedAt = $action->started_at;
+
+            $refunded = [];
+            if ($techKey !== '' && $toLevel > 0) {
+                foreach ($this->costFor($techKey, $toLevel) as $resource => $amount) {
+                    $amt = (int) $amount;
+                    if ($amt > 0) {
+                        $this->resources->change($city, (string) $resource, $amt, 'research_cancel', $action);
+                        $refunded[(string) $resource] = $amt;
+                    }
+                }
+            }
+
+            return $refunded;
+        });
+
+        if ($startedAt !== null) {
+            app(EventService::class)->revertProgress($city, 'start_research', 1, 60, $startedAt);
+        }
+
+        return $refunded;
+    }
+
     /** Finish every due research timer for this city. */
     public function finishDue(City $city, ?Carbon $now = null): int
     {

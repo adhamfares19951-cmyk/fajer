@@ -8,6 +8,8 @@ use App\Game\Services\ResearchService;
 use App\Game\Services\TroopService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CityResource;
+use App\Models\TimedAction;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TroopController extends Controller
@@ -97,5 +99,19 @@ class TroopController extends Controller
         $troops->healAll($city);
 
         return CityController::present($city);
+    }
+
+    /** POST /api/v1/city/troops/upgrade/{action}/cancel — the cost comes back, the soldiers keep their tier. */
+    public function cancelUpgrade(Request $request, TimedAction $action, TroopService $troops): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $result = $troops->cancelUpgrade($city, $action);
+
+        return response()->json([
+            'refunded' => $result['refunded'],
+            'troops_back' => $result['troops_back'],
+            'speedups_not_refunded' => true,
+            'city' => CityController::present($city)->resolve($request),
+        ]);
     }
 }
