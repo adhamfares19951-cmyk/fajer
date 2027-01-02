@@ -87,7 +87,7 @@ void main() {
 
     await pumpSheet(tester, const Size(320, 568), const Locale('ar'), cubit: cubit);
 
-    expect(find.text(AppStrings(const Locale('ar')).nextStepsEmpty), findsOneWidget);
+    expect(find.text(const AppStrings(Locale('ar')).nextStepsEmpty), findsOneWidget);
   });
 
   testWidgets('a failure offers a retry', (tester) async {
@@ -98,10 +98,10 @@ void main() {
     await pumpSheet(tester, const Size(360, 640), const Locale('en'), cubit: cubit);
 
     expect(
-      find.text(AppStrings(const Locale('en')).nextStepsFailed),
+      find.text(const AppStrings(Locale('en')).nextStepsFailed),
       findsOneWidget,
     );
-    expect(find.text(AppStrings(const Locale('en')).retry), findsOneWidget);
+    expect(find.text(const AppStrings(Locale('en')).retry), findsOneWidget);
   });
 
   test('a suggestion maps to the destination it names', () {
@@ -111,7 +111,7 @@ void main() {
     );
     expect(
       destinationForStep(const NextStep(kind: 'upgrade_building', place: 'building', key: 'wall')),
-      CityDestination.building('wall'),
+      const CityDestination.building('wall'),
     );
     expect(
       destinationForStep(const NextStep(kind: 'claim_reward', place: 'quests')),
@@ -119,7 +119,7 @@ void main() {
     );
     expect(
       destinationForStep(const NextStep(kind: 'claim_reward', place: 'tutorial', key: 'upgrade_palace_2')),
-      CityDestination.tutorial('upgrade_palace_2'),
+      const CityDestination.tutorial('upgrade_palace_2'),
     );
   });
 }

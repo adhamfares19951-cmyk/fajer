@@ -315,7 +315,7 @@ class _CityPageState extends State<CityPage> {
                 // Night 3 / stage 5: "what do I do now?" sits under the top bar, out of the way.
                 Positioned(
                   right: 10,
-                  top: _topInset + 6,
+                  top: (_topInset ?? 0) + 6,
                   child: TextButton.icon(
                     key: const ValueKey('city_next_steps'),
                     onPressed: () => showNextStepsSheet(context, onGo: _goTo),
