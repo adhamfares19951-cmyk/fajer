@@ -438,6 +438,41 @@ class _MailScreenState extends State<MailScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Night 3 / stage 2: one card per section, so the player sees where the mail is.
+            if ((_mailbox?.sections ?? const []).isNotEmpty)
+              SizedBox(
+                height: 74,
+                child: ListView.separated(
+                  key: const ValueKey('mail_sections'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  itemCount: _mailbox!.sections.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final section = _mailbox!.sections[i];
+                    final tab = MailCategory.fromKey(section.category);
+                    return _SectionCard(
+                      key: ValueKey('mail_section_${section.category}'),
+                      label: switch (tab) {
+                        MailCategory.battle => s.mailTabBattle,
+                        MailCategory.scout => s.mailTabScout,
+                        MailCategory.system => s.mailTabSystem,
+                        MailCategory.starred => s.mailTabStarred,
+                      },
+                      unread: section.unread,
+                      lastLine: section.lastLine,
+                      lastAt: section.lastAt,
+                      selected: _tab == tab,
+                      onTap: _acting
+                          ? null
+                          : () => setState(() {
+                                _tab = tab;
+                                _selected.clear();
+                              }),
+                    );
+                  },
+                ),
+              ),
             if (_bulkProgress case final p?)
               Padding(
                 key: const ValueKey('mail_bulk_progress'),
@@ -683,6 +718,94 @@ class _LetterDialog extends StatelessWidget {
             ],
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// One section card on the mail home (night 3, stage 2).
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    super.key,
+    required this.label,
+    required this.unread,
+    required this.lastLine,
+    required this.lastAt,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int unread;
+  final String? lastLine;
+  final DateTime? lastAt;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 132,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF1B2A3C) : const Color(0xFF121E2E),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? Kit2Colors.title : const Color(0x336B7C93),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Kit2Colors.title,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (unread > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE05246),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '$unread',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Text(
+              lastLine ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFB9C4D2), fontSize: 11),
+            ),
+            Text(
+              lastAt == null ? '' : s.dayMark(lastAt!, DateTime.now().toUtc()),
+              style: const TextStyle(color: Color(0xFF8A97A8), fontSize: 10),
+            ),
+          ],
+        ),
       ),
     );
   }
