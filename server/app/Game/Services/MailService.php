@@ -76,10 +76,11 @@ class MailService
         $now ??= now();
         $cfg = GameConfig::mailConfig();
 
-        // Lazy expiry cleanup for this city only.
+        // Lazy expiry cleanup for this city only. A favourite mail stays (night 3, stage 2).
         Mail::query()
             ->where('city_id', $city->id)
             ->where('expires_at', '<=', $now)
+            ->whereNull('starred_at')
             ->delete();
 
         $query = Mail::query()
@@ -87,7 +88,9 @@ class MailService
             ->where('expires_at', '>', $now)
             ->orderByDesc('id');
 
-        if ($category !== null && in_array($category, $cfg['categories'], true)) {
+        if ($category === 'starred') {
+            $query->whereNotNull('starred_at');
+        } elseif ($category !== null && in_array($category, $cfg['categories'], true)) {
             $query->where('category', $category);
         }
 
@@ -286,7 +289,69 @@ class MailService
     public function delete(City $city, Mail $mail): void
     {
         $this->assertOwned($city, $mail);
+
+        if ($mail->starred_at !== null) {
+            throw new GameRuleViolation('mail_starred', 'A favourite mail cannot be deleted. Remove the star first.');
+        }
+
         $mail->delete();
+    }
+
+    /** Night 3 / stage 2: mark or unmark a favourite. The list is capped. */
+    public function star(City $city, Mail $mail, bool $starred): Mail
+    {
+        $this->assertOwned($city, $mail);
+
+        if ($starred && $mail->starred_at === null) {
+            $limit = (int) (config('game.social.mail_star_limit') ?? 50);
+            $have = Mail::query()->where('city_id', $city->id)->whereNotNull('starred_at')->count();
+            if ($have >= $limit) {
+                throw new GameRuleViolation('mail_star_limit', "You can keep at most {$limit} favourite mails.");
+            }
+            $mail->starred_at = now();
+            $mail->save();
+        } elseif (! $starred && $mail->starred_at !== null) {
+            $mail->starred_at = null;
+            $mail->save();
+        }
+
+        return $mail;
+    }
+
+    /**
+     * Night 3 / stage 2: one card per section for the mail home screen.
+     *
+     * @return list<array{category: string, unread: int, last_line: ?string, last_at: ?string}>
+     */
+    public function sections(City $city, ?Carbon $now = null): array
+    {
+        $now ??= now();
+        $categories = ['battle', 'scout', 'system', 'starred'];
+        $out = [];
+
+        foreach ($categories as $category) {
+            $query = Mail::query()
+                ->where('city_id', $city->id)
+                ->where('expires_at', '>', $now);
+
+            if ($category === 'starred') {
+                $query->whereNotNull('starred_at');
+            } else {
+                $query->where('category', $category);
+            }
+
+            $unread = (clone $query)->whereNull('read_at')->count();
+            $last = (clone $query)->orderByDesc('id')->first();
+
+            $out[] = [
+                'category' => $category,
+                'unread' => $unread,
+                'last_line' => $last?->title,
+                'last_at' => $last?->created_at?->toIso8601String(),
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -374,7 +439,7 @@ class MailService
     {
         $now ??= now();
 
-        return Mail::query()->where('expires_at', '<=', $now)->delete();
+        return Mail::query()->where('expires_at', '<=', $now)->whereNull('starred_at')->delete();
     }
 
     /** @return array<string, mixed> */
@@ -393,6 +458,7 @@ class MailService
             'has_attachments' => $mail->hasAttachments(),
             'claimed_at' => $mail->claimed_at?->toIso8601String(),
             'read_at' => $mail->read_at?->toIso8601String(),
+            'starred_at' => $mail->starred_at?->toIso8601String(),
             'expires_at' => $mail->expires_at->toIso8601String(),
             'created_at' => $mail->created_at?->toIso8601String(),
         ];

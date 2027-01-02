@@ -94,11 +94,16 @@ Route::prefix('v1')->group(function () {
         Route::post('city/battle/simulate', [BattleController::class, 'simulate']);
         Route::post('city/battle/practice', [BattleController::class, 'practice']);
         Route::get('city/battle/reports', [BattleController::class, 'reports']);
+        // Night 3 / stage 2: sections, favourites and sharing come before the {mail} wildcards.
+        Route::get('mail/sections', [MailController::class, 'sections']);
         Route::get('mail', [MailController::class, 'index']);
         Route::post('mail/read-all', [MailController::class, 'markAllRead']);
         Route::post('mail/claim-all', [MailController::class, 'claimAll']);
         Route::post('mail/{mail}/read', [MailController::class, 'markRead'])->whereNumber('mail');
         Route::post('mail/{mail}/claim', [MailController::class, 'claim'])->whereNumber('mail');
+        Route::post('mail/{mail}/star', [MailController::class, 'star'])->whereNumber('mail');
+        Route::delete('mail/{mail}/star', [MailController::class, 'unstar'])->whereNumber('mail');
+        Route::post('mail/{mail}/share', [MailController::class, 'share'])->whereNumber('mail');
         Route::delete('mail/{mail}', [MailController::class, 'destroy'])->whereNumber('mail');
         Route::get('map/chunk', [MapController::class, 'chunk']);
         Route::get('map/search', [MapController::class, 'search']);
@@ -141,6 +146,8 @@ Route::prefix('v1')->group(function () {
         Route::post('alliance/shop/buy', [AllianceController::class, 'buyShopItem']);
         Route::get('alliance/chat', [AllianceChatController::class, 'index']);
         Route::get('alliance/chat/latest', [AllianceChatController::class, 'latest']);
+        // Night 3 / stage 2: the report behind a shared chat message, alliance members only.
+        Route::get('alliance/chat/{message}/battle-report', [AllianceChatController::class, 'sharedBattleReport'])->whereNumber('message');
         Route::post('alliance/chat', [AllianceChatController::class, 'store']);
         Route::get('players/{cityId}', [PlayerController::class, 'show'])->whereNumber('cityId');
         Route::get('events', [EventController::class, 'show']);

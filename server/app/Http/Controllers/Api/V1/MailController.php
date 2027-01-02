@@ -106,4 +106,51 @@ class MailController extends Controller
             ],
         ));
     }
+
+    /** GET /api/v1/mail/sections — one card per section for the mail home screen. */
+    public function sections(Request $request, MailService $service): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+
+        return response()->json([
+            'sections' => $service->sections($city),
+            'unread' => $service->unreadBreakdown($city),
+        ]);
+    }
+
+    /** POST /api/v1/mail/{mail}/star */
+    public function star(Request $request, Mail $mail, MailService $service): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $updated = $service->star($city, $mail, true);
+
+        return response()->json([
+            'mail' => $service->present($updated),
+            'sections' => $service->sections($city),
+        ]);
+    }
+
+    /** DELETE /api/v1/mail/{mail}/star */
+    public function unstar(Request $request, Mail $mail, MailService $service): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $updated = $service->star($city, $mail, false);
+
+        return response()->json([
+            'mail' => $service->present($updated),
+            'sections' => $service->sections($city),
+        ]);
+    }
+
+    /** POST /api/v1/mail/{mail}/share — post this battle report to the alliance chat. */
+    public function share(Request $request, Mail $mail, MailService $mails, \App\Game\Services\BattleShareService $share): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+        $message = $share->shareToAlliance($city, $mail);
+
+        return response()->json([
+            'message' => $message,
+            'sections' => $mails->sections($city),
+        ], 201);
+    }
 }

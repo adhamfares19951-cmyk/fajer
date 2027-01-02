@@ -87,4 +87,17 @@ class AllianceChatController extends Controller
             'code' => $e->errorCode,
         ], $status);
     }
+
+    /** GET /api/v1/alliance/chat/{message}/battle-report — the shared report, members only. */
+    public function sharedBattleReport(
+        Request $request,
+        \App\Models\AllianceMessage $message,
+        \App\Game\Services\BattleShareService $share,
+    ): JsonResponse {
+        $city = CityController::cityOf($request);
+
+        return response()->json([
+            'report' => $share->reportFor($city, $message),
+        ]);
+    }
 }
