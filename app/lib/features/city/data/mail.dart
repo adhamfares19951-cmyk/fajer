@@ -5,7 +5,9 @@ import 'reward.dart';
 enum MailCategory {
   battle('battle'),
   scout('scout'),
-  system('system');
+  system('system'),
+  // Night 3 / stage 2: the favourites section.
+  starred('starred');
 
   const MailCategory(this.key);
   final String key;
@@ -13,6 +15,7 @@ enum MailCategory {
   static MailCategory fromKey(String key) => switch (key) {
         'scout' => MailCategory.scout,
         'system' => MailCategory.system,
+        'starred' => MailCategory.starred,
         _ => MailCategory.battle,
       };
 }

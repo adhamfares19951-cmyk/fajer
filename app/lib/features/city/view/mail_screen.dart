@@ -154,8 +154,12 @@ class _MailScreenState extends State<MailScreen> {
         unread.firstOrNull;
   }
 
-  List<MailItem> get _filtered =>
-      (_mailbox?.mails ?? const []).where((m) => m.category == _tab).toList();
+  List<MailItem> get _filtered {
+    final all = _mailbox?.mails ?? const <MailItem>[];
+    // The server already filtered the favourites list, and those mails keep their own category.
+    if (_tab == MailCategory.starred) return all.toList();
+    return all.where((m) => m.category == _tab).toList();
+  }
 
   Future<void> _openMail(MailItem mail) async {
     var current = mail;
@@ -397,6 +401,7 @@ class _MailScreenState extends State<MailScreen> {
               (MailCategory.battle, s.mailTabBattle),
               (MailCategory.scout, s.mailTabScout),
               (MailCategory.system, s.mailTabSystem),
+              (MailCategory.starred, s.mailTabStarred),
             ])
               (value: tab, label: label, count: unread.forCategory(tab)),
           ],
