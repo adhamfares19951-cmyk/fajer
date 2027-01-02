@@ -147,26 +147,38 @@ class SimulateWar extends Command
 
         // 7. Loot (stage 5): one winning attack, against a defender holding 100k of each resource.
         $won = WarSimulation::batch($army, 'balanced', $army, 'balanced', $cfg, $battles, ['all_attack' => 0.20], [], 0.0, $seed);
+        $surviving = [['type' => 'infantry', 'tier' => $tier, 'count' => (int) round($size * 0.8)]];
         $rows = [];
         foreach ([0, 5, 10, 15, 20, 25] as $warehouse) {
-            $loot = WarSimulation::loot(
-                [['type' => 'infantry', 'tier' => $tier, 'count' => (int) round($size * 0.8)]],
-                $warehouse,
-                100000,
-            );
+            $rich = WarSimulation::loot($surviving, $warehouse, 100000);
+            $thin = WarSimulation::loot($surviving, $warehouse, 40000);
             $rows[] = [
                 (string) $warehouse,
-                (string) $loot['protected'],
-                (string) $loot['looted'],
-                sprintf('%.1f%%', $loot['share']),
+                (string) $rich['protected'],
+                (string) $rich['looted'],
+                (string) $thin['looted'],
+                sprintf('%.1f%%', $thin['share']),
             ];
         }
         $this->info(sprintf(
-            '--- 7. Loot from one winning attack (attacker win%% here %.1f%%, 100k of each resource, 80%% of %d troops surviving) ---',
+            '--- 7. Loot from one winning attack (attacker win%% here %.1f%%, 80%% of %d troops surviving, 4 resources) ---',
             $won['win'],
             $size,
         ));
-        $this->table(['Warehouse level', 'Protected per resource', 'Looted total', 'Share of the store'], $rows);
+        $this->table(['Warehouse level', 'Protected per resource', 'Looted (100k store)', 'Looted (40k store)', 'Share of a 40k store'], $rows);
+
+        // 7b. What the load allows: the same rule at four army sizes, warehouse 10.
+        $rows = [];
+        foreach ([500, 1000, 2400, 5000, 10000] as $troops) {
+            $loot = WarSimulation::loot([['type' => 'infantry', 'tier' => $tier, 'count' => $troops]], 10, 100000);
+            $rows[] = [
+                (string) $troops,
+                (string) (int) round($troops * 2.5),
+                (string) $loot['looted'],
+            ];
+        }
+        $this->info('--- 7b. What the army can carry home (warehouse 10, 100k of each resource) ---');
+        $this->table(['Surviving troops', 'Load', 'Looted total'], $rows);
 
         return self::SUCCESS;
     }
