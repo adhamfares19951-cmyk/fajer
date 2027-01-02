@@ -9,9 +9,9 @@ use Tests\TestCase;
  *
  * Two taps at the same moment cannot be reproduced inside one PHPUnit process, so the sequential
  * half lives in DoubleTapTest and this file checks the shape the safety depends on: the row that
- * carries the decision is locked first, the guard that reads it comes after the lock, and the whole
- * thing runs inside one transaction. It also pins the lock order of the pairs that share rows, so a
- * later edit cannot quietly reverse one of them and bring the deadlocks back.
+ * carries the decision is locked, the guard that reads it comes after the lock, and the whole thing
+ * runs inside one transaction. It also pins the lock order of the pairs that share rows, so a later
+ * edit cannot quietly reverse one of them and bring the deadlocks back.
  */
 class LockOrderTest extends TestCase
 {
@@ -55,32 +55,40 @@ class LockOrderTest extends TestCase
     /**
      * Every action that grants or spends: the lock comes first, the guard that reads the locked row
      * comes after it, and both sit inside a transaction.
+     *
+     * Each row is [file, the method that opens the transaction, the method that locks and decides,
+     * the guard it reads]. The two differ only where a wrapper opens the transaction around a shared
+     * body that also serves the preview.
      */
     public function test_every_granting_or_spending_action_decides_after_it_locks(): void
     {
         $matrix = [
-            ['app/Game/Services/MailService.php', 'claim', 'already_claimed'],
-            ['app/Game/Services/MailService.php', 'claimAll', 'claimed_at'],
-            ['app/Game/Services/HeroService.php', 'applyBooks', 'hero_level_capped'],
-            ['app/Game/Services/GiftCodeService.php', 'redeem', 'gift_code_used'],
-            ['app/Game/Services/EmirService.php', 'claimDailyChest', 'daily_chest_not_ready'],
-            ['app/Game/Services/EmirService.php', 'claimStarterChest', 'starter_chest_claimed'],
-            ['app/Game/Services/EventService.php', 'claimDailyChest', 'already_claimed'],
-            ['app/Game/Services/EventService.php', 'claimSignIn', 'already_signed_in'],
-            ['app/Game/Services/ShopVipService.php', 'claimDailyVip', 'already_claimed'],
-            ['app/Game/Services/BuildingService.php', 'cancel', 'action_done'],
-            ['app/Game/Services/BuildingService.php', 'speedup', 'not_free_yet'],
-            ['app/Game/Services/MarchService.php', 'dispatch', 'march_slots_full'],
-            ['app/Game/Services/InventoryService.php', 'use', 'not_enough_items'],
-            ['app/Game/Services/SmartSpeedupService.php', 'confirm', 'inventory->use'],
-            ['app/Game/Services/BattleShareService.php', 'shareToAlliance', 'report_already_shared'],
+            ['app/Game/Services/MailService.php', 'claim', 'claim', 'already_claimed'],
+            ['app/Game/Services/MailService.php', 'claimAll', 'claimAll', 'claimed_at'],
+            ['app/Game/Services/HeroService.php', 'useBooks', 'applyBooks', 'hero_level_capped'],
+            ['app/Game/Services/GiftCodeService.php', 'redeem', 'redeem', 'gift_code_used'],
+            ['app/Game/Services/EmirService.php', 'claimDailyChest', 'claimDailyChest', 'daily_chest_not_ready'],
+            ['app/Game/Services/EmirService.php', 'claimStarterChest', 'claimStarterChest', 'starter_chest_claimed'],
+            ['app/Game/Services/EventService.php', 'claimDailyChest', 'claimDailyChest', 'already_claimed'],
+            ['app/Game/Services/EventService.php', 'claimSignIn', 'claimSignIn', 'already_signed_in'],
+            ['app/Game/Services/ShopVipService.php', 'claimDailyVip', 'claimDailyVip', 'already_claimed'],
+            ['app/Game/Services/BuildingService.php', 'cancel', 'cancel', 'action_done'],
+            ['app/Game/Services/BuildingService.php', 'speedup', 'speedup', 'not_free_yet'],
+            ['app/Game/Services/MarchService.php', 'dispatch', 'dispatch', 'march_slots_full'],
+            ['app/Game/Services/InventoryService.php', 'use', 'use', 'not_enough_items'],
+            ['app/Game/Services/SmartSpeedupService.php', 'confirm', 'confirm', 'inventory->use'],
+            ['app/Game/Services/BattleShareService.php', 'postShare', 'postShare', 'report_already_shared'],
         ];
 
-        foreach ($matrix as [$file, $method, $guard]) {
+        foreach ($matrix as [$file, $transactionMethod, $method, $guard]) {
             $where = "{$file}::{$method}()";
             $body = $this->body($file, $method);
 
-            $this->assertStringContainsString('DB::transaction', $body, "{$where} must decide inside one transaction");
+            $this->assertStringContainsString(
+                'DB::transaction',
+                $this->body($file, $transactionMethod),
+                "{$file}::{$transactionMethod}() must decide inside one transaction",
+            );
 
             $lock = $this->position($body, 'lockForUpdate', $where);
             $guardAt = $this->position($body, $guard, $where);
@@ -94,8 +102,8 @@ class LockOrderTest extends TestCase
     }
 
     /**
-     * The timer and the city are locked by both a building action and an inventory speedup. Both
-     * must take them in the same order: the timer first, the city second.
+     * The timer and the city are locked by both a building cancel and an inventory speedup. Both must
+     * take them in the same order: the timer first, the city second.
      */
     public function test_a_speedup_locks_the_timer_before_the_city(): void
     {
@@ -115,7 +123,7 @@ class LockOrderTest extends TestCase
     /** The building side of the same pair, so the two cannot drift apart again. */
     public function test_the_building_timer_is_locked_before_the_city(): void
     {
-        foreach (['cancel', 'finish', 'speedup'] as $method) {
+        foreach (['cancel', 'finish'] as $method) {
             $body = $this->body('app/Game/Services/BuildingService.php', $method);
             $where = "BuildingService::{$method}()";
 
@@ -124,6 +132,15 @@ class LockOrderTest extends TestCase
 
             $this->assertLessThan($city, $action, "{$where} locks the city before the timer");
         }
+
+        // speedup() never needs the city row, but it must still take the timer first.
+        $speedup = $this->body('app/Game/Services/BuildingService.php', 'speedup');
+        $this->position($speedup, 'TimedAction::query()->lockForUpdate()', 'BuildingService::speedup()');
+        $this->assertStringNotContainsString(
+            'City::query()->lockForUpdate()',
+            $speedup,
+            'BuildingService::speedup() started locking the city; if that is intended it must take the timer first',
+        );
     }
 
     /** The smart speedup must pick its item against the locked timer, not against a stale copy. */

@@ -7,6 +7,8 @@ use App\Models\AllianceMessage;
 use App\Models\BattleReport;
 use App\Models\City;
 use App\Models\Mail;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Night 3 / stage 2: share one battle report with the viewer's alliance.
@@ -41,63 +43,98 @@ class BattleShareService
         }
 
         $clientId = 'battle_report_share_'.$report->id;
-        $already = AllianceMessage::query()
-            ->where('alliance_id', $allianceId)
-            ->where('client_message_id', $clientId)
-            ->exists();
-        if ($already) {
-            throw new GameRuleViolation('report_already_shared', 'This report is already in the alliance chat.');
-        }
-
         $perHour = (int) (config('game.social.mail_share_per_hour') ?? 5);
-        $recent = AllianceMessage::query()
-            ->where('sender_city_id', $city->id)
-            ->where('type', 'battle_report_share')
-            ->where('created_at', '>=', now()->subHour())
-            ->count();
-        if ($recent >= $perHour) {
-            throw new GameRuleViolation('share_rate_limited', 'Too many shares. Try again later.');
+
+        try {
+            return $this->postShare($city, $allianceId, $report, $clientId, $perHour);
+        } catch (QueryException $e) {
+            // The unique index on (sender_user_id, client_message_id) is the last line of defence:
+            // if two taps still met there, the loser gets the same clean answer, never a 500.
+            if ($this->isUniqueViolation($e)) {
+                throw new GameRuleViolation('report_already_shared', 'This report is already in the alliance chat.');
+            }
+
+            throw $e;
         }
+    }
 
-        $attackerName = (string) (City::query()->whereKey($report->attacker_city_id)->value('name') ?? '—');
-        $defenderName = $report->defender_city_id === null
-            ? (string) ($report->target_label ?? '—')
-            : (string) (City::query()->whereKey($report->defender_city_id)->value('name') ?? '—');
-        $result = (array) ($report->result ?? []);
-        $attackerLosses = (int) ($result['attacker']['losses'] ?? 0);
-        $defenderLosses = (int) ($result['defender']['losses'] ?? 0);
-        $winner = (string) $report->winner;
+    /**
+     * The check and the insert, under the city lock, in one transaction.
+     *
+     * @return array<string, mixed>
+     */
+    private function postShare(City $city, int $allianceId, BattleReport $report, string $clientId, int $perHour): array
+    {
+        return DB::transaction(function () use ($city, $allianceId, $report, $clientId, $perHour) {
+            // The city row first: every other service that reads a city and then writes its state
+            // takes this row first, so two taps of this button queue instead of racing.
+            City::query()->lockForUpdate()->findOrFail($city->id);
 
-        $body = sprintf(
-            '%s ضد %s — الفوز لـ%s. خسائر: %d مقابل %d.',
-            $attackerName,
-            $defenderName,
-            $winner === 'attacker' ? $attackerName : $defenderName,
-            $attackerLosses,
-            $defenderLosses,
-        );
+            $already = AllianceMessage::query()
+                ->where('alliance_id', $allianceId)
+                ->where('client_message_id', $clientId)
+                ->exists();
+            if ($already) {
+                throw new GameRuleViolation('report_already_shared', 'This report is already in the alliance chat.');
+            }
 
-        $message = AllianceMessage::query()->create([
-            'alliance_id' => $allianceId,
-            'sender_user_id' => $city->user_id,
-            'sender_city_id' => $city->id,
-            'client_message_id' => $clientId,
-            'sender_name' => $city->name,
-            'sender_rank' => (int) ($city->alliance_rank ?? 1),
-            'type' => 'battle_report_share',
-            'body' => $body,
-            'meta' => [
-                'battle_report_id' => (int) $report->id,
-                'attacker_name' => $attackerName,
-                'defender_name' => $defenderName,
-                'winner' => $winner,
-                'attacker_losses' => $attackerLosses,
-                'defender_losses' => $defenderLosses,
-            ],
-            'created_at' => now(),
-        ]);
+            $recent = AllianceMessage::query()
+                ->where('sender_city_id', $city->id)
+                ->where('type', 'battle_report_share')
+                ->where('created_at', '>=', now()->subHour())
+                ->count();
+            if ($recent >= $perHour) {
+                throw new GameRuleViolation('share_rate_limited', 'Too many shares. Try again later.');
+            }
 
-        return $this->chat->presentMessage($message, $city);
+            $attackerName = (string) (City::query()->whereKey($report->attacker_city_id)->value('name') ?? '—');
+            $defenderName = $report->defender_city_id === null
+                ? (string) ($report->target_label ?? '—')
+                : (string) (City::query()->whereKey($report->defender_city_id)->value('name') ?? '—');
+            $result = (array) ($report->result ?? []);
+            $attackerLosses = (int) ($result['attacker']['losses'] ?? 0);
+            $defenderLosses = (int) ($result['defender']['losses'] ?? 0);
+            $winner = (string) $report->winner;
+
+            $body = sprintf(
+                '%s ضد %s — الفوز لـ%s. خسائر: %d مقابل %d.',
+                $attackerName,
+                $defenderName,
+                $winner === 'attacker' ? $attackerName : $defenderName,
+                $attackerLosses,
+                $defenderLosses,
+            );
+
+            $message = AllianceMessage::query()->create([
+                'alliance_id' => $allianceId,
+                'sender_user_id' => $city->user_id,
+                'sender_city_id' => $city->id,
+                'client_message_id' => $clientId,
+                'sender_name' => $city->name,
+                'sender_rank' => (int) ($city->alliance_rank ?? 1),
+                'type' => 'battle_report_share',
+                'body' => $body,
+                'meta' => [
+                    'battle_report_id' => (int) $report->id,
+                    'attacker_name' => $attackerName,
+                    'defender_name' => $defenderName,
+                    'winner' => $winner,
+                    'attacker_losses' => $attackerLosses,
+                    'defender_losses' => $defenderLosses,
+                ],
+                'created_at' => now(),
+            ]);
+
+            return $this->chat->presentMessage($message, $city);
+        });
+    }
+
+    /** A duplicate key on MySQL or PostgreSQL, however the driver reports it. */
+    private function isUniqueViolation(QueryException $e): bool
+    {
+        return in_array((string) $e->getCode(), ['23000', '23505'], true)
+            || str_contains($e->getMessage(), 'Duplicate entry')
+            || str_contains($e->getMessage(), 'duplicate key value');
     }
 
     /**

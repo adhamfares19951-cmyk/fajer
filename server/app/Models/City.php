@@ -140,6 +140,28 @@ class City extends Model
         return $this->hasOne(AllianceMember::class);
     }
 
+    /**
+     * The alliance this city belongs to, or null.
+     *
+     * The membership lives in `alliance_members`, never on the city row, so reading `$city->alliance_id`
+     * used to answer null for everyone: the alliance share always said "join an alliance first" and a
+     * player card never showed a tag. Eager-load `allianceMember` when you list cities.
+     */
+    public function getAllianceIdAttribute(): ?int
+    {
+        $this->loadMissing('allianceMember');
+
+        return $this->allianceMember === null ? null : (int) $this->allianceMember->alliance_id;
+    }
+
+    /** This city's rank inside its alliance, 0 when it has none. */
+    public function getAllianceRankAttribute(): int
+    {
+        $this->loadMissing('allianceMember');
+
+        return $this->allianceMember === null ? 0 : (int) $this->allianceMember->rank;
+    }
+
     /** @return HasOne<CityPetState, $this> */
     public function petState(): HasOne
     {

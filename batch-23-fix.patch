@@ -1,0 +1,1452 @@
+diff --git a/app/lib/core/api/request_id.dart b/app/lib/core/api/request_id.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..0cef89bbad60400570fc8c7e67506386785e46d4
+--- /dev/null
++++ b/app/lib/core/api/request_id.dart
+@@ -0,0 +1,37 @@
++import 'dart:math';
++
++/// One number per send, kept for a retry of the same send after a lost answer.
++///
++/// The server gives back the first army for a number it already knows, so a retry
++/// never sends a second one. The number is forgotten after [keepFor]: a later send to
++/// the same place is a new army, not a retry.
++class RetryRequestId {
++  RetryRequestId({
++    this.keepFor = const Duration(minutes: 2),
++    DateTime Function()? clock,
++  }) : _clock = clock ?? DateTime.now;
++
++  final Duration keepFor;
++  final DateTime Function() _clock;
++  static final Random _random = Random.secure();
++
++  ({String target, String id, DateTime at})? _kept;
++
++  /// The kept number when [target] is the same and recent, otherwise a new one.
++  String forTarget(String target) {
++    final kept = _kept;
++    final now = _clock();
++    if (kept != null &&
++        kept.target == target &&
++        now.difference(kept.at) < keepFor) {
++      return kept.id;
++    }
++    final id = '${now.microsecondsSinceEpoch.toRadixString(36)}-'
++        '${_random.nextInt(0x7fffffff).toRadixString(36)}';
++    _kept = (target: target, id: id, at: now);
++    return id;
++  }
++
++  /// The server answered: the next send is a new one.
++  void clear() => _kept = null;
++}
+diff --git a/app/lib/core/l10n/app_strings.dart b/app/lib/core/l10n/app_strings.dart
+index 55238d1167c36918fbfa8ac4e12a9c117c4ec197..7a595d1892507f0ef84b61d6f56c6fbb1d51191b 100644
+--- a/app/lib/core/l10n/app_strings.dart
++++ b/app/lib/core/l10n/app_strings.dart
+@@ -29,6 +29,7 @@ class AppStrings {
+       'login': 'تسجيل الدخول',
+       'register': 'حساب جديد',
+       'logout': 'تسجيل الخروج',
++      'logout_confirm': 'بدك تطلع من حسابك؟ مدينتك بتضل زي ما هي، وبترجعلها لما تسجّل دخولك.',
+       'email': 'البريد الإلكتروني',
+       'password': 'كلمة المرور',
+       'player_name': 'اسم الأمير',
+@@ -793,8 +794,7 @@ class AppStrings {
+       'pending_requests': 'طلبات الانضمام',
+       'approve': 'قبول',
+       'reject': 'رفض',
+-      'promote_r4': 'ترقية R4',
+-      'demote_r1': 'خفض R1',
++      'change_rank': 'تغيير الرتبة',
+       'kick': 'طرد',
+       'member_actions': 'خيارات العضو',
+       'transfer_leader': 'نقل القيادة',
+@@ -1138,6 +1138,7 @@ class AppStrings {
+       'bag_cat_shield': 'الدروع',
+       'bag_use': 'استخدام',
+       'bag_pick_timer': 'اختر إجراءً جارياً لتسريعه',
++      'bag_troop_upgrade': 'ترقية',
+       'bag_no_running_timers': 'لا توجد إجراءات جارية حالياً',
+       'bag_confirm_chest': 'فتح الصندوق وإضافة موارده لمدينتك؟',
+       'bag_confirm_shield': 'تفعيل درع الحماية الآن؟',
+@@ -1196,6 +1197,7 @@ class AppStrings {
+       'war_tab_history': 'السجل',
+       'war_empty_rallies': 'لا توجد حشود جارية حالياً.',
+       'war_empty_defense': 'لا توجد هجمات قادمة على مدن الحلف.',
++      'war_updating': 'يتم التحديث…',
+       'incoming_attack_banner_one': 'هجوم قادم على مدينتك · {t}',
+       'incoming_attack_banner_two': 'هجومان قادمان على مدينتك · {t}',
+       'incoming_attack_banner_few': '{n} هجمات قادمة على مدينتك · {t}',
+@@ -1533,6 +1535,7 @@ class AppStrings {
+       'login': 'Sign in',
+       'register': 'Create account',
+       'logout': 'Sign out',
++      'logout_confirm': 'Sign out of your account? Your city stays as it is and waits for your next sign-in.',
+       'email': 'Email',
+       'password': 'Password',
+       'player_name': 'Emir name',
+@@ -2301,8 +2304,7 @@ class AppStrings {
+       'pending_requests': 'Join Requests',
+       'approve': 'Approve',
+       'reject': 'Reject',
+-      'promote_r4': 'Promote R4',
+-      'demote_r1': 'Demote R1',
++      'change_rank': 'Change rank',
+       'kick': 'Kick',
+       'member_actions': 'Member options',
+       'transfer_leader': 'Transfer R5',
+@@ -2647,6 +2649,7 @@ class AppStrings {
+       'bag_cat_shield': 'Shields',
+       'bag_use': 'Use',
+       'bag_pick_timer': 'Choose a running timer to speed up',
++      'bag_troop_upgrade': 'Upgrade',
+       'bag_no_running_timers': 'No running timers right now',
+       'bag_confirm_chest': 'Open this chest and add its resources to your city?',
+       'bag_confirm_shield': 'Activate this peace shield now?',
+@@ -2707,6 +2710,7 @@ class AppStrings {
+       'war_tab_history': 'History',
+       'war_empty_rallies': 'No active rallies right now.',
+       'war_empty_defense': 'No incoming attacks on alliance cities.',
++      'war_updating': 'Updating…',
+       'incoming_attack_banner_one': 'Incoming attack on your city · {t}',
+       'incoming_attack_banner_many': '{n} incoming attacks on your city · {t}',
+       'incoming_attacks_sheet_title': 'Incoming Attacks on Your City',
+@@ -3051,6 +3055,7 @@ class AppStrings {
+   String get login => get('login');
+   String get register => get('register');
+   String get logout => get('logout');
++  String get logoutConfirm => get('logout_confirm');
+   String get email => get('email');
+   String get password => get('password');
+   String get playerName => get('player_name');
+@@ -3270,8 +3275,7 @@ class AppStrings {
+   String get pendingRequests => get('pending_requests');
+   String get approve => get('approve');
+   String get reject => get('reject');
+-  String get promoteR4 => get('promote_r4');
+-  String get demoteR1 => get('demote_r1');
++  String get changeRank => get('change_rank');
+   String get kick => get('kick');
+   String get transferLeader => get('transfer_leader');
+   String get recentEvents => get('recent_events');
+@@ -3781,6 +3785,7 @@ class AppStrings {
+   String bagCategory(String cat) => get('bag_cat_$cat');
+   String get bagUse => get('bag_use');
+   String get bagPickTimer => get('bag_pick_timer');
++  String get bagTroopUpgrade => get('bag_troop_upgrade');
+   String get bagNoRunningTimers => get('bag_no_running_timers');
+   String get bagConfirmChest => get('bag_confirm_chest');
+   String get bagConfirmShield => get('bag_confirm_shield');
+@@ -3822,6 +3827,7 @@ class AppStrings {
+   String get warTabHistory => get('war_tab_history');
+   String get warEmptyRallies => get('war_empty_rallies');
+   String get warEmptyDefense => get('war_empty_defense');
++  String get warUpdating => get('war_updating');
+   String get incomingAttacksSheetTitle => get('incoming_attacks_sheet_title');
+   String get incomingAttacksSheetEmpty => get('incoming_attacks_sheet_empty');
+   String incomingAttackBanner(int count, String remaining) {
+diff --git a/app/lib/features/city/bloc/city_cubit.dart b/app/lib/features/city/bloc/city_cubit.dart
+index 2463aa7c71e051143a24bc744c647662fe9fd410..fc8fce713d7227bf3110d34c9bf0271c7c526bcf 100644
+--- a/app/lib/features/city/bloc/city_cubit.dart
++++ b/app/lib/features/city/bloc/city_cubit.dart
+@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
+ import 'package:flutter_bloc/flutter_bloc.dart';
+ 
+ import '../../../core/api/api_exception.dart';
++import '../../../core/api/request_id.dart';
+ import '../../../core/clock/server_clock.dart';
+ import '../data/alliance_chat_message.dart';
+ import '../data/city.dart';
+@@ -367,6 +368,9 @@ class CityCubit extends Cubit<CityState> {
+       emit(state.copyWith(clearErrors: true));
+       return true;
+     }
++    // An army whose answer was lost keeps its number: if it did leave, the server
++    // answers with that same army instead of sending a second one.
++    final request = _marchRequest.forTarget('$purpose:$toX:$toY');
+     _lostMarch = null;
+     final known = {...?state.city?.marches.map((m) => m.id)};
+     emit(state.copyWith(busy: true, clearErrors: true));
+@@ -378,9 +382,12 @@ class CityCubit extends Cubit<CityState> {
+         troops: troops,
+         formation: formation,
+         heroId: heroId,
++        requestId: request,
+       ));
++      _marchRequest.clear();
+       return true;
+     } on ApiException catch (e) {
++      if (!e.isNetwork) _marchRequest.clear();
+       if (e.isNetwork) {
+         _lostMarch = (x: toX, y: toY, purpose: purpose, known: known);
+       }
+@@ -389,6 +396,8 @@ class CityCubit extends Cubit<CityState> {
+     }
+   }
+ 
++  final RetryRequestId _marchRequest = RetryRequestId();
++
+   /// The last army whose answer never came: the city it left tells whether it went out.
+   ({int x, int y, String purpose, Set<int> known})? _lostMarch;
+ 
+@@ -411,7 +420,10 @@ class CityCubit extends Cubit<CityState> {
+             m.toY == toY &&
+             m.purpose == purpose) ??
+         false;
+-    if (out) _lostMarch = null;
++    if (out) {
++      _lostMarch = null;
++      _marchRequest.clear();
++    }
+     return out;
+   }
+ 
+diff --git a/app/lib/features/city/data/city.dart b/app/lib/features/city/data/city.dart
+index 7926022007863b5b515f97014e168b70f7f092b6..1a30a5d6ca98d1fa7cc41adc86176fad3b708b0f 100644
+--- a/app/lib/features/city/data/city.dart
++++ b/app/lib/features/city/data/city.dart
+@@ -635,7 +635,7 @@ class ArmyInfo extends Equatable {
+     this.tiers = const [],
+     this.healCostFactor = 0.3,
+     this.healTimeFactor = 0.2,
+-    this.upgradeTimeFactor = 0.70,
++    this.upgradeTimeFactor = 1.0,
+   });
+ 
+   factory ArmyInfo.fromJson(Map<String, dynamic>? json) {
+@@ -667,7 +667,7 @@ class ArmyInfo extends Equatable {
+       healCostFactor: (json['heal_cost_factor'] as num?)?.toDouble() ?? 0.3,
+       healTimeFactor: (json['heal_time_factor'] as num?)?.toDouble() ?? 0.2,
+       upgradeTimeFactor:
+-          (json['upgrade_time_factor'] as num?)?.toDouble() ?? 0.70,
++          (json['upgrade_time_factor'] as num?)?.toDouble() ?? 1.0,
+     );
+   }
+ 
+diff --git a/app/lib/features/city/data/city_repository.dart b/app/lib/features/city/data/city_repository.dart
+index 83f9bbe1deef6aa8cec2dfeae6ca738b319e087f..d4d26d3baddf4ca1093c9249bfb7c1c9bf1bf8fa 100644
+--- a/app/lib/features/city/data/city_repository.dart
++++ b/app/lib/features/city/data/city_repository.dart
+@@ -268,6 +268,7 @@ class CityRepository {
+     required List<Map<String, dynamic>> troops,
+     String formation = 'balanced',
+     int? heroId,
++    String? requestId,
+   }) async =>
+       _read(await _api.post('/map/march', {
+         'to_x': toX,
+@@ -276,6 +277,7 @@ class CityRepository {
+         'troops': troops,
+         'formation': formation,
+         if (heroId != null) 'hero_id': heroId,
++        if (requestId != null) 'request_id': requestId,
+       }));
+ 
+   Future<MarchPreview> previewMarch({
+diff --git a/app/lib/features/city/view/alliance_screen.dart b/app/lib/features/city/view/alliance_screen.dart
+index e9ac44f467b6fbd0fc10d01aea8a9bde600f63ed..cf5767840fae0269f29b816d7ea5d7f6ef652284 100644
+--- a/app/lib/features/city/view/alliance_screen.dart
++++ b/app/lib/features/city/view/alliance_screen.dart
+@@ -1093,10 +1093,13 @@ class _AllianceScreenState extends State<AllianceScreen>
+               Icons.shield_outlined,
+               GameButtonVariant.green,
+             ),
+-            if (myRank == 5 && rank < 4)
+-              ('r4', s.promoteR4, Icons.arrow_upward, GameButtonVariant.green),
+-            if (myRank == 5 && rank > 1)
+-              ('r1', s.demoteR1, Icons.arrow_downward, GameButtonVariant.gold),
++            if (myRank == 5 && rank < 5)
++              (
++                'rank',
++                s.changeRank,
++                Icons.military_tech,
++                GameButtonVariant.green,
++              ),
+             if (myRank == 5)
+               (
+                 'transfer',
+@@ -1151,17 +1154,53 @@ class _AllianceScreenState extends State<AllianceScreen>
+       );
+       return;
+     }
++    if (action == 'rank') {
++      final picked = await _pickRank(member, rank);
++      if (picked == null || !mounted) return;
++      final updated = await cubit.setAllianceMemberRank(id, picked);
++      if (mounted && updated != null) setState(() => _detail = updated);
++      return;
++    }
+     if (!await _confirmMemberAction(action, member, d)) return;
+ 
+     final updated = switch (action) {
+-      'r4' => await cubit.setAllianceMemberRank(id, 4),
+-      'r1' => await cubit.setAllianceMemberRank(id, 1),
+       'transfer' => await cubit.transferAllianceLeadership(id),
+       _ => await cubit.kickAllianceMember(id),
+     };
+     if (mounted && updated != null) setState(() => _detail = updated);
+   }
+ 
++  /// The ranks a leader may give, R4 down to R1. The member's own rank is switched off;
++  /// R5 moves only by handing over leadership.
++  Future<int?> _pickRank(Map<String, dynamic> member, int current) {
++    final s = AppStrings.of(context);
++    return showDialog<int>(
++      context: context,
++      builder: (ctx) => GameDialog(
++        title: s.changeRank,
++        actions: [
++          for (var r = 4; r >= 1; r--)
++            GameButton(
++              key: ValueKey('alliance_rank_pick_$r'),
++              label: 'R$r ${s.allianceRankTitle(r)}',
++              variant:
++                  r > current ? GameButtonVariant.green : GameButtonVariant.gold,
++              onTap: r == current ? null : () => Navigator.of(ctx).pop(r),
++            ),
++          TextButton(
++            onPressed: () => Navigator.of(ctx).pop(),
++            child: Text(s.cancel, style: const TextStyle(color: AppTheme.sand)),
++          ),
++        ],
++        child: Text(
++          '${member['city_name']} · R$current',
++          textAlign: TextAlign.center,
++          style: const TextStyle(color: AppTheme.sand, fontSize: 13),
++        ),
++      ),
++    );
++  }
++
+   /// Kicking and handing over leadership can't be undone by the one who does them.
+   Future<bool> _confirmMemberAction(
+       String action, Map<String, dynamic> member, Map<String, dynamic> d) {
+diff --git a/app/lib/features/city/view/city_page.dart b/app/lib/features/city/view/city_page.dart
+index 3c0756ffd6d8fce5a5b62088ceac1a688e14d370..5ae04dfe5423b57971d636cdae728ade1133a4ad 100644
+--- a/app/lib/features/city/view/city_page.dart
++++ b/app/lib/features/city/view/city_page.dart
+@@ -425,9 +425,16 @@ class _CityPageState extends State<CityPage> {
+             icon: Icons.logout,
+             variant: GameButtonVariant.red,
+             height: 42,
+-            onTap: () {
++            onTap: () async {
++              final auth = context.read<AuthCubit>();
+               Navigator.of(dialogContext).pop();
+-              context.read<AuthCubit>().logout();
++              final sure = await confirmAction(
++                context,
++                title: s.logout,
++                message: s.logoutConfirm,
++                confirmLabel: s.logout,
++              );
++              if (sure) await auth.logout();
+             },
+           ),
+         ],
+diff --git a/app/lib/features/city/view/inventory_screen.dart b/app/lib/features/city/view/inventory_screen.dart
+index 00c9ab03bb173892444ac2324a47d0442a08a6fb..0bcb2f669d06d96a633f35925a5e8e722cfb9a01 100644
+--- a/app/lib/features/city/view/inventory_screen.dart
++++ b/app/lib/features/city/view/inventory_screen.dart
+@@ -101,8 +101,10 @@ class _InventoryScreenState extends State<InventoryScreen>
+     for (final a in city.actions) {
+       out.add(_RunningTimerOption(
+         actionId: a.id,
+-        type: 'building_upgrade', // the server's own name for it
+-        label: '${s.building(a.buildingType)} · ${s.level} ${a.toLevel}',
++        type: a.type, // the server's own name: upgrade or demolish
++        label: a.isDemolish
++            ? '${s.demolishing}: ${s.building(a.buildingType)}'
++            : '${s.building(a.buildingType)} · ${s.level} ${a.toLevel}',
+         finishesAt: a.finishesAt,
+       ));
+     }
+@@ -122,6 +124,16 @@ class _InventoryScreenState extends State<InventoryScreen>
+         finishesAt: a.finishesAt,
+       ));
+     }
++    for (final a in city.army.upgradeActions) {
++      out.add(_RunningTimerOption(
++        actionId: a.id,
++        type: a.type,
++        label: '${s.bagTroopUpgrade}: ${s.troop(a.troopType)} '
++            '${AppStrings.ltr('T${a.fromTier ?? 1} → T${a.toTier ?? a.tier}')} '
++            '×${formatCount(a.count)}',
++        finishesAt: a.finishesAt,
++      ));
++    }
+     for (final a in city.army.healActions) {
+       out.add(_RunningTimerOption(
+         actionId: a.id,
+diff --git a/app/lib/features/city/view/settings_screen.dart b/app/lib/features/city/view/settings_screen.dart
+index 18657beb2cc4ba2bb209e8104ee0ff55b3d92944..e945cfc4864b0a40cdecd33cef225d086f2d934b 100644
+--- a/app/lib/features/city/view/settings_screen.dart
++++ b/app/lib/features/city/view/settings_screen.dart
+@@ -8,6 +8,7 @@ import '../../../core/config.dart';
+ import '../../../core/l10n/app_strings.dart';
+ import '../../../core/l10n/locale_cubit.dart';
+ import '../../../core/theme/app_theme.dart';
++import '../../../core/ui/confirm_dialog.dart';
+ import '../../../core/ui/game_kit2.dart';
+ import '../../../core/ui/game_polish.dart';
+ import '../../../core/ui/game_ui_kit.dart';
+@@ -206,6 +207,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
+                     ),
+                   ),
+                 ),
++                _SettingsGridTile(
++                  icon: Icons.logout,
++                  label: s.logout,
++                  onTap: () => _logout(context, s),
++                ),
+                 _SettingsGridTile(
+                   icon: Icons.privacy_tip_outlined,
+                   label: s.privacyPolicy,
+@@ -215,15 +221,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
+                     builder: (_, __) => _privacySection(s),
+                   ),
+                 ),
+-                _SettingsGridTile(
+-                  icon: Icons.logout,
+-                  label: s.logout,
+-                  onTap: () {
+-                    final auth = context.read<AuthCubit>();
+-                    Navigator.of(context).popUntil((route) => route.isFirst);
+-                    auth.logout();
+-                  },
+-                ),
+                 _SettingsGridTile(
+                   icon: Icons.delete_forever,
+                   label: s.deleteAccount,
+@@ -238,6 +235,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
+     );
+   }
+ 
++  Future<void> _logout(BuildContext context, AppStrings s) async {
++    final auth = context.read<AuthCubit>();
++    final navigator = Navigator.of(context);
++    final sure = await confirmAction(
++      context,
++      title: s.logout,
++      message: s.logoutConfirm,
++      confirmLabel: s.logout,
++    );
++    if (!sure) return;
++    navigator.popUntil((route) => route.isFirst);
++    await auth.logout();
++  }
++
+   Widget _languages(BuildContext context) {
+     final locales = context.read<LocaleCubit>();
+     final current = context.watch<LocaleCubit>().state.languageCode;
+diff --git a/app/lib/features/rally/view/war_screen.dart b/app/lib/features/rally/view/war_screen.dart
+index 5559e4d5cff7cb01812ebdbe14940f45d93e82b3..9411094e1b60cc290fabf6fcb9e35a3ae53d1ea8 100644
+--- a/app/lib/features/rally/view/war_screen.dart
++++ b/app/lib/features/rally/view/war_screen.dart
+@@ -127,6 +127,16 @@ class _WarScreenState extends State<WarScreen> {
+     super.dispose();
+   }
+ 
++  /// The attacks still on their way. One that reached its city is over: the card goes at
++  /// 0:00 and never waits for an answer that may be late.
++  List<IncomingAttackInfo> _onTheWay(WarOverview? overview) {
++    final now = context.read<ServerClock>().now();
++    return [
++      for (final inc in overview?.incomingAttacks ?? const <IncomingAttackInfo>[])
++        if (inc.arrivesAt == null || inc.arrivesAt!.isAfter(now)) inc,
++    ];
++  }
++
+   /// Rule 7: Refresh ONCE when any countdown reaches zero (no repeated polling loop).
+   void _checkExpiredCountdowns() {
+     final cubit = context.read<WarCubit>();
+@@ -343,7 +353,7 @@ class _WarScreenState extends State<WarScreen> {
+               (
+                 value: 1,
+                 label: s.warTabDefense,
+-                count: overview?.incomingAttacks.length ?? 0,
++                count: _onTheWay(overview).length,
+               ),
+               (value: 2, label: s.warTabHistory, count: 0),
+             ],
+@@ -370,7 +380,7 @@ class _WarScreenState extends State<WarScreen> {
+                                 s,
+                               ),
+                             1 => _buildDefenseTab(
+-                                overview?.incomingAttacks ?? const [],
++                                _onTheWay(overview),
+                                 s,
+                               ),
+                             _ => _buildHistoryTab(
+@@ -720,7 +730,11 @@ class _WarScreenState extends State<WarScreen> {
+                           ),
+                         ),
+                         const SizedBox(width: 6),
+-                        Kit2Badge(s.formatClock(left),
++                        // A rally that should have left by now: its new time is on the way.
++                        Kit2Badge(
++                            targetTime != null && left == Duration.zero
++                                ? s.warUpdating
++                                : s.formatClock(left),
+                             color: Kit2Colors.title),
+                       ],
+                     ),
+diff --git a/app/lib/features/reinforcement/bloc/reinforcement_cubit.dart b/app/lib/features/reinforcement/bloc/reinforcement_cubit.dart
+index 839dcb4847b7767ddc8598b9630c47f6ee645660..e83d2db0b03930a2a6ba22f777f4aec32d6b777a 100644
+--- a/app/lib/features/reinforcement/bloc/reinforcement_cubit.dart
++++ b/app/lib/features/reinforcement/bloc/reinforcement_cubit.dart
+@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
+ import 'package:flutter_bloc/flutter_bloc.dart';
+ 
+ import '../../../core/api/api_exception.dart';
++import '../../../core/api/request_id.dart';
+ import '../data/reinforcement_models.dart';
+ import '../data/reinforcement_repository.dart';
+ 
+@@ -138,6 +139,7 @@ class SendReinforcementCubit extends Cubit<SendReinforcementState> {
+   SendReinforcementCubit(this._repo) : super(const SendReinforcementState());
+ 
+   final ReinforcementRepository _repo;
++  final RetryRequestId _request = RetryRequestId();
+ 
+   Future<void> loadTarget(int cityId) async {
+     emit(state.copyWith(loading: true, clearError: true));
+@@ -159,12 +161,18 @@ class SendReinforcementCubit extends Cubit<SendReinforcementState> {
+   }) async {
+     emit(state.copyWith(sending: true, clearActionError: true));
+     try {
+-      await _repo.sendReinforcement(targetCityId: targetCityId, troops: troops);
++      await _repo.sendReinforcement(
++        targetCityId: targetCityId,
++        troops: troops,
++        requestId: _request.forTarget('$targetCityId'),
++      );
++      _request.clear();
+       if (!isClosed) {
+         emit(state.copyWith(sending: false));
+       }
+       return true;
+     } on ApiException catch (e) {
++      if (!e.isNetwork) _request.clear();
+       if (!isClosed) {
+         emit(state.copyWith(sending: false, actionError: e));
+       }
+diff --git a/app/lib/features/reinforcement/data/reinforcement_repository.dart b/app/lib/features/reinforcement/data/reinforcement_repository.dart
+index 5e8a8c5f70d3a9f0ba1c0e1c0de0d0e3d14cb3f2..1fd1844bd12f264072a7e058295b9900fbc8474a 100644
+--- a/app/lib/features/reinforcement/data/reinforcement_repository.dart
++++ b/app/lib/features/reinforcement/data/reinforcement_repository.dart
+@@ -24,10 +24,12 @@ class ReinforcementRepository {
+   Future<ReinforcementOverview> sendReinforcement({
+     required int targetCityId,
+     required List<Map<String, dynamic>> troops,
++    String? requestId,
+   }) async {
+     final data = await _api.post('/alliance/reinforcements/send', {
+       'target_city_id': targetCityId,
+       'troops': troops,
++      if (requestId != null) 'request_id': requestId,
+     });
+     return ReinforcementOverview.fromJson(
+       (data['reinforcements'] as Map<String, dynamic>?) ?? const {},
+diff --git a/app/test/batch20b_rally_test.dart b/app/test/batch20b_rally_test.dart
+index a32ea5a4b89c9f94c8e55dac795d1dc126479460..4d8a83ffcc66640c652845e1e0a1d551889fdd81 100644
+--- a/app/test/batch20b_rally_test.dart
++++ b/app/test/batch20b_rally_test.dart
+@@ -740,6 +740,13 @@ void main() {
+       expect(find.textContaining('إشبيلية'), findsOneWidget);
+       expect(find.text(ar.reinforceSendButton), findsOneWidget);
+ 
++      // At 0:00 the attack is over: its card goes even though the server's list still has it.
++      clock.sync(testNow.add(const Duration(minutes: 3, seconds: 1)));
++      await tester.pump(const Duration(seconds: 1));
++      await tester.pump();
++      expect(find.textContaining('إشبيلية'), findsNothing);
++      expect(find.text(ar.warEmptyDefense), findsOneWidget);
++
+       // History tab: winner + translated cancel_reason + View Report ONLY for id=21.
+       await tester.tap(find.text(ar.warTabHistory));
+       await tester.pump();
+diff --git a/app/test/city/batch18_inventory_test.dart b/app/test/city/batch18_inventory_test.dart
+index 6d4aac3404cda5f509205b21573ec67e7d49935c..baea1c958f95180f8a9d6c6346fc1035b55817fc 100644
+--- a/app/test/city/batch18_inventory_test.dart
++++ b/app/test/city/batch18_inventory_test.dart
+@@ -146,4 +146,79 @@ void main() {
+         .called(1);
+     expect(find.text(ar.congrats), findsOneWidget);
+   });
++
++  testWidgets('a speedup reaches a demolition and a troop upgrade',
++      (tester) async {
++    phone(tester);
++    final started = testNow.toIso8601String();
++    final ends = testNow.add(const Duration(minutes: 20)).toIso8601String();
++    final cubit = mockCity(testCity({
++      'actions': [
++        {
++          'id': 81,
++          'type': 'building_demolish',
++          'building_id': 4,
++          'building_type': 'farm',
++          'to_level': 3,
++          'started_at': started,
++          'finishes_at': ends,
++        },
++      ],
++      'army': {
++        'upgrade_actions': [
++          {
++            'id': 82,
++            'type': 'troop_upgrade',
++            'troop_type': 'infantry',
++            'from_tier': 1,
++            'to_tier': 2,
++            'tier': 2,
++            'count': 100,
++            'started_at': started,
++            'finishes_at': ends,
++          },
++        ],
++      },
++    }));
++    const bag = [
++      BagItem(
++        itemKey: 'speedup_15m',
++        category: 'speedup',
++        nameAr: 'تسريع 15 دقيقة',
++        nameEn: '15m Speedup',
++        quantity: 5,
++        minutes: 15,
++      ),
++    ];
++    when(() => cubit.fetchInventory()).thenAnswer((_) async => bag);
++    when(() => cubit.useItem(
++          itemKey: any(named: 'itemKey'),
++          target: any(named: 'target'),
++        )).thenAnswer(
++        (_) async => (items: bag, usedItem: null, errorCode: null));
++
++    Future<void> speedUp(String label) async {
++      await tester.pumpWidget(
++          arabicApp(InventoryScreen(key: ValueKey(label)), cubit: cubit));
++      await tester.pumpAndSettle();
++      await tester.tap(find.byType(ItemTile));
++      await tester.pumpAndSettle();
++      await tester.tap(find.text(ar.bagUse));
++      await tester.pumpAndSettle();
++      await tester.tap(find.textContaining(label));
++      await tester.pumpAndSettle();
++    }
++
++    await speedUp(ar.demolishing);
++    verify(() => cubit.useItem(
++          itemKey: 'speedup_15m',
++          target: {'action_id': 81, 'type': 'building_demolish'},
++        )).called(1);
++
++    await speedUp('${ar.bagTroopUpgrade}:');
++    verify(() => cubit.useItem(
++          itemKey: 'speedup_15m',
++          target: {'action_id': 82, 'type': 'troop_upgrade'},
++        )).called(1);
++  });
+ }
+diff --git a/app/test/city/batch21_display_test.dart b/app/test/city/batch21_display_test.dart
+index 1c37aa1e0211ac41ea449b0af04914a7ecdaf343..b46d3fbbd549bb8ca9591bc0ad84cbebf074ab7a 100644
+--- a/app/test/city/batch21_display_test.dart
++++ b/app/test/city/batch21_display_test.dart
+@@ -131,6 +131,7 @@ void main() {
+     when(() => repo.sendReinforcement(
+           targetCityId: any(named: 'targetCityId'),
+           troops: any(named: 'troops'),
++          requestId: any(named: 'requestId'),
+         )).thenThrow(_refused);
+     final send = SendReinforcementCubit(repo)..loadTarget(5);
+     addTearDown(send.close);
+diff --git a/app/test/city/batch23_camps_upgrade_demolish_test.dart b/app/test/city/batch23_camps_upgrade_demolish_test.dart
+index fcb953139de38b790ad7f681b18b6409ef0ffd5c..c5982dc4414abad3cd25300808f3dd3582a54819 100644
+--- a/app/test/city/batch23_camps_upgrade_demolish_test.dart
++++ b/app/test/city/batch23_camps_upgrade_demolish_test.dart
+@@ -149,7 +149,7 @@ City _batch23City() => testCity({
+           'cavalry': 0.07,
+           'siege': 0.04,
+         },
+-        'upgrade_time_factor': 0.70,
++        'upgrade_time_factor': 1.0,
+         'hospital_level': 4,
+         'types': [
+           {
+@@ -251,8 +251,8 @@ void main() {
+     expect(cost['wheat'], 600);
+     expect(cost['wood'], 480);
+ 
+-    // Upgrade seconds: (4.8 - 2.6) * 0.70 * 100 = 154s.
+-    expect(army.upgradeSeconds(1, 2, 100), 154);
++    // Upgrade seconds: (4.8 - 2.6) * 100 = 220s, the exact difference.
++    expect(army.upgradeSeconds(1, 2, 100), 220);
+ 
+     // Stats for T2 infantry: 10*1.6=16.0, 12*1.6=19.2, 100*1.6=160.0, load=3.75*1=3.75.
+     final stats = army.unitStats('infantry', 2);
+diff --git a/app/test/city/confirm_actions_test.dart b/app/test/city/confirm_actions_test.dart
+index 2c9972093c284b47a32fad53bfb593308a193a72..ea7a2be1e2bed1807332fa81e9f6cdc2aab8e0e0 100644
+--- a/app/test/city/confirm_actions_test.dart
++++ b/app/test/city/confirm_actions_test.dart
+@@ -121,8 +121,7 @@ void main() {
+     await tester.tap(find.byIcon(Icons.more_vert));
+     await tester.pumpAndSettle();
+     expect(find.byType(GameDialog), findsOneWidget);
+-    expect(find.text(l.promoteR4), findsOneWidget);
+-    expect(find.text(l.demoteR1), findsNothing, reason: 'already R1');
++    expect(find.text(l.changeRank), findsOneWidget);
+     await tester.tap(find.text(l.kick));
+     await tester.pumpAndSettle();
+     verifyNever(() => cubit.kickAllianceMember(any()));
+diff --git a/app/test/city/lost_connection_test.dart b/app/test/city/lost_connection_test.dart
+index 3ee108bf9a198feb63071dc8255bab254207c75f..3c6ce4835499212e59d9bc9f1dd180a981ad7fe9 100644
+--- a/app/test/city/lost_connection_test.dart
++++ b/app/test/city/lost_connection_test.dart
+@@ -1,4 +1,5 @@
+ import 'package:fajr_andalus/core/api/api_exception.dart';
++import 'package:fajr_andalus/core/api/request_id.dart';
+ import 'package:fajr_andalus/core/clock/server_clock.dart';
+ import 'package:fajr_andalus/features/city/bloc/city_cubit.dart';
+ import 'package:fajr_andalus/features/city/data/city.dart';
+@@ -42,6 +43,7 @@ void main() {
+             troops: any(named: 'troops'),
+             formation: any(named: 'formation'),
+             heroId: any(named: 'heroId'),
++            requestId: any(named: 'requestId'),
+           )).thenAnswer((_) => reply());
+ 
+   VerificationResult sent() => verify(() => repository.dispatchMarch(
+@@ -51,8 +53,19 @@ void main() {
+         troops: any(named: 'troops'),
+         formation: any(named: 'formation'),
+         heroId: any(named: 'heroId'),
++        requestId: any(named: 'requestId'),
+       ));
+ 
++  List<Object?> sentNumbers() => verify(() => repository.dispatchMarch(
++        toX: any(named: 'toX'),
++        toY: any(named: 'toY'),
++        purpose: any(named: 'purpose'),
++        troops: any(named: 'troops'),
++        formation: any(named: 'formation'),
++        heroId: any(named: 'heroId'),
++        requestId: captureAny(named: 'requestId'),
++      )).captured;
++
+   setUp(() async {
+     repository = _Repository();
+     cubit = CityCubit(repository: repository, clock: ServerClock());
+@@ -155,6 +168,32 @@ void main() {
+     sent().called(2);
+   });
+ 
++  test('a retry keeps its number, and the next army gets a new one', () async {
++    answer(() async => throw lost);
++    expect(await send(), isFalse);
++    await pumpEventQueue();
++    answer(() async => testCity());
++    expect(await send(), isTrue);
++    expect(await send(), isTrue);
++
++    final numbers = sentNumbers();
++    expect(numbers, hasLength(3));
++    expect(numbers[0], isNotNull);
++    expect(numbers[1], numbers[0]);
++    expect(numbers[2], isNot(numbers[0]));
++  });
++
++  test('a kept number is forgotten after a while and for another target', () {
++    var now = DateTime.utc(2027);
++    final ids = RetryRequestId(clock: () => now);
++    final first = ids.forTarget('a');
++    expect(ids.forTarget('a'), first);
++    expect(ids.forTarget('b'), isNot(first));
++    final second = ids.forTarget('a');
++    now = now.add(const Duration(minutes: 3));
++    expect(ids.forTarget('a'), isNot(second));
++  });
++
+   test('nothing is sent until the true city is known again', () async {
+     answer(() async => throw lost);
+     when(repository.fetch).thenAnswer((_) async => throw lost);
+diff --git a/app/test/city/settings_screen_test.dart b/app/test/city/settings_screen_test.dart
+index 17a026d7e4e91d645446971bb986df32f89bb083..881b109f1cd948d28a3704188fdee2471d83ba43 100644
+--- a/app/test/city/settings_screen_test.dart
++++ b/app/test/city/settings_screen_test.dart
+@@ -32,6 +32,7 @@ void main() {
+   late MockCityCubit cubit;
+   late LocaleCubit locale;
+   late MemoryLocaleStorage storage;
++  late _MockAuthCubit auth;
+ 
+   Future<void> pump(WidgetTester tester, {City? city}) async {
+     phone(tester, const Size(400, 2000));
+@@ -40,7 +41,8 @@ void main() {
+     storage = MemoryLocaleStorage();
+     locale = LocaleCubit(storage);
+     addTearDown(locale.close);
+-    final auth = _MockAuthCubit();
++    auth = _MockAuthCubit();
++    when(() => auth.logout()).thenAnswer((_) async {});
+     whenListen(auth, const Stream<AuthState>.empty(),
+         initialState: const AuthState());
+     await tester.pumpWidget(MultiBlocProvider(
+@@ -68,6 +70,32 @@ void main() {
+     expect(storage.languageCode, 'en');
+   });
+ 
++  testWidgets('signing out asks first and sits away from delete account',
++      (tester) async {
++    await pump(tester);
++    // Reading order, right to left: sign out, then privacy, then delete account.
++    double place(String label) {
++      final at = tester.getCenter(find.text(label));
++      return at.dy * 10000 - at.dx;
++    }
++
++    expect(place(ar.logout), lessThan(place(ar.privacyPolicy)));
++    expect(place(ar.privacyPolicy), lessThan(place(ar.deleteAccount)));
++
++    await tester.tap(find.text(ar.logout));
++    await tester.pumpAndSettle();
++    expect(find.text(ar.logoutConfirm), findsOneWidget);
++    await tester.tap(find.text(ar.cancel));
++    await tester.pumpAndSettle();
++    verifyNever(() => auth.logout());
++
++    await tester.tap(find.text(ar.logout));
++    await tester.pumpAndSettle();
++    await tester.tap(find.text(ar.logout).last);
++    await tester.pumpAndSettle();
++    verify(() => auth.logout()).called(1);
++  });
++
+   testWidgets('help opens and brings a skipped guide back', (tester) async {
+     await pump(
+       tester,
+diff --git a/app/test/city/ui4_screens_test.dart b/app/test/city/ui4_screens_test.dart
+index ba4106f0a389cd3ca7b87901b826acde95e8188d..bbaaad614db720226a8b858bcbd450d83fef7abb 100644
+--- a/app/test/city/ui4_screens_test.dart
++++ b/app/test/city/ui4_screens_test.dart
+@@ -342,23 +342,30 @@ void main() {
+     await tester.pumpAndSettle();
+     expect(find.text('أحمد'), findsOneWidget);
+ 
+-    // Open R4 member menu -> demote R1
++    // Open R4 member menu -> change rank to R1
+     await tester.tap(find.text('أحمد'));
+     await tester.pumpAndSettle();
+     expect(find.text(ar.allianceOpenProfile), findsOneWidget);
+     expect(find.text(ar.reinforceTitle), findsOneWidget);
+-    expect(find.text(ar.demoteR1), findsOneWidget);
++    expect(find.text(ar.changeRank), findsOneWidget);
+     expect(find.text(ar.transferLeader), findsOneWidget);
+-    await tester.tap(find.text(ar.demoteR1));
++    await tester.tap(find.text(ar.changeRank));
++    await tester.pumpAndSettle();
++    for (var r = 1; r <= 4; r++) {
++      expect(find.byKey(ValueKey('alliance_rank_pick_$r')), findsOneWidget);
++    }
++    await tester.tap(find.byKey(const ValueKey('alliance_rank_pick_1')));
+     await tester.pumpAndSettle();
+     verify(() => cubit.setAllianceMemberRank(2, 1)).called(1);
+ 
+-    // Open R1 member menu -> promote R4
++    // Open R1 member menu -> change rank to R3
+     await tester.tap(find.text('سالم'));
+     await tester.pumpAndSettle();
+-    await tester.tap(find.text(ar.promoteR4));
++    await tester.tap(find.text(ar.changeRank));
++    await tester.pumpAndSettle();
++    await tester.tap(find.byKey(const ValueKey('alliance_rank_pick_3')));
+     await tester.pumpAndSettle();
+-    verify(() => cubit.setAllianceMemberRank(3, 4)).called(1);
++    verify(() => cubit.setAllianceMemberRank(3, 3)).called(1);
+ 
+     // Tech (16): shows "تبرعت X من Y اليوم", opens resource picker, donates
+     await tester.pumpWidget(arabicApp(
+diff --git a/docs/BATCH-23.md b/docs/BATCH-23.md
+index f86b8bf331e5eb9cf885007f990a3d6ca8399a58..e705c624cd44f1d1196b8d1e776f0393b42808a8 100644
+--- a/docs/BATCH-23.md
++++ b/docs/BATCH-23.md
+@@ -13,7 +13,7 @@
+ | **1. كلفة ووقت المعسكرات الأربعة** | `40%` من الثكنة السابقة (`wheat: 100, wood: 100, stone: 20, base_time: 24s`) مع `base_power = 3+3+2+2 = 10` لعدم حدوث قفزة قوة عند الترحيل. | `server/config/game/buildings.php` |
+ | **2. زمن التدريب وسعة الدفعة** | معامل زمن التدريب `×2.2` (`2.6 / 4.8 / 8.8 / 15.8 / 28.6` ثانية للرتب 1..5). بقاء `batch_cap = 1000 + 400 × level`. | `server/config/game/troops.php`، `GameConfig.php` |
+ | **3. ميزة المعسكر لنوعه** | `+1%` سرعة تدريب لكل مستوى (حتى `+25%` عند مستوى 25) لنوعه فقط عبر `BonusResolver` وتحت سقف `caps.php` (`camp => 0.25`)، بدون أي بونص هجوم أو دفاع أو حيوية. | `BonusResolver.php`، `caps.php`، `TroopService.php` |
+-| **4. ترقية الجنود القدامى** | فرق السعر فقط `max(0, cost(to) - cost(from))`، والزمن `(seconds(to) - seconds(from)) × 0.70` مع تطبيق بونص سرعة التدريب (شاملاً ميزة المعسكر). (الترقية المجانية خارج النطاق.) | `TroopService::upgrade`، `POST /api/v1/city/troops/upgrade` |
++| **4. ترقية الجنود القدامى** | فرق السعر فقط `max(0, cost(to) - cost(from))`، والزمن `(seconds(to) - seconds(from)) × 1.0` (كان 0.70، وتغيّر بـ batch-23-fix لأن التدريب الواطي ثم الترقية كان أسرع من التدريب المباشر) مع تطبيق بونص سرعة التدريب (شاملاً ميزة المعسكر). (الترقية المجانية خارج النطاق.) | `TroopService::upgrade`، `POST /api/v1/city/troops/upgrade` |
+ | **5. هدم المباني** | مسموح لقطع الموارد `1–8` والمباني غير الأساسية. حماية: `palace`, `wall`, `warehouse`, `iron_mine`, `infantry_camp` + منع هدم آخر معسكر متبقٍ أو مبنى مشغول أو مطلوب للقصر. ينقّص مستوىً واحداً بكل مرة (حتى 0 فيُحذف)، زمن `50%` بحد أقصى `30 دقيقة (1800s)`، واسترداد `0%` لمباني الموارد و`10%` لغيرها. | `BuildingService::demolish`، `POST /api/v1/city/buildings/{building}/demolish` |
+ 
+ ---
+@@ -21,7 +21,7 @@
+ ## 2) ملخص التعديلات
+ 
+ ### السيرفر (`server/`)
+-- **الإعدادات:** `buildings.php` (استبدال `barracks` بالمعسكرات الأربعة `infantry_camp`, `archery_camp`, `cavalry_camp`, `siege_workshop`، شروط القصر `any_camp`، وإعدادات `demolish`)، `troops.php` (ربط كل نوع بمعسكره، `seconds ×2.2`، `training_queues = 4`، `camp_training_speed_per_level = 0.01`، `upgrade_time_factor = 0.70`)، `caps.php` (`camp => 0.25`)، و`GameConfig.php`.
++- **الإعدادات:** `buildings.php` (استبدال `barracks` بالمعسكرات الأربعة `infantry_camp`, `archery_camp`, `cavalry_camp`, `siege_workshop`، شروط القصر `any_camp`، وإعدادات `demolish`)، `troops.php` (ربط كل نوع بمعسكره، `seconds ×2.2`، `training_queues = 4`، `camp_training_speed_per_level = 0.01`، `upgrade_time_factor = 1.0`)، `caps.php` (`camp => 0.25`)، و`GameConfig.php`.
+ - **الترحيل الآمن:** `database/migrations/2026_12_31_100000_split_barracks_into_four_camps.php`:
+   - معرّف idempotent في `data_migrations` (`batch23_split_barracks_into_four_camps`) ومتوافق مع MySQL 8.4 (لا DDL داخل المعاملة).
+   - يحسم أي ترقية ثكنة منتهية، ثم يحوّل `barracks` إلى `infantry_camp` في مكانه (يحفظ `id` ومؤقت الترقية الجاري)، وينشئ المعسكرات الثلاثة الأخرى بنفس المستوى `L`، دون المساس بالجنود أو مؤقتات التدريب الجارية، ومع قفزة قوة تساوي **0**.
+diff --git a/docs/HANDOFF.md b/docs/HANDOFF.md
+index eeede8557f4c8c2fba73f83c6022984b2f424eae..07bc4679f7c9b23e103e2383479410c394198a1b 100644
+--- a/docs/HANDOFF.md
++++ b/docs/HANDOFF.md
+@@ -1,22 +1,34 @@
+ # ملف التسليم — فرع `art-pack-v1`
+ 
+-## 🧭 وين وصلنا (`trial-fixes` — بدون محاكي، آخر تحديث 2026-12-31)
+-
+-**الخطوة الجاية بالزبط:** البند `[2]د` — إضافة نافذة تأكيد قبل تسجيل الخروج في `city_page.dart` و`settings_screen.dart` وإبعاده عن «حذف الحساب» مع اختبارات على 360×640 وخط 1.3.
+-
+-| البند | الوصف | الحالة | الـ Commit | ملاحظات |
+-| --- | --- | --- | --- | --- |
+-| `[1]` | تبديل `docs/IDEAS-ROADMAP.md` + حفظ `docs/TASK-trial-fixes.md` + إنشاء «وين وصلنا» | خلص | `7c18412` | لا توجد تعديلات محلية متبقية قبل البدء |
+-| `[2]أ` | توحيد دالة قوة المدينة الكلية (`CityPowerService`) في الخدمات الخمس + اختبار | خلص | `5de0921` | `CityPowerConsistencyTest` + اختبارات قريبة: 12/12 نجاح |
+-| `[2]ب` | هدف الدليل `train_first_troops` من 100 لـ 200 (بعد فحص الموارد وسعة التدريب) | خلص | `bfdd7ff` | الرصيد قبل الخطوة 3: 4540 قمح / 4940 خشب، كلفة 200 مشاة: 1000 قمح / 800 خشب، سعة الثكنة Lv1: 1400. `TutorialTest` 11/11 + Flutter 12/12 |
+-| `[2]ج` | شريط أحمر لهجوم قادم على مدينتي (المدينة والخريطة -> تبويب الدفاع) | خلص | (هذا الـ commit) | من `/api/v1/war/overview` الموجودة (لأعضاء الأحلاف، يفتح `WarScreen(initialTab: 1)`). **بدو قرار لاحقاً:** اللاعب بدون حلف يحتاج `incoming_attacks` في `CityResource` بالسيرفر |
+-| `[2]د` | تأكيد قبل تسجيل الخروج في `city_page` و`settings_screen` وإبعاده عن «حذف الحساب» | شغّال | — | — |
+-| `[2]هـ` | قائمة عضو الحلف: عرض الرتب R2 وR3 وR4 حسب صلاحيات السيرفر | ما بدأ | — | — |
+-| `[2]و` | بطاقة الهجوم في تبويب الدفاع تختفي أو تتحدث عند `0:00` | ما بدأ | — | — |
+-| `[2]ز` | رقم طلب فريد (idempotency) لإرسال الجيش بالتطبيق والسيرفر + اختبار | ما بدأ | — | — |
+-| `[3]` | إضافة job MySQL 8.4 في `.github/workflows/ci.yml` والتحقق أنه على MySQL فعلاً | ما بدأ | — | — |
+-| `[4]` | الفحص الكامل (`flutter analyze`، `flutter test`، `php artisan test`، مطابقة `game:simulate` مع `ui-6`، متابعة GitHub Actions) | ما بدأ | — | — |
+-| `[5]` | تحديث «وين وصلنا» وقائمة المحاكي لكلود كود والنتائج النهائية | ما بدأ | — | — |
++## 🧭 وين وصلنا (`batch-23-fix` — بدون محاكي، آخر تحديث 2027-01-01)
++
++**الخطوة الجاية بالزبط:** بعد ما تنجح الفحوصات على `batch-23-fix` ويراجعها صاحب المشروع: **23ب-1** حسب `docs/IDEAS-ROADMAP.md`. ما يبدأ بدون موافقته.
++
++ترتيب الفروع (ولا واحد مدموج، و`main` على حاله): `ui-6` ← `trial-fixes` ← `trial-home` ← `batch-23` (`1aab64c`) ← **`batch-23-fix`**.
++
++| البند | الوصف | الحالة |
++| --- | --- | --- |
++| خطة | `docs/IDEAS-ROADMAP.md` بآخر نسخة | انكتب |
++| 1 | `upgrade_time_factor` من 0.70 لـ 1.0: التدريب الواطي ثم الترقية ما عاد أسرع من التدريب المباشر + اختبار لكل الأنواع والمستويات | انكتب |
++| 2 | تسريع الحقيبة بيشوف مؤقت الهدم وترقية الجنود بنوعهم الصحيح + اختبار | انكتب |
++| 4د | تأكيد قبل تسجيل الخروج (نافذة المدينة والإعدادات)، وإبعاده عن «حذف الحساب» + اختبار | انكتب |
++| 4هـ | قائمة عضو الحلف: «تغيير الرتبة» وبتعرض R4 وR3 وR2 وR1 (القائد R5 بس، زي السيرفر) + اختبار | انكتب |
++| 4و | بطاقة الهجوم بتبويب الدفاع بتختفي عند `0:00`، والحشد اللي المفروض انطلق بيكتب «يتم التحديث…» + اختبار | انكتب |
++| 4ز | `request_id` لإرسال الجيش والتعزيز: نفس الرقم بيرجّع نفس الجيش وما بيخصم مرتين (عمود جديد بجدول `marches`) + اختبار | انكتب |
++| 6 | الفحص الكامل: `flutter analyze`، `flutter test`، `php artisan test`، الـ CI الثلاثة، مطابقة `game:simulate` مع `ui-6` | **لسا** |
++
++**كيف انكتب:** الكود انكتب برّا جهاز التطوير وانركّب كملف patch. قبل التركيب نجح `phpunit` كامل على SQLite (299/299) وطلعت `game:simulate` مطابقة لـ `ui-6`. MySQL وكل اختبارات Flutter و`flutter analyze` **ما اشتغلوا** قبل البند 6.
++
++**ملاحظة عن ترقية الجنود (بدون تغيير، للقرار):** الجنود اللي بالترقية بينشالوا من `troops.count` أول ما تبلّش، فما بيدافعوا عن المدينة وما بينحسبوا بقوتها لحد ما تخلص. وما في إلغاء للترقية بالـ API، مع إن `docs/BATCH-23.md` بيذكر «إرجاعهم عند الإلغاء».
++
++### قائمة المحاكي (لكلود كود لما يرجع، مش لهلأ)
++
++- المعسكرات الأربعة: أماكنها بالمدينة، صفحة المعسكر، وأربع تدريبات مع بعض.
++- ترقية جنود وهدم مبنى وتسريعهم من الحقيبة.
++- شريط الهجوم القادم بالمدينة والخريطة، وبطاقة الدفاع عند `0:00`.
++- تأكيد الخروج، وقائمة «تغيير الرتبة»، على 360×640 وخط 1.3 بالعربي والإنجليزي.
++- إرسال جيش والنت مقطوع ثم إعادة الإرسال: لازم يطلع جيش واحد.
++- اللي ضايل من التجربة الكبيرة: الذاكرة على 15 دقيقة، ونسخة التلفون arm64.
+ 
+ ---
+ 
+diff --git a/docs/IDEAS-ROADMAP.md b/docs/IDEAS-ROADMAP.md
+index 61780d447cb0b3123f287437b22b9f193e3ae75c..9bf04a56b2a0f5fb84481278f5608dfd10d60820 100644
+--- a/docs/IDEAS-ROADMAP.md
++++ b/docs/IDEAS-ROADMAP.md
+@@ -190,6 +190,100 @@
+ | 32 | قاعدة شراء: اللي انشرى ما بينسحب. إذا الغلط منا، اللاعب بيحتفظ فيه | ثقة |
+ | 32 | الحظر إله سبب مكتوب ومدة وزر اعتراض، ورقم بلاغ للدعم | شكاوى حظر بدون جواب |
+ 
++### معسكرات الحشد المتناوبة (دفعة 26، اقتراح 1 يناير)
++
++تطوير لمعسكر الغزاة الكبير الموجود (`big_raider_camp`)، مش نظام جديد. عنا أصلاً سبع أعداء، كل واحد مربوط بطقم حدادة، فما بدنا أسماء ولا مواد جديدة.
++
++- **بكل فترة نوعين:** واحد طقمه حربي وواحد طقمه مدني (بناء أو أبحاث)، حتى ما يضل لاعب بدون فايدة.
++- **التبديل مرتين بالأسبوع بأيام ثابتة**، والحالي والجاي بيبينوا بجدول الأسبوع (27أ).
++- **الجائزة حسب الطقم:** مواد وصفة الطقم نفسه، لأن المواد الست مشتركة بين الأطقم. وبطاقة المعسكر بتكتب «مواد طقم كذا» وكم قطعة بتكفي.
++- **المستويات:** الخمسة الموجودين. الأول بيقدر عليه حلف صغير بلاعبين.
++- **قوة المعسكر بتنقص وبتضل ناقصة (قرار صاحب اللعبة):** كل هجوم بينزّل من جنود المعسكر، واللي بعده بيكمّل على الباقي، لحد ما يتدمر. اليوم الهجوم الخسران بيرجّع المعسكر كامل. البطاقة بتعرض شريط الباقي.
++- **الصعوبة (قرار صاحب اللعبة):** اللاعب بيقدر يهجم لحاله على أي مستوى. الضعيف ممكن يدمّره لحاله، والقوي بيصفّر فيلقه وكله بيصير جرحى، فبدو حلفاء. قبل الإرسال بتطلع مقارنة القوة وتحذير واضح «متوقع تخسر الفيلق كله، جرحى».
++- **تخباية الجيش بالجرحى (قرار صاحب اللعبة):** مسموح اللاعب يضرب معسكر قوي قصداً حتى يصير جيشه جرحى قبل ما يطلع من اللعبة. بتزبط لحد سعة المستشفى الفاضية، والزيادة بتموت. اللي بيهجم عليه بياخد الموارد المكشوفة بس. الثمن: كلفة ووقت العلاج، والمدينة بتضل بدون دفاع.
++- **جائزتين:** جائزة هجوم صغيرة حسب الضرر، حتى لو ما تدمّر، وجائزة تدمير كبيرة لما يخلص.
++- **حد التدمير (قرار صاحب اللعبة):** 5 تدميرات باليوم لكل لاعب، والعداد ظاهر «3/5» قبل الهجوم. الهجوم اللي ما دمّر ما بينحسب من الخمسة. بعد الخامسة ما في أي غنائم لليوم، لا هجوم ولا تدمير، بس بيقدر يساعد حلفه. والبطاقة بتكتبله هيك قبل ما يبعت جيشه.
++- **مين بياخد جائزة التدمير (اقتراح):** كل مين ضرب المعسكر بحد أدنى من الضرر، مش صاحب الضربة الأخيرة لحاله، وكل واحد جائزته كاملة.
++- **جائزة الهجوم** محدودة بالطاقة وبحد يومي، حتى ما تصير أربح من التدمير.
++- **بطاقة المعسكر:** الباقي من قوته بالمئة، وقت التجديد، جوائز الطقم، القوة المقترحة، «مرات التدمير 3/5»، وزرين: استطلاع وحشد. والشريط والوقت ظاهرين فوق المعسكر على الخريطة بدون ضغط.
++- **الهجوم من الحلف بالحشد، وصاحب الحشد بيقدر يطلع لحاله:** اليوم الحشد بدو لاعبين على الأقل. لمعسكرات الغزاة بس بيصير واحد بيكفي. هيك زر واحد «حشد»، واللي بدو يساعد بينضم قبل ما يطلع. اللي بدون حلف بيطلعله زر «انضم لحلف».
++- **الدرع ما بينكسر** باستطلاع معسكر أو الهجوم عليه، ومكتوب هيك على البطاقة.
++- **هدية الأعضاء:** لما حدا بالحلف يدمّر معسكر، باقي الأعضاء بياخدوا هدية صغيرة حتى لو ما شاركوا، بحد يومي منفصل وبدون مواد الطقم. نفس فكرة هدايا الحلف من إنجازات الأعضاء (26).
++- **زر «؟» بالبطاقة** فيه القواعد بأربع أسطر قصيرة.
++- **الاستطلاع** بيعرض كل فرقة وكم باقي منها، وفيه زر مشاركة مع الحلف.
++- **التجديد:** المعسكر بيختفي وبيطلع غيره بعد وقت ظاهر، فالحلف عنده سبب يخلّصه بسرعة. حشد طلع قبل التجديد ما بيضيع.
++- **فرق الصعوبة:** كل مستوى أصعب من اللي قبله بأضعاف واضحة، مش زيادة خفيفة. الأرقام من محاكاتنا.
++- **الجوائز ثابتة ومعروفة**، بدون كلمة «احتمالية».
++- **أعلى مستويين** بيعطوا مادة أعلى جودة من نفس وصفة الطقم، حتى يكون إلهم سبب غير الكمية. بدون مواد جديدة.
++- **الأحجار** من المستويات العالية، نوعها حسب الطقم.
++- **بدون بيع** لطاقة أو محاولات زيادة للحشد.
++- **قبل الاعتماد:** حساب كم يوم بيلزم لطقم كامل لكل جودة، للاعب عادي ونشيط.
++
++### خسائر القتال (قرار صاحب اللعبة، 1 يناير) — بدها دفعة معارك لحالها بعد 23ب
++
++| المعركة | الخسارة |
++| --- | --- |
++| هجوم على مدينة لاعب | قتلى وجرحى. قدام سور عالي وأفخاخ ودفاع قوي بفرق كبير، المهاجم بيخسر جيشه كله و**كلهم قتلى** (قرار صاحب اللعبة). الفرق الأقل خسارته ونسبة قتلاه أقل. المدافع بيتأثر كمان |
++| حشد على مدينة | الخسارة بتتوزع على كل المشاركين حسب جيش كل واحد |
++| قرطبة والمدن والقرى على الخريطة | قتلى وجرحى، ونسبة القتلى قليلة ونفسها بالكل |
++| حرب مملكة ضد مملكة | جرحى بس |
++| معسكرات الغزاة | جرحى لحد سعة المستشفى الفاضية، و**الزيادة قتلى** (قرار صاحب اللعبة). اليوم كلهم جرحى بدون حد. الفيلق الضعيف قدام معسكر قوي بيتصفّر |
++
++**القياس اليوم (بمحاكينا):** جيشين متساويين على سور 25: المهاجم بيخسر حوالي 29%، منهم 9% قتلى. وحتى قدام مدافع أقوى بكثير ما بيوصل 50%. السور بيقوّي المدافع بس، وما بيقتل. والأفخاخ مش مبنية.
++
++**الاقتراح (الأرقام بعد محاكاة):**
++- الخسارة بتكبر مع فرق القوة: الفرق القليل خسارة عادية، والفرق الكبير ممكن يوصل كامل الجيش.
++- نسبة القتلى من خسارة المهاجم بتزيد مع السور والأفخاخ ودفاع المدينة. آلات الحصار بتخففها، فبيصير إلها سبب.
++- الأفخاخ بتنضرب أول إشي، بتقتل مهاجمين، وبتنستهلك وبتنبنى من جديد (تتقدم من 31أ لهاي الدفعة).
++- القاعدة نفسها على المدافع: اللي بيقدر عليه جيش أقوى بكثير بيخسر أكثر، مع حماية المستشفى الموجودة.
++- تحذير قبل الهجوم: «متوقع تخسر جيشك كله، وكلهم قتلى»، حسب معلومات الاستطلاع بس.
++- تقرير المعركة بيبيّن مين قتل: السور، الأفخاخ، الجنود.
++- لاعب جديد تحت الحماية ما بينهجم عليه، زي اليوم.
++- تغيير لمنطق المعارك: ما بينبدأ إلا بموافقة صريحة على جدول قبل وبعد.
++
++- تحذير المستشفى قبل الهجوم على الغزاة: «أسرّة فاضية X، والباقي بيموت». وتخباية الجيش بالجرحى بتزبط بس لحد سعة المستشفى.
++
++**الأبحاث الحربية (قرار صاحب اللعبة): أساس قوة اللاعب**
++
++| | المشاة | الرماة | الفرسان | آلات الحصار |
++| --- | --- | --- | --- | --- |
++| هجوم | موجود | موجود | موجود | موجود |
++| دفاع | جديد | جديد | جديد | موجود |
++| حيوية | جديد | جديد | جديد | جديد |
++
++- بتفيد كل جيوش اللاعب حتى بدون بطل، وبتنجمع مع الأمير والعتاد والأبطال والحيوانات عن طريق `BonusResolver`.
++- الدفاع مدعوم بالمحاكي. **الحيوية مش مدعومة، وبدها تعديل بالمحاكي**، فمكانها دفعة المعارك.
++- **السقف عائق:** سقف الأبحاث 30%، وأبحاث الهجوم اليوم لحالها بتوصل 35% (20% للنوع + 15% عام). أي بحث جديد فوقها ما بيعطي إشي. لازم سقف أعلى للأبحاث وللمجموع، بعد محاكاة وجدول قبل وبعد.
++
++### الفيلق وقاعة الحرب (قرار صاحب اللعبة، 1 يناير)
++
++- **الفيلق لحد 5 أبطال**، وكل بطل إله حمولة جنود. اليوم الحملة ببطل واحد.
++- **قاعة الحرب مبنى جديد** 1–25. مستواها بيحدد أقصى عدد أبطال. اليوم «قاعة الحرب» شاشة بس، والحد 10 لاعبين ثابت.
++- **بالهجوم:** مستوى قاعة **صاحب الحشد** هو اللي بيحسب. كل مشارك بينضم بفيلق لحد 5 أبطال، وفيلق صاحب الحشد محسوب من العدد. مثال: صاحب الحشد + 3 أعضاء = 20 بطل.
++- **بالدفاع:** مستوى قاعة **المدافع** بيحدد كم بطل من حلفه بيقدر يدافع معه. فاللي قاعته أقل بيدافع معه ناس أقل.
++- مسودة أرقام للقياس: مستوى 1 = 10 أبطال، 5 = 20، 10 = 33، 15 = 47، 18 = 54، 20 = 60، 24 = 70، 25 = 80 (قفزة بآخر مستوى).
++- شاشة الحشد بتعرض «35/54 بطل»، وبتمنع الانضمام لما يمتلي.
++- السفارة بتضل للمساعدات ولاستقبال التعزيزات، وبدنا نحدد الفرق بينها وبين القاعة حتى ما يصير مبنيين لنفس الوظيفة.
++- الخسارة بتتوزع على كل مشارك حسب جيشه.
++
++### جوائز أبطال الأحداث والندرات (قرار صاحب اللعبة، 1 يناير)
++
++- **أربع ندرات للأبطال:** عادي، نادر، نخبة، أسطوري. «نخبة» جديدة (23ج).
++- **حد نقاط لكل حدث:** كل لاعب بيوصله بياخد شارات البطل مضمونة. واللي بيتخطاه بيدخل المنافسة على المراكز. اللي ما وصل الحد ما بيدخل الترتيب.
++- **جوائز المراكز فوق المضمون**، وبتختلف حسب حجم الحدث:
++
++| المركز | حدث عادي | حدث كبير |
++| --- | --- | --- |
++| الأول | 20 | 50 |
++| الثاني | 10 | 30 |
++| الثالث | 10 | 20 |
++| 4–10 | 5 | 10 |
++
++- **المضمون (اقتراح):** 20 شارة بالحدث العادي و40 بالكبير، حتى يضل اللاعب النشيط يتقدم وما يكون كل الفرق للعشرة الأوائل. للمقارنة: الأسطوري بدو 270 شارة من نجمة 1 لنجمة 5.
++- **نقاط الترتيب من اللعب بس (اقتراح):** الإنهاء بالذهب والتسريعات المشتراة ما بينحسبوا بنقاط حدث الأبطال، حتى ما تنشرى المراكز بفلوس.
++- كل رقم بملف إعدادات الحدث، فكل حدث إله جدوله. والشاشة بتبيّن: كم ضايل للحد، مركزي هلأ، والفرق بيني وبين اللي فوقي.
++- التعادل: اللي وصل النقاط أول بياخد المركز الأعلى.
++
+ ### خطة الحركة (31 ديسمبر)
+ 
+ الفكرة: حركة خفيفة من صورنا الحالية، بدون مجسمات 3D ولا فيديو. كل حركة بتوقف مع «تقليل الحركة»، وما بتنزّل السلاسة عن قياس ui-5.
+@@ -271,7 +365,7 @@
+ - **القمح:** الجزء المحمي بالمخزن ما بينتهب، **وما بياكله الجيش كمان**. فاللاعب ما بيوصل للصفر أبداً، والجيش الكبير بياكل الزيادة بس. عقوبة الجوع بتتراجع على هالأساس.
+ - **منحنى قوة المباني:** منحنى واحد لكل المباني مضروب بوزن المبنى (زي `base_power` اليوم)، بس بيتسارع بالمستويات العالية بدل المربع، وآخر مستوى إله قفزة واضحة كجائزة.
+ - **مستوى البطل:** سقفه بيطلع بسرعة بالبداية وبعدها أبطأ: نص الطريق (50) حوالي قاعة 10، والـ100 عند 25، بدل زيادة ثابتة.
+-- **سقف للاقتصاد غير سقف الحرب:** بونصات الإنتاج والبناء والبحث والتدريب والعلاج بيصير إلها سقف أعلى من 100% (الرقم من المحاكاة)، فالأوقات الأصلية بتطول واللاعب بيحس بتطوره. **سقف الهجوم والدفاع بيضل زي ما هو.** بدو قرار صاحب اللعبة.
++- **سقف للاقتصاد غير سقف الحرب:** بونصات الإنتاج والبناء والبحث والتدريب والعلاج بيصير إلها سقف أعلى من 100% (الرقم من المحاكاة)، فالأوقات الأصلية بتطول واللاعب بيحس بتطوره. **سقف الهجوم والدفاع بيضل زي ما هو.**
+ - **قوة البطل المعروضة:** من المستوى والنجوم **والمهارات** والعتاد. كل درجة مهارة أو نجمة قوتها أكبر بكتير من اللي قبلها، والأثر بالمعركة بيزيد شوي وبيضل تحت سقف البطل. بطل واحد مكتمل أفضل من عشرة نص نص، والصفحة بتبيّن شو أكثر إشي بيرفع قوته هلأ.
+ - **شكل البحث الجديد:** 10 مستويات بالمرحلة الثانية، البونص بيزيد شوي بكل مستوى، والقوة المعروضة بتقفز. هيك بتضل هدف شهور بدون ما تخرب المعارك.
+ - **وقت مجاني ثابت:** جزء ثابت بينخصم من آخر كل بناء وبحث (عنا اليوم 3 دقايق وبتزيد مع المكانة). بيكبر مع مستوى السفارة أو الحلف، من اللعب.
+@@ -291,6 +385,9 @@
+ - سعر الترقية بدو منحنى جديد: المنحنى الحالي (×1.22 لكل مستوى) بيوصل حوالي 44 مليار دينار للمستوى 100 لحاله.
+ - شكل المنحنى الجديد: زيادة هادية لكل مستوى (أقل من 10% بدل 22%)، والأرقام النهائية من المحاكاة.
+ - **كتب تدريب الأبطال:** غرض بالحقيبة بأحجام مختلفة بيرفع مستوى البطل بدل الدينار أو معه. من المعسكرات والأحداث والمهام بس، **بدون بيع بفلوس ولا بالذهب** لأنه قوة. شاشة وحدة: اختار الكتاب والعدد وشوف وين بيوصل المستوى قبل التأكيد.
++- **ساحة تدريب على الخريطة:** مكان بتحتله زي مناجم الموارد، بس بيعطي خبرة أبطال بدل الموارد. إله مستويات، وبيبين بالبحث بالخريطة. بيكمّل كتب التدريب، وعليه حد يومي حتى ما ينباع أو يتجمّع بحسابات وهمية.
++- **فتح المستويات بالدور للمعسكرات العادية:** لازم تهزم المستوى حتى يفتح اللي بعده، والبحث بيقف عند «أعلى مستوى بتقدر تتحداه». بيحمي الجديد من إرسال جيشه غلط، وبيخلّي «أول فوز» إله معنى. اللاعب الحالي بيتفتحله لحد أعلى مستوى هزمه.
++- **تكرار الهجوم على المعسكرات العادية:** مجاني للكل، بدون ربطه بالمكانة أو الفلوس، بيوقف لما الطاقة تخلص أو المستشفى يمتلي، وبس واللعبة مفتوحة.
+ - **بطل مضمون من اللعب:** أول فوز على مستويات محددة من معسكرات الغزاة بيعطي قطع بطل معروف مسبقاً، وصفحة البطل بتكتب من وين بيجي.
+ - خصائص البطل عند 100 بالمعركة = خصائصه اليوم عند 50، حتى ما يتغير توازن المعارك. اللي بيكبر هو القوة المعروضة. اللاعب الحالي ما بيخسر إشي: مستوى بطله بيتحول بالضعف تقريباً عند الترحيل.
+ 
+diff --git a/server/app/Game/Config/GameConfig.php b/server/app/Game/Config/GameConfig.php
+index 62ee1e8ba6f7d20346b3e155895654ce07ea4dc1..dc6a4d8e475310a789acaf5b00671ca82cf47ba3 100644
+--- a/server/app/Game/Config/GameConfig.php
++++ b/server/app/Game/Config/GameConfig.php
+@@ -331,7 +331,7 @@ public static function campTrainingSpeedPerLevel(): float
+ 
+     public static function troopUpgradeTimeFactor(): float
+     {
+-        return (float) config('game.troops.upgrade_time_factor', 0.70);
++        return (float) config('game.troops.upgrade_time_factor', 1.0);
+     }
+ 
+     public static function troopTierCampLevel(int $tier): int
+diff --git a/server/app/Game/Services/MarchService.php b/server/app/Game/Services/MarchService.php
+index 9f7c84c4c34bb490f1f55619b1da6adabb7d134c..f1c47af54251719e5383d90be2f53896c60a58bd 100644
+--- a/server/app/Game/Services/MarchService.php
++++ b/server/app/Game/Services/MarchService.php
+@@ -155,7 +155,14 @@ public function dispatch(
+         array $troops,
+         string $formation = 'balanced',
+         ?int $heroId = null,
++        ?string $requestId = null,
+     ): March {
++        // A retry of a send whose answer was lost: hand back the army that already left.
++        $sent = $this->findByRequestId($city, $requestId);
++        if ($sent !== null) {
++            return $sent;
++        }
++
+         if (! in_array($purpose, ['gather', 'attack_pve', 'attack_city', March::PURPOSE_REINFORCE], true)) {
+             throw new GameRuleViolation('invalid_purpose', "Unknown march purpose [{$purpose}].");
+         }
+@@ -200,7 +207,7 @@ public function dispatch(
+             $preTargetCityId = (int) $preTile->owner_city_id;
+         }
+ 
+-        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId, $preTargetCityId) {
++        return DB::transaction(function () use ($city, $toX, $toY, $purpose, $normalized, $formation, $heroId, $preTargetCityId, $requestId) {
+             $lockedTargetCity = null;
+             if ($preTargetCityId !== null) {
+                 $ids = array_values(array_unique([$city->id, $preTargetCityId]));
+@@ -215,6 +222,12 @@ public function dispatch(
+                 $city = City::query()->lockForUpdate()->findOrFail($city->id);
+             }
+ 
++            // Again under the city lock: two copies of the same request may arrive together.
++            $sent = $this->findByRequestId($city, $requestId);
++            if ($sent !== null) {
++                return $sent;
++            }
++
+             $activeCount = March::query()
+                 ->where('city_id', $city->id)
+                 ->whereIn('status', March::ACTIVE_STATUSES)
+@@ -349,12 +362,26 @@ public function dispatch(
+                 'arrives_at' => $now->copy()->addSeconds($travelSeconds),
+                 'returns_at' => null,
+                 'status' => March::STATUS_MARCHING,
++                'request_id' => $requestId,
+             ]);
+ 
+             return $march;
+         });
+     }
+ 
++    /** The march this city already sent with the same client request number, if any. */
++    private function findByRequestId(City $city, ?string $requestId): ?March
++    {
++        if ($requestId === null || $requestId === '') {
++            return null;
++        }
++
++        return March::query()
++            ->where('city_id', $city->id)
++            ->where('request_id', $requestId)
++            ->first();
++    }
++
+     /**
+      * Pure read-only preview of travel time, carry load, and march slots before dispatch.
+      * Causes zero side effects: never deducts troops/energy, breaks shields, records progress, or creates a march.
+diff --git a/server/app/Http/Controllers/Api/V1/MapController.php b/server/app/Http/Controllers/Api/V1/MapController.php
+index c53022daafd5e992ea034f7c62bc281850c1cb17..a5248c94d4b4b80f84a54db3624a9328cfa31c50 100644
+--- a/server/app/Http/Controllers/Api/V1/MapController.php
++++ b/server/app/Http/Controllers/Api/V1/MapController.php
+@@ -104,6 +104,7 @@ public function march(Request $request, MarchService $marches): JsonResponse
+             'troops.*.count' => ['required', 'integer', 'min:1'],
+             'formation' => ['nullable', 'string'],
+             'hero_id' => ['nullable', 'integer'],
++            'request_id' => ['nullable', 'string', 'max:64'],
+         ]);
+ 
+         $city = CityController::cityOf($request);
+@@ -115,6 +116,7 @@ public function march(Request $request, MarchService $marches): JsonResponse
+             $data['troops'],
+             $data['formation'] ?? 'balanced',
+             isset($data['hero_id']) ? (int) $data['hero_id'] : null,
++            $data['request_id'] ?? null,
+         );
+ 
+         return response()->json(array_merge(
+diff --git a/server/app/Http/Controllers/Api/V1/ReinforcementController.php b/server/app/Http/Controllers/Api/V1/ReinforcementController.php
+index 0d03f6ab1069d8a804140e7e0ce3cc393d9a7bde..344f2364fb3300f6ba9ee4a21a7a3a5bce742f61 100644
+--- a/server/app/Http/Controllers/Api/V1/ReinforcementController.php
++++ b/server/app/Http/Controllers/Api/V1/ReinforcementController.php
+@@ -41,6 +41,7 @@ public function send(Request $request, MarchService $marches): JsonResponse
+             'troops.*.tier' => ['required', 'integer', 'min:1', 'max:5'],
+             'troops.*.count' => ['required', 'integer', 'min:1'],
+             'hero_id' => ['nullable', 'integer'],
++            'request_id' => ['nullable', 'string', 'max:64'],
+         ]);
+ 
+         $city = CityController::cityOf($request);
+@@ -56,6 +57,7 @@ public function send(Request $request, MarchService $marches): JsonResponse
+             $data['troops'],
+             'balanced',
+             isset($data['hero_id']) ? (int) $data['hero_id'] : null,
++            $data['request_id'] ?? null,
+         );
+ 
+         return response()->json(array_merge(
+diff --git a/server/app/Models/March.php b/server/app/Models/March.php
+index a2b3dfb49e69dee9eac3d2eefc4f5020708bade7..b1408f0b08d0b5e04980fe5741abc4e6988a35d7 100644
+--- a/server/app/Models/March.php
++++ b/server/app/Models/March.php
+@@ -48,6 +48,7 @@ class March extends Model
+         'returns_at',
+         'status',
+         'battle_report_id',
++        'request_id',
+     ];
+ 
+     protected function casts(): array
+diff --git a/server/config/game/troops.php b/server/config/game/troops.php
+index 39f028fcdde952973a584a646d4491330ff36bc8..dc1b954e44b0ecaddb09e87dd231a5de93eaaa90 100644
+--- a/server/config/game/troops.php
++++ b/server/config/game/troops.php
+@@ -70,7 +70,8 @@
+ 
+     // Troop promotion (upgrade lower tier -> higher unlocked tier):
+     // cost = cost(to) - cost(from); time = (seconds(to) - seconds(from)) * upgrade_time_factor.
+-    'upgrade_time_factor' => 0.70,
++    // Must stay >= 1.0: below it, training T1 and promoting beats training the high tier directly.
++    'upgrade_time_factor' => 1.0,
+ 
+     // Queues: 4 parallel training queues (1 per camp), 1 hospital queue.
+     'training_queues' => 4,
+diff --git a/server/database/migrations/2027_01_02_100000_add_request_id_to_marches_table.php b/server/database/migrations/2027_01_02_100000_add_request_id_to_marches_table.php
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e0d2287445b2802aaa7268d9e76e0902bd2497b
+--- /dev/null
++++ b/server/database/migrations/2027_01_02_100000_add_request_id_to_marches_table.php
+@@ -0,0 +1,27 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    /** Additive only: old marches keep a null request_id (many nulls are allowed in a unique index). */
++    public function up(): void
++    {
++        Schema::table('marches', function (Blueprint $table) {
++            $table->string('request_id', 64)->nullable();
++            $table->unique(['city_id', 'request_id'], 'marches_city_request_unique');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('marches', function (Blueprint $table) {
++            $table->dropUnique('marches_city_request_unique');
++        });
++        Schema::table('marches', function (Blueprint $table) {
++            $table->dropColumn('request_id');
++        });
++    }
++};
+diff --git a/server/tests/Feature/Batch23CampsDemolishUpgradeTest.php b/server/tests/Feature/Batch23CampsDemolishUpgradeTest.php
+index 1ff8f65894ba5ef1c24e156e06c91a0aacf496aa..ecf1f73c783eab84b76fd8ac7c4dafcd1794ed1e 100644
+--- a/server/tests/Feature/Batch23CampsDemolishUpgradeTest.php
++++ b/server/tests/Feature/Batch23CampsDemolishUpgradeTest.php
+@@ -217,10 +217,10 @@ public function test_troop_upgrade_costs_difference_only_is_faster_and_reserves_
+         $this->assertSame($t2Cost['wheat'] - $t1Cost['wheat'], $expectedCost['wheat']);
+         $this->assertSame($t2Cost['wood'] - $t1Cost['wood'], $expectedCost['wood']);
+ 
+-        // Upgrade time is strictly faster than training fresh T2: (4.8 - 2.6) * 100 * 0.70 = 154s base, /1.10 = 140s.
++        // Upgrade time is the exact difference: (4.8 - 2.6) * 100 = 220s base, /1.10 = 200s.
+         $upgradeSec = $troops->upgradeSeconds(1, 2, 100, $city, 'infantry');
+         $freshT2Sec = $troops->trainingSeconds(2, 100, $city, 'infantry');
+-        $this->assertSame(140, $upgradeSec);
++        $this->assertSame(200, $upgradeSec);
+         $this->assertLessThan($freshT2Sec, $upgradeSec);
+ 
+         // Rejects locked tier (T4 requires camp Lv16) and invalid tier direction.
+@@ -258,7 +258,7 @@ public function test_troop_upgrade_costs_difference_only_is_faster_and_reserves_
+         ])->assertStatus(422)->assertJsonPath('code', 'training_busy');
+ 
+         // Advance past upgrade time -> 100 T2 arrive, power increases.
+-        Carbon::setTestNow(now()->addSeconds(150));
++        Carbon::setTestNow(now()->addSeconds(210));
+         $after = $this->getJson('/api/v1/city')->assertOk()->json();
+         $this->assertCount(0, $after['army']['upgrade_actions']);
+         $this->assertSame(200, (int) Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 1)->value('count'));
+@@ -266,6 +266,41 @@ public function test_troop_upgrade_costs_difference_only_is_faster_and_reserves_
+         $this->assertSame(app(CityPowerService::class)->totalPower($city->fresh()), (int) $city->fresh()->power);
+     }
+ 
++    public function test_training_low_and_upgrading_never_beats_training_directly(): void
++    {
++        $troops = app(TroopService::class);
++        $count = 1000;
++        $top = max(array_map('intval', array_keys(config('game.troops.tiers'))));
++        $this->assertSame(5, $top);
++
++        foreach (GameConfig::troopTypes() as $type) {
++            for ($from = 1; $from < $top; $from++) {
++                for ($to = $from + 1; $to <= $top; $to++) {
++                    $directSeconds = $troops->trainingSeconds($to, $count);
++                    $directCost = $troops->trainingCost($type, $to, $count);
++
++                    // One jump, then tier by tier.
++                    foreach ([[$from, $to], range($from, $to)] as $path) {
++                        $seconds = $troops->trainingSeconds($from, $count);
++                        $cost = $troops->trainingCost($type, $from, $count);
++                        for ($i = 1; $i < count($path); $i++) {
++                            $seconds += $troops->upgradeSeconds($path[$i - 1], $path[$i], $count);
++                            foreach ($troops->upgradeCost($type, $path[$i - 1], $path[$i], $count) as $res => $amount) {
++                                $cost[$res] += $amount;
++                            }
++                        }
++
++                        $label = "{$type} T{$from} -> T{$to} via ".implode(',', $path);
++                        $this->assertGreaterThanOrEqual($directSeconds, $seconds, $label);
++                        foreach ($directCost as $res => $amount) {
++                            $this->assertGreaterThanOrEqual($amount, $cost[$res], "{$label} {$res}");
++                        }
++                    }
++                }
++            }
++        }
++    }
++
+     public function test_demolish_enforces_protections_caps_time_at_30min_and_refunds_properly(): void
+     {
+         Carbon::setTestNow(Carbon::parse('2026-12-31 12:00:00'));
+diff --git a/server/tests/Feature/MarchRequestIdTest.php b/server/tests/Feature/MarchRequestIdTest.php
+new file mode 100644
+index 0000000000000000000000000000000000000000..906ee2efaa0cebc5b371948e5fe3e3d57bcd6bb6
+--- /dev/null
++++ b/server/tests/Feature/MarchRequestIdTest.php
+@@ -0,0 +1,125 @@
++<?php
++
++namespace Tests\Feature;
++
++use App\Models\City;
++use App\Models\Kingdom;
++use App\Models\MapTile;
++use App\Models\March;
++use App\Models\Troop;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Laravel\Sanctum\Sanctum;
++use Tests\TestCase;
++
++/** A send repeated after a lost answer must never send a second army. */
++class MarchRequestIdTest extends TestCase
++{
++    use RefreshDatabase;
++
++    /** @return array{0: User, 1: City} */
++    private function createPlayer(string $email, int $x, int $y): array
++    {
++        Kingdom::first() ?? Kingdom::create([
++            'slug' => 'cordoba',
++            'name' => 'قرطبة',
++            'timezone' => 'Asia/Riyadh',
++            'map_size' => 500,
++        ]);
++
++        $this->postJson('/api/v1/auth/register', [
++            'name' => 'أمير '.substr(md5($email), 0, 6),
++            'email' => $email,
++            'password' => 'password123',
++            'password_confirmation' => 'password123',
++            'device_name' => 'phpunit',
++            'device_id' => 'dev-'.md5($email),
++        ])->assertCreated();
++
++        $user = User::where('email', $email)->firstOrFail();
++        $city = $user->currentCity();
++        $city->update(['x' => $x, 'y' => $y]);
++        Troop::updateOrCreate(
++            ['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1],
++            ['count' => 100, 'wounded' => 0],
++        );
++        MapTile::create([
++            'kingdom_id' => $city->kingdom_id,
++            'x' => $x + 3,
++            'y' => $y + 4,
++            'type' => 'enemy',
++            'level' => 1,
++            'data' => ['enemy_key' => 'bandits'],
++        ]);
++        Sanctum::actingAs($user);
++
++        return [$user, $city->fresh()];
++    }
++
++    /** @return array<string, mixed> */
++    private function body(City $city, ?string $requestId, int $count = 60): array
++    {
++        return array_filter([
++            'to_x' => $city->x + 3,
++            'to_y' => $city->y + 4,
++            'purpose' => 'attack_pve',
++            'troops' => [['type' => 'infantry', 'tier' => 1, 'count' => $count]],
++            'formation' => 'balanced',
++            'request_id' => $requestId,
++        ], fn ($v) => $v !== null);
++    }
++
++    private function infantry(City $city): int
++    {
++        return (int) Troop::where('city_id', $city->id)->where('type', 'infantry')->where('tier', 1)->value('count');
++    }
++
++    public function test_the_same_request_sends_one_army_and_spends_once(): void
++    {
++        [, $city] = $this->createPlayer('same-request@andalus.test', 200, 200);
++
++        $this->postJson('/api/v1/map/march', $this->body($city, 'abc-1'))->assertOk();
++        $energy = (int) $city->emir()->firstOrFail()->energy;
++        $this->assertSame(40, $this->infantry($city));
++
++        // Only 40 soldiers are left: without the number this retry would be "not enough troops".
++        $this->postJson('/api/v1/map/march', $this->body($city, 'abc-1'))->assertOk();
++
++        $this->assertSame(1, March::where('city_id', $city->id)->count());
++        $this->assertSame(40, $this->infantry($city));
++        $this->assertSame($energy, (int) $city->emir()->firstOrFail()->energy);
++    }
++
++    public function test_another_number_or_no_number_is_a_new_army(): void
++    {
++        [, $city] = $this->createPlayer('new-request@andalus.test', 200, 200);
++
++        $this->postJson('/api/v1/map/march', $this->body($city, 'abc-1', 60))->assertOk();
++        // Refused (too few soldiers or no free march slot), so it was treated as a new army.
++        $this->postJson('/api/v1/map/march', $this->body($city, 'abc-2', 60))->assertStatus(422);
++        $this->postJson('/api/v1/map/march', $this->body($city, null, 60))->assertStatus(422);
++
++        $this->assertSame(1, March::where('city_id', $city->id)->count());
++        $this->assertSame(40, $this->infantry($city));
++    }
++
++    public function test_two_players_may_use_the_same_number(): void
++    {
++        [, $first] = $this->createPlayer('first-request@andalus.test', 200, 200);
++        $this->postJson('/api/v1/map/march', $this->body($first, 'shared'))->assertOk();
++
++        [, $second] = $this->createPlayer('second-request@andalus.test', 260, 260);
++        $this->postJson('/api/v1/map/march', $this->body($second, 'shared'))->assertOk();
++
++        $this->assertSame(1, March::where('city_id', $first->id)->count());
++        $this->assertSame(1, March::where('city_id', $second->id)->count());
++    }
++
++    public function test_a_number_longer_than_64_is_refused(): void
++    {
++        [, $city] = $this->createPlayer('long-request@andalus.test', 200, 200);
++
++        $this->postJson('/api/v1/map/march', $this->body($city, str_repeat('x', 65)))->assertStatus(422);
++        $this->assertSame(0, March::where('city_id', $city->id)->count());
++    }
++}

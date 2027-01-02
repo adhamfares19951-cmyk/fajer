@@ -8,6 +8,7 @@ use App\Models\City;
 use App\Models\InventoryItem;
 use App\Models\TimedAction;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Night 3 / stage 5: one tap picks the speedup that wastes least.
@@ -129,14 +130,26 @@ class SmartSpeedupService
     public function confirm(City $city, TimedAction $action, ?Carbon $now = null): array
     {
         $now ??= now();
-        $preview = $this->preview($city, $action, $now);
 
-        if (($preview['item_key'] ?? null) === null) {
+        return DB::transaction(function () use ($city, $action, $now) {
+            // The timer is locked before the city, the same order InventoryService::use() and
+            // BuildingService take, so two taps of this button queue instead of both reading the
+            // timer as it was before the first one spent anything.
+            $locked = TimedAction::query()->lockForUpdate()->find($action->id);
+            City::query()->lockForUpdate()->findOrFail($city->id);
+
+            abort_if($locked === null || (int) $locked->city_id !== (int) $city->id, 404);
+
+            // Pick against the locked timer, never against the copy the controller read.
+            $preview = $this->preview($city, $locked, $now);
+
+            if (($preview['item_key'] ?? null) === null) {
+                return $preview;
+            }
+
+            $this->inventory->use($city, (string) $preview['item_key'], ['action_id' => (int) $locked->id], $now);
+
             return $preview;
-        }
-
-        $this->inventory->use($city, (string) $preview['item_key'], ['action_id' => (int) $action->id], $now);
-
-        return $preview;
+        });
     }
 }

@@ -130,6 +130,18 @@ class InventoryService
         $finishedDue = false;
 
         $result = DB::transaction(function () use ($city, $itemKey, $def, $category, $target, $now, &$finishedDue) {
+            // A speedup writes the timer and the city, and BuildingService locks the timer first.
+            // Take the same order here, or a speedup and a cancel of the same timer can deadlock.
+            $action = null;
+            if ($category === 'speedup') {
+                $actionId = (int) ($target['action_id'] ?? $target['id'] ?? 0);
+                if ($actionId <= 0) {
+                    throw new GameRuleViolation('invalid_target', 'Select a running timer to speed up.');
+                }
+
+                $action = TimedAction::query()->lockForUpdate()->find($actionId);
+            }
+
             $city = City::query()->lockForUpdate()->findOrFail($city->id);
 
             $item = InventoryItem::query()
@@ -143,12 +155,6 @@ class InventoryService
             }
 
             if ($category === 'speedup') {
-                $actionId = (int) ($target['action_id'] ?? $target['id'] ?? 0);
-                if ($actionId <= 0) {
-                    throw new GameRuleViolation('invalid_target', 'Select a running timer to speed up.');
-                }
-
-                $action = TimedAction::query()->lockForUpdate()->find($actionId);
                 if ($action === null || (int) $action->city_id !== (int) $city->id || $action->status !== TimedAction::STATUS_PENDING) {
                     throw new GameRuleViolation('invalid_target', 'Target timer is not running for this city.');
                 }
