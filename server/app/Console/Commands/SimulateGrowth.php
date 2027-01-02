@@ -303,8 +303,21 @@ class SimulateGrowth extends Command
         $palace = $levels['palace'] ?? 0;
         $out = [];
 
+        // Night 2, stage 8: the same rules the server enforces. The palace level needs its
+        // required buildings first (BuildingService::requiredBuildingsFor), and every other
+        // building needs a palace at least as high as its next level (palaceNeededFor).
         if ($palace < (int) GameConfig::building('palace')['max']) {
-            $out[] = ['palace', $palace + 1];
+            $to = $palace + 1;
+            $ready = true;
+            foreach (GameConfig::palaceRequiredBuildings($to) as $reqType => $reqLevel) {
+                if (($levels[$reqType] ?? 0) < (int) $reqLevel) {
+                    $ready = false;
+                    break;
+                }
+            }
+            if ($ready) {
+                $out[] = ['palace', $to];
+            }
         }
 
         $others = [];
@@ -316,6 +329,9 @@ class SimulateGrowth extends Command
             $level = $levels[$type] ?? 0;
             $unlock = (int) ($definition['unlock'] ?? 0);
             if ($unlock > $palace || $level >= (int) $definition['max']) {
+                continue;
+            }
+            if ($level + 1 > 1 && $palace < $level + 1) {
                 continue;
             }
             $others[] = [$level, (string) $type];
