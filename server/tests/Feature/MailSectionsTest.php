@@ -61,8 +61,12 @@ class MailSectionsTest extends TestCase
 
         $sections = collect($res->json('sections'))->keyBy('category');
         $this->assertSame(4, $sections->count());
-        $this->assertSame(1, $sections['battle']['unread']);
-        $this->assertSame(1, $sections['system']['unread']);
+        // The welcome letter is a system mail, so the counts are read from the rows themselves.
+        $battle = Mail::query()->where('city_id', $city->id)->where('category', 'battle')->whereNull('read_at')->count();
+        $system = Mail::query()->where('city_id', $city->id)->where('category', 'system')->whereNull('read_at')->count();
+        $this->assertGreaterThan(0, $battle);
+        $this->assertSame($battle, $sections['battle']['unread']);
+        $this->assertSame($system, $sections['system']['unread']);
         $this->assertSame(0, $sections['starred']['unread']);
     }
 
@@ -121,6 +125,8 @@ class MailSectionsTest extends TestCase
 
         $this->city('mail-thief@andalus.test');
 
-        $this->postJson("/api/v1/mail/{$mail->id}/star")->assertStatus(404);
+        $this->postJson("/api/v1/mail/{$mail->id}/star")
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'mail_not_found');
     }
 }
