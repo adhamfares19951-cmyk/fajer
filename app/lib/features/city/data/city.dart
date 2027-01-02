@@ -48,7 +48,8 @@ class ResourceStock extends Equatable {
     if (ratePerHour > 0) {
       next = amount >= capacity ? amount : math.min(capacity.toDouble(), next);
     }
-    if (floor > 0 && amount > floor) {
+    if (floor > 0 && ratePerHour < 0) {
+      if (amount <= floor) return amount;
       next = math.max(floor, next);
     }
     return math.max(0.0, next);
