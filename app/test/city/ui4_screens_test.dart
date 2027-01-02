@@ -303,12 +303,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GamePanel), findsNothing);
     expect(find.byType(TabBar), findsNothing);
-    expect(find.byType(PictureCard), findsNWidgets(5));
+    // Night 3 / stage 7 added the donation ranking tile to the hub, so it is six now.
+    expect(find.byType(PictureCard), findsNWidgets(6));
     expect(find.byKey(const ValueKey('open_alliance_war_btn')), findsOneWidget);
     expect(find.byKey(const ValueKey('open_alliance_reinforcements_btn')),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey('open_alliance_tech_btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open_alliance_donations_btn')),
+        findsOneWidget);
     expect(
         find.byKey(const ValueKey('open_alliance_help_btn')), findsOneWidget);
     expect(
