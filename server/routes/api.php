@@ -53,6 +53,7 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
         Route::get('city', [CityController::class, 'show']);
+        Route::get('city/next-steps', [CityController::class, 'nextSteps']);
         Route::get('city/bonuses', [BonusController::class, 'show']);
         Route::get('city/power', [PowerController::class, 'show']);
         Route::get('buildings/{type}/levels', [BuildingLevelsController::class, 'show']);

@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Game\Services\BuildingService;
 use App\Game\Services\ForgeService;
 use App\Game\Services\MarchService;
+use App\Game\Services\NextStepsService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\TroopService;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CityResource;
 use App\Models\City;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CityController extends Controller
@@ -63,5 +65,13 @@ class CityController extends Controller
             'kingdom',
             'user.wallet',
         ]));
+    }
+
+    /** GET /api/v1/city/next-steps — up to three things worth doing now. */
+    public function nextSteps(Request $request, NextStepsService $next): JsonResponse
+    {
+        $city = self::cityOf($request);
+
+        return response()->json(['suggestions' => $next->suggestions($city)]);
     }
 }
