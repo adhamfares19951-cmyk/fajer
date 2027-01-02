@@ -46,9 +46,10 @@ class WorldMapIso {
 
     // Pictures are wider than a tile: ~13% of empty tiles is enough scenery.
     // The mountains are the busiest ground on the map, and the castles standing on
-    // them were drowning in it: they get about half the scenery, and none of the two
-    // tallest pieces.
-    final density = region == 'mountains' ? 6 : 13;
+    // them were drowning in it: they get less scenery, and none of the two tallest
+    // pieces. Not too little either: `world_map_images_test` guards the floor, so the
+    // map never reads empty.
+    final density = region == 'mountains' ? 8 : 13;
     if ((h % 100) >= density) return null;
 
     final pool = switch (region) {
