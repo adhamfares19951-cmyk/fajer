@@ -3,6 +3,7 @@ import '../../../core/clock/server_clock.dart';
 import 'alliance_chat_message.dart';
 import 'city.dart';
 import 'mail.dart';
+import 'social.dart';
 import 'player_profile.dart';
 import 'player_settings.dart';
 import 'reward.dart';
@@ -844,6 +845,63 @@ class CityRepository {
       await _api.get('/city/record');
 
   /// [battleReportId] finds the player's own mail of that battle, however old it is.
+  // Night 3 / stage 3: friends and private messages.
+
+  Future<List<SocialPlayer>> searchPlayers(String query) async {
+    final res = await _api.get('/social/search?q=${Uri.encodeQueryComponent(query)}');
+    return ((res['players'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => SocialPlayer.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<FriendsData> fetchFriends() async =>
+      FriendsData.fromJson(await _api.get('/social/friends'));
+
+  Future<FriendsData> requestFriend(int cityId) async =>
+      FriendsData.fromJson(await _api.post('/social/friends/$cityId'));
+
+  Future<FriendsData> acceptFriend(int cityId) async =>
+      FriendsData.fromJson(await _api.post('/social/friends/$cityId/accept'));
+
+  Future<FriendsData> declineFriend(int cityId) async =>
+      FriendsData.fromJson(await _api.post('/social/friends/$cityId/decline'));
+
+  Future<FriendsData> removeFriend(int cityId) async =>
+      FriendsData.fromJson(await _api.delete('/social/friends/$cityId'));
+
+  Future<List<Conversation>> fetchConversations() async {
+    final res = await _api.get('/social/messages');
+    return ((res['conversations'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Conversation.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<ChatThread> fetchThread(int cityId, {int? before}) async =>
+      ChatThread.fromJson(await _api.get(
+        '/social/messages/$cityId${before == null ? '' : '?before=$before'}',
+      ));
+
+  Future<ChatMessage> sendMessage(int cityId, String body, String clientId) async {
+    final res = await _api.post('/social/messages/$cityId', {
+      'body': body,
+      'client_message_id': clientId,
+    });
+    return ChatMessage.fromJson(Map<String, dynamic>.from(res['message'] as Map));
+  }
+
+  Future<void> markThreadRead(int cityId) async {
+    await _api.post('/social/messages/$cityId/read');
+  }
+
+  Future<String> fetchMessagePolicy() async =>
+      (await _api.get('/social/settings'))['message_policy'] as String;
+
+  Future<String> saveMessagePolicy(String policy) async =>
+      (await _api.put('/social/settings', {'message_policy': policy}))['message_policy']
+          as String;
+
   /// One card per mail section (night 3, stage 2).
   Future<List<MailSection>> fetchMailSections() async {
     final res = await _api.get('/mail/sections');

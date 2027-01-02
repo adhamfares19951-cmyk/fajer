@@ -12,6 +12,7 @@ import '../data/affordability.dart';
 import '../data/city_destination.dart';
 import '../data/city_repository.dart';
 import '../data/mail.dart';
+import '../data/social.dart';
 import '../data/player_profile.dart';
 import '../data/player_settings.dart';
 import '../data/reward.dart';
@@ -551,6 +552,39 @@ class CityCubit extends Cubit<CityState> {
   }
 
   Future<List<BagItem>> fetchInventory() => _repository.fetchInventory();
+
+  Future<List<SocialPlayer>> searchPlayers(String query) =>
+      _repository.searchPlayers(query);
+
+  Future<FriendsData> fetchFriends() => _repository.fetchFriends();
+
+  Future<FriendsData> requestFriend(int cityId) =>
+      _repository.requestFriend(cityId);
+
+  Future<FriendsData> acceptFriend(int cityId) =>
+      _repository.acceptFriend(cityId);
+
+  Future<FriendsData> declineFriend(int cityId) =>
+      _repository.declineFriend(cityId);
+
+  Future<FriendsData> removeFriend(int cityId) =>
+      _repository.removeFriend(cityId);
+
+  Future<List<Conversation>> fetchConversations() =>
+      _repository.fetchConversations();
+
+  Future<ChatThread> fetchThread(int cityId, {int? before}) =>
+      _repository.fetchThread(cityId, before: before);
+
+  Future<ChatMessage> sendMessage(int cityId, String body, String clientId) =>
+      _repository.sendMessage(cityId, body, clientId);
+
+  Future<void> markThreadRead(int cityId) => _repository.markThreadRead(cityId);
+
+  Future<String> fetchMessagePolicy() => _repository.fetchMessagePolicy();
+
+  Future<String> saveMessagePolicy(String policy) =>
+      _repository.saveMessagePolicy(policy);
 
   Future<List<MailSection>> fetchMailSections() =>
       _repository.fetchMailSections();
