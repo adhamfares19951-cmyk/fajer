@@ -31,6 +31,34 @@ class CityRepository {
       .post('/city/buildings', {'type': type, if (plot != null) 'plot': plot}));
 
   /// [mode] is `free` or `gold`.
+
+  /// Night 3 / stage 5: the server picks the speedup that wastes least; this asks what it would spend.
+  Future<Map<String, dynamic>> smartSpeedupPreview(int actionId) async {
+    final res = await _api.post('/city/actions/$actionId/smart-speedup/preview', const {});
+    return Map<String, dynamic>.from((res['preview'] as Map?) ?? const {});
+  }
+
+  Future<City> smartSpeedup(int actionId) async {
+    final res = await _api.post('/city/actions/$actionId/smart-speedup', const {});
+    return _read(Map<String, dynamic>.from((res['city'] as Map?) ?? const {}));
+  }
+
+  /// Cancelling a build or a demolition.
+  Future<Map<String, dynamic>> cancelAction(int actionId) async {
+    final res = await _api.post('/city/actions/$actionId/cancel', const {});
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<Map<String, dynamic>> cancelResearch(int actionId) async {
+    final res = await _api.post('/city/research/$actionId/cancel', const {});
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<Map<String, dynamic>> cancelUpgrade(int actionId) async {
+    final res = await _api.post('/city/troops/upgrade/$actionId/cancel', const {});
+    return Map<String, dynamic>.from(res);
+  }
+
   Future<City> speedup(int actionId, String mode) async =>
       _read(await _api.post('/city/actions/$actionId/speedup', {'mode': mode}));
 

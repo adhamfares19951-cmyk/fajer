@@ -150,6 +150,43 @@ class CityCubit extends Cubit<CityState> {
   Future<void> build(String type, {int? plot}) =>
       _act(() => _repository.build(type, plot: plot));
 
+
+  /// Night 3 / stage 5.
+  Future<Map<String, dynamic>> smartSpeedupPreview(int actionId) =>
+      _repository.smartSpeedupPreview(actionId);
+
+  Future<void> smartSpeedup(int actionId) =>
+      _act(() => _repository.smartSpeedup(actionId));
+
+  Future<Map<String, dynamic>> cancelAction(int actionId) =>
+      _cancel(() => _repository.cancelAction(actionId));
+
+  Future<Map<String, dynamic>> cancelResearch(int actionId) =>
+      _cancel(() => _repository.cancelResearch(actionId));
+
+  Future<Map<String, dynamic>> cancelUpgrade(int actionId) =>
+      _cancel(() => _repository.cancelUpgrade(actionId));
+
+  Future<Map<String, dynamic>> _cancel(
+    Future<Map<String, dynamic>> Function() request,
+  ) async {
+    if (_mustWait()) return const {};
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final res = await request();
+      _showFrom(res);
+      return res;
+    } on ApiException catch (e) {
+      _fail(e);
+      return const {};
+    }
+  }
+
+  void _showFrom(Map<String, dynamic> res) {
+    final city = res['city'];
+    if (city is Map) _show(City.fromJson(Map<String, dynamic>.from(city)));
+  }
+
   Future<void> speedup(
     BuildAction action, {
     required bool withGold,

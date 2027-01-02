@@ -1549,6 +1549,20 @@ class AppStrings {
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_open_report': 'اعرض التقرير',
+      'smart_speedup': 'تسريع ذكي',
+      'smart_speedup_spends': 'بينصرف: {item}',
+      'smart_speedup_after': 'بيضل على المؤقت: {t}',
+      'smart_speedup_left': 'بيضل بالحقيبة: {n}',
+      'smart_speedup_none': 'ما في تسريع بالحقيبة. جرّب الذهب أو استنى.',
+      'smart_speedup_use': 'استعمل',
+      'speedup_minutes': 'تسريع {n} دقيقة',
+      'cancel_action': 'إلغاء',
+      'cancel_confirm_title': 'تلغي المؤقت؟',
+      'cancel_refund': 'بيرجعلك: {r}',
+      'cancel_no_speedup_refund': 'التسريعات اللي انصرفت عليه ما بترجع.',
+      'cancel_confirm_yes': 'إلغاء',
+      'cancel_keep': 'خليه',
+      'cancel_refund_full': 'بيرجعلك كل اللي دفعته على هالمؤقت.',
       'next_steps_title': 'شو أعمل هلأ؟',
       'next_steps_empty': 'ما في شي مستعجل هلأ. ارتاح شوي.',
       'next_steps_go': 'روح',
@@ -3247,6 +3261,20 @@ class AppStrings {
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
       'mail_open_report': 'View report',
+      'smart_speedup': 'Smart speed up',
+      'smart_speedup_spends': 'Spends: {item}',
+      'smart_speedup_after': 'Timer left after: {t}',
+      'smart_speedup_left': 'Left in the bag: {n}',
+      'smart_speedup_none': 'No speedup in the bag. Use gold or wait.',
+      'smart_speedup_use': 'Use it',
+      'speedup_minutes': '{n}-minute speedup',
+      'cancel_action': 'Cancel',
+      'cancel_confirm_title': 'Cancel this timer?',
+      'cancel_refund': 'You get back: {r}',
+      'cancel_no_speedup_refund': 'Speedups already spent on it do not come back.',
+      'cancel_confirm_yes': 'Cancel it',
+      'cancel_keep': 'Keep it',
+      'cancel_refund_full': 'Everything you paid for this timer comes back.',
       'next_steps_title': 'What now?',
       'next_steps_empty': 'Nothing urgent right now. Take a breath.',
       'next_steps_go': 'Go',
@@ -4399,6 +4427,31 @@ class AppStrings {
   String get mailShared => get('mail_shared');
   String get mailOpenReport => get('mail_open_report');
   String get socialTitle => get('social_title');
+  String get smartSpeedup => get('smart_speedup');
+  String get smartSpeedupNone => get('smart_speedup_none');
+  String get smartSpeedupUse => get('smart_speedup_use');
+  String get cancelAction => get('cancel_action');
+  String get cancelConfirmTitle => get('cancel_confirm_title');
+  String get cancelNoSpeedupRefund => get('cancel_no_speedup_refund');
+  String get cancelConfirmYes => get('cancel_confirm_yes');
+  String get cancelKeep => get('cancel_keep');
+  String get cancelRefundFull => get('cancel_refund_full');
+
+  String speedupMinutes(int minutes) =>
+      get('speedup_minutes').replaceAll('{n}', '$minutes');
+
+  String smartSpeedupSpends(String item) =>
+      get('smart_speedup_spends').replaceAll('{item}', item);
+
+  String smartSpeedupAfter(String left) =>
+      get('smart_speedup_after').replaceAll('{t}', left);
+
+  String smartSpeedupLeft(int count) =>
+      get('smart_speedup_left').replaceAll('{n}', '$count');
+
+  String cancelRefund(String refund) =>
+      get('cancel_refund').replaceAll('{r}', refund);
+
   String get nextStepsTitle => get('next_steps_title');
   String get nextStepsEmpty => get('next_steps_empty');
   String get nextStepsGo => get('next_steps_go');

@@ -16,6 +16,7 @@ import '../data/city_destination.dart';
 import '../data/guide_step.dart';
 import 'army_sheet.dart';
 import 'building_sprite.dart';
+import 'cancel_timer.dart';
 import 'building_levels_screen.dart';
 import 'palace_milestones_screen.dart';
 import 'city_iso_scene.dart';
@@ -26,6 +27,7 @@ import 'heroes_screen.dart';
 import 'pets_hunt_screen.dart';
 import 'requirement_line.dart';
 import 'research_sheet.dart';
+import 'smart_speedup.dart';
 
 /// Opens Screen 31 (full-screen `Kit2Screen`) for one place of the city.
 /// Stays live: timers count down, and after a build it turns into the building's page.
@@ -536,6 +538,49 @@ class _BuildingDetails extends StatelessWidget {
                     );
                     if (sure) await cubit.speedup(action, withGold: true);
                   },
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: GameButton(
+                  key: const ValueKey('smart_speedup_button'),
+                  label: s.smartSpeedup,
+                  icon: Icons.auto_awesome,
+                  height: 40,
+                  onTap: state.busy
+                      ? null
+                      : () =>
+                          showSmartSpeedupDialog(context, actionId: action.id),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GameButton(
+                  key: const ValueKey('cancel_timer_button'),
+                  label: s.cancelAction,
+                  variant: GameButtonVariant.red,
+                  height: 40,
+                  onTap: state.busy
+                      ? null
+                      : () async {
+                          final sure = await confirmCancelTimer(
+                            context,
+                            refundLines: [s.cancelRefundFull],
+                          );
+                          if (!sure) return;
+                          final res = await cubit.cancelAction(action.id);
+                          if (!context.mounted) return;
+                          final lines = refundLinesFrom(
+                              s, (res['refunded'] as Map?) ?? const {});
+                          if (lines.isNotEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(lines.join(' '))));
+                          }
+                        },
+                ),
+              ),
+            ],
           ),
         ],
         const SizedBox(height: 10),
