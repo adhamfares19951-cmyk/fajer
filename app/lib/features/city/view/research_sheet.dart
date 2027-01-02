@@ -15,8 +15,10 @@ import '../bloc/city_cubit.dart';
 import '../data/city.dart';
 import '../data/city_destination.dart';
 import '../data/guide_step.dart';
+import 'cancel_timer.dart';
 import 'guide_spotlight.dart';
 import 'requirement_line.dart';
+import 'smart_speedup.dart';
 
 const _branches = ['economy', 'city', 'military', 'defense', 'siege'];
 
@@ -989,6 +991,49 @@ class _ActiveResearchBanner extends StatelessWidget {
                       withGold: false, beginnerFree: true),
             ),
           ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: GameButton(
+                  key: const ValueKey('smart_speedup_button'),
+                  label: s.smartSpeedup,
+                  icon: Icons.auto_awesome,
+                  height: 38,
+                  onTap: state.busy
+                      ? null
+                      : () =>
+                          showSmartSpeedupDialog(context, actionId: action.id),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GameButton(
+                  key: const ValueKey('cancel_timer_button'),
+                  label: s.cancelAction,
+                  variant: GameButtonVariant.red,
+                  height: 38,
+                  onTap: state.busy
+                      ? null
+                      : () async {
+                          final sure = await confirmCancelTimer(
+                            context,
+                            refundLines: [s.cancelRefundFull],
+                          );
+                          if (!sure) return;
+                          final res = await cubit.cancelResearch(action.id);
+                          if (!context.mounted) return;
+                          final lines = refundLinesFrom(
+                              s, (res['refunded'] as Map?) ?? const {});
+                          if (lines.isNotEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(lines.join(' '))));
+                          }
+                        },
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
