@@ -3328,6 +3328,50 @@ void main() {
       }
       await _snap(tester, mapKey, '35_world_map');
       expect(tester.takeException(), isNull);
+
+      final eventsCubit = _PreviewCubit(
+        mailbox,
+        bag,
+        eventsData: {
+          'titles': [
+            {'key': 'sword_of_andalus', 'unlocked': true, 'equipped': true},
+            {'key': 'architect_of_zahra', 'unlocked': true, 'equipped': false},
+            {'key': 'banner_bearer', 'unlocked': true, 'equipped': false},
+            {'key': 'scholar_of_cordoba', 'unlocked': false, 'equipped': false},
+            {'key': 'master_smith', 'unlocked': false, 'equipped': false},
+            {'key': 'ally_of_honor', 'unlocked': false, 'equipped': false},
+          ],
+          'achievements': [
+            {
+              'key': 'palace_builder',
+              'current': 3,
+              'target': 5,
+              'claimed': false,
+              'ready': false,
+              'reward': {
+                'resources': {'dinar': 1500}
+              },
+            },
+          ],
+        },
+      );
+      whenListen(
+        eventsCubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(city: testCity({'gold': 28368}), now: now),
+      );
+
+      final eventsKey = GlobalKey();
+      await tester.pumpWidget(_app(
+        const EventsScreen(initialTab: EventsTab.titles),
+        cubit: eventsCubit,
+        key: eventsKey,
+      ));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      await _snap(tester, eventsKey, '36_events_titles');
+      expect(tester.takeException(), isNull);
     },
     skip: !_runPreview,
   );

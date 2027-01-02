@@ -1624,76 +1624,29 @@ class _TasksScreenState extends State<TasksScreen>
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
       children: [
         Kit2Section(s.tabTitles),
-        for (final t in titles)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _Kit2Box(
-              highlight: t['equipped'] == true,
-              child: Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 40,
-                    child: GameAssetImage(
-                      assetPath: GameArt.title((t['key'] as String?) ?? ''),
-                      width: 40,
-                      height: 40,
-                      decodeWidth: 64,
-                      fallback: Icon(
-                        t['unlocked'] == true
-                            ? Icons.workspace_premium
-                            : Icons.lock,
-                        color: t['unlocked'] == true
-                            ? Kit2Colors.title
-                            : Colors.white38,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      s.titleName((t['key'] as String?) ?? ''),
-                      style: const TextStyle(
-                        color: AppTheme.ivory,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  if (t['unlocked'] == true)
-                    SizedBox(
-                      width: 84,
-                      child: t['equipped'] == true
-                          ? GameButton(
-                              label: s.unequip,
-                              variant: GameButtonVariant.red,
-                              height: 36,
-                              onTap: () async {
-                                final updated = await context
-                                    .read<CityCubit>()
-                                    .equipTitle(null);
-                                if (mounted && updated != null) {
-                                  setState(() => _data = updated);
-                                }
-                              },
-                            )
-                          : GameButton(
-                              label: s.equip,
-                              variant: GameButtonVariant.green,
-                              height: 36,
-                              onTap: () async {
-                                final updated = await context
-                                    .read<CityCubit>()
-                                    .equipTitle(t['key'] as String);
-                                if (mounted && updated != null) {
-                                  setState(() => _data = updated);
-                                }
-                              },
-                            ),
-                    ),
-                ],
+        TileGrid(
+          columns: 3,
+          gap: 8,
+          children: [
+            for (final t in titles)
+              _TitleBadge(
+                titleKey: (t['key'] as String?) ?? '',
+                unlocked: t['unlocked'] == true,
+                equipped: t['equipped'] == true,
+                onTap: () async {
+                  final cubit = context.read<CityCubit>();
+                  final updated = t['equipped'] == true
+                      ? await cubit.equipTitle(null)
+                      : await cubit.equipTitle((t['key'] as String?) ?? '');
+                  if (mounted && updated != null) {
+                    setState(() => _data = updated);
+                  }
+                },
               ),
-            ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
         if (achievements.isNotEmpty) ...[
           const SizedBox(height: 6),
           Kit2Section(s.tasksScreenTitle),
@@ -2113,6 +2066,94 @@ class _EventWeekPanelState extends State<EventWeekPanel> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// One title as a badge in the grid: the medal, its name, and grey while it is locked.
+class _TitleBadge extends StatelessWidget {
+  const _TitleBadge({
+    required this.titleKey,
+    required this.unlocked,
+    required this.equipped,
+    required this.onTap,
+  });
+
+  final String titleKey;
+  final bool unlocked;
+  final bool equipped;
+  final VoidCallback onTap;
+
+  /// Drains the colour out of a medal the player has not earned yet.
+  static const _grey = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final medal = GameAssetImage(
+      assetPath: GameArt.title(titleKey),
+      width: 52,
+      height: 52,
+      decodeWidth: 64,
+      fallback: Icon(
+        unlocked ? Icons.workspace_premium : Icons.lock,
+        color: unlocked ? Kit2Colors.title : Colors.white38,
+      ),
+    );
+    return Semantics(
+      button: unlocked,
+      label: s.titleName(titleKey),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: unlocked ? onTap : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF0A121C),
+                border: Border.all(
+                  color: equipped
+                      ? Kit2Colors.title
+                      : unlocked
+                          ? const Color(0x55D9A441)
+                          : const Color(0x334F5E72),
+                  width: equipped ? 2 : 1,
+                ),
+              ),
+              child: Opacity(
+                opacity: unlocked ? 1 : 0.55,
+                child: unlocked
+                    ? medal
+                    : ColorFiltered(colorFilter: _grey, child: medal),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              s.titleName(titleKey),
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: unlocked ? AppTheme.ivory : AppTheme.sand,
+                fontWeight: FontWeight.w800,
+                fontSize: 10.5,
+              ),
+            ),
+            if (equipped)
+              const Icon(Icons.check_circle, size: 12, color: Kit2Colors.title),
+          ],
+        ),
+      ),
     );
   }
 }
