@@ -50,14 +50,14 @@ class GiftCodeTest extends TestCase
         Sanctum::actingAs($user);
         $gift = $this->code(['gold' => 250], 0, 'welcome250');
 
-        $goldBefore = (int) ($user->wallet()->value('gold') ?? 0);
+        $goldBefore = (int) ($user->fresh()->wallet->gold ?? 0);
 
         $this->postJson('/api/v1/gift-codes/redeem', ['code' => 'WELCOME250'])
             ->assertOk()
             ->assertJsonPath('code', 'WELCOME250')
             ->assertJsonPath('granted.gold', 250);
 
-        $this->assertSame($goldBefore + 250, (int) $user->wallet()->fresh()->gold);
+        $this->assertSame($goldBefore + 250, (int) $user->fresh()->wallet->gold);
         $this->assertSame(1, (int) DB::table('gold_ledger')->where('user_id', $user->id)->where('reason', 'gift_code')->count());
         $this->assertSame(1, (int) $gift->fresh()->uses);
     }
