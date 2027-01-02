@@ -310,7 +310,19 @@ class SimulateGrowth extends Command
             $to = $palace + 1;
             $ready = true;
             foreach (GameConfig::palaceRequiredBuildings($to) as $reqType => $reqLevel) {
-                if (($levels[$reqType] ?? 0) < (int) $reqLevel) {
+                $need = (int) $reqLevel;
+                if ($reqType === 'any_camp') {
+                    $best = 0;
+                    foreach (GameConfig::campTypes() as $campType) {
+                        $best = max($best, (int) ($levels[$campType] ?? 0));
+                    }
+                    if ($best < $need) {
+                        $ready = false;
+                        break;
+                    }
+                    continue;
+                }
+                if (($levels[$reqType] ?? 0) < $need) {
                     $ready = false;
                     break;
                 }
