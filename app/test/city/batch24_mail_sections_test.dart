@@ -88,9 +88,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const ValueKey('mail_sections')), findsOneWidget);
-        for (final key in ['battle', 'scout', 'system', 'starred']) {
+        for (final key in ['battle', 'scout', 'system']) {
           expect(find.byKey(ValueKey('mail_section_$key')), findsOneWidget);
         }
+
+        // The fourth card sits past the edge of a narrow screen; scroll the strip to it.
+        await tester.drag(
+          find.byKey(const ValueKey('mail_sections')),
+          const Offset(-260, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('mail_section_starred')), findsOneWidget);
 
         // The battle card carries the unread count.
         expect(
