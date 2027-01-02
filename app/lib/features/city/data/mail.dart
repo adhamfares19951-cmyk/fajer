@@ -56,7 +56,10 @@ class MailUnreadCounts extends Equatable {
 }
 
 class MailItem extends Equatable {
+  /// Set when the player marked this mail as a favourite (night 3, stage 2).
+  final DateTime? starredAt;
   const MailItem({
+    this.starredAt,
     required this.id,
     required this.category,
     required this.title,
@@ -139,6 +142,7 @@ class MailItem extends Equatable {
   List<Object?> get props => [
         id,
         category,
+        starredAt,
         title,
         titleKey,
         body,

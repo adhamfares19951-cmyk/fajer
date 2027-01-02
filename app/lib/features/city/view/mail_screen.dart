@@ -161,6 +161,62 @@ class _MailScreenState extends State<MailScreen> {
     return all.where((m) => m.category == _tab).toList();
   }
 
+  /// Star or unstar one mail (night 3, stage 2).
+  Future<void> _starOne(int mailId) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    final mail = (_mailbox?.mails ?? const <MailItem>[])
+        .where((m) => m.id == mailId)
+        .firstOrNull;
+    if (mail == null) return;
+
+    setState(() => _acting = true);
+    try {
+      final starred = mail.starredAt == null;
+      await cubit.starMail(mailId, starred: starred);
+      await _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(e is ApiException
+              ? s.error(e.code, network: e.isNetwork)
+              : s.error(null, network: true)),
+          backgroundColor: const Color(0xFFB33A2E),
+        ));
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  /// Share one battle report with the alliance chat (night 3, stage 2).
+  Future<void> _shareOne(int mailId) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+
+    setState(() => _acting = true);
+    try {
+      await cubit.shareMail(mailId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(s.mailShared)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(e is ApiException
+              ? s.error(e.code, network: e.isNetwork)
+              : s.error(null, network: true)),
+          backgroundColor: const Color(0xFFB33A2E),
+        ));
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
   Future<void> _openMail(MailItem mail) async {
     var current = mail;
     if (!mail.isRead) {
@@ -428,6 +484,16 @@ class _MailScreenState extends State<MailScreen> {
             onTap: _acting || (ticked == 0 && unread.forCategory(_tab) == 0)
                 ? null
                 : _markRead,
+          ),
+          (
+            icon: Icons.star_border,
+            label: s.mailStar,
+            onTap: _acting || ticked != 1 ? null : () => _starOne(_ticked.first),
+          ),
+          (
+            icon: Icons.ios_share,
+            label: s.mailShare,
+            onTap: _acting || ticked != 1 ? null : () => _shareOne(_ticked.first),
           ),
           (
             icon: Icons.delete_outline,

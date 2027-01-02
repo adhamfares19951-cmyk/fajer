@@ -1531,6 +1531,9 @@ class AppStrings {
       'mail_tab_scout': 'الاستطلاع',
       'mail_tab_system': 'النظام',
       'mail_tab_starred': 'المفضلة',
+      'mail_star': 'نجمة',
+      'mail_share': 'شارك مع الحلف',
+      'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_empty': 'ما في رسائل بهالقسم حالياً.',
       'mail_claim_all': 'استلام الكل',
       'mail_mark_all_read': 'قراءة الكل',
@@ -3168,6 +3171,9 @@ class AppStrings {
       'mail_tab_scout': 'Scouting',
       'mail_tab_system': 'System',
       'mail_tab_starred': 'Favourites',
+      'mail_star': 'Star',
+      'mail_share': 'Share with alliance',
+      'mail_shared': 'The report is now in the alliance chat.',
       'mail_empty': 'No messages in this tab yet.',
       'mail_claim_all': 'Claim all',
       'mail_mark_all_read': 'Read all',
@@ -4272,6 +4278,9 @@ class AppStrings {
   String get mailTabScout => get('mail_tab_scout');
   String get mailTabSystem => get('mail_tab_system');
   String get mailTabStarred => get('mail_tab_starred');
+  String get mailStar => get('mail_star');
+  String get mailShare => get('mail_share');
+  String get mailShared => get('mail_shared');
   String get mailEmpty => get('mail_empty');
   String get mailClaimAll => get('mail_claim_all');
   String get mailMarkAllRead => get('mail_mark_all_read');
