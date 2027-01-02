@@ -85,6 +85,18 @@ class NextStepsTest extends TestCase
         [, $city] = $this->player('next-wounded@andalus.test');
         Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 10, 'wounded' => 7]);
 
+        // Keep the builder, the House of Wisdom and the camps busy so the wounded are in the top three.
+        foreach (['building_upgrade', 'research', 'troop_train'] as $type) {
+            TimedAction::create([
+                'city_id' => $city->id,
+                'type' => $type,
+                'payload' => [],
+                'started_at' => now(),
+                'finishes_at' => now()->addHour(),
+                'status' => TimedAction::STATUS_PENDING,
+            ]);
+        }
+
         $res = collect($this->getJson('/api/v1/city/next-steps')->assertOk()->json('suggestions'));
         $heal = $res->firstWhere('kind', 'heal_wounded');
 
