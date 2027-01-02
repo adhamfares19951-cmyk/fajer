@@ -2048,11 +2048,11 @@ class _EventWeekPanelState extends State<EventWeekPanel> {
               decoration: BoxDecoration(
                 color: (day['today'] as bool? ?? false)
                     ? const Color(0x223F7D46)
-                    : Kit2Colors.card,
+                    : Kit2Colors.bottom,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: (day['today'] as bool? ?? false)
-                      ? Kit2Colors.good
+                      ? Kit2Colors.mine
                       : Kit2Colors.line,
                 ),
               ),
