@@ -46,6 +46,8 @@ Future<void> _openSheet(
     cubit: cubit,
     locale: locale,
   ));
+  // The strings delegate loads asynchronously; the first frame is empty until it settles.
+  await tester.pumpAndSettle();
   final context = tester.element(find.byType(Scaffold));
   unawaited(showNextStepsSheet(context, onGo: onGo ?? (_) {}));
   await tester.pumpAndSettle();

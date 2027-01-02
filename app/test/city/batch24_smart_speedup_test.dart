@@ -23,6 +23,8 @@ Future<BuildContext> _openCity(
     cubit: cubit,
     locale: locale,
   ));
+  // The strings delegate loads asynchronously; the first frame is empty until it settles.
+  await tester.pumpAndSettle();
   return tester.element(find.byType(Scaffold));
 }
 
