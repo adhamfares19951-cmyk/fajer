@@ -246,9 +246,10 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Emir centered on inside_palace with 4 gear ItemTiles on each side
+          // Emir centered on inside_palace with 4 gear ItemTiles on each side.
+          // Tall enough for the bigger portrait and for four slots on each side.
           SizedBox(
-            height: 318,
+            height: 366,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -299,11 +300,11 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                width: 124,
-                                height: 168,
+                                width: 148,
+                                height: 196,
                                 padding: const EdgeInsets.all(3),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(20),
                                   gradient: const LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -321,7 +322,7 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                                   ],
                                 ),
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(15),
+                                  borderRadius: BorderRadius.circular(17),
                                   child: const EmirPortrait(),
                                 ),
                               ),
@@ -840,20 +841,12 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                         ),
                         const SizedBox(height: 6),
                         Center(
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (final node in stageNodes)
-                                _SkillCircleNode(
-                                  node: node,
-                                  unlocked: unlocked,
-                                  selected: selectedNode?.key == node.key,
-                                  onTap: () => setState(
-                                      () => _selectedSkillKey = node.key),
-                                ),
-                            ],
+                          child: _SkillStageTree(
+                            nodes: stageNodes,
+                            unlocked: unlocked,
+                            selectedKey: selectedNode?.key,
+                            onTap: (key) =>
+                                setState(() => _selectedSkillKey = key),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1810,6 +1803,103 @@ BoxDecoration _box() => BoxDecoration(
       border: Border.all(color: const Color(0x44D9A441)),
     );
 
+/// One stage of the emir's skills as a tree: a fixed three-column grid with the
+/// skills joined by lines, the stage header feeding the first one, so a player sees
+/// what leads to what instead of a loose pile of circles.
+class _SkillStageTree extends StatelessWidget {
+  const _SkillStageTree({
+    required this.nodes,
+    required this.unlocked,
+    required this.selectedKey,
+    required this.onTap,
+  });
+
+  final List<EmirSkillNode> nodes;
+  final bool unlocked;
+  final String? selectedKey;
+  final void Function(String key) onTap;
+
+  static const columns = 3;
+  static const cellWidth = 92.0;
+  static const cellHeight = 96.0;
+  static const circleCenterY = 33.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = nodes.length < columns ? nodes.length : columns;
+    final rows = (nodes.length / columns).ceil();
+    return SizedBox(
+      width: cellWidth * cols,
+      height: cellHeight * rows,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _SkillTreeLines(count: nodes.length, unlocked: unlocked),
+            ),
+          ),
+          for (var i = 0; i < nodes.length; i++)
+            Positioned(
+              left: (i % columns) * cellWidth,
+              top: (i ~/ columns) * cellHeight,
+              width: cellWidth,
+              child: _SkillCircleNode(
+                node: nodes[i],
+                unlocked: unlocked,
+                selected: selectedKey == nodes[i].key,
+                onTap: () => onTap(nodes[i].key),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The lines of a skill stage: the header into the first skill, then each skill
+/// into the next, going down and across between rows.
+class _SkillTreeLines extends CustomPainter {
+  const _SkillTreeLines({required this.count, required this.unlocked});
+
+  final int count;
+  final bool unlocked;
+
+  static Offset _center(int i) => Offset(
+        (i % _SkillStageTree.columns) * _SkillStageTree.cellWidth +
+            _SkillStageTree.cellWidth / 2,
+        (i ~/ _SkillStageTree.columns) * _SkillStageTree.cellHeight +
+            _SkillStageTree.circleCenterY,
+      );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (count < 1) return;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..color = unlocked ? const Color(0x8C7BE08A) : const Color(0x664F5E72);
+    final first = _center(0);
+    canvas.drawLine(Offset(first.dx, 0), first, paint);
+    for (var i = 1; i < count; i++) {
+      final a = _center(i - 1);
+      final b = _center(i);
+      if ((a.dy - b.dy).abs() < 1) {
+        canvas.drawLine(a, b, paint);
+      } else {
+        final elbow = Offset(a.dx, b.dy);
+        canvas.drawLine(a, elbow, paint);
+        canvas.drawLine(elbow, b, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SkillTreeLines old) =>
+      old.count != count || old.unlocked != unlocked;
+}
+
 class _SkillCircleNode extends StatelessWidget {
   const _SkillCircleNode({
     required this.node,
@@ -2097,7 +2187,7 @@ class _SlotTile extends StatelessWidget {
 
     return SizedBox(
       width: 72,
-      height: 70,
+      height: 84,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2109,7 +2199,7 @@ class _SlotTile extends StatelessWidget {
                 picture: GameArt.gear(slot),
                 name: s.slotName(slot),
                 rarity: rarity,
-                bottom: item == null ? null : s.qualityName(item!.quality),
+                // The quality is on the frame; the word for it was crowding the piece.
                 fallbackIcon: _slotIcon(slotType),
                 onTap: onTap,
               ),
@@ -2170,11 +2260,42 @@ class _SlotTile extends StatelessWidget {
                     ),
             ),
           ),
+          // The stones sitting in the piece, so the player sees them without opening it.
+          if (item != null && item!.gems.isNotEmpty)
+            SizedBox(
+              height: 11,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final gem in item!.gems.take(3))
+                    Container(
+                      width: 7,
+                      height: 7,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        color: _gemStoneColor(gem.grade),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: const Color(0xCC0A1220), width: 0.8),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
+
+/// Colour of a socketed stone by its grade: dull grey at one, warm gold at the top.
+Color _gemStoneColor(int grade) => switch (grade) {
+      <= 1 => const Color(0xFFB8C4D6),
+      2 => const Color(0xFF63B6FF),
+      3 => const Color(0xFFB478FF),
+      4 => const Color(0xFFFFC24A),
+      _ => const Color(0xFFFF7A59),
+    };
 
 class _SlotEquipModal extends StatelessWidget {
   const _SlotEquipModal({required this.slot, required this.slotType});
@@ -2833,10 +2954,76 @@ class _LoadoutsCard extends StatelessWidget {
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
+              _SetBonusTotal(emir: emir, sets: city.forge.sets),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// What the equipped pieces give, added up across the sets in play, under the ready
+/// loadouts so a player sees what a loadout is worth before applying it.
+class _SetBonusTotal extends StatelessWidget {
+  const _SetBonusTotal({required this.emir, required this.sets});
+
+  final EmirInfo emir;
+  final List<ForgeSetInfo> sets;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final totals = <String, double>{};
+    for (final entry in emir.setCounts.entries) {
+      final set = sets.where((x) => x.key == entry.key).firstOrNull;
+      if (set == null) continue;
+      final reached =
+          set.setBonuses.keys.where((k) => k <= entry.value).toList()..sort();
+      if (reached.isEmpty) continue;
+      for (final stat in set.setBonuses[reached.last]!.entries) {
+        totals[stat.key] = (totals[stat.key] ?? 0) + stat.value;
+      }
+    }
+    if (totals.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A121C),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x33D9A441)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.setBonusTotal,
+            style: const TextStyle(
+              color: Kit2Colors.title,
+              fontWeight: FontWeight.w900,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Wrap(
+            spacing: 10,
+            runSpacing: 2,
+            children: [
+              for (final stat in totals.entries)
+                Text(
+                  '${s.stat(stat.key)} ${AppStrings.ltr('+${(stat.value * 100).round()}%')}',
+                  style: const TextStyle(
+                    color: Kit2Colors.mine,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

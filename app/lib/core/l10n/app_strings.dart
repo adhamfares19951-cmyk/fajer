@@ -719,6 +719,7 @@ class AppStrings {
       'claim': 'استلام',
       'claimed': 'تم الاستلام',
       'set_bonuses': 'مكافآت الطقم',
+      'set_bonus_total': 'مجموع بونصات الطقم',
       'pieces_one': 'قطعة واحدة',
       'pieces_two': 'قطعتين',
       'pieces_few': '{n} قطع',
@@ -2496,6 +2497,7 @@ class AppStrings {
       'claim': 'Claim',
       'claimed': 'Claimed',
       'set_bonuses': 'Set Bonuses',
+      'set_bonus_total': 'Total set bonuses',
       'pieces_one': '1 pc',
       'pieces_two': '2 pcs',
       'pieces_few': '{n} pcs',
@@ -3748,6 +3750,7 @@ class AppStrings {
   String get claim => get('claim');
   String get claimed => get('claimed');
   String get setBonuses => get('set_bonuses');
+  String get setBonusTotal => get('set_bonus_total');
   String get selectBaseItem => get('select_base_item');
   String get noBaseItem => get('no_base_item');
   String get noItemsYet => get('no_items_yet');

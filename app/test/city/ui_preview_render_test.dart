@@ -1578,7 +1578,23 @@ void main() {
                 'wood_production': 0.0224,
               },
               'power': 400,
-              'gems': [],
+              // Two stones in one piece, so the slot tile shows them without opening it.
+              'gems': [
+                {
+                  'socket': 0,
+                  'gem_key': 'ruby',
+                  'grade': 3,
+                  'stat': 'attack',
+                  'bonus': 0.012,
+                },
+                {
+                  'socket': 1,
+                  'gem_key': 'topaz',
+                  'grade': 2,
+                  'stat': 'defense',
+                  'bonus': 0.009,
+                },
+              ],
             },
             {
               'id': 6,
