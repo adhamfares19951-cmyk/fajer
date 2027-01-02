@@ -125,6 +125,30 @@ void main() {
     }
   });
 
+  test('mountain landmarks stay near one per screenful and both pieces show', () {
+    var mountains = 0;
+    var landmarks = 0;
+    final seen = <String>{};
+    for (var y = 0; y < 500; y++) {
+      for (var x = 0; x < 500; x++) {
+        if (WorldMapViewport.regionAt(x, y, 500) != 'mountains') continue;
+        mountains++;
+        final asset = WorldMapIso.decoAsset(x, y, 'mountains');
+        if (asset == null) continue;
+        if (asset.endsWith('deco_mountain.webp') ||
+            asset.endsWith('deco_rocks.webp')) {
+          landmarks++;
+          seen.add(asset);
+        }
+      }
+    }
+    final ratio = landmarks / mountains;
+    // A 360x560 view at startScale 0.62 shows about 140 tiles: 0.7%..1.3% of them is
+    // roughly one landmark per screen, never a field of them.
+    expect(ratio, inInclusiveRange(0.007, 0.013));
+    expect(seen.length, 2, reason: 'both landmark pieces must appear: $seen');
+  });
+
   test('the scene goes back to front and scenery keeps clear of targets', () {
     final tiles = {
       (20, 20): _tile(20, 20, 'enemy'),

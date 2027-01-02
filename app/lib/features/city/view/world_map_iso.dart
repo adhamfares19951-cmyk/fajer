@@ -49,8 +49,12 @@ class WorldMapIso {
     // so none of them can stand on a castle or hide it.
     if (region == 'mountains') {
       final landmark = (h >> 20) % 100;
-      if (landmark < 3) {
-        return (landmark & 1) == 0
+      // About one landmark per screenful: a 360x560 view at startScale shows roughly
+      // 140 tiles, so 1% of the mountain tiles is a little over one per screen.
+      if (landmark < 1) {
+        // The piece comes from a different bit: with a one-in-a-hundred roll, testing
+        // the roll itself for the piece would always pick the same one.
+        return ((h >> 8) & 1) == 0
             ? 'assets/map_iso/deco_mountain.webp'
             : 'assets/map_iso/deco_rocks.webp';
       }

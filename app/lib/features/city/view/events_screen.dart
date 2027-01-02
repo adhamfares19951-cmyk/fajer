@@ -1628,11 +1628,13 @@ class _TasksScreenState extends State<TasksScreen>
         .firstWhere((a) => true, orElse: () => null);
 
     // One request at a time: a second tap while the server is answering does nothing.
-    Future<void> apply(Future<Map<String, dynamic>?> call) async {
+    // The request itself is passed as a function, so it is not fired before the guard
+    // below has had its say.
+    Future<void> apply(Future<Map<String, dynamic>?> Function() request) async {
       if (_titleBusy) return;
       setState(() => _titleBusy = true);
       try {
-        final updated = await call;
+        final updated = await request();
         // The player may have closed the panel already; the answer still counts.
         if (mounted && updated != null) setState(() => _data = updated);
       } finally {
@@ -1659,15 +1661,15 @@ class _TasksScreenState extends State<TasksScreen>
               // guarded by the panel's own context and the update happens either way.
               onEquip: () {
                 if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                apply(cubit.equipTitle(key));
+                apply(() => cubit.equipTitle(key));
               },
               onUnequip: () {
                 if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                apply(cubit.equipTitle(null));
+                apply(() => cubit.equipTitle(null));
               },
               onClaim: () {
                 if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                apply(cubit.claimAchievement((source?['key'] as String?) ?? ''));
+                apply(() => cubit.claimAchievement((source?['key'] as String?) ?? ''));
               },
             ),
           ),

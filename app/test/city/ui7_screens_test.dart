@@ -121,9 +121,10 @@ void main() {
     await tester.pumpWidget(arabicApp(const EmirForgeScreen(), cubit: mockCity(city)));
     await tester.pump();
 
-    // forge.php: four pieces give stone +5% and wood +5%, and the two-piece
-    // construction bonus is separate, so nothing about construction is reached here.
+    // forge.php: four pieces reach the two-piece bonus (construction 4%) and the
+    // four-piece one (stone 5% and wood 5%). All three, not just the last threshold.
     expect(find.textContaining('+5%', skipOffstage: false), findsNWidgets(2));
+    expect(find.textContaining('+4%', skipOffstage: false), findsWidgets);
     expect(find.textContaining('+12%', skipOffstage: false), findsNothing);
   });
 
@@ -287,6 +288,7 @@ void main() {
       'titles': [
         {'key': 'sword_of_andalus', 'unlocked': true, 'equipped': false},
         {'key': 'banner_bearer', 'unlocked': true, 'equipped': true},
+        {'key': 'architect_of_zahra', 'unlocked': true, 'equipped': false},
         {'key': 'master_smith', 'unlocked': false, 'equipped': false},
       ],
       'achievements': [
@@ -398,6 +400,44 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(() => cubit.claimAchievement('forge_master')).called(1);
+      });
+
+      testWidgets('a second title asked for while the server answers sends nothing ($locale)',
+          (tester) async {
+        phone(tester);
+        final cubit = titlesCubit();
+        final answer = Completer<Map<String, dynamic>?>();
+        when(() => cubit.equipTitle(any())).thenAnswer((_) => answer.future);
+
+        await tester.pumpWidget(arabicApp(
+          const TasksScreen(initialTab: EventsTab.titles),
+          cubit: cubit,
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump();
+
+        Finder inPanel(Finder f) =>
+            find.descendant(of: find.byType(TitleSheetBody), matching: f);
+
+        // First title: the request is in flight, the panel is gone.
+        await tester.tap(find.text(strings.titleName('sword_of_andalus')));
+        await tester.pumpAndSettle();
+        await tester.tap(inPanel(find.text(strings.equip)));
+        await tester.pump();
+
+        // Second title, while the first answer has not arrived yet.
+        await tester.tap(find.text(strings.titleName('architect_of_zahra')));
+        await tester.pumpAndSettle();
+        await tester.tap(inPanel(find.text(strings.equip)));
+        await tester.pump();
+
+        verify(() => cubit.equipTitle('sword_of_andalus')).called(1);
+        verifyNever(() => cubit.equipTitle('architect_of_zahra'));
+
+        answer.complete(titlesData);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('the panel is as wide as the screen ($locale)', (tester) async {
