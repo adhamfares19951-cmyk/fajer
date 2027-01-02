@@ -504,6 +504,7 @@ class WorldMapPainter extends CustomPainter {
   void _paintItem(Canvas canvas, MapSceneItem item) {
     final image = art.image(item.asset,
         width: item.kind == MapItemKind.deco ? _decoWidth : _spriteWidth);
+    if (item.kind == MapItemKind.city) _paintCityShade(canvas, item);
     if (image != null) {
       canvas.drawImageRect(
         image,
@@ -513,6 +514,20 @@ class WorldMapPainter extends CustomPainter {
       );
     }
     if (item.city?['shielded'] == true) _paintShield(canvas, item);
+  }
+
+  /// A soft patch of shade under a castle, so it lifts off the ground it stands on.
+  void _paintCityShade(Canvas canvas, MapSceneItem item) {
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: item.ground,
+        width: item.rect.width * 1.05,
+        height: item.rect.height * 0.42,
+      ),
+      Paint()
+        ..color = const Color(0x59000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
   }
 
   void _paintArmy(
@@ -560,6 +575,9 @@ class WorldMapPainter extends CustomPainter {
 
     // Other regions in view are laid over it with a soft edge.
     final others = <String, Path>{};
+    // The mountain ground is the busiest texture on the map, and the castles standing
+    // on it were getting lost in it: a soft veil calms it without erasing it.
+    final calm = Path();
     for (var y = tiles.minY; y <= tiles.maxY; y++) {
       var from = tiles.minX;
       while (from <= tiles.maxX) {
@@ -573,6 +591,9 @@ class WorldMapPainter extends CustomPainter {
           (others[region] ??= Path())
               .addPolygon(_diamond(from, to, y, y), true);
         }
+        if (region == 'mountains') {
+          calm.addPolygon(_diamond(from, to, y, y), true);
+        }
         from = to + 1;
       }
     }
@@ -581,6 +602,14 @@ class WorldMapPainter extends CustomPainter {
           _groundPaint(region)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26),
         ));
+    if (calm.getBounds().overlaps(world)) {
+      canvas.drawPath(
+        calm,
+        Paint()
+          ..color = const Color(0x4A49522F)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+      );
+    }
 
     // Beyond the edge of the kingdom.
     final corners = [

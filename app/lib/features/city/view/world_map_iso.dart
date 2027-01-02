@@ -45,13 +45,15 @@ class WorldMapIso {
     h ^= h >> 16;
 
     // Pictures are wider than a tile: ~13% of empty tiles is enough scenery.
-    if ((h % 100) >= 13) return null;
+    // The mountains are the busiest ground on the map, and the castles standing on
+    // them were drowning in it: they get about half the scenery, and none of the two
+    // tallest pieces.
+    final density = region == 'mountains' ? 6 : 13;
+    if ((h % 100) >= density) return null;
 
     final pool = switch (region) {
       'mountains' => const [
-          'assets/map_iso/deco_mountain.webp',
           'assets/map_iso/deco_pines.webp',
-          'assets/map_iso/deco_rocks.webp',
           'assets/map_iso/deco_hill.webp',
         ],
       'coasts' => const [

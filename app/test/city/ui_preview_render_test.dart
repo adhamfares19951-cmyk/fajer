@@ -39,6 +39,7 @@ import 'package:fajr_andalus/features/city/view/settings_screen.dart';
 import 'package:fajr_andalus/features/city/view/shop_vip_screen.dart';
 import 'package:fajr_andalus/features/city/view/slot_sheet.dart';
 import 'package:fajr_andalus/features/city/view/tutorial_banner.dart';
+import 'package:fajr_andalus/features/city/view/world_map_screen.dart';
 import 'package:fajr_andalus/features/onboarding/view/loading_screen.dart';
 import 'package:fajr_andalus/features/onboarding/view/story_screen.dart';
 import 'package:fajr_andalus/features/rally/bloc/war_cubit.dart';
@@ -98,6 +99,10 @@ class _PreviewCubit extends MockCityCubit {
   final Map<String, dynamic>? directoryData;
   final AllianceChatPage? chatPage;
   final RankingBoard? cityRankings;
+
+  @override
+  Future<Map<String, dynamic>> fetchMapChunk({int? x, int? y}) async =>
+      _previewMapChunk;
 
   @override
   Future<MailboxData> fetchMail({String? category, int? battleReportId}) async =>
@@ -225,6 +230,48 @@ Widget _app(
       : MultiBlocProvider(providers: providers, child: material);
   return RepaintBoundary(key: key, child: wrapped);
 }
+
+Map<String, dynamic> _mapTile(int x, int y, String type, int level,
+        {Map<String, dynamic> data = const {}, Map<String, dynamic>? city}) =>
+    {
+      'id': x * 1000 + y,
+      'x': x,
+      'y': y,
+      'type': type,
+      'level': level,
+      'remaining': 185000,
+      'data': data,
+      'city': city,
+    };
+
+Map<String, dynamic> _mapCity(int id, String name, int palace,
+        {bool mine = false, bool ally = false, bool shielded = false}) =>
+    {
+      'id': id,
+      'name': name,
+      'palace_level': palace,
+      'power': 128400,
+      'is_mine': mine,
+      'is_ally': ally,
+      'alliance_tag': ally ? 'FJR' : 'QRT',
+      'shielded': shielded,
+    };
+
+/// A block of the mountains, where the ground used to swallow the castles.
+final _previewMapChunk = <String, dynamic>{
+  'map_size': 500,
+  'radius': 6,
+  'center_x': 100,
+  'center_y': 100,
+  'tiles': [
+    _mapTile(100, 100, 'city', 12, city: _mapCity(1, 'غرناطة', 12, mine: true)),
+    _mapTile(103, 105, 'city', 9, city: _mapCity(2, 'فرسان إشبيلية', 9, ally: true)),
+    _mapTile(97, 98, 'city', 17, city: _mapCity(3, 'طليطلة', 17, shielded: true)),
+    _mapTile(103, 101, 'enemy', 4, data: {'enemy_key': 'bandits'}),
+    _mapTile(100, 102, 'resource', 5, data: {'resource': 'wood'}),
+    _mapTile(104, 103, 'big_raider_camp', 3),
+  ],
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -3235,4 +3282,37 @@ void main() {
       skip: !_runPreview,
     );
   }
+
+  testWidgets(
+    'renders UI-7 screens (world map, forge, heroes, events) at 360x640',
+    (tester) async {
+      await _loadBundledFonts();
+      GameAudio.instance.setReducedMotion(true);
+      addTearDown(() => GameAudio.instance.setReducedMotion(false));
+
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final mapCubit = _PreviewCubit(mailbox, bag);
+      whenListen(
+        mapCubit,
+        const Stream<CityState>.empty(),
+        initialState: CityState(
+          city: testCity({'x': 100, 'y': 100, 'palace_level': 15}),
+          now: now,
+        ),
+      );
+
+      final mapKey = GlobalKey();
+      await tester.pumpWidget(
+          _app(const WorldMapScreen(), cubit: mapCubit, key: mapKey));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      await _snap(tester, mapKey, '35_world_map');
+      expect(tester.takeException(), isNull);
+    },
+    skip: !_runPreview,
+  );
 }
