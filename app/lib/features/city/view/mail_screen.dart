@@ -488,12 +488,12 @@ class _MailScreenState extends State<MailScreen> {
           (
             icon: Icons.star_border,
             label: s.mailStar,
-            onTap: _acting || ticked != 1 ? null : () => _starOne(_ticked.first),
+            onTap: _acting || ticked != 1 ? null : () => _starOne(_ticked.first.id),
           ),
           (
             icon: Icons.ios_share,
             label: s.mailShare,
-            onTap: _acting || ticked != 1 ? null : () => _shareOne(_ticked.first),
+            onTap: _acting || ticked != 1 ? null : () => _shareOne(_ticked.first.id),
           ),
           (
             icon: Icons.delete_outline,
