@@ -16,6 +16,7 @@ import '../../../core/widgets/game_asset_image.dart';
 import '../../rally/view/war_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/alliance_chat_message.dart';
+import 'battle_report_screen.dart';
 import 'block_player.dart';
 import 'player_profile_dialog.dart';
 
@@ -683,6 +684,33 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
     _showBanner(s.error(e.code, network: e.isNetwork), isError: true);
   }
 
+  /// Opens the report a shared message carries (night 3, stage 2).
+  Future<void> _openSharedReport(AllianceChatMessage msg) async {
+    final s = AppStrings.of(context);
+    final cubit = context.read<CityCubit>();
+    try {
+      final mail = await cubit.fetchSharedBattleReport(msg.id);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => BattleReportScreen(
+          mail: mail,
+          now: DateTime.now().toUtc(),
+          onDelete: () async {},
+        ),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(e is ApiException
+              ? s.error(e.code, network: e.isNetwork)
+              : s.error(null, network: true)),
+          backgroundColor: const Color(0xFFB33A2E),
+        ));
+    }
+  }
+
   Future<void> _openMessageActions(AllianceChatMessage msg) async {
     if (msg.isMine || msg.status != AllianceChatDeliveryStatus.sent) return;
     final s = AppStrings.of(context);
@@ -1138,6 +1166,31 @@ class _AllianceChatScreenState extends State<AllianceChatScreen>
                     : msg.body,
                 style: const TextStyle(color: AppTheme.ivory, fontSize: 13.5),
               ),
+              if (msg.isBattleShare) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    key: ValueKey('chat_battle_report_${msg.id}'),
+                    onPressed: () => _openSharedReport(msg),
+                    icon: const Icon(Icons.flag_outlined,
+                        size: 15, color: Kit2Colors.title),
+                    label: Text(
+                      s.mailOpenReport,
+                      style: const TextStyle(
+                        color: Kit2Colors.title,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: const Size(0, 28),
+                    ),
+                  ),
+                ),
+              ],
               if (msg.isRallyNotice) ...[
                 const SizedBox(height: 6),
                 Align(

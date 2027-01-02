@@ -1534,6 +1534,7 @@ class AppStrings {
       'mail_star': 'نجمة',
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
+      'mail_open_report': 'اعرض التقرير',
       'mail_empty': 'ما في رسائل بهالقسم حالياً.',
       'mail_claim_all': 'استلام الكل',
       'mail_mark_all_read': 'قراءة الكل',
@@ -3174,6 +3175,7 @@ class AppStrings {
       'mail_star': 'Star',
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
+      'mail_open_report': 'View report',
       'mail_empty': 'No messages in this tab yet.',
       'mail_claim_all': 'Claim all',
       'mail_mark_all_read': 'Read all',
@@ -4281,6 +4283,7 @@ class AppStrings {
   String get mailStar => get('mail_star');
   String get mailShare => get('mail_share');
   String get mailShared => get('mail_shared');
+  String get mailOpenReport => get('mail_open_report');
   String get mailEmpty => get('mail_empty');
   String get mailClaimAll => get('mail_claim_all');
   String get mailMarkAllRead => get('mail_mark_all_read');

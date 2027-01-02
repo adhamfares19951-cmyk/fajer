@@ -55,6 +55,9 @@ class AllianceChatMessage extends Equatable {
   final bool isMine;
 
   bool get isRallyNotice => type == 'rally_open' && meta != null;
+
+  /// A battle report shared to the alliance (night 3, stage 2).
+  bool get isBattleShare => type == 'battle_report_share' && meta != null;
   final DateTime? createdAt;
   final AllianceChatDeliveryStatus status;
   final String? errorCode;

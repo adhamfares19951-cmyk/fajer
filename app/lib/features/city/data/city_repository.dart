@@ -861,6 +861,14 @@ class CityRepository {
     return MailItem.fromJson(Map<String, dynamic>.from(res['mail'] as Map));
   }
 
+  /// The report behind a shared alliance message (night 3, stage 2).
+  Future<MailItem> fetchSharedBattleReport(int messageId) async {
+    final res = await _api.get('/alliance/chat/$messageId/battle-report');
+    return MailItem.fromJson(
+      Map<String, dynamic>.from(res['report'] as Map),
+    );
+  }
+
   /// Share a battle report with the alliance chat.
   Future<Map<String, dynamic>> shareMail(int mailId) async {
     final res = await _api.post('/mail/$mailId/share');

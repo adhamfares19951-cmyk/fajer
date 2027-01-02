@@ -122,13 +122,42 @@ class BattleShareService
             throw new GameRuleViolation('report_gone', 'That battle report is no longer available.');
         }
 
+        // The app opens this with the same battle report screen a mail uses, so the answer is
+        // shaped like a battle mail. Formations and heroes of the other side are not added here:
+        // the payload carries exactly what the report itself already holds.
+        $attackerName = (string) (City::query()->whereKey($report->attacker_city_id)->value('name') ?? '—');
+        $defenderName = $report->defender_city_id === null
+            ? (string) ($report->target_label ?? '—')
+            : (string) (City::query()->whereKey($report->defender_city_id)->value('name') ?? '—');
+        $winner = (string) $report->winner;
+
         return [
+            'id' => 0,
+            'category' => 'battle',
+            'title' => $defenderName,
+            'title_key' => 'mail_battle_'.($winner === 'attacker' ? 'victory' : 'defeat'),
             'battle_report_id' => (int) $report->id,
-            'mode' => $report->mode,
-            'winner' => $report->winner,
-            'target_label' => $report->target_label,
-            'result' => $report->result,
+            'has_attachments' => false,
+            'read_at' => null,
+            'starred_at' => null,
+            'expires_at' => null,
             'created_at' => $report->created_at?->toIso8601String(),
+            'data' => [
+                'battle_report_id' => (int) $report->id,
+                'mode' => $report->mode,
+                'target_label' => $report->target_label,
+                'winner' => $winner,
+                'side' => 'attacker',
+                'outcome' => $winner === 'attacker' ? 'victory' : 'defeat',
+                'opponent' => $defenderName,
+                'attacker_name' => $attackerName,
+                'defender_name' => $defenderName,
+                'attacker' => (array) ($report->result['attacker'] ?? []),
+                'defender' => (array) ($report->result['defender'] ?? []),
+                'loot' => (array) ($report->result['loot'] ?? []),
+                'reasons' => (array) ($report->result['reasons'] ?? []),
+                'round_log' => $report->round_log ?? [],
+            ],
         ];
     }
 }
