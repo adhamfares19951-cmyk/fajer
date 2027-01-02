@@ -58,8 +58,10 @@ class SimulateWar extends Command
         $rows = [];
         foreach ([1, 3, 5] as $heroes) {
             $hero = WarSimulation::heroBonuses($heroes);
+            // The defender has no heroes here on purpose: the question is what MY heroes add, not
+            // what two equal legions do to each other.
             $attackOnly = WarSimulation::batch($army, 'balanced', $army, 'balanced', $cfg, $battles, ['all_attack' => $hero['all_attack']], [], 0.0, $seed);
-            $both = WarSimulation::batch($army, 'balanced', $army, 'balanced', $cfg, $battles, $hero, $hero, 0.0, $seed);
+            $both = WarSimulation::batch($army, 'balanced', $army, 'balanced', $cfg, $battles, $hero, [], 0.0, $seed);
             $rows[] = [
                 "{$heroes} heroes",
                 sprintf('%.0f%%', $hero['all_attack'] * 100),
