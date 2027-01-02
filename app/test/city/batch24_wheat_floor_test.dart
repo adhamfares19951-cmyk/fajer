@@ -41,7 +41,8 @@ void main() {
       ).amountAfter(const Duration(hours: 1), floor: 300);
     }
 
-    expect(once, 1000);
+    // 5000 - 1000/h × 5h = 0, so the protected amount (300) is where it stops.
+    expect(once, 300);
     expect(amount, once);
   });
 
