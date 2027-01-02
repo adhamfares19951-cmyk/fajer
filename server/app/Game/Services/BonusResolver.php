@@ -14,6 +14,39 @@ use App\Models\City;
 class BonusResolver
 {
     /**
+     * A scope is one payload being built. Inside it the same question gets the same answer, because
+     * nothing in a payload build writes: the city screen asks for a bonus dozens of times (once per
+     * building, per catalog entry, per research node, per troop type) and every ask used to re-read
+     * the research, the heroes, the gear, the gems, the pets, the titles and the alliance tech.
+     *
+     * Outside a scope nothing is cached, so a caller that changes the city and asks again always
+     * gets the new answer.
+     *
+     * @var array<string, array<string, float>>
+     */
+    private static array $scoped = [];
+
+    private static int $scopeDepth = 0;
+
+    public static function beginScope(): void
+    {
+        if (self::$scopeDepth === 0) {
+            self::$scoped = [];
+        }
+
+        self::$scopeDepth++;
+    }
+
+    public static function endScope(): void
+    {
+        self::$scopeDepth = max(0, self::$scopeDepth - 1);
+
+        if (self::$scopeDepth === 0) {
+            self::$scoped = [];
+        }
+    }
+
+    /**
      * Resolve all active bonuses for a city, applying per-source and global caps.
      *
      * @param  array<string, mixed>  $context  Optional context (e.g. hero_id for march-scoped bonuses).
@@ -21,7 +54,17 @@ class BonusResolver
      */
     public function all(City $city, array $context = []): array
     {
-        return $this->aggregate($this->collectBySource($city, $context));
+        if (self::$scopeDepth === 0) {
+            return $this->aggregate($this->collectBySource($city, $context));
+        }
+
+        $slot = $city->getKey().'|'.($context === [] ? '' : (string) json_encode($context));
+
+        if (! array_key_exists($slot, self::$scoped)) {
+            self::$scoped[$slot] = $this->aggregate($this->collectBySource($city, $context));
+        }
+
+        return self::$scoped[$slot];
     }
 
     /** Resolve a single stat bonus for a city. */

@@ -35,8 +35,26 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class CityResource extends JsonResource
 {
-    /** @return array<string, mixed> */
+    /**
+     * One payload build: the bonuses are read once here instead of once per building, per catalog
+     * entry and per research node. Nothing inside a payload build writes, so the answer cannot go
+     * stale within it, and the scope is closed before the response leaves.
+     *
+     * @return array<string, mixed>
+     */
     public function toArray(Request $request): array
+    {
+        BonusResolver::beginScope();
+
+        try {
+            return $this->payload($request);
+        } finally {
+            BonusResolver::endScope();
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Request $request): array
     {
         $service = app(ResourceService::class);
         $builder = app(BuildingService::class);
