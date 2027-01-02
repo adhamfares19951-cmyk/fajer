@@ -845,6 +845,16 @@ class CityRepository {
       await _api.get('/city/record');
 
   /// [battleReportId] finds the player's own mail of that battle, however old it is.
+  // Night 3 / stage 4: who attacked me in the last three days.
+
+  Future<List<RevengeTarget>> fetchRevenge() async {
+    final res = await _api.get('/city/revenge');
+    return ((res['attackers'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => RevengeTarget.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   // Night 3 / stage 3: friends and private messages.
 
   Future<List<SocialPlayer>> searchPlayers(String query) async {

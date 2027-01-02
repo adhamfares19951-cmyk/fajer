@@ -1549,6 +1549,14 @@ class AppStrings {
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_open_report': 'اعرض التقرير',
+      'revenge_title': 'اللي هاجموني',
+      'revenge_empty': 'ما حدا هاجمك بآخر ٣ أيام.',
+      'revenge_attacks': 'هجمات: {n}',
+      'revenge_took': 'أخذ منك',
+      'revenge_show_on_map': 'اعرضه على الخريطة',
+      'revenge_shielded': 'عليه درع.',
+      'revenge_palace_gap': 'فرق القصر بيمنع الهجوم.',
+      'revenge_blocked': 'ما بينفع تهاجمه هلأ.',
       'social_title': 'الأصدقاء والرسائل',
       'social_friends': 'الأصدقاء',
       'social_messages': 'الرسائل',
@@ -3223,6 +3231,14 @@ class AppStrings {
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
       'mail_open_report': 'View report',
+      'revenge_title': 'Who attacked me',
+      'revenge_empty': 'Nobody attacked you in the last 3 days.',
+      'revenge_attacks': 'Attacks: {n}',
+      'revenge_took': 'Took from you',
+      'revenge_show_on_map': 'Show on map',
+      'revenge_shielded': 'They are shielded.',
+      'revenge_palace_gap': 'The palace gap blocks an attack.',
+      'revenge_blocked': 'You cannot attack them right now.',
       'social_title': 'Friends and messages',
       'social_friends': 'Friends',
       'social_messages': 'Messages',
@@ -4351,6 +4367,14 @@ class AppStrings {
   String get mailShared => get('mail_shared');
   String get mailOpenReport => get('mail_open_report');
   String get socialTitle => get('social_title');
+  String get revengeTitle => get('revenge_title');
+  String get revengeEmpty => get('revenge_empty');
+  String get revengeTook => get('revenge_took');
+  String get revengeShowOnMap => get('revenge_show_on_map');
+  String get revengeShielded => get('revenge_shielded');
+  String get revengePalaceGap => get('revenge_palace_gap');
+  String get revengeBlocked => get('revenge_blocked');
+  String revengeAttacks(int n) => fillAll('revenge_attacks', {'n': exactAmount(n)});
   String get socialFriends => get('social_friends');
   String get socialMessages => get('social_messages');
   String get socialSearchHint => get('social_search_hint');

@@ -28,6 +28,7 @@ import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
 import 'package:fajr_andalus/features/city/view/inventory_screen.dart';
 import 'package:fajr_andalus/features/city/view/mail_screen.dart';
 import 'package:fajr_andalus/features/city/view/social_screen.dart';
+import 'package:fajr_andalus/features/city/view/revenge_screen.dart';
 import 'package:fajr_andalus/features/city/view/palace_milestones_screen.dart';
 import 'package:fajr_andalus/features/city/view/pets_hunt_screen.dart';
 import 'package:fajr_andalus/features/city/view/power_breakdown_screen.dart';
@@ -457,6 +458,7 @@ void main() {
         'BattleScreen': const BattleScreen(),
         'MailScreen': const MailScreen(),
         'SocialScreen': const SocialScreen(),
+        'RevengeScreen': const RevengeScreen(),
         'InventoryScreen': const InventoryScreen(),
         'PowerBreakdownScreen': const PowerBreakdownScreen(),
         'BuildingLevelsScreen':

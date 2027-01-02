@@ -138,3 +138,51 @@ class ChatThread extends Equatable {
   @override
   List<Object?> get props => [messages, hasMore];
 }
+
+/// One attacker from the last three days (night 3, stage 4).
+class RevengeTarget extends Equatable {
+  const RevengeTarget({
+    required this.cityId,
+    required this.name,
+    required this.x,
+    required this.y,
+    required this.attacks,
+    this.allianceTag,
+    this.loot = const {},
+    this.canAttack = true,
+    this.blockedReason,
+    this.lastAt,
+  });
+
+  factory RevengeTarget.fromJson(Map<String, dynamic> json) => RevengeTarget(
+        cityId: (json['city_id'] as num).toInt(),
+        name: json['name'] as String,
+        x: (json['x'] as num).toInt(),
+        y: (json['y'] as num).toInt(),
+        attacks: (json['attacks'] as num?)?.toInt() ?? 0,
+        allianceTag: json['alliance_tag'] as String?,
+        loot: ((json['loot'] as Map?) ?? const {}).map(
+          (k, v) => MapEntry(k as String, (v as num).toInt()),
+        ),
+        canAttack: (json['can_attack'] as bool?) ?? true,
+        blockedReason: json['blocked_reason'] as String?,
+        lastAt: json['last_at'] == null
+            ? null
+            : DateTime.parse(json['last_at'] as String).toUtc(),
+      );
+
+  final int cityId;
+  final String name;
+  final int x;
+  final int y;
+  final int attacks;
+  final String? allianceTag;
+  final Map<String, int> loot;
+  final bool canAttack;
+  final String? blockedReason;
+  final DateTime? lastAt;
+
+  @override
+  List<Object?> get props =>
+      [cityId, name, x, y, attacks, allianceTag, loot, canAttack, blockedReason];
+}

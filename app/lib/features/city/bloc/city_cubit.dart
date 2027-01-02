@@ -553,6 +553,8 @@ class CityCubit extends Cubit<CityState> {
 
   Future<List<BagItem>> fetchInventory() => _repository.fetchInventory();
 
+  Future<List<RevengeTarget>> fetchRevenge() => _repository.fetchRevenge();
+
   Future<List<SocialPlayer>> searchPlayers(String query) =>
       _repository.searchPlayers(query);
 

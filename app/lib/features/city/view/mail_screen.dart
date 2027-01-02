@@ -14,6 +14,7 @@ import '../data/battle_report_view.dart';
 import '../data/guide_step.dart';
 import '../data/mail.dart';
 import 'battle_report_screen.dart';
+import 'revenge_screen.dart';
 import 'guide_spotlight.dart';
 import 'mail_text.dart';
 import 'reward_dialog.dart';
@@ -484,6 +485,15 @@ class _MailScreenState extends State<MailScreen> {
             onTap: _acting || (ticked == 0 && unread.forCategory(_tab) == 0)
                 ? null
                 : _markRead,
+          ),
+          (
+            icon: Icons.shield_outlined,
+            label: s.revengeTitle,
+            onTap: _acting
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const RevengeScreen(),
+                    )),
           ),
           (
             icon: Icons.star_border,
