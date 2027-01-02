@@ -222,4 +222,12 @@ class AllianceController extends Controller
             'alliance' => $alliances->presentPublicAlliance($city, $updated->fresh()),
         ]);
     }
+
+    /** GET /api/v1/alliance/donations — the ranking, this week and all time. */
+    public function donations(Request $request, AllianceService $alliances): JsonResponse
+    {
+        $city = CityController::cityOf($request);
+
+        return response()->json($alliances->donationRanking($city));
+    }
 }

@@ -79,6 +79,67 @@ class AllianceService
         ])->values()->all();
     }
 
+
+    /**
+     * Night 3 / stage 7: the donation ranking, this week and all time.
+     *
+     * @return array{week_start: string, recorded_from: string|null, week: array<int, array<string, mixed>>, total: array<int, array<string, mixed>>, me: array<string, mixed>}
+     */
+    public function donationRanking(City $viewer): array
+    {
+        $member = $this->requireMember($viewer);
+        $alliance = Alliance::query()->findOrFail($member->alliance_id);
+        $tz = $viewer->kingdom->timezone;
+        $weekStart = now($tz)->startOfWeek()->toDateString();
+
+        $members = AllianceMember::query()
+            ->where('alliance_id', $alliance->id)
+            ->with('city')
+            ->get();
+
+        $weekRows = DB::table('alliance_donation_weeks')
+            ->where('alliance_id', $alliance->id)
+            ->where('week_start', $weekStart)
+            ->pluck('amount', 'city_id');
+
+        $week = $members
+            ->map(fn (AllianceMember $m) => [
+                'city_id' => (int) $m->city_id,
+                'name' => (string) ($m->city?->name ?? ''),
+                'amount' => (int) ($weekRows[$m->city_id] ?? 0),
+            ])
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+
+        $total = $members
+            ->map(fn (AllianceMember $m) => [
+                'city_id' => (int) $m->city_id,
+                'name' => (string) ($m->city?->name ?? ''),
+                'amount' => (int) $m->total_donated,
+            ])
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+
+        $recordedFrom = DB::table('alliance_donation_weeks')
+            ->where('alliance_id', $alliance->id)
+            ->min('week_start');
+
+        $me = [
+            'week' => (int) ($weekRows[$viewer->id] ?? 0),
+            'total' => (int) $member->total_donated,
+        ];
+
+        return [
+            'week_start' => $weekStart,
+            'recorded_from' => $recordedFrom === null ? null : (string) $recordedFrom,
+            'week' => $week,
+            'total' => $total,
+            'me' => $me,
+        ];
+    }
+
     /** Create a new alliance using dinar (never gold). */
     public function create(
         City $city,
@@ -871,6 +932,30 @@ class AllianceService
             $member->donations_today += 1;
             $member->last_active_at = now();
             $member->save();
+
+            // Night 3 / stage 7: the same amount, kept by week, so the ranking can show "this week".
+            $weekStart = now($city->kingdom->timezone)->startOfWeek()->toDateString();
+            $week = DB::table('alliance_donation_weeks')
+                ->where('alliance_id', $alliance->id)
+                ->where('city_id', $city->id)
+                ->where('week_start', $weekStart)
+                ->lockForUpdate()
+                ->first();
+
+            if ($week === null) {
+                DB::table('alliance_donation_weeks')->insert([
+                    'alliance_id' => $alliance->id,
+                    'city_id' => $city->id,
+                    'week_start' => $weekStart,
+                    'amount' => $amount,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('alliance_donation_weeks')
+                    ->where('id', $week->id)
+                    ->update(['amount' => (int) $week->amount + $amount, 'updated_at' => now()]);
+            }
 
             $this->logEvent($alliance, 'donated', $city->name, [
                 'tech_key' => $techKey,
