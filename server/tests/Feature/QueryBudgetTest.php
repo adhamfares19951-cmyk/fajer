@@ -40,20 +40,20 @@ class QueryBudgetTest extends TestCase
      * build red but a new per-row query does. Fill the numbers in from the printed table.
      */
     private const CEILINGS = [
-        '/api/v1/city' => 0,
-        '/api/v1/map/chunk' => 0,
-        '/api/v1/rankings' => 0,
-        '/api/v1/mail' => 0,
-        '/api/v1/alliance' => 0,
-        '/api/v1/alliance/war' => 0,
-        '/api/v1/city/next-steps' => 0,
-        '/api/v1/city/revenge' => 0,
-        '/api/v1/social/friends' => 0,
-        '/api/v1/social/messages' => 0,
-        '/api/v1/social/settings' => 0,
-        '/api/v1/mail/sections' => 0,
-        '/api/v1/alliance/donations' => 0,
-        '/api/v1/events/week' => 0,
+        '/api/v1/city' => 159,            // 156 measured + 3
+        '/api/v1/map/chunk' => 39,        // 36 + 3
+        '/api/v1/rankings' => 6,          // 3 + 3
+        '/api/v1/mail' => 9,              // 6 + 3
+        '/api/v1/alliance' => 22,         // 19 + 3
+        '/api/v1/alliance/war' => 25,     // 22 + 3
+        '/api/v1/city/next-steps' => 46,  // 43 + 3
+        '/api/v1/city/revenge' => 6,      // 3 + 3
+        '/api/v1/social/friends' => 6,    // 3 + 3
+        '/api/v1/social/messages' => 7,   // 4 + 3
+        '/api/v1/social/settings' => 5,   // 2 + 3
+        '/api/v1/mail/sections' => 14,    // 11 + 3
+        '/api/v1/alliance/donations' => 12, // 9 + 3
+        '/api/v1/events/week' => 6,       // 3 + 3
     ];
 
     private function city(string $email = 'perf@andalus.test'): City
@@ -226,6 +226,12 @@ class QueryBudgetTest extends TestCase
         $city = $this->city();
         $alliance = $this->seedAlliance($city);
 
+        // One warm-up call per route: the first read of a fresh city also stamps activity and
+        // settles the odd timer, and that one-off write must not be counted as growth.
+        foreach (array_keys(self::CEILINGS) as $uri) {
+            $this->measure($uri);
+        }
+
         $before = [];
         foreach (array_keys(self::CEILINGS) as $uri) {
             $before[$uri] = $this->measure($uri);
@@ -258,12 +264,19 @@ class QueryBudgetTest extends TestCase
 
         fwrite(STDERR, "\nPERF-REPORT ".json_encode($report, JSON_UNESCAPED_UNICODE)."\n");
 
-        foreach (array_keys(self::CEILINGS) as $uri) {
+        foreach (self::CEILINGS as $uri => $ceiling) {
             $this->assertLessThanOrEqual(
                 $before[$uri]['queries'],
                 $after[$uri]['queries'],
                 "{$uri} asks the database more times when the city holds more rows: "
                 ."{$before[$uri]['queries']} queries on a small city, {$after[$uri]['queries']} on a full one",
+            );
+
+            $this->assertLessThanOrEqual(
+                $ceiling,
+                $after[$uri]['queries'],
+                "{$uri} now costs {$after[$uri]['queries']} queries, over its ceiling of {$ceiling}. "
+                .'If the extra queries are wanted, raise the ceiling in the same commit and say why.',
             );
         }
     }
