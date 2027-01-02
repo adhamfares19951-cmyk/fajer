@@ -1549,6 +1549,25 @@ class AppStrings {
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_open_report': 'اعرض التقرير',
+      'social_title': 'الأصدقاء والرسائل',
+      'social_friends': 'الأصدقاء',
+      'social_messages': 'الرسائل',
+      'social_search_hint': 'دوّر باسم المدينة',
+      'social_search_results': 'نتائج البحث',
+      'social_add': 'أضِف',
+      'social_requests': 'طلبات صداقة',
+      'social_accept': 'اقبل',
+      'social_decline': 'ارفض',
+      'social_my_friends': 'أصدقائي',
+      'social_no_friends': 'ما عندك أصدقاء لسا. دوّر باسم مدينة وأضِفها.',
+      'social_message': 'رسالة',
+      'social_remove': 'احذف',
+      'social_no_messages': 'ما في رسائل.',
+      'social_message_hint': 'اكتب رسالة',
+      'social_seen_today': 'اليوم',
+      'social_seen_days': 'من يوم لثلاثة',
+      'social_seen_week': 'من ثلاثة لسبعة',
+      'social_seen_long': 'من مدة',
       'mail_empty': 'ما في رسائل بهالقسم حالياً.',
       'mail_claim_all': 'استلام الكل',
       'mail_mark_all_read': 'قراءة الكل',
@@ -3204,6 +3223,25 @@ class AppStrings {
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
       'mail_open_report': 'View report',
+      'social_title': 'Friends and messages',
+      'social_friends': 'Friends',
+      'social_messages': 'Messages',
+      'social_search_hint': 'Search by city name',
+      'social_search_results': 'Search results',
+      'social_add': 'Add',
+      'social_requests': 'Friend requests',
+      'social_accept': 'Accept',
+      'social_decline': 'Decline',
+      'social_my_friends': 'My friends',
+      'social_no_friends': 'No friends yet. Search for a city name and add it.',
+      'social_message': 'Message',
+      'social_remove': 'Remove',
+      'social_no_messages': 'No messages.',
+      'social_message_hint': 'Write a message',
+      'social_seen_today': 'Today',
+      'social_seen_days': '1-3 days',
+      'social_seen_week': '3-7 days',
+      'social_seen_long': 'A while ago',
       'mail_empty': 'No messages in this tab yet.',
       'mail_claim_all': 'Claim all',
       'mail_mark_all_read': 'Read all',
@@ -4312,6 +4350,25 @@ class AppStrings {
   String get mailShare => get('mail_share');
   String get mailShared => get('mail_shared');
   String get mailOpenReport => get('mail_open_report');
+  String get socialTitle => get('social_title');
+  String get socialFriends => get('social_friends');
+  String get socialMessages => get('social_messages');
+  String get socialSearchHint => get('social_search_hint');
+  String get socialSearchResults => get('social_search_results');
+  String get socialAdd => get('social_add');
+  String get socialRequests => get('social_requests');
+  String get socialAccept => get('social_accept');
+  String get socialDecline => get('social_decline');
+  String get socialMyFriends => get('social_my_friends');
+  String get socialNoFriends => get('social_no_friends');
+  String get socialMessage => get('social_message');
+  String get socialRemove => get('social_remove');
+  String get socialNoMessages => get('social_no_messages');
+  String get socialMessageHint => get('social_message_hint');
+  String get socialSeenToday => get('social_seen_today');
+  String get socialSeenDays => get('social_seen_days');
+  String get socialSeenWeek => get('social_seen_week');
+  String get socialSeenLong => get('social_seen_long');
   String get mailEmpty => get('mail_empty');
   String get mailClaimAll => get('mail_claim_all');
   String get mailMarkAllRead => get('mail_mark_all_read');
