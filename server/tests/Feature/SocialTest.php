@@ -190,4 +190,26 @@ class SocialTest extends TestCase
         $this->actAs($other);
         $this->assertSame(1, $this->getJson('/api/v1/city')->assertOk()->json('social_unread'));
     }
+
+    public function test_deleting_an_account_cleans_every_new_table(): void
+    {
+        $me = $this->city('del-me@andalus.test');
+        $other = $this->city('del-other@andalus.test');
+
+        $this->actAs($me);
+        $this->postJson("/api/v1/social/friends/{$other->id}")->assertCreated();
+        $this->postJson("/api/v1/social/messages/{$other->id}", [
+            'body' => 'وداعاً',
+            'client_message_id' => 'd-1',
+        ])->assertCreated();
+
+        app(\App\Game\Services\AccountDeletionService::class)
+            ->deleteUser(User::query()->findOrFail($me->user_id));
+
+        $this->assertDatabaseMissing('friendships', ['city_id' => $me->id]);
+        $this->assertDatabaseMissing('friendships', ['friend_city_id' => $me->id]);
+        $this->assertDatabaseMissing('private_messages', ['sender_city_id' => $me->id]);
+        $this->assertDatabaseMissing('private_messages', ['recipient_city_id' => $me->id]);
+        $this->assertDatabaseMissing('city_battle_records', ['city_id' => $me->id]);
+    }
 }
