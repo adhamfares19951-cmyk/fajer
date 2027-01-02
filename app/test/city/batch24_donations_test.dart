@@ -6,7 +6,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../support/city_harness.dart';
 
-Map<String, dynamic> _data({bool week = true}) => {
+Map<String, dynamic> _data() => {
       'week_start': '2026-12-21',
       'recorded_from': '2026-12-21',
       'week': [

@@ -80,6 +80,7 @@ class _AllianceScreenState extends State<AllianceScreen>
   String? _actionError;
 
   late AllianceSection _section = widget.initialSection;
+  bool _donationsWeekTab = true;
   int _noAllianceTab = 0;
   int _membersSort = 0; // 0 = by rank, 1 = by power
 
@@ -1062,7 +1063,6 @@ class _AllianceScreenState extends State<AllianceScreen>
 
   /// Night 3 / stage 7: donations this week and all time, with my row and the total pinned below.
   Widget _buildDonationsScreen(BuildContext context, Map<String, dynamic> d) {
-    final s = AppStrings.of(context);
     final week = _donationsWeekTab;
 
     return DonationsPanel(
