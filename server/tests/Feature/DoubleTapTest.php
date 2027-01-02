@@ -302,8 +302,8 @@ class DoubleTapTest extends TestCase
             'expires_at' => now()->addDays(7),
         ]);
 
-        // A member of an alliance can share the report once.
-        $this->postJson('/api/v1/mail/'.$mail->id.'/share')->assertOk();
+        // A member of an alliance can share the report once (the route answers 201).
+        $this->postJson('/api/v1/mail/'.$mail->id.'/share')->assertCreated();
 
         $this->postJson('/api/v1/mail/'.$mail->id.'/share')
             ->assertStatus(422)
