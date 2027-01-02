@@ -62,6 +62,8 @@ Route::prefix('v1')->group(function () {
         Route::post('city/buildings/{building}/upgrade', [BuildingController::class, 'upgrade']);
         Route::post('city/buildings/{building}/demolish', [BuildingController::class, 'demolish']);
         Route::post('city/actions/{action}/speedup', [BuildingController::class, 'speedup']);
+        Route::post('city/actions/{action}/smart-speedup/preview', [BuildingController::class, 'smartSpeedupPreview']);
+        Route::post('city/actions/{action}/smart-speedup', [BuildingController::class, 'smartSpeedup']);
         Route::post('city/troops/train', [TroopController::class, 'train']);
         Route::post('city/troops/upgrade', [TroopController::class, 'upgrade']);
         Route::post('city/troops/heal', [TroopController::class, 'heal']);
