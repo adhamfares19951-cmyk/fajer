@@ -87,6 +87,17 @@ class CityResource extends JsonResource
             'y' => $this->y,
             'palace_level' => $this->palace_level,
             'power' => $this->power,
+            // Night 3 / stage 1: permanent counters, so the battle log never shrinks when old
+            // reports are pruned.
+            'battle_records' => (function (): array {
+                $row = \App\Models\CityBattleRecord::query()->where('city_id', $this->id)->first();
+
+                return [
+                    'reports' => (int) ($row->reports ?? 0),
+                    'wins' => (int) ($row->wins ?? 0),
+                    'losses' => (int) ($row->losses ?? 0),
+                ];
+            })(),
             'hungry' => $this->hungry,
             'shield_until' => $this->shield_until?->toIso8601String(),
             'shield' => app(ShieldService::class)->present($this->resource, $now),
