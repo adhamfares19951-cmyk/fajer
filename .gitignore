@@ -1,6 +1,9 @@
 # Old duplicate copy
 /fajr-andalus/
 
+# Secrets at the repository root
+/.env
+
 # Server
 server/vendor/
 server/.env

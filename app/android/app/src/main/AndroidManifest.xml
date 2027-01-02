@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The debug and profile manifests add this on their own; a release build needs it here. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="فجر الأندلس"
         android:name="${applicationName}"
