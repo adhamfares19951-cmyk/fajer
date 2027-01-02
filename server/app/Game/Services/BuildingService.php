@@ -58,7 +58,7 @@ class BuildingService
         return $out;
     }
 
-    public function secondsFor(string $type, int $level, ?City $city = null): int
+    public function secondsFor(string $type, int $level, ?City $city = null, ?array $bonuses = null): int
     {
         $base = Formulas::time(
             GameConfig::building($type)['base_time'],
@@ -72,7 +72,13 @@ class BuildingService
             return $base;
         }
 
-        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'construction_speed'));
+        // A caller that already resolved the city's bonuses passes them in, so one screen does not
+        // resolve them again for every building and every catalog entry.
+        $speed = $bonuses === null
+            ? $this->bonuses->forStat($city, 'construction_speed')
+            : (float) ($bonuses['construction_speed'] ?? 0.0);
+
+        return $this->bonuses->applySpeed($base, $speed);
     }
 
     /**
@@ -80,7 +86,7 @@ class BuildingService
      *
      * @return array{level: int, cost: array<string, int>, seconds: int, power_gain: int, requires_palace: int|null}|null
      */
-    public function nextLevel(Building $building, ?City $city = null): ?array
+    public function nextLevel(Building $building, ?City $city = null, ?array $bonuses = null): ?array
     {
         $definition = GameConfig::building($building->type);
         $next = $building->level + 1;
@@ -95,7 +101,7 @@ class BuildingService
             'level' => $next,
             'cost' => $this->costFor($building->type, $next),
             'base_seconds' => $this->secondsFor($building->type, $next),
-            'seconds' => $this->secondsFor($building->type, $next, $city),
+            'seconds' => $this->secondsFor($building->type, $next, $city, $bonuses),
             'power_gain' => GameConfig::buildingPower($building->type, $next) - $currentPower,
             'requires_palace' => $this->palaceNeededFor($building->type, $next),
             'requires_buildings' => $this->requiredBuildingsFor($building->type, $next),
@@ -113,7 +119,7 @@ class BuildingService
     }
 
     /** Base or speed-adjusted duration (in seconds) to demolish one level of $type at $level. */
-    public function demolishSecondsFor(string $type, int $level, ?City $city = null): int
+    public function demolishSecondsFor(string $type, int $level, ?City $city = null, ?array $bonuses = null): int
     {
         $cfg = GameConfig::demolishConfig();
         $factor = (float) ($cfg['time_factor'] ?? 0.50);
@@ -124,7 +130,11 @@ class BuildingService
             return $base;
         }
 
-        return min($cap, $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'construction_speed')));
+        $speed = $bonuses === null
+            ? $this->bonuses->forStat($city, 'construction_speed')
+            : (float) ($bonuses['construction_speed'] ?? 0.0);
+
+        return min($cap, $this->bonuses->applySpeed($base, $speed));
     }
 
     /**
@@ -238,7 +248,7 @@ class BuildingService
      *
      * @return array{can_demolish: bool, reason: string|null, to_level: int, seconds: int, refund: array<string, int>}
      */
-    public function demolishInfo(Building $building, City $city): array
+    public function demolishInfo(Building $building, City $city, ?array $bonuses = null): array
     {
         $reason = $this->demolishBlockReason($city, $building);
         $level = max(1, (int) $building->level);
@@ -247,7 +257,7 @@ class BuildingService
             'can_demolish' => $reason === null,
             'reason' => $reason,
             'to_level' => max(0, (int) $building->level - 1),
-            'seconds' => $this->demolishSecondsFor($building->type, $level, $city),
+            'seconds' => $this->demolishSecondsFor($building->type, $level, $city, $bonuses),
             'refund' => $this->demolishRefundFor($building->type, $level),
         ];
     }

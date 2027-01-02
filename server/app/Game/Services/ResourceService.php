@@ -227,7 +227,7 @@ class ResourceService
     }
 
     /** Buildings that produce, with their hourly output (including bonuses), for the city screen. */
-    public function productionOf(Building $building, ?City $city = null): float
+    public function productionOf(Building $building, ?City $city = null, ?array $bonuses = null): float
     {
         $resource = GameConfig::producers()[$building->type] ?? null;
         if ($resource === null) {
@@ -241,7 +241,12 @@ class ResourceService
             return $base;
         }
 
-        return $this->bonuses->applyMultiplier($base, $this->bonuses->forStat($city, "{$resource}_production"));
+        $stat = "{$resource}_production";
+        $bonus = $bonuses === null
+            ? $this->bonuses->forStat($city, $stat)
+            : (float) ($bonuses[$stat] ?? 0.0);
+
+        return $this->bonuses->applyMultiplier($base, $bonus);
     }
 
     private function elapsed(CityResource $row, Carbon $now): float

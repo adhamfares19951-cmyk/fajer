@@ -116,9 +116,13 @@ class NextStepsService
             ];
         }
 
+        // One resolution for the whole list: nextLevel() would otherwise resolve the city's bonuses
+        // once per building.
+        $bonuses = app(\App\Game\Services\BonusResolver::class)->all($city);
+
         $candidates = $city->buildings
-            ->filter(function ($building) use ($city) {
-                $next = $this->buildings->nextLevel($building, $city);
+            ->filter(function ($building) use ($city, $bonuses) {
+                $next = $this->buildings->nextLevel($building, $city, $bonuses);
                 if ($next === null) {
                     return false;
                 }

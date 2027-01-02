@@ -57,7 +57,7 @@ class ResearchService
     }
 
     /** Duration in seconds for $toLevel, applying the city's current research_speed bonus when $city is given. */
-    public function secondsFor(string $techKey, int $toLevel, ?City $city = null): int
+    public function secondsFor(string $techKey, int $toLevel, ?City $city = null, ?array $bonuses = null): int
     {
         $base = $this->baseSecondsFor($techKey, $toLevel);
 
@@ -65,7 +65,11 @@ class ResearchService
             return $base;
         }
 
-        return $this->bonuses->applySpeed($base, $this->bonuses->forStat($city, 'research_speed'));
+        $speed = $bonuses === null
+            ? $this->bonuses->forStat($city, 'research_speed')
+            : (float) ($bonuses['research_speed'] ?? 0.0);
+
+        return $this->bonuses->applySpeed($base, $speed);
     }
 
     /** Minimum House of Wisdom level required for $toLevel of $techKey. */
@@ -119,7 +123,7 @@ class ResearchService
      * @param  array<string, int>  $levels
      * @return array<string, mixed>|null
      */
-    public function nextLevel(City $city, string $techKey, array $levels): ?array
+    public function nextLevel(City $city, string $techKey, array $levels, ?array $bonuses = null): ?array
     {
         $def = GameConfig::researchTech($techKey);
         $current = $levels[$techKey] ?? 0;
@@ -135,7 +139,7 @@ class ResearchService
             'level' => $next,
             'cost' => $this->costFor($techKey, $next),
             'base_seconds' => $this->baseSecondsFor($techKey, $next),
-            'seconds' => $this->secondsFor($techKey, $next, $city),
+            'seconds' => $this->secondsFor($techKey, $next, $city, $bonuses),
             'power_gain' => Formulas::power((int) $def['base_power'], $next) - $currentPower,
             'requires_house' => $this->requiredHouseLevel($techKey, $next),
             'missing_prereqs' => (object) $this->missingPrereqs($techKey, $levels),
