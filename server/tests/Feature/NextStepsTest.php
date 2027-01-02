@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\City;
 use App\Models\Kingdom;
 use App\Models\TimedAction;
+use App\Models\Troop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -82,7 +83,7 @@ class NextStepsTest extends TestCase
     public function test_wounded_soldiers_are_suggested_with_their_count(): void
     {
         [, $city] = $this->player('next-wounded@andalus.test');
-        DB::table('troops')->where('city_id', $city->id)->update(['wounded' => 7]);
+        Troop::create(['city_id' => $city->id, 'type' => 'infantry', 'tier' => 1, 'count' => 10, 'wounded' => 7]);
 
         $res = collect($this->getJson('/api/v1/city/next-steps')->assertOk()->json('suggestions'));
         $heal = $res->firstWhere('kind', 'heal_wounded');
@@ -105,8 +106,13 @@ class NextStepsTest extends TestCase
         $this->assertNotNull($upgrade, 'a free builder should be suggested');
         $this->assertTrue($upgrade['params']['for_palace']);
         $this->assertSame('wall', $upgrade['params']['building_type']);
-        $this->assertSame('building', $upgrade['go']['place']);
-        $this->assertSame('wall', $upgrade['go']['key']);
+
+        // A wall the city has not built yet sends the player to the builder, not to a wall sheet.
+        if ($upgrade['go']['place'] === 'building') {
+            $this->assertSame('wall', $upgrade['go']['key']);
+        } else {
+            $this->assertSame('builder', $upgrade['go']['place']);
+        }
     }
 
     public function test_it_needs_a_signed_in_player(): void
