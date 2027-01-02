@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/theme/app_theme.dart';
 import '../bloc/city_cubit.dart';
 import 'reward_dialog.dart';
 
