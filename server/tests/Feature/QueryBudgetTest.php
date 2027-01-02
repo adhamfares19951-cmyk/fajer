@@ -109,8 +109,32 @@ class QueryBudgetTest extends TestCase
         ];
     }
 
+    /**
+     * The alliance the city belongs to, created before the first measurement so the alliance block
+     * costs the same on both sides. Growth is then measured against rows alone, which is what the
+     * rule is about.
+     */
+    private function seedAlliance(City $city): Alliance
+    {
+        $alliance = Alliance::create([
+            'kingdom_id' => (int) $city->kingdom_id,
+            'name' => 'حلف القياس',
+            'tag' => 'PERF',
+            'join_mode' => Alliance::JOIN_OPEN,
+            'leader_city_id' => $city->id,
+        ]);
+        AllianceMember::create([
+            'alliance_id' => $alliance->id,
+            'city_id' => $city->id,
+            'rank' => AllianceMember::RANK_R5,
+            'joined_at' => now(),
+        ]);
+
+        return $alliance;
+    }
+
     /** Rows the endpoints list, so a per-row query has something to multiply by. */
-    private function fill(City $city): void
+    private function fill(City $city, Alliance $alliance): void
     {
         $catalog = array_keys(GameConfig::itemsConfig()['catalog'] ?? []);
         foreach (array_slice($catalog, 0, 20) as $i => $itemKey) {
@@ -169,19 +193,6 @@ class QueryBudgetTest extends TestCase
 
         // Other players, so the ranking and the alliance lists have rows to walk.
         $kingdomId = (int) $city->kingdom_id;
-        $alliance = Alliance::create([
-            'kingdom_id' => $kingdomId,
-            'name' => 'حلف القياس',
-            'tag' => 'PERF',
-            'join_mode' => Alliance::JOIN_OPEN,
-            'leader_city_id' => $city->id,
-        ]);
-        AllianceMember::create([
-            'alliance_id' => $alliance->id,
-            'city_id' => $city->id,
-            'rank' => AllianceMember::RANK_R5,
-            'joined_at' => now(),
-        ]);
 
         for ($i = 1; $i <= 10; $i++) {
             $user = User::create([
@@ -213,13 +224,14 @@ class QueryBudgetTest extends TestCase
     public function test_the_reads_do_not_query_per_row(): void
     {
         $city = $this->city();
+        $alliance = $this->seedAlliance($city);
 
         $before = [];
         foreach (array_keys(self::CEILINGS) as $uri) {
             $before[$uri] = $this->measure($uri);
         }
 
-        $this->fill($city);
+        $this->fill($city, $alliance);
 
         $after = [];
         $report = [];
