@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\EmirExtrasController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HeroController;
+use App\Http\Controllers\Api\V1\GiftCodeController;
 use App\Http\Controllers\Api\V1\InventoryController;
 use App\Http\Controllers\Api\V1\MailController;
 use App\Http\Controllers\Api\V1\PalaceMilestonesController;
@@ -209,6 +210,7 @@ Route::prefix('v1')->group(function () {
         Route::post('tutorial/starter/claim', [TutorialController::class, 'claimStarter']);
         Route::get('inventory', [InventoryController::class, 'index']);
         Route::post('inventory/use', [InventoryController::class, 'useItem']);
+        Route::post('gift-codes/redeem', [GiftCodeController::class, 'redeem']);
         Route::get('rankings', [RankingController::class, 'index']);
     });
 });
