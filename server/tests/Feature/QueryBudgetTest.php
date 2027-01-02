@@ -80,7 +80,7 @@ class QueryBudgetTest extends TestCase
         return $user->currentCity();
     }
 
-    /** @return array{status: int, queries: int, bytes: int, top: array<string, int>} */
+    /** @return array{status: int, queries: int, bytes: int, top: array<string, int>, all: array<string, int>} */
     private function measure(string $uri): array
     {
         DB::flushQueryLog();
@@ -105,6 +105,7 @@ class QueryBudgetTest extends TestCase
             'queries' => count($log),
             'bytes' => strlen((string) $response->getContent()),
             'top' => array_slice($top, 0, 8),
+            'all' => $top,
         ];
     }
 
@@ -231,7 +232,15 @@ class QueryBudgetTest extends TestCase
                 'status' => $after[$uri]['status'],
             ];
             if ($after[$uri]['queries'] > $before[$uri]['queries']) {
-                $report[$uri]['top'] = $after[$uri]['top'];
+                // Which shapes got more frequent when the city filled up: the growth, named.
+                $growth = [];
+                foreach ($after[$uri]['all'] as $shape => $count) {
+                    $was = $before[$uri]['all'][$shape] ?? 0;
+                    if ($count > $was) {
+                        $growth[$shape] = "{$was}->{$count}";
+                    }
+                }
+                $report[$uri]['growth'] = $growth;
             }
         }
 
