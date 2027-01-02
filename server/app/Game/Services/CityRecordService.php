@@ -2,7 +2,7 @@
 
 namespace App\Game\Services;
 
-use App\Models\BattleReport;
+use App\Models\CityBattleRecord;
 use App\Models\City;
 
 /**
@@ -16,23 +16,17 @@ class CityRecordService
      */
     public function record(City $city): array
     {
-        return [
-            'attack_wins' => $this->count($city, 'pvp', 'attacker', true),
-            'attack_losses' => $this->count($city, 'pvp', 'defender', true),
-            'defense_wins' => $this->count($city, 'pvp', 'defender', false),
-            'defense_losses' => $this->count($city, 'pvp', 'attacker', false),
-            'pve_wins' => $this->count($city, 'pve', 'attacker', true),
-            'pve_losses' => $this->count($city, 'pve', 'defender', true),
-        ];
-    }
+        // Night 3 / stage 1: the counters are permanent, so pruning old reports cannot shrink
+        // the player's record.
+        $row = CityBattleRecord::query()->where('city_id', $city->id)->first();
 
-    /** [asAttacker] true counts the battles this city started, false the ones fought at home. */
-    private function count(City $city, string $mode, string $winner, bool $asAttacker): int
-    {
-        return BattleReport::query()
-            ->where($asAttacker ? 'attacker_city_id' : 'defender_city_id', $city->id)
-            ->where('mode', $mode)
-            ->where('winner', $winner)
-            ->count();
+        return [
+            'attack_wins' => (int) ($row->attack_wins ?? 0),
+            'attack_losses' => (int) ($row->attack_losses ?? 0),
+            'defense_wins' => (int) ($row->defense_wins ?? 0),
+            'defense_losses' => (int) ($row->defense_losses ?? 0),
+            'pve_wins' => (int) ($row->pve_wins ?? 0),
+            'pve_losses' => (int) ($row->pve_losses ?? 0),
+        ];
     }
 }

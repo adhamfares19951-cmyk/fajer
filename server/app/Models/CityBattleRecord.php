@@ -9,11 +9,10 @@ class CityBattleRecord extends Model
 {
     protected $table = 'city_battle_records';
 
-    protected $fillable = ['city_id', 'reports', 'wins', 'losses'];
-
-    protected $casts = [
-        'reports' => 'int',
-        'wins' => 'int',
-        'losses' => 'int',
+    protected $fillable = [
+        'city_id',
+        'attack_wins', 'attack_losses',
+        'defense_wins', 'defense_losses',
+        'pve_wins', 'pve_losses',
     ];
 }

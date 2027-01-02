@@ -113,16 +113,14 @@ class RetentionTest extends TestCase
         $this->report($city, 10, 'attacker');
 
         $before = CityBattleRecord::query()->where('city_id', $city->id)->firstOrFail();
-        $this->assertSame(3, $before->reports);
-        $this->assertSame(2, $before->wins);
-        $this->assertSame(1, $before->losses);
+        $this->assertSame(2, $before->pve_wins);
+        $this->assertSame(1, $before->pve_losses);
 
         $this->artisan('game:prune-battle-reports')->assertSuccessful();
 
         $after = CityBattleRecord::query()->where('city_id', $city->id)->firstOrFail();
-        $this->assertSame(3, $after->reports);
-        $this->assertSame(2, $after->wins);
-        $this->assertSame(1, $after->losses);
+        $this->assertSame(2, $after->pve_wins);
+        $this->assertSame(1, $after->pve_losses);
         $this->assertSame(1, BattleReport::query()->count());
     }
 
@@ -138,6 +136,6 @@ class RetentionTest extends TestCase
         $migration->up();
 
         $row = CityBattleRecord::query()->where('city_id', $city->id)->firstOrFail();
-        $this->assertSame(2, $row->reports);
+        $this->assertSame(2, $row->pve_wins);
     }
 }

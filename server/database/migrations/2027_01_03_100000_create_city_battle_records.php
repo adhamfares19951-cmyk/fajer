@@ -20,9 +20,12 @@ return new class extends Migration
             Schema::create('city_battle_records', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('city_id')->unique()->constrained('cities')->cascadeOnDelete();
-                $table->unsignedBigInteger('reports')->default(0);
-                $table->unsignedBigInteger('wins')->default(0);
-                $table->unsignedBigInteger('losses')->default(0);
+                $table->unsignedBigInteger('attack_wins')->default(0);
+                $table->unsignedBigInteger('attack_losses')->default(0);
+                $table->unsignedBigInteger('defense_wins')->default(0);
+                $table->unsignedBigInteger('defense_losses')->default(0);
+                $table->unsignedBigInteger('pve_wins')->default(0);
+                $table->unsignedBigInteger('pve_losses')->default(0);
                 $table->timestamps();
             });
         }
@@ -40,21 +43,33 @@ return new class extends Migration
             return;
         }
 
-        // Count every report for both sides, once.
+        // The same six numbers CityRecordService counted from the reports, frozen once.
+        $empty = [
+            'attack_wins' => 0, 'attack_losses' => 0,
+            'defense_wins' => 0, 'defense_losses' => 0,
+            'pve_wins' => 0, 'pve_losses' => 0,
+        ];
         $rows = [];
-        foreach (DB::table('battle_reports')->select('attacker_city_id', 'defender_city_id', 'winner')->get() as $report) {
+        foreach (DB::table('battle_reports')->select('attacker_city_id', 'defender_city_id', 'mode', 'winner')->get() as $report) {
             $attacker = (int) $report->attacker_city_id;
             $defender = $report->defender_city_id === null ? null : (int) $report->defender_city_id;
+            $mode = (string) $report->mode;
             $winner = (string) $report->winner;
 
-            $rows[$attacker] ??= ['reports' => 0, 'wins' => 0, 'losses' => 0];
-            $rows[$attacker]['reports']++;
-            $rows[$attacker][$winner === 'attacker' ? 'wins' : 'losses']++;
+            $rows[$attacker] ??= $empty;
+            if ($mode === 'pve') {
+                $rows[$attacker][$winner === 'attacker' ? 'pve_wins' : 'pve_losses']++;
+            } else {
+                $rows[$attacker][$winner === 'attacker' ? 'attack_wins' : 'attack_losses']++;
+            }
 
             if ($defender !== null) {
-                $rows[$defender] ??= ['reports' => 0, 'wins' => 0, 'losses' => 0];
-                $rows[$defender]['reports']++;
-                $rows[$defender][$winner === 'defender' ? 'wins' : 'losses']++;
+                $rows[$defender] ??= $empty;
+                if ($mode === 'pve') {
+                    $rows[$defender][$winner === 'defender' ? 'pve_wins' : 'pve_losses']++;
+                } else {
+                    $rows[$defender][$winner === 'defender' ? 'defense_wins' : 'defense_losses']++;
+                }
             }
         }
 
@@ -63,12 +78,7 @@ return new class extends Migration
             DB::table('city_battle_records')->insertOrIgnore(array_map(
                 fn (int $cityId, array $counts) => [
                     'city_id' => $cityId,
-                    'reports' => $counts['reports'],
-                    'wins' => $counts['wins'],
-                    'losses' => $counts['losses'],
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ],
+                ] + $counts + ['created_at' => $now, 'updated_at' => $now],
                 array_keys($chunk),
                 array_values($chunk),
             ));

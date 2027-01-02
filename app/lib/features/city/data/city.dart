@@ -2532,6 +2532,7 @@ class City extends Equatable {
 
   /// Claims waiting on the server, by kind (`sign_in`, `daily_chests`, `race`…).
   final Map<String, int> badges;
+
   final GameRules rules;
 
   /// When the server computed `resources`.
@@ -2678,3 +2679,5 @@ class City extends Equatable {
         serverTime,
       ];
 }
+
+

@@ -15,23 +15,24 @@ class BattleRecordService
 {
     public function record(BattleReport $report): void
     {
+        $pve = (string) $report->mode === 'pve';
         $winner = (string) $report->winner;
 
-        $this->bump((int) $report->attacker_city_id, $winner === 'attacker');
+        $this->bump((int) $report->attacker_city_id, $pve
+            ? ($winner === 'attacker' ? 'pve_wins' : 'pve_losses')
+            : ($winner === 'attacker' ? 'attack_wins' : 'attack_losses'));
 
         if ($report->defender_city_id !== null) {
-            $this->bump((int) $report->defender_city_id, $winner === 'defender');
+            $this->bump((int) $report->defender_city_id, $pve
+                ? ($winner === 'defender' ? 'pve_wins' : 'pve_losses')
+                : ($winner === 'defender' ? 'defense_wins' : 'defense_losses'));
         }
     }
 
-    private function bump(int $cityId, bool $won): void
+    private function bump(int $cityId, string $column): void
     {
         $row = CityBattleRecord::query()->firstOrCreate(['city_id' => $cityId]);
 
-        CityBattleRecord::query()->whereKey($row->getKey())->update([
-            'reports' => $row->reports + 1,
-            'wins' => $row->wins + ($won ? 1 : 0),
-            'losses' => $row->losses + ($won ? 0 : 1),
-        ]);
+        CityBattleRecord::query()->whereKey($row->getKey())->increment($column);
     }
 }
