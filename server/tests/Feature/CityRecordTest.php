@@ -41,7 +41,9 @@ class CityRecordTest extends TestCase
 
     private function report(City $attacker, ?City $defender, string $mode, string $winner): void
     {
-        BattleReport::create([
+        // Night 3 / stage 1: the counters are written by BattleRecordService, the same path the
+        // game uses when it saves a report. The numbers asserted below are unchanged.
+        $report = BattleReport::create([
             'attacker_city_id' => $attacker->id,
             'defender_city_id' => $defender?->id,
             'mode' => $mode,
@@ -52,6 +54,8 @@ class CityRecordTest extends TestCase
             'result' => [],
             'round_log' => [],
         ]);
+
+        app(\App\Game\Services\BattleRecordService::class)->record($report);
     }
 
     private function actAs(string $email): void
