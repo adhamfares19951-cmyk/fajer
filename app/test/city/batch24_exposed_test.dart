@@ -11,9 +11,11 @@ City exposedCity({
   List<Map<String, dynamic>> troops = const [],
   num wheat = 5000,
   num protected = 700,
+  Map<String, dynamic>? tutorial,
 }) =>
     testCity({
       'shield_until': shieldUntil,
+      if (tutorial != null) 'tutorial': tutorial,
       'resources': [stock('wheat', wheat)],
       'troops': troops,
       'warehouse': {
@@ -25,6 +27,8 @@ City exposedCity({
     });
 
 void main() {
+  setUp(ExposedBanner.resetDismissed);
+
   for (final locale in const [Locale('ar'), Locale('en')]) {
     for (final size in const [Size(320, 568), Size(360, 640)]) {
       testWidgets(
@@ -65,6 +69,20 @@ void main() {
       });
     }
   }
+
+  test('a city still in the opening guide is not nagged', () {
+    expect(
+      ExposedBanner.isExposed(
+        exposedCity(tutorial: {
+          'active': true,
+          'total_steps': 10,
+          'current_step': {'key': 'upgrade_palace_2', 'target_hint': 'palace'},
+        }),
+        testNow,
+      ),
+      isFalse,
+    );
+  });
 
   test('a shielded, guarded or poor city is not exposed', () {
     final now = testNow;

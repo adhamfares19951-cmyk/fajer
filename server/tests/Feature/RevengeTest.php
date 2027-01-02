@@ -16,7 +16,7 @@ class RevengeTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function city(string $email, int $palace = 10): City
+    private function city(string $email, int $palace = 10, bool $shield = true): City
     {
         Kingdom::first() ?? Kingdom::create([
             'slug' => 'cordoba',
@@ -37,7 +37,11 @@ class RevengeTest extends TestCase
         $user = User::where('email', $email)->firstOrFail();
         Sanctum::actingAs($user);
         $city = $user->currentCity();
-        DB::table('cities')->where('id', $city->id)->update(['palace_level' => $palace]);
+        DB::table('cities')->where('id', $city->id)->update([
+            'palace_level' => $palace,
+            // A new city starts under the newbie shield; a test about the button says which it wants.
+            'shield_until' => $shield ? $city->shield_until : null,
+        ]);
 
         return $city->fresh();
     }
@@ -63,7 +67,7 @@ class RevengeTest extends TestCase
     public function test_one_entry_per_attacker_with_the_loot_added_up(): void
     {
         $me = $this->city('rev-me@andalus.test');
-        $raider = $this->city('rev-raider@andalus.test');
+        $raider = $this->city('rev-raider@andalus.test', 10, false);
 
         $this->hit($raider, $me, 1, ['wheat' => 100]);
         $this->hit($raider, $me, 2, ['wheat' => 50, 'wood' => 20]);
@@ -88,10 +92,23 @@ class RevengeTest extends TestCase
         $this->assertCount(0, $this->getJson('/api/v1/city/revenge')->assertOk()->json('attackers'));
     }
 
-    public function test_a_shielded_or_far_attacker_gets_a_reason(): void
+    public function test_a_shielded_attacker_gets_a_reason(): void
     {
-        $me = $this->city('rev-gap-me@andalus.test', 10);
-        $raider = $this->city('rev-gap-raider@andalus.test', 25);
+        $me = $this->city('rev-shield-me@andalus.test', 10, false);
+        $raider = $this->city('rev-shield-raider@andalus.test', 10);
+        $this->hit($raider, $me, 1);
+
+        Sanctum::actingAs(User::query()->findOrFail($me->user_id));
+        $res = $this->getJson('/api/v1/city/revenge')->assertOk()->json('attackers');
+
+        $this->assertFalse($res[0]['can_attack']);
+        $this->assertSame('shielded', $res[0]['blocked_reason']);
+    }
+
+    public function test_an_attacker_five_levels_lower_gets_a_reason(): void
+    {
+        $me = $this->city('rev-gap-me@andalus.test', 10, false);
+        $raider = $this->city('rev-gap-raider@andalus.test', 4, false);
         $this->hit($raider, $me, 1);
 
         Sanctum::actingAs(User::query()->findOrFail($me->user_id));
@@ -99,6 +116,20 @@ class RevengeTest extends TestCase
 
         $this->assertFalse($res[0]['can_attack']);
         $this->assertSame('palace_gap', $res[0]['blocked_reason']);
+    }
+
+    public function test_a_stronger_attacker_is_not_blocked_by_the_gap(): void
+    {
+        // The game's rule only forbids hitting a Palace 5+ levels lower; a stronger city is fair game.
+        $me = $this->city('rev-high-me@andalus.test', 10, false);
+        $raider = $this->city('rev-high-raider@andalus.test', 25, false);
+        $this->hit($raider, $me, 1);
+
+        Sanctum::actingAs(User::query()->findOrFail($me->user_id));
+        $res = $this->getJson('/api/v1/city/revenge')->assertOk()->json('attackers');
+
+        $this->assertTrue($res[0]['can_attack']);
+        $this->assertNull($res[0]['blocked_reason']);
     }
 
     public function test_it_needs_a_signed_in_player(): void

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
@@ -24,6 +25,10 @@ class ExposedBanner extends StatefulWidget {
 
   /// True when the city really is exposed right now.
   static bool isExposed(City city, DateTime now) {
+    // A player still in the opening guide is not nagged: the guide arrow owns the top of the screen.
+    final tutorial = city.tutorial;
+    if (tutorial != null && (tutorial['active'] as bool? ?? false)) return false;
+
     final shielded = city.shieldUntil != null && city.shieldUntil!.isAfter(now);
     if (shielded) return false;
 
@@ -41,6 +46,9 @@ class ExposedBanner extends StatefulWidget {
 class _ExposedBannerState extends State<ExposedBanner> {
   /// Put away for the rest of the day, in memory only.
   static DateTime? _dismissedOn;
+
+  @visibleForTesting
+  static void resetDismissed() => _dismissedOn = null;
 
   bool get _dismissed {
     final at = _dismissedOn;

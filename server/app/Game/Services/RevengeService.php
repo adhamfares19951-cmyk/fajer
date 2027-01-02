@@ -3,6 +3,7 @@
 namespace App\Game\Services;
 
 use App\Models\BattleReport;
+use App\Game\GameConfig;
 use App\Models\City;
 use Illuminate\Support\Carbon;
 
@@ -83,8 +84,10 @@ class RevengeService
             return 'shielded';
         }
 
-        $gap = abs((int) $mine->palace_level - (int) $target->palace_level);
-        if ($gap > 5) {
+        // The game's own rule (MarchService::assertPalaceGapAllowed): a Palace 5+ levels lower
+        // cannot be attacked. It is one-directional, and the gap comes from the config.
+        $maxGap = (int) (GameConfig::map()['march']['pvp_max_palace_gap'] ?? 5);
+        if ((int) $mine->palace_level - (int) $target->palace_level >= $maxGap) {
             return 'palace_gap';
         }
 
