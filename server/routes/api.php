@@ -95,6 +95,13 @@ Route::prefix('v1')->group(function () {
         Route::post('city/battle/practice', [BattleController::class, 'practice']);
         Route::get('city/battle/reports', [BattleController::class, 'reports']);
         // Night 3 / stage 2: sections, favourites and sharing come before the {mail} wildcards.
+        // Night 3 / stage 4: who hit me in the last three days.
+        Route::get('city/revenge', function (\Illuminate\Http\Request $request, \App\Game\Services\RevengeService $revenge) {
+            return response()->json([
+                'attackers' => $revenge->attackers(\App\Http\Controllers\Api\V1\CityController::cityOf($request)),
+            ]);
+        });
+
         // Night 3 / stage 3: friends and private messages.
         Route::get('social/search', [\App\Http\Controllers\Api\V1\SocialController::class, 'search']);
         Route::get('social/friends', [\App\Http\Controllers\Api\V1\SocialController::class, 'friends']);
