@@ -264,9 +264,14 @@ class QueryBudgetTest extends TestCase
 
         fwrite(STDERR, "\nPERF-REPORT ".json_encode($report, JSON_UNESCAPED_UNICODE)."\n");
 
+        // One write is allowed to appear once: the alliance screen stamps the member's activity, and
+        // the first read after a new member joins writes it once. It is not a per-member cost, and a
+        // per-member cost would show up as +5 for the five members this test adds.
+        $once = ['/api/v1/alliance' => 1];
+
         foreach (self::CEILINGS as $uri => $ceiling) {
             $this->assertLessThanOrEqual(
-                $before[$uri]['queries'],
+                $before[$uri]['queries'] + ($once[$uri] ?? 0),
                 $after[$uri]['queries'],
                 "{$uri} asks the database more times when the city holds more rows: "
                 ."{$before[$uri]['queries']} queries on a small city, {$after[$uri]['queries']} on a full one",
