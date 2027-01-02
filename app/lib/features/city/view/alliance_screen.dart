@@ -1052,9 +1052,12 @@ class _AllianceScreenState extends State<AllianceScreen>
       ),
     );
 
-    descCtrl.dispose();
-    palaceCtrl.dispose();
-    powerCtrl.dispose();
+    // The sheet's exit animation still holds these fields; let it finish first.
+    Future<void>.delayed(const Duration(seconds: 1), () {
+      descCtrl.dispose();
+      palaceCtrl.dispose();
+      powerCtrl.dispose();
+    });
   }
 
   /// Night 3 / stage 7: donations this week and all time, with my row and the total pinned below.
