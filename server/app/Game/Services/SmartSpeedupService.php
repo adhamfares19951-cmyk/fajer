@@ -29,6 +29,8 @@ class SmartSpeedupService
     {
         $now ??= now();
 
+        abort_if((int) $action->city_id !== (int) $city->id, 404);
+
         if ($action->status !== TimedAction::STATUS_PENDING) {
             throw new GameRuleViolation('action_done', 'This timer has already finished.');
         }
