@@ -90,6 +90,26 @@ class RouteAccessMatrixTest extends TestCase
         'DELETE api/v1/settings/blocks/{cityId}' => 422,
     ];
 
+
+    /**
+     * Routes that may answer 200 for another player's id, and why. Each one is either a public
+     * read with nothing private in it, or a no-op on something the caller never had.
+     */
+    private const ALLOWED_200 = [
+        // The building-level table is the same for everyone; {type} is a name, not an id.
+        'GET api/v1/buildings/{type}/levels' => 'public table, no player data',
+        // Declining, unblocking and marking read are no-ops when there was nothing to change.
+        'POST api/v1/social/friends/{city}/decline' => 'no-op when no request is waiting',
+        'POST api/v1/social/messages/{city}/read' => 'no-op when the thread is empty',
+        'DELETE api/v1/settings/blocks/{cityId}' => 'no-op when the player was never blocked',
+        // A thread with a stranger is empty, and a profile card is public by design.
+        'GET api/v1/social/messages/{city}' => 'empty thread with a stranger',
+        'GET api/v1/players/{cityId}' => 'public profile card',
+    ];
+
+    /** Keys that must never appear in an answer about another player. */
+    private const PRIVATE_KEYS = ['email', 'device_id', 'device_name', 'ip', 'ip_address', 'last_seen', 'last_seen_at', 'password'];
+
     /** @return array<int, string> "VERB api/v1/path" for every protected route. */
     private function protectedRoutes(): array
     {
@@ -162,7 +182,7 @@ class RouteAccessMatrixTest extends TestCase
             if (! str_contains($entry, '{')) {
                 continue;
             }
-            if (! array_key_exists($entry, self::MATRIX)) {
+            if (! array_key_exists($entry, self::MATRIX) && ! array_key_exists($entry, self::ALLOWED_200)) {
                 $missing[] = $entry;
             }
         }
@@ -195,11 +215,26 @@ class RouteAccessMatrixTest extends TestCase
             $response = $this->json($verb, '/'.$url);
             $status = $response->getStatusCode();
 
-            if ($status === 200) {
+            if ($status === 200 && ! array_key_exists($entry, self::ALLOWED_200)) {
                 $problems[] = "{$entry} answered 200 for another player's id";
+            }
+
+            if ($status === 200 && array_key_exists($entry, self::ALLOWED_200)) {
+                foreach (self::PRIVATE_KEYS as $key) {
+                    if (array_key_exists($key, (array) $response->json())) {
+                        $problems[] = "{$entry} leaked [{$key}] about another player";
+                    }
+                }
+
+                if ($entry === 'GET api/v1/social/messages/{city}') {
+                    $messages = (array) ($response->json('messages') ?? []);
+                    if ($messages !== []) {
+                        $problems[] = 'a stranger\'s thread came back with messages in it';
+                    }
+                }
             }
         }
 
-        $this->assertSame([], $problems, 'a foreign id was accepted');
+        $this->assertSame([], $problems, 'a foreign id was accepted, or a public answer leaked');
     }
 }
