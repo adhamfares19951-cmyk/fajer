@@ -118,30 +118,52 @@ class _MailScreenState extends State<MailScreen> {
   /// Why the letters could not be loaded.
   ApiException? _error;
 
+  /// Counts the loads, so a slow answer for a tab already left is dropped.
+  int _loadSeq = 0;
+
   Future<void> _reload() async {
+    final seq = ++_loadSeq;
     setState(() {
       _loading = true;
       _error = null;
     });
+    // The server keeps favourites of any age; the other tabs share the newest mails.
+    final starred = _tab == MailCategory.starred;
     try {
-      final data = await context.read<CityCubit>().fetchMail();
-      if (!mounted) return;
+      final data = await context
+          .read<CityCubit>()
+          .fetchMail(category: starred ? MailCategory.starred.key : null);
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _mailbox = data;
         _loading = false;
         _selected.clear();
         // The guide's letter may sit under another tab than the one opened.
-        final toRead = _guidedMail;
+        final toRead = starred ? null : _guidedMail;
         if (toRead != null) _tab = toRead.category;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _error = ApiException.of(e);
         _loading = false;
       });
     }
   }
+
+  void _selectTab(MailCategory tab) {
+    if (_acting || tab == _tab) return;
+    final otherList =
+        tab == MailCategory.starred || _tab == MailCategory.starred;
+    setState(() {
+      _tab = tab;
+      _selected.clear();
+    });
+    if (otherList) _reload();
+  }
+
+  DateTime get _now =>
+      context.read<CityCubit>().state.now ?? DateTime.now().toUtc();
 
   /// The letter the new-player guide asks to open.
   MailItem? get _guidedMail {
@@ -232,19 +254,20 @@ class _MailScreenState extends State<MailScreen> {
             ],
             unread: unread ?? _mailbox!.unread,
             unclaimedCount: _mailbox!.unclaimedCount,
+            sections: _mailbox!.sections,
           );
         });
       }
     }
     if (!mounted) return;
-    final now = context.read<CityCubit>().state.now ?? DateTime.now().toUtc();
+    final now = _now;
     final nav = Navigator.of(context);
     void delete() {
       nav.pop();
       _deleteOne(current);
     }
 
-    final claim = current.isClaimable
+    final claim = current.isClaimable(now)
         ? () {
             nav.pop();
             _claimOne(current);
@@ -381,7 +404,7 @@ class _MailScreenState extends State<MailScreen> {
   Future<void> _delete(List<MailItem> mails) async {
     if (_acting || mails.isEmpty) return;
     final s = AppStrings.of(context);
-    final unclaimed = mails.where((m) => m.isClaimable).length;
+    final unclaimed = mails.where((m) => m.isClaimable(_now)).length;
     if (unclaimed > 0 || mails.length > 1) {
       final ok = await confirmAction(
         context,
@@ -443,8 +466,9 @@ class _MailScreenState extends State<MailScreen> {
     final unclaimed = _mailbox?.unclaimedCount ?? 0;
     final items = _filtered;
     final guidedMail = _guidedMail;
-    final now = context.read<CityCubit>().state.now ?? DateTime.now().toUtc();
+    final now = _now;
     final ticked = _ticked.length;
+    final unstar = ticked == 1 && _ticked.first.starredAt != null;
 
     return BlocListener<CityCubit, CityState>(
       listenWhen: (a, b) =>
@@ -465,13 +489,7 @@ class _MailScreenState extends State<MailScreen> {
         title: _tab == MailCategory.system ? s.mailTitle : s.get('log_title'),
         tabs: Kit2Tabs<MailCategory>(
           current: _tab,
-          onChanged: (t) {
-            if (_acting) return;
-            setState(() {
-              _tab = t;
-              _selected.clear();
-            });
-          },
+          onChanged: _selectTab,
           items: [
             for (final (tab, label) in [
               (MailCategory.battle, s.mailTabBattle),
@@ -511,8 +529,8 @@ class _MailScreenState extends State<MailScreen> {
             onTap: _acting ? null : _openRevenge,
           ),
           (
-            icon: Icons.star_border,
-            label: s.mailStar,
+            icon: unstar ? Icons.star : Icons.star_border,
+            label: unstar ? s.mailUnstar : s.mailStar,
             onTap: _acting || ticked != 1 ? null : () => _starOne(_ticked.first.id),
           ),
           (
@@ -556,10 +574,7 @@ class _MailScreenState extends State<MailScreen> {
                       selected: _tab == tab,
                       onTap: _acting
                           ? null
-                          : () => setState(() {
-                                _tab = tab;
-                                _selected.clear();
-                              }),
+                          : () => _selectTab(tab),
                     );
                   },
                 ),
@@ -715,13 +730,13 @@ class _MailScreenState extends State<MailScreen> {
         return GestureDetector(
           onLongPress: onLongPress,
           child: Kit2ListRow(
-            picture: GameArt.menu(mail.isClaimable ? 'gifts' : 'mail'),
+            picture: GameArt.menu(mail.isClaimable(now) ? 'gifts' : 'mail'),
             title: mail.letterTitle(s),
             subtitle: [
               mail.letterBody(s),
               if (mail.hasAttachments)
                 mail.isClaimed ? s.mailClaimed : s.mailAttachmentsTag,
-              mail.expiryText(s),
+              mail.expiryText(s, now),
             ].where((line) => line.isNotEmpty).join('\n'),
             onTap: onTap,
             action: checked != null

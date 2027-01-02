@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class Mail extends Model
 {
@@ -35,8 +37,19 @@ class Mail extends Model
             'attachments' => 'array',
             'claimed_at' => 'datetime',
             'read_at' => 'datetime',
+            'starred_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
+    }
+
+    /**
+     * What the player still sees: a mail that has not expired, or a favourite of any age.
+     *
+     * @param  Builder<Mail>  $query
+     */
+    public function scopeVisible(Builder $query, Carbon $now): void
+    {
+        $query->where(fn (Builder $q) => $q->where('expires_at', '>', $now)->orWhereNotNull('starred_at'));
     }
 
     /** @return BelongsTo<City, $this> */

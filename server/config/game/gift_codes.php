@@ -9,8 +9,10 @@ return [
     // A single code may never give more gold than this.
     'max_gold_per_code' => 500,
 
-    // Reward keys that no code may carry: legendary hero shards and hero training books.
+    // Reward keys that no code may carry: hero shards of any kind, summon seals and training books.
     'forbidden_reward_keys' => [
+        'universal_shards',
+        'summon_seals',
         'hero_shard_legendary',
         'shard_legendary',
         'legendary_shard',
@@ -18,6 +20,11 @@ return [
     ],
     'forbidden_item_prefixes' => [
         'hero_book_',
+    ],
+    // Any key with one of these words in it is refused too, whatever it is called.
+    'forbidden_key_words' => [
+        'shard',
+        'seal',
     ],
 
     // A generated code is 10 characters, without letters and digits that look alike.

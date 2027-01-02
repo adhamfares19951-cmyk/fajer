@@ -7,6 +7,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/game_kit2.dart';
 import '../bloc/city_cubit.dart';
 import '../data/social.dart';
+import 'block_player.dart';
+import 'player_profile_dialog.dart';
 
 /// Opens friends and private messages, and refreshes the city's unread badge afterwards.
 Future<void> showSocialScreen(BuildContext context) async {
@@ -441,11 +443,67 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  Future<void> _block() async {
+    final blocked = await blockPlayerFlow(
+      context,
+      cityId: widget.player.id,
+      cityName: widget.player.name,
+    );
+    // Their conversation leaves the list, so there is nothing to stay for.
+    if (blocked && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _report() => reportPlayerFlow(
+        context,
+        cityId: widget.player.id,
+        cityName: widget.player.name,
+      );
+
+  Widget _headerAction(
+          IconData icon, String key, String label, VoidCallback onTap) =>
+      IconButton(
+        key: ValueKey(key),
+        tooltip: label,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        icon: Icon(icon, color: Kit2Colors.title, size: 22),
+        onPressed: onTap,
+      );
+
+  Widget _bubble(ChatMessage message) => Align(
+        alignment: message.mine
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: message.mine
+                ? const Color(0xFF1B3A2C)
+                : const Color(0xFF14223A),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            message.body,
+            style: const TextStyle(color: AppTheme.ivory, fontSize: 13),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Kit2Screen(
       title: widget.player.name,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _headerAction(Icons.flag_outlined, 'private_chat_report',
+              s.get('report_player'), _report),
+          _headerAction(
+              Icons.block, 'private_chat_block', s.blockPlayer, _block),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
           : _error != null
@@ -456,44 +514,24 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
               : Column(
                   children: [
                     Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                        children: [
-                          if (_thread.messages.isEmpty)
-                            Padding(
+                      child: _thread.messages.isEmpty
+                          ? Center(
                               key: const ValueKey('private_chat_empty'),
-                              padding: const EdgeInsets.symmetric(vertical: 24),
                               child: Text(
                                 s.socialNoMessages,
-                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                     color: AppTheme.sand, fontSize: 12),
                               ),
+                            )
+                          // Built from the bottom up, so it opens on the newest message.
+                          : ListView.builder(
+                              key: const ValueKey('private_chat_list'),
+                              reverse: true,
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                              itemCount: _thread.messages.length,
+                              itemBuilder: (_, i) => _bubble(_thread
+                                  .messages[_thread.messages.length - 1 - i]),
                             ),
-                          for (final message in _thread.messages)
-                            Align(
-                              alignment: message.mine
-                                  ? AlignmentDirectional.centerEnd
-                                  : AlignmentDirectional.centerStart,
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(vertical: 3),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: message.mine
-                                      ? const Color(0xFF1B3A2C)
-                                      : const Color(0xFF14223A),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  message.body,
-                                  style: const TextStyle(
-                                      color: AppTheme.ivory, fontSize: 13),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),

@@ -172,4 +172,27 @@ class AllianceJoinRulesTest extends TestCase
 
         $this->assertSame(1, DB::table('alliance_events')->where('alliance_id', $alliance->id)->where('type', 'settings_changed')->count());
     }
+
+    public function test_my_alliance_carries_the_floor_so_saving_does_not_clear_it(): void
+    {
+        $leader = $this->player('floor-leader@andalus.test', 10, 50000);
+        $alliance = $this->allianceWithLeader($leader, 7, 20000);
+        Sanctum::actingAs(User::query()->findOrFail($leader->user_id));
+
+        $mine = $this->getJson('/api/v1/alliance')->assertOk()->json('alliance');
+        $this->assertSame(7, $mine['min_palace_level']);
+        $this->assertSame(20000, $mine['min_power']);
+
+        // What the app sends back when only the description changed.
+        $this->patchJson("/api/v1/alliances/{$alliance->id}/settings", [
+            'description' => 'أهلا وسهلا',
+            'join_mode' => $mine['join_mode'],
+            'min_palace_level' => $mine['min_palace_level'],
+            'min_power' => $mine['min_power'],
+        ])->assertOk();
+
+        $fresh = $alliance->fresh();
+        $this->assertSame(7, (int) $fresh->min_palace_level);
+        $this->assertSame(20000, (int) $fresh->min_power);
+    }
 }

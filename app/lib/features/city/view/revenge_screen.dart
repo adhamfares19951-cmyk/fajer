@@ -54,6 +54,7 @@ class _RevengeScreenState extends State<RevengeScreen> {
   String? _reason(AppStrings s, String? code) => switch (code) {
         'shielded' => s.revengeShielded,
         'palace_gap' => s.revengePalaceGap,
+        'same_alliance' => s.revengeSameAlliance,
         null => null,
         _ => s.revengeBlocked,
       };

@@ -1373,6 +1373,9 @@ class AllianceService
             'emblem' => $alliance->emblem,
             'join_mode' => $alliance->join_mode,
             'description' => $alliance->description,
+            // The settings sheet starts from these, so saving something else never clears them.
+            'min_palace_level' => $alliance->min_palace_level === null ? null : (int) $alliance->min_palace_level,
+            'min_power' => $alliance->min_power === null ? null : (int) $alliance->min_power,
             'power' => (int) $alliance->power,
             'max_members' => (int) $cfg['max_members'],
             'rejoin_cooldown_hours' => (int) ($cfg['rejoin_cooldown_hours'] ?? 24),

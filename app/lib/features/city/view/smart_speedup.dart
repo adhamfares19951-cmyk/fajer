@@ -19,8 +19,12 @@ Future<void> showSmartSpeedupDialog(
     preview = await cubit.smartSpeedupPreview(actionId);
   } catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ApiException.of(e).message)),
+    final error = ApiException.of(e);
+    // A dialog, because this opens from a sheet that would cover a snack bar.
+    await _notice(
+      context,
+      const ValueKey('smart_speedup_error'),
+      s.error(error.code, network: error.isNetwork),
     );
     return;
   }
@@ -29,19 +33,8 @@ Future<void> showSmartSpeedupDialog(
 
   final itemKey = preview['item_key'] as String?;
   if (itemKey == null) {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        key: const ValueKey('smart_speedup_none'),
-        content: Text(s.smartSpeedupNone),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(s.cancelKeep),
-          ),
-        ],
-      ),
-    );
+    await _notice(
+        context, const ValueKey('smart_speedup_none'), s.smartSpeedupNone);
     return;
   }
 
@@ -83,6 +76,21 @@ Future<void> showSmartSpeedupDialog(
     await cubit.smartSpeedup(actionId);
   }
 }
+
+Future<void> _notice(BuildContext context, Key key, String text) =>
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: key,
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(AppStrings.of(dialogContext).cancelKeep),
+          ),
+        ],
+      ),
+    );
 
 String _clock(int seconds) {
   final total = seconds < 0 ? 0 : seconds;

@@ -1859,6 +1859,7 @@ class RallyService
             ],
             'round_log' => $res['round_log'],
         ]);
+        app(BattleRecordService::class)->recordRally($report, $participants->pluck('city_id'));
 
         $mailMeta = [
             'rally_id' => $rally->id,
@@ -2110,6 +2111,7 @@ class RallyService
             ],
             'round_log' => $res['round_log'],
         ]);
+        app(BattleRecordService::class)->recordRally($report, $participants->pluck('city_id'));
 
         $mailMeta = [
             'rally_id' => $rally->id,

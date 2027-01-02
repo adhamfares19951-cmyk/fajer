@@ -1419,6 +1419,10 @@ class AppStrings {
       'settings_notifications_note':
           'اختيارك محفوظ، والإشعارات رح توصلك لما نشغّلها بالنسخة الجاية.',
       'settings_blocked': 'قائمة الحظر',
+      'settings_messages': 'مين بيراسلني',
+      'message_policy_everyone': 'الكل',
+      'message_policy_friends_alliance': 'أصدقائي وحلفي',
+      'message_policy_nobody': 'ولا حدا',
       'settings_blocked_note':
           'اللاعب المحظور ما بتظهرلك رسائله بالدردشة ولا طلباته للانضمام لحلفك.',
       'settings_no_blocked': 'ما حظرت حدا.',
@@ -1546,6 +1550,8 @@ class AppStrings {
       'mail_tab_system': 'النظام',
       'mail_tab_starred': 'المفضلة',
       'mail_star': 'نجمة',
+      'mail_unstar': 'شيل النجمة',
+      'mail_expired': 'خلصت مدتها',
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_open_report': 'اعرض التقرير',
@@ -1613,6 +1619,8 @@ class AppStrings {
       'err_gift_code_used': 'هاد الكود استعملته قبل.',
       'err_gift_code_gold_too_high': 'الكود بيحمل ذهب أكتر من المسموح.',
       'err_gift_code_reward_forbidden': 'هاد الكود فيه شي ممنوع.',
+      'err_gift_code_reward_invalid': 'هدية الكود فيها غلط.',
+      'err_gift_code_max_uses_invalid': 'عدد مرات استعمال الكود غلط.',
       'err_code_taken': 'هاد الكود موجود من قبل.',
       'gift_code': 'كود الهدية',
       'gift_code_hint': 'اكتب الكود هون',
@@ -1643,6 +1651,7 @@ class AppStrings {
       'revenge_show_on_map': 'اعرضه على الخريطة',
       'revenge_shielded': 'عليه درع.',
       'revenge_palace_gap': 'فرق القصر بيمنع الهجوم.',
+      'revenge_same_alliance': 'هو هلأ معك بنفس الحلف.',
       'revenge_blocked': 'ما بينفع تهاجمه هلأ.',
       'social_title': 'الأصدقاء والرسائل',
       'social_friends': 'الأصدقاء',
@@ -3188,6 +3197,10 @@ class AppStrings {
       'settings_notifications_note':
           'Your choice is saved. Notifications start when we switch them on in a coming version.',
       'settings_blocked': 'Blocked players',
+      'settings_messages': 'Who can message me',
+      'message_policy_everyone': 'Everyone',
+      'message_policy_friends_alliance': 'Friends and my alliance',
+      'message_policy_nobody': 'Nobody',
       'settings_blocked_note':
           'You do not see a blocked player\'s chat messages or requests to join your alliance.',
       'settings_no_blocked': 'You have not blocked anyone.',
@@ -3315,6 +3328,8 @@ class AppStrings {
       'mail_tab_system': 'System',
       'mail_tab_starred': 'Favourites',
       'mail_star': 'Star',
+      'mail_unstar': 'Remove star',
+      'mail_expired': 'Expired',
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
       'mail_open_report': 'View report',
@@ -3382,6 +3397,8 @@ class AppStrings {
       'err_gift_code_used': 'You already used this code.',
       'err_gift_code_gold_too_high': 'This code carries more gold than allowed.',
       'err_gift_code_reward_forbidden': 'This code carries something a code may not give.',
+      'err_gift_code_reward_invalid': 'The gift in this code is not valid.',
+      'err_gift_code_max_uses_invalid': 'The number of uses for this code is not valid.',
       'err_code_taken': 'That code already exists.',
       'gift_code': 'Gift code',
       'gift_code_hint': 'Type the code here',
@@ -3412,6 +3429,7 @@ class AppStrings {
       'revenge_show_on_map': 'Show on map',
       'revenge_shielded': 'They are shielded.',
       'revenge_palace_gap': 'The palace gap blocks an attack.',
+      'revenge_same_alliance': 'They are in your alliance now.',
       'revenge_blocked': 'You cannot attack them right now.',
       'social_title': 'Friends and messages',
       'social_friends': 'Friends',
@@ -4521,6 +4539,8 @@ class AppStrings {
   String get settingsReducedMotionNote => get('settings_reduced_motion_note');
   String get settingsNotifications => get('settings_notifications');
   String get settingsNotificationsNote => get('settings_notifications_note');
+  String get settingsMessages => get('settings_messages');
+  String messagePolicy(String policy) => get('message_policy_$policy');
   String get settingsBlocked => get('settings_blocked');
   String get settingsBlockedNote => get('settings_blocked_note');
   String get settingsNoBlocked => get('settings_no_blocked');
@@ -4536,6 +4556,8 @@ class AppStrings {
   String get mailTabScout => get('mail_tab_scout');
   String get mailTabSystem => get('mail_tab_system');
   String get mailTabStarred => get('mail_tab_starred');
+  String get mailUnstar => get('mail_unstar');
+  String get mailExpired => get('mail_expired');
   String get mailStar => get('mail_star');
   String get mailShare => get('mail_share');
   String get mailShared => get('mail_shared');
@@ -4665,6 +4687,7 @@ class AppStrings {
   String get revengeShowOnMap => get('revenge_show_on_map');
   String get revengeShielded => get('revenge_shielded');
   String get revengePalaceGap => get('revenge_palace_gap');
+  String get revengeSameAlliance => get('revenge_same_alliance');
   String get revengeBlocked => get('revenge_blocked');
   String revengeAttacks(int n) => fillAll('revenge_attacks', {'n': exactAmount(n)});
   String get socialFriends => get('social_friends');

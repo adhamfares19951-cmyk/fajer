@@ -1959,7 +1959,7 @@ class EventWeekPanel extends StatefulWidget {
 class _EventWeekPanelState extends State<EventWeekPanel> {
   Map<String, dynamic>? _data;
   bool _loading = true;
-  String? _error;
+  ApiException? _error;
 
   @override
   void initState() {
@@ -1982,7 +1982,7 @@ class _EventWeekPanelState extends State<EventWeekPanel> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = ApiException.of(e).message;
+        _error = ApiException.of(e);
         _loading = false;
       });
     }
@@ -2014,7 +2014,11 @@ class _EventWeekPanelState extends State<EventWeekPanel> {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(_error!, style: const TextStyle(color: AppTheme.sand)),
+          Text(
+            s.error(_error!.code, network: _error!.isNetwork),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.sand),
+          ),
           TextButton(onPressed: _load, child: Text(s.retry)),
         ],
       );

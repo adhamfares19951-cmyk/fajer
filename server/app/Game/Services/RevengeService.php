@@ -80,6 +80,11 @@ class RevengeService
     /** Null when the city may be attacked, otherwise the reason the button is off. */
     private function blockedReason(City $mine, City $target): ?string
     {
+        // They may have joined my alliance after the attack; allies never attack each other.
+        if ($mine->alliance_id !== null && (int) $mine->alliance_id === (int) $target->alliance_id) {
+            return 'same_alliance';
+        }
+
         if ($target->shield_until !== null && $target->shield_until->isFuture()) {
             return 'shielded';
         }

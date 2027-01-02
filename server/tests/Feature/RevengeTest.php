@@ -137,4 +137,32 @@ class RevengeTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/city/revenge')->assertUnauthorized();
     }
+
+    public function test_an_attacker_who_joined_my_alliance_is_blocked_with_the_reason(): void
+    {
+        $me = $this->city('rev-ally-me@andalus.test', 10, false);
+        $raider = $this->city('rev-ally-raider@andalus.test', 10, false);
+        $this->hit($raider, $me, 1);
+        $alliance = \App\Models\Alliance::create([
+            'kingdom_id' => $me->kingdom_id,
+            'name' => 'حلف الصلح',
+            'tag' => 'SLH',
+            'emblem' => 'crescent',
+            'join_mode' => 'open',
+            'leader_city_id' => $me->id,
+            'power' => 0,
+        ]);
+        foreach ([$me, $raider] as $member) {
+            \App\Models\AllianceMember::create([
+                'alliance_id' => $alliance->id, 'city_id' => $member->id, 'rank' => 1,
+                'honor_points' => 0, 'joined_at' => now(), 'last_active_at' => now(),
+            ]);
+        }
+
+        Sanctum::actingAs(User::query()->findOrFail($me->user_id));
+        $res = $this->getJson('/api/v1/city/revenge')->assertOk()->json('attackers');
+
+        $this->assertFalse($res[0]['can_attack']);
+        $this->assertSame('same_alliance', $res[0]['blocked_reason']);
+    }
 }

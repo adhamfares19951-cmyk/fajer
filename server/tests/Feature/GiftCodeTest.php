@@ -169,4 +169,84 @@ class GiftCodeTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/v1/gift-codes/redeem', ['code' => 'ANY'])->assertUnauthorized();
     }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function badRewards(): array
+    {
+        return [
+            'universal shards' => [['universal_shards' => 1], 'gift_code_reward_forbidden'],
+            'summon seals' => [['summon_seals' => 1], 'gift_code_reward_forbidden'],
+            'any shard key' => [['hero_shards' => ['tariq_ibn_ziyad' => 5]], 'gift_code_reward_forbidden'],
+            'a shard hidden in items' => [['items' => ['universal_shard' => 1]], 'gift_code_reward_forbidden'],
+            'a book in any case' => [['items' => ['HERO_BOOK_ROYAL' => 1]], 'gift_code_reward_forbidden'],
+            'unknown reward key' => [['golds' => 100], 'gift_code_reward_invalid'],
+            'unknown item' => [['items' => ['speedup_15mm' => 1]], 'gift_code_reward_invalid'],
+            'items as a list' => [['items' => ['speedup_15m']], 'gift_code_reward_invalid'],
+            'unknown resource' => [['resources' => ['wheet' => 100]], 'gift_code_reward_invalid'],
+            'unknown material' => [['materials' => [['material_key' => 'nope', 'quality' => 'grey', 'quantity' => 1]]], 'gift_code_reward_invalid'],
+            'unknown gem grade' => [['gems' => [['gem_key' => 'ruby_infantry', 'grade' => 9, 'quantity' => 1]]], 'gift_code_reward_invalid'],
+            'zero gold' => [['gold' => 0], 'gift_code_reward_invalid'],
+            'negative gold' => [['gold' => -5], 'gift_code_reward_invalid'],
+            'text amount' => [['resources' => ['wheat' => '100']], 'gift_code_reward_invalid'],
+            'zero items' => [['items' => ['speedup_15m' => 0]], 'gift_code_reward_invalid'],
+            'nothing at all' => [[], 'gift_code_reward_invalid'],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $reward */
+    #[\PHPUnit\Framework\Attributes\DataProvider('badRewards')]
+    public function test_a_bad_reward_is_refused_when_the_code_is_made(array $reward, string $expected): void
+    {
+        try {
+            app(GiftCodeService::class)->create($reward, 'BADCODE');
+            $this->fail('this reward should be refused');
+        } catch (GameRuleViolation $e) {
+            $this->assertSame($expected, $e->errorCode);
+        }
+        $this->assertSame(0, GiftCode::query()->count());
+    }
+
+    public function test_every_allowed_kind_of_reward_still_works(): void
+    {
+        $code = app(GiftCodeService::class)->create([
+            'gold' => 10,
+            'resources' => ['wheat' => 100, 'iron' => 5],
+            'items' => ['speedup_15m' => 2, 'shield_8h' => 1],
+            'materials' => [['material_key' => 'fang', 'quality' => 'blue', 'quantity' => 2]],
+            'gems' => [['gem_key' => 'ruby_infantry', 'grade' => 2, 'quantity' => 1]],
+        ], 'ALLKINDS', 3);
+
+        $this->assertSame(3, (int) $code->max_uses);
+    }
+
+    public function test_a_negative_limit_is_refused_and_never_means_no_limit(): void
+    {
+        try {
+            app(GiftCodeService::class)->create(['gold' => 10], 'NEGATIVE', -1);
+            $this->fail('a negative limit should be refused');
+        } catch (GameRuleViolation $e) {
+            $this->assertSame('gift_code_max_uses_invalid', $e->errorCode);
+        }
+    }
+
+    public function test_the_command_stops_on_a_typing_mistake(): void
+    {
+        $bad = [
+            ['--gold' => '100', '--max-uses' => '-1'],
+            ['--gold' => '100', '--max-uses' => 'many'],
+            ['--gold' => '1oo'],
+            ['--gold' => '100', '--items' => 'speedup_15m=3'],
+            ['--gold' => '100', '--items' => 'speedup_15m:0'],
+            ['--gold' => '100', '--resources' => 'wheat:-10'],
+            ['--gold' => '100', '--resources' => 'wheet:10'],
+        ];
+        foreach ($bad as $options) {
+            $this->artisan('game:gift-code', ['action' => 'create'] + $options)->assertFailed();
+        }
+        $this->assertSame(0, GiftCode::query()->count());
+
+        $this->artisan('game:gift-code', ['action' => 'create', '--gold' => '300', '--items' => 'speedup_15m:3, speedup_60m:1', '--max-uses' => '5'])
+            ->assertSuccessful();
+        $this->assertSame(['speedup_15m' => 3, 'speedup_60m' => 1], GiftCode::query()->firstOrFail()->reward['items']);
+    }
 }

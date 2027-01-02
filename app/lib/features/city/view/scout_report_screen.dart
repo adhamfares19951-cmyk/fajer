@@ -138,7 +138,7 @@ class ScoutReportScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  mail.expiryText(s),
+                  mail.expiryText(s, now),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppTheme.sand, fontSize: 12),
                 ),

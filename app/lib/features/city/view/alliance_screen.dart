@@ -941,6 +941,7 @@ class _AllianceScreenState extends State<AllianceScreen>
     );
     var mode = (d['join_mode'] as String?) ?? 'open';
     var saving = false;
+    ApiException? error;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -1016,6 +1017,18 @@ class _AllianceScreenState extends State<AllianceScreen>
                   ),
                 ],
               ),
+              // Said here: a snack bar would open behind this sheet.
+              if (error case final e?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    s.error(e.code, network: e.isNetwork),
+                    key: const ValueKey('alliance_settings_error'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Color(0xFFE05246), fontSize: 12),
+                  ),
+                ),
               const SizedBox(height: 12),
               GameButton(
                 key: const ValueKey('alliance_settings_save'),
@@ -1025,7 +1038,10 @@ class _AllianceScreenState extends State<AllianceScreen>
                 onTap: saving
                     ? null
                     : () async {
-                        setSheet(() => saving = true);
+                        setSheet(() {
+                          saving = true;
+                          error = null;
+                        });
                         try {
                           await cubit.updateAllianceSettings(
                             id,
@@ -1042,8 +1058,13 @@ class _AllianceScreenState extends State<AllianceScreen>
                             );
                             setState(() {});
                           }
-                        } catch (_) {
-                          if (sheetCtx.mounted) setSheet(() => saving = false);
+                        } catch (e) {
+                          if (sheetCtx.mounted) {
+                            setSheet(() {
+                              saving = false;
+                              error = ApiException.of(e);
+                            });
+                          }
                         }
                       },
               ),
@@ -2794,7 +2815,7 @@ class DonationsPanel extends StatefulWidget {
 class DonationsPanelState extends State<DonationsPanel> {
   Map<String, dynamic>? _data;
   bool _loading = true;
-  String? _error;
+  ApiException? _error;
 
   @override
   void initState() {
@@ -2817,7 +2838,7 @@ class DonationsPanelState extends State<DonationsPanel> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = ApiException.of(e).message;
+        _error = ApiException.of(e);
         _loading = false;
       });
     }
@@ -2849,7 +2870,11 @@ class DonationsPanelState extends State<DonationsPanel> {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(_error!, style: const TextStyle(color: AppTheme.sand)),
+          Text(
+            s.error(_error!.code, network: _error!.isNetwork),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.sand),
+          ),
           TextButton(onPressed: _load, child: Text(s.retry)),
         ],
       );

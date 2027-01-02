@@ -52,16 +52,34 @@ Future<bool> showPlayerProfile(
         say(s.error(e.code, network: e.isNetwork), isError: true);
       }
     case _ProfileAction.report:
-      final reason = await _pickReportReason(context, cityName);
-      if (reason == null) return false;
-      try {
-        await cubit.reportPlayer(cityId: cityId, reason: reason);
-        say(s.get('alliance_chat_reported'));
-      } on ApiException catch (e) {
-        say(s.error(e.code, network: e.isNetwork), isError: true);
-      }
+      await reportPlayerFlow(
+        context,
+        cityId: cityId,
+        cityName: cityName,
+        notify: say,
+      );
   }
   return false;
+}
+
+/// Asks for the reason, then reports the player who owns [cityId] for review.
+Future<void> reportPlayerFlow(
+  BuildContext context, {
+  required int cityId,
+  required String cityName,
+  PlayerNotice? notify,
+}) async {
+  final cubit = context.read<CityCubit>();
+  final s = AppStrings.of(context);
+  final say = notify ?? snackBarNotice(context);
+  final reason = await _pickReportReason(context, cityName);
+  if (reason == null) return;
+  try {
+    await cubit.reportPlayer(cityId: cityId, reason: reason);
+    say(s.get('alliance_chat_reported'));
+  } on ApiException catch (e) {
+    say(s.error(e.code, network: e.isNetwork), isError: true);
+  }
 }
 
 /// Reasons the server accepts that make sense for a player.

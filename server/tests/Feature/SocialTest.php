@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Alliance;
+use App\Models\AllianceMember;
 use App\Models\City;
 use App\Models\Kingdom;
 use App\Models\PlayerBlock;
@@ -50,6 +52,38 @@ class SocialTest extends TestCase
         Sanctum::actingAs(User::query()->findOrFail($city->user_id));
     }
 
+    private function openToEveryone(City $city): void
+    {
+        $this->actAs($city);
+        $this->putJson('/api/v1/social/settings', ['message_policy' => 'everyone'])->assertOk();
+    }
+
+    private function send(City $from, City $to, string $clientId): \Illuminate\Testing\TestResponse
+    {
+        $this->actAs($from);
+
+        return $this->postJson("/api/v1/social/messages/{$to->id}", ['body' => 'مرحبا', 'client_message_id' => $clientId]);
+    }
+
+    private function sameAlliance(City ...$cities): void
+    {
+        $alliance = Alliance::create([
+            'kingdom_id' => $cities[0]->kingdom_id,
+            'name' => 'حلف الرسائل',
+            'tag' => 'MSG',
+            'emblem' => 'crescent',
+            'join_mode' => Alliance::JOIN_OPEN,
+            'leader_city_id' => $cities[0]->id,
+            'power' => 0,
+        ]);
+        foreach ($cities as $member) {
+            AllianceMember::create([
+                'alliance_id' => $alliance->id, 'city_id' => $member->id, 'rank' => 1,
+                'honor_points' => 0, 'joined_at' => now(), 'last_active_at' => now(),
+            ]);
+        }
+    }
+
     public function test_a_request_becomes_a_friendship_both_ways(): void
     {
         $me = $this->city('social-me@andalus.test');
@@ -76,6 +110,7 @@ class SocialTest extends TestCase
     {
         $me = $this->city('msg-me@andalus.test');
         $other = $this->city('msg-other@andalus.test');
+        $this->openToEveryone($other);
 
         $this->actAs($me);
         $first = $this->postJson("/api/v1/social/messages/{$other->id}", [
@@ -100,6 +135,7 @@ class SocialTest extends TestCase
     {
         $me = $this->city('third-me@andalus.test');
         $other = $this->city('third-other@andalus.test');
+        $this->openToEveryone($other);
         $stranger = $this->city('third-stranger@andalus.test');
 
         $this->actAs($me);
@@ -146,9 +182,9 @@ class SocialTest extends TestCase
             'client_message_id' => 'n-1',
         ])->assertStatus(422)->assertJsonPath('code', 'cannot_message');
 
-        // Back to the default, then the rate limit bites.
+        // Open to everyone, then the rate limit bites.
         $this->actAs($other);
-        $this->putJson('/api/v1/social/settings', ['message_policy' => 'friends_alliance'])->assertOk();
+        $this->putJson('/api/v1/social/settings', ['message_policy' => 'everyone'])->assertOk();
 
         $this->actAs($me);
         for ($i = 1; $i <= 10; $i++) {
@@ -168,6 +204,7 @@ class SocialTest extends TestCase
     {
         $me = $this->city('low-me@andalus.test', 3);
         $other = $this->city('low-other@andalus.test', 10);
+        $this->openToEveryone($other);
 
         $this->actAs($me);
         $this->postJson("/api/v1/social/messages/{$other->id}", [
@@ -180,6 +217,7 @@ class SocialTest extends TestCase
     {
         $me = $this->city('badge-me@andalus.test');
         $other = $this->city('badge-other@andalus.test');
+        $this->openToEveryone($other);
 
         $this->actAs($me);
         $this->postJson("/api/v1/social/messages/{$other->id}", [
@@ -195,6 +233,7 @@ class SocialTest extends TestCase
     {
         $me = $this->city('del-me@andalus.test');
         $other = $this->city('del-other@andalus.test');
+        $this->openToEveryone($other);
 
         $this->actAs($me);
         $this->postJson("/api/v1/social/friends/{$other->id}")->assertCreated();
@@ -211,5 +250,50 @@ class SocialTest extends TestCase
         $this->assertDatabaseMissing('private_messages', ['sender_city_id' => $me->id]);
         $this->assertDatabaseMissing('private_messages', ['recipient_city_id' => $me->id]);
         $this->assertDatabaseMissing('city_battle_records', ['city_id' => $me->id]);
+    }
+
+    public function test_friends_and_alliance_only_refuses_every_stranger(): void
+    {
+        $me = $this->city('pol-me@andalus.test', 25);
+        $other = $this->city('pol-other@andalus.test');
+
+        // The default policy: even a Palace 25 stranger is refused.
+        $this->send($me, $other, 'p-1')->assertStatus(422)->assertJsonPath('code', 'cannot_message');
+
+        // A friend gets through.
+        $this->actAs($me);
+        $this->postJson("/api/v1/social/friends/{$other->id}")->assertCreated();
+        $this->actAs($other);
+        $this->postJson("/api/v1/social/friends/{$me->id}/accept")->assertOk();
+        $this->send($me, $other, 'p-2')->assertCreated();
+    }
+
+    public function test_an_ally_below_palace_five_may_write_under_both_open_policies(): void
+    {
+        $me = $this->city('ally-me@andalus.test', 2);
+        $other = $this->city('ally-other@andalus.test');
+        $this->sameAlliance($me, $other);
+
+        $this->send($me, $other, 'al-1')->assertCreated();
+
+        $this->openToEveryone($other);
+        $this->send($me, $other, 'al-2')->assertCreated();
+    }
+
+    public function test_a_blocked_players_messages_leave_the_unread_badge(): void
+    {
+        $me = $this->city('ub-me@andalus.test');
+        $pest = $this->city('ub-pest@andalus.test');
+        $nice = $this->city('ub-nice@andalus.test');
+        $this->openToEveryone($me);
+        $this->send($pest, $me, 'ub-1')->assertCreated();
+        $this->send($pest, $me, 'ub-2')->assertCreated();
+        $this->send($nice, $me, 'ub-3')->assertCreated();
+
+        $this->actAs($me);
+        $this->assertSame(3, $this->getJson('/api/v1/city')->json('social_unread'));
+
+        PlayerBlock::query()->create(['user_id' => $me->user_id, 'blocked_user_id' => $pest->user_id]);
+        $this->assertSame(1, $this->getJson('/api/v1/city')->json('social_unread'));
     }
 }

@@ -129,4 +129,43 @@ class MailSectionsTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'mail_not_found');
     }
+
+    public function test_a_favourite_stays_listed_after_it_expires_but_its_gift_does_not(): void
+    {
+        $city = $this->city('star-old@andalus.test');
+        $mail = $this->mail($city, 'system', 1);
+        $mail->attachments = ['gold' => 50];
+        $mail->save();
+        $this->postJson("/api/v1/mail/{$mail->id}/star")->assertOk();
+
+        $this->travel(3)->days();
+
+        $this->assertSame([$mail->id], collect($this->getJson('/api/v1/mail?category=starred')->assertOk()->json('mails'))->pluck('id')->all());
+        $this->assertContains($mail->id, collect($this->getJson('/api/v1/mail?category=system')->assertOk()->json('mails'))->pluck('id')->all());
+        $section = collect($this->getJson('/api/v1/mail/sections')->json('sections'))->firstWhere('category', 'starred');
+        $this->assertSame('رسالة', $section['last_line']);
+
+        $gold = $this->getJson('/api/v1/city')->json('gold');
+        $this->postJson("/api/v1/mail/{$mail->id}/claim")->assertStatus(422)->assertJsonPath('code', 'mail_expired');
+        $this->postJson('/api/v1/mail/claim-all')->assertOk();
+        $this->assertSame($gold, $this->getJson('/api/v1/city')->json('gold'));
+        $this->assertNull($mail->fresh()->claimed_at);
+    }
+
+    public function test_new_mail_never_pushes_a_favourite_out(): void
+    {
+        $city = $this->city('star-trim@andalus.test');
+        $star = $this->mail($city, 'system');
+        $this->postJson("/api/v1/mail/{$star->id}/star")->assertOk();
+        $max = (int) config('game.mail.max_per_category');
+        $oldest = $this->mail($city, 'system');
+        for ($i = 0; $i < $max; $i++) {
+            $this->mail($city, 'system');
+        }
+
+        app(\App\Game\Services\MailService::class)->sendSystemMail($city, 'الأحدث');
+
+        $this->assertDatabaseHas('mails', ['id' => $star->id]);
+        $this->assertDatabaseMissing('mails', ['id' => $oldest->id]);
+    }
 }

@@ -93,6 +93,7 @@ class MailItem extends Equatable {
       hasAttachments: (json['has_attachments'] as bool?) ?? false,
       claimedAt: _parseDate(json['claimed_at']),
       readAt: _parseDate(json['read_at']),
+      starredAt: _parseDate(json['starred_at']),
       expiresAt: _parseDate(json['expires_at']) ??
           DateTime.now().toUtc().add(const Duration(days: 7)),
       createdAt: _parseDate(json['created_at']),
@@ -116,9 +117,14 @@ class MailItem extends Equatable {
 
   bool get isRead => readAt != null;
   bool get isClaimed => claimedAt != null;
-  bool get isClaimable => hasAttachments && !isClaimed;
+  bool isExpired(DateTime now) => !expiresAt.isAfter(now);
+
+  /// A favourite outlives its expiry date, but its gift does not.
+  bool isClaimable(DateTime now) =>
+      hasAttachments && !isClaimed && !isExpired(now);
 
   MailItem copyWith({DateTime? readAt, DateTime? claimedAt}) => MailItem(
+        starredAt: starredAt,
         id: id,
         category: category,
         title: title,

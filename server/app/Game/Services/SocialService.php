@@ -239,10 +239,15 @@ class SocialService
         }
 
         $sameAlliance = $from->alliance_id !== null && (int) $from->alliance_id === (int) $to->alliance_id;
-        if ($policy === 'friends_alliance' && $sameAlliance) {
+        if ($sameAlliance) {
             return;
         }
 
+        if ($policy === 'friends_alliance') {
+            throw new GameRuleViolation('cannot_message', 'This player cannot receive your message.');
+        }
+
+        // Only "everyone" is left: a stranger writes once their palace is high enough.
         $minPalace = (int) $this->config('min_palace_for_stranger_message', 5);
         if ((int) $from->palace_level < $minPalace) {
             throw new GameRuleViolation('palace_too_low', "Reach palace {$minPalace} to message strangers.");
@@ -336,11 +341,17 @@ class SocialService
             ->update(['read_at' => now()]);
     }
 
+    /** Unread messages for the badge. A player I blocked is hidden from my list, so never counted. */
     public function unreadCount(City $me): int
     {
         return PrivateMessage::query()
             ->where('recipient_city_id', $me->id)
             ->whereNull('read_at')
+            ->whereNotIn('sender_city_id', City::query()
+                ->select('id')
+                ->whereIn('user_id', PlayerBlock::query()
+                    ->select('blocked_user_id')
+                    ->where('user_id', $me->user_id)))
             ->count();
     }
 

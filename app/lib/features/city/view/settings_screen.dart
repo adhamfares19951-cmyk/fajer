@@ -193,6 +193,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 _SettingsGridTile(
+                  icon: Icons.mark_chat_read_outlined,
+                  label: s.settingsMessages,
+                  onTap: () => _openSheet(
+                    context,
+                    title: s.settingsMessages,
+                    builder: (_, __) => const _MessagePolicyPicker(),
+                  ),
+                ),
+                _SettingsGridTile(
                   icon: Icons.help_outline,
                   label: s.settingsHelp,
                   badge: hasResumeGuide,
@@ -552,6 +561,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: const TextStyle(color: AppTheme.sand, fontSize: 12),
         ),
       );
+}
+
+/// Who may send this player a private message. The choice is saved as soon as it is pressed.
+class _MessagePolicyPicker extends StatefulWidget {
+  const _MessagePolicyPicker();
+
+  @override
+  State<_MessagePolicyPicker> createState() => _MessagePolicyPickerState();
+}
+
+class _MessagePolicyPickerState extends State<_MessagePolicyPicker> {
+  static const _policies = ['everyone', 'friends_alliance', 'nobody'];
+
+  String? _policy;
+  bool _busy = true;
+  ApiException? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _run((cubit) => cubit.fetchMessagePolicy());
+  }
+
+  Future<void> _run(Future<String> Function(CityCubit) call) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final policy = await call(context.read<CityCubit>());
+      if (mounted) setState(() => _policy = policy);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.of(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_policy == null && _busy)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child:
+                Center(child: CircularProgressIndicator(color: AppTheme.gold)),
+          ),
+        if (_policy != null)
+          for (final policy in _policies)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GameButton(
+                key: ValueKey('message_policy_$policy'),
+                label: s.messagePolicy(policy),
+                icon: policy == _policy ? Icons.check : null,
+                variant: policy == _policy
+                    ? GameButtonVariant.green
+                    : GameButtonVariant.gold,
+                height: 42,
+                onTap: _busy || policy == _policy
+                    ? null
+                    : () => _run((cubit) => cubit.saveMessagePolicy(policy)),
+              ),
+            ),
+        if (_error case final e?) ...[
+          Text(
+            s.error(e.code, network: e.isNetwork),
+            key: const ValueKey('message_policy_error'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFFE05246), fontSize: 12),
+          ),
+          if (_policy == null)
+            TextButton(
+              onPressed: () => _run((cubit) => cubit.fetchMessagePolicy()),
+              child: Text(s.retry),
+            ),
+        ],
+      ],
+    );
+  }
 }
 
 class _SettingsGridTile extends StatelessWidget {

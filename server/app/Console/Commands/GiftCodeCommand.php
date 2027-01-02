@@ -43,17 +43,23 @@ class GiftCodeCommand extends Command
     {
         $reward = [];
 
-        $gold = (int) $this->option('gold');
+        try {
+            $gold = $this->wholeNumber('gold', $this->option('gold'));
+            $maxUses = $this->wholeNumber('max-uses', $this->option('max-uses'));
+            $items = $this->pairs('items', (string) ($this->option('items') ?? ''));
+            $resources = $this->pairs('resources', (string) ($this->option('resources') ?? ''));
+        } catch (\InvalidArgumentException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
         if ($gold > 0) {
             $reward['gold'] = $gold;
         }
-
-        $items = $this->pairs((string) ($this->option('items') ?? ''));
         if ($items !== []) {
             $reward['items'] = $items;
         }
-
-        $resources = $this->pairs((string) ($this->option('resources') ?? ''));
         if ($resources !== []) {
             $reward['resources'] = $resources;
         }
@@ -68,7 +74,7 @@ class GiftCodeCommand extends Command
             $code = $codes->create(
                 $reward,
                 $this->option('code') === null ? null : (string) $this->option('code'),
-                (int) $this->option('max-uses'),
+                $maxUses,
                 $this->time($this->option('starts-at')),
                 $this->time($this->option('ends-at')),
             );
@@ -137,20 +143,34 @@ class GiftCodeCommand extends Command
         return self::SUCCESS;
     }
 
-    /** @return array<string, int> */
-    private function pairs(string $raw): array
+    /** Digits only: "-5", "5x" and "2.5" are typing mistakes, never a silent zero. */
+    private function wholeNumber(string $option, mixed $value): int
+    {
+        $text = trim((string) $value);
+        if (preg_match('/^\d{1,9}$/', $text) !== 1) {
+            throw new \InvalidArgumentException("--{$option} must be a whole number, 0 or more. Got [{$text}].");
+        }
+
+        return (int) $text;
+    }
+
+    /**
+     * Reads key:count,key:count. A pair that cannot be read stops the command, so a code is never
+     * made with less in it than was typed.
+     *
+     * @return array<string, int>
+     */
+    private function pairs(string $option, string $raw): array
     {
         $out = [];
-        foreach (array_filter(array_map('trim', explode(',', $raw))) as $pair) {
-            $parts = explode(':', $pair);
-            if (count($parts) !== 2) {
-                continue;
+        foreach (array_filter(array_map('trim', explode(',', $raw)), static fn (string $p) => $p !== '') as $pair) {
+            if (preg_match('/^([A-Za-z0-9_]+)\s*:\s*(\d{1,9})$/', $pair, $m) !== 1 || (int) $m[2] < 1) {
+                throw new \InvalidArgumentException("--{$option} has a bad pair [{$pair}]. Write key:count with a count above zero.");
             }
-            $key = trim($parts[0]);
-            $value = (int) trim($parts[1]);
-            if ($key !== '' && $value > 0) {
-                $out[$key] = $value;
+            if (isset($out[$m[1]])) {
+                throw new \InvalidArgumentException("--{$option} names [{$m[1]}] twice.");
             }
+            $out[$m[1]] = (int) $m[2];
         }
 
         return $out;

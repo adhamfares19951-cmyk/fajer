@@ -13,6 +13,7 @@ use App\Models\AllianceMember;
 use App\Models\AllianceMessage;
 use App\Models\Building;
 use App\Models\City;
+use App\Models\CityBattleRecord;
 use App\Models\CityResource;
 use App\Models\Emir;
 use App\Models\Kingdom;
@@ -958,6 +959,96 @@ class Batch20bRallyTest extends TestCase
         $this->assertSame(300, $this->totalOwnedTroops($p1['city']));
         $this->assertSame(300, $this->totalOwnedTroops($p2['city']));
 
+        Carbon::setTestNow();
+    }
+
+    /** @return array<string, int> the non-zero battle counters of a city */
+    private function battleRecord(City $city): array
+    {
+        $row = CityBattleRecord::query()->where('city_id', $city->id)->first();
+        $out = [];
+        foreach (['attack_wins', 'attack_losses', 'defense_wins', 'defense_losses', 'pve_wins', 'pve_losses'] as $column) {
+            if ((int) ($row?->{$column} ?? 0) !== 0) {
+                $out[$column] = (int) $row->{$column};
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array{0: array, 1: array, 2: array} leader, member, defender with a launched rally on the defender or a camp */
+    private function launchRally(string $tag, bool $onCamp): array
+    {
+        $l = $this->registerPlayer("rec_{$tag}_l@example.com", "Rec{$tag}L", 10);
+        $p = $this->registerPlayer("rec_{$tag}_p@example.com", "Rec{$tag}P", 10);
+        $def = $this->registerPlayer("rec_{$tag}_d@example.com", "Rec{$tag}D", 10);
+        $this->placeCityAt($l['city'], 300, 300);
+        $this->placeCityAt($p['city'], 301, 300);
+        $this->placeCityAt($def['city'], 305, 300);
+        $this->putInAlliance($l['city'], [$p['city']], $tag);
+        foreach ([$l, $p] as $player) {
+            $this->setBuilding($player['city'], 'drill_ground', 10);
+            $this->grantTroops($player['city'], 'infantry', 3, 15000);
+        }
+        $target = $onCamp ? $this->spawnBigRaiderCamp($l['city'], 303, 300, 1) : $def['city'];
+        $troops = [['type' => 'infantry', 'tier' => 3, 'count' => 15000]];
+
+        $rallyId = (int) $this->actingAs($l['user'], 'sanctum')->postJson('/api/v1/alliance/rallies', [
+            'target_type' => $onCamp ? 'big_raider_camp' : 'city',
+            'to_x' => $target->x,
+            'to_y' => $target->y,
+            'duration_minutes' => 5,
+            'troops' => $troops,
+        ])->assertCreated()->json('rally.id');
+        $this->actingAs($p['user'], 'sanctum')
+            ->postJson("/api/v1/alliance/rallies/{$rallyId}/join", ['troops' => $troops])->assertOk();
+
+        Carbon::setTestNow(now()->addMinutes(5));
+        app(RallyService::class)->finishAllDue();
+
+        return [$l, $p, $def];
+    }
+
+    private function arrive(): void
+    {
+        Carbon::setTestNow(now()->addMinutes(10));
+        app(MarchService::class)->finishAllDue();
+        app(RallyService::class)->finishAllDue();
+    }
+
+    public function test_a_city_rally_counts_once_for_each_side(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        [$l, $p, $def] = $this->launchRally('RCC', false);
+        $this->arrive();
+
+        $this->assertSame(['attack_wins' => 1], $this->battleRecord($l['city']));
+        $this->assertSame(['attack_wins' => 1], $this->battleRecord($p['city']));
+        $this->assertSame(['defense_losses' => 1], $this->battleRecord($def['city']));
+        Carbon::setTestNow();
+    }
+
+    public function test_a_camp_rally_counts_once_for_each_participant(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        [$l, $p, $def] = $this->launchRally('RCB', true);
+        $this->arrive();
+
+        $this->assertSame(['pve_wins' => 1], $this->battleRecord($l['city']));
+        $this->assertSame(['pve_wins' => 1], $this->battleRecord($p['city']));
+        $this->assertSame([], $this->battleRecord($def['city']));
+        Carbon::setTestNow();
+    }
+
+    public function test_a_rally_whose_leader_left_the_game_never_counts_as_the_defenders_attack(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-27 10:00:00'));
+        [$l, $p, $def] = $this->launchRally('RCD', false);
+        app(AccountDeletionService::class)->deleteUser($l['user']);
+        $this->arrive();
+
+        $this->assertSame(['attack_wins' => 1], $this->battleRecord($p['city']));
+        $this->assertSame(['defense_losses' => 1], $this->battleRecord($def['city']));
         Carbon::setTestNow();
     }
 }

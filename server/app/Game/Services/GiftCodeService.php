@@ -2,6 +2,7 @@
 
 namespace App\Game\Services;
 
+use App\Game\Config\GameConfig;
 use App\Game\Exceptions\GameRuleViolation;
 use App\Models\City;
 use App\Models\GiftCode;
@@ -33,6 +34,11 @@ class GiftCodeService
         ?Carbon $endsAt = null,
     ): GiftCode {
         $this->assertAllowed($reward);
+        $this->assertKnown($reward);
+
+        if ($maxUses < 0) {
+            throw new GameRuleViolation('gift_code_max_uses_invalid', 'Max uses must be 0 (no limit) or more.');
+        }
 
         $code = $code === null || trim($code) === ''
             ? $this->generateCode()
@@ -45,7 +51,7 @@ class GiftCodeService
         return GiftCode::create([
             'code' => $code,
             'reward' => $reward,
-            'max_uses' => max(0, $maxUses),
+            'max_uses' => $maxUses,
             'uses' => 0,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
@@ -143,6 +149,7 @@ class GiftCodeService
 
         $forbidden = array_map('strtolower', (array) ($config['forbidden_reward_keys'] ?? []));
         $prefixes = (array) ($config['forbidden_item_prefixes'] ?? []);
+        $words = (array) ($config['forbidden_key_words'] ?? []);
 
         foreach ($this->rewardKeys($reward) as $key) {
             $lower = strtolower($key);
@@ -156,7 +163,93 @@ class GiftCodeService
                     throw new GameRuleViolation('gift_code_reward_forbidden', "A code may not carry [{$key}].");
                 }
             }
+
+            foreach ($words as $word) {
+                if (str_contains($lower, strtolower((string) $word))) {
+                    throw new GameRuleViolation('gift_code_reward_forbidden', "A code may not carry [{$key}].");
+                }
+            }
         }
+    }
+
+    /**
+     * Every key must be one RewardService knows and every amount a whole number above zero. A typo
+     * is caught here, not by the player who redeems a code that gives nothing.
+     *
+     * @param  array<string, mixed>  $reward
+     */
+    private function assertKnown(array $reward): void
+    {
+        if ($reward === []) {
+            throw $this->invalidReward('A code needs something in it.');
+        }
+
+        foreach ($reward as $key => $value) {
+            match ($key) {
+                'gold' => $this->assertAmount('gold', $value),
+                'resources' => $this->assertMap('resources', $value, GameConfig::resourceTypes()),
+                'items' => $this->assertMap('items', $value, array_keys((array) config('game.items.catalog', []))),
+                'materials' => $this->assertDrops($value, 'material_key', GameConfig::materialFamilies(), 'quality', array_keys((array) config('game.forge.qualities', []))),
+                'gems' => $this->assertDrops($value, 'gem_key', array_keys(GameConfig::gemsConfig()['types']), 'grade', array_keys(GameConfig::gemsConfig()['grades'])),
+                default => throw $this->invalidReward("Unknown reward key [{$key}]."),
+            };
+        }
+    }
+
+    private function assertAmount(string $name, mixed $value): void
+    {
+        if (! is_int($value) || $value < 1) {
+            throw $this->invalidReward("The amount of [{$name}] must be a whole number above zero.");
+        }
+    }
+
+    /** @param  array<int, string>  $known */
+    private function assertMap(string $name, mixed $value, array $known): void
+    {
+        if (! is_array($value) || $value === []) {
+            throw $this->invalidReward("[{$name}] must list keys with amounts.");
+        }
+
+        foreach ($value as $key => $amount) {
+            if (! in_array($key, $known, true)) {
+                throw $this->invalidReward("Unknown key [{$key}] in [{$name}].");
+            }
+            $this->assertAmount((string) $key, $amount);
+        }
+    }
+
+    /**
+     * Materials and gems: a number of random drops, or a list of exact ones.
+     *
+     * @param  array<int, string>  $knownKeys
+     * @param  array<int, int|string>  $knownGrades
+     */
+    private function assertDrops(mixed $value, string $keyField, array $knownKeys, string $gradeField, array $knownGrades): void
+    {
+        if (! is_array($value)) {
+            $this->assertAmount($keyField, $value);
+
+            return;
+        }
+
+        if ($value === []) {
+            throw $this->invalidReward("The list of [{$keyField}] is empty.");
+        }
+
+        foreach ($value as $drop) {
+            if (! is_array($drop)
+                || ! in_array($drop[$keyField] ?? null, $knownKeys, true)
+                || (array_key_exists($gradeField, $drop) && ! in_array($drop[$gradeField], $knownGrades, true))
+            ) {
+                throw $this->invalidReward("Unknown [{$keyField}] or [{$gradeField}] in the list.");
+            }
+            $this->assertAmount((string) $drop[$keyField], $drop['quantity'] ?? 1);
+        }
+    }
+
+    private function invalidReward(string $message): GameRuleViolation
+    {
+        return new GameRuleViolation('gift_code_reward_invalid', $message);
     }
 
     /** @param  array<string, mixed>  $reward  @return array<int, string> */

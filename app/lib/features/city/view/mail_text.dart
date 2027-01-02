@@ -58,8 +58,9 @@ extension MailText on MailItem {
   String letterBody(AppStrings s) =>
       bodyKey != null && bodyKey!.isNotEmpty ? s.get(bodyKey!) : (body ?? '');
 
-  String expiryText(AppStrings s) {
-    final days = expiresAt.difference(DateTime.now().toUtc()).inDays;
+  String expiryText(AppStrings s, DateTime now) {
+    if (isExpired(now)) return s.mailExpired;
+    final days = expiresAt.difference(now).inDays;
     return days <= 0 ? s.mailExpiresToday : s.mailExpiresInDays(days);
   }
 }

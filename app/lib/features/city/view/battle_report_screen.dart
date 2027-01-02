@@ -296,7 +296,7 @@ class _Summary extends StatelessWidget {
                 ),
               const SizedBox(height: 12),
               Text(
-                report.mail.expiryText(s),
+                report.mail.expiryText(s, now),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppTheme.sand, fontSize: 12),
               ),

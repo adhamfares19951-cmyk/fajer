@@ -18,6 +18,7 @@ use App\Game\Services\RallyService;
 use App\Game\Services\ResearchService;
 use App\Game\Services\ResourceService;
 use App\Game\Services\ShieldService;
+use App\Game\Services\SocialService;
 use App\Game\Services\TroopService;
 use App\Game\Services\TutorialService;
 use App\Models\City;
@@ -107,10 +108,7 @@ class CityResource extends JsonResource
             'power' => $this->power,
             'hungry' => $this->hungry,
             // Night 3 / stage 3: the unread private messages, so the badge needs no polling.
-            'social_unread' => (int) \App\Models\PrivateMessage::query()
-                ->where('recipient_city_id', $this->id)
-                ->whereNull('read_at')
-                ->count(),
+            'social_unread' => app(SocialService::class)->unreadCount($this->resource),
             'shield_until' => $this->shield_until?->toIso8601String(),
             'shield' => app(ShieldService::class)->present($this->resource, $now),
             'equipped_title' => $this->equipped_title,

@@ -46,7 +46,7 @@ class BattleShareService
         $perHour = (int) (config('game.social.mail_share_per_hour') ?? 5);
 
         try {
-            return $this->postShare($city, $allianceId, $report, $clientId, $perHour);
+            return $this->postShare($city, $allianceId, $report, $this->sideOf($mail, $report), $clientId, $perHour);
         } catch (QueryException $e) {
             // The unique index on (sender_user_id, client_message_id) is the last line of defence:
             // if two taps still met there, the loser gets the same clean answer, never a 500.
@@ -63,9 +63,9 @@ class BattleShareService
      *
      * @return array<string, mixed>
      */
-    private function postShare(City $city, int $allianceId, BattleReport $report, string $clientId, int $perHour): array
+    private function postShare(City $city, int $allianceId, BattleReport $report, string $side, string $clientId, int $perHour): array
     {
-        return DB::transaction(function () use ($city, $allianceId, $report, $clientId, $perHour) {
+        return DB::transaction(function () use ($city, $allianceId, $report, $side, $clientId, $perHour) {
             // The city row first: every other service that reads a city and then writes its state
             // takes this row first, so two taps of this button queue instead of racing.
             City::query()->lockForUpdate()->findOrFail($city->id);
@@ -92,15 +92,19 @@ class BattleShareService
                 ? (string) ($report->target_label ?? '—')
                 : (string) (City::query()->whereKey($report->defender_city_id)->value('name') ?? '—');
             $result = (array) ($report->result ?? []);
-            $attackerLosses = (int) ($result['attacker']['losses'] ?? 0);
-            $defenderLosses = (int) ($result['defender']['losses'] ?? 0);
+            $attackerLosses = $this->lossesOf($result['attacker'] ?? []);
+            $defenderLosses = $this->lossesOf($result['defender'] ?? []);
             $winner = (string) $report->winner;
 
             $body = sprintf(
-                '%s ضد %s — الفوز لـ%s. خسائر: %d مقابل %d.',
+                '%s ضد %s — %s. خسائر: %d مقابل %d.',
                 $attackerName,
                 $defenderName,
-                $winner === 'attacker' ? $attackerName : $defenderName,
+                match ($winner) {
+                    'attacker' => 'الفوز لـ'.$attackerName,
+                    'defender' => 'الفوز لـ'.$defenderName,
+                    default => 'تعادل',
+                },
                 $attackerLosses,
                 $defenderLosses,
             );
@@ -119,6 +123,7 @@ class BattleShareService
                     'attacker_name' => $attackerName,
                     'defender_name' => $defenderName,
                     'winner' => $winner,
+                    'side' => $side,
                     'attacker_losses' => $attackerLosses,
                     'defender_losses' => $defenderLosses,
                 ],
@@ -127,6 +132,33 @@ class BattleShareService
 
             return $this->chat->presentMessage($message, $city);
         });
+    }
+
+    /**
+     * The side the sharer fought on. Their own mail says it, which also covers rally members and
+     * reinforcing allies, whose city is not on the report itself.
+     */
+    private function sideOf(Mail $mail, BattleReport $report): string
+    {
+        $side = ((array) $mail->data)['side'] ?? null;
+        if (in_array($side, ['attacker', 'defender'], true)) {
+            return $side;
+        }
+
+        return $this->sideOfCity((int) $mail->city_id, $report);
+    }
+
+    private function sideOfCity(int $cityId, BattleReport $report): string
+    {
+        return $report->defender_city_id !== null && $cityId === (int) $report->defender_city_id
+            ? 'defender'
+            : 'attacker';
+    }
+
+    /** @param  array<string, mixed>  $army  one side of BattleSimulator's result */
+    private function lossesOf(array $army): int
+    {
+        return (int) ($army['dead_total'] ?? 0) + (int) ($army['wounded_total'] ?? 0);
     }
 
     /** A duplicate key on MySQL or PostgreSQL, however the driver reports it. */
@@ -168,11 +200,20 @@ class BattleShareService
             : (string) (City::query()->whereKey($report->defender_city_id)->value('name') ?? '—');
         $winner = (string) $report->winner;
 
+        // Shown from the sharer's side: their victory, their opponent.
+        $side = (string) (((array) $message->meta)['side'] ?? $this->sideOfCity((int) $message->sender_city_id, $report));
+        $outcome = match ($winner) {
+            'draw' => 'draw',
+            $side => 'victory',
+            default => 'defeat',
+        };
+        $opponent = $side === 'defender' ? $attackerName : $defenderName;
+
         return [
             'id' => 0,
             'category' => 'battle',
-            'title' => $defenderName,
-            'title_key' => 'mail_battle_'.($winner === 'attacker' ? 'victory' : 'defeat'),
+            'title' => $opponent,
+            'title_key' => "mail_battle_{$outcome}",
             'battle_report_id' => (int) $report->id,
             'has_attachments' => false,
             'read_at' => null,
@@ -184,9 +225,9 @@ class BattleShareService
                 'mode' => $report->mode,
                 'target_label' => $report->target_label,
                 'winner' => $winner,
-                'side' => 'attacker',
-                'outcome' => $winner === 'attacker' ? 'victory' : 'defeat',
-                'opponent' => $defenderName,
+                'side' => $side,
+                'outcome' => $outcome,
+                'opponent' => $opponent,
                 'attacker_name' => $attackerName,
                 'defender_name' => $defenderName,
                 'attacker' => (array) ($report->result['attacker'] ?? []),

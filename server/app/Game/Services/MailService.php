@@ -32,7 +32,7 @@ class MailService
         return Mail::query()
             ->where('city_id', $city->id)
             ->whereNull('read_at')
-            ->where('expires_at', '>', $now)
+            ->visible($now)
             ->count();
     }
 
@@ -48,7 +48,7 @@ class MailService
             ->selectRaw('category, COUNT(*) as cnt')
             ->where('city_id', $city->id)
             ->whereNull('read_at')
-            ->where('expires_at', '>', $now)
+            ->visible($now)
             ->groupBy('category')
             ->pluck('cnt', 'category');
 
@@ -65,7 +65,7 @@ class MailService
     }
 
     /**
-     * List unexpired mails for $city, pruning expired entries first.
+     * List the mails $city still has (favourites of any age), pruning expired entries first.
      * With $battleReportId only this city's mail of that battle is returned, even when it is
      * older than the newest `list_limit` mails.
      *
@@ -85,7 +85,7 @@ class MailService
 
         $query = Mail::query()
             ->where('city_id', $city->id)
-            ->where('expires_at', '>', $now)
+            ->visible($now)
             ->orderByDesc('id');
 
         if ($category === 'starred') {
@@ -276,7 +276,7 @@ class MailService
         $query = Mail::query()
             ->where('city_id', $city->id)
             ->whereNull('read_at')
-            ->where('expires_at', '>', $now);
+            ->visible($now);
 
         $categories = GameConfig::mailConfig()['categories'];
         if ($category !== null && in_array($category, $categories, true)) {
@@ -332,7 +332,7 @@ class MailService
         foreach ($categories as $category) {
             $query = Mail::query()
                 ->where('city_id', $city->id)
-                ->where('expires_at', '>', $now);
+                ->visible($now);
 
             if ($category === 'starred') {
                 $query->whereNotNull('starred_at');
@@ -488,6 +488,8 @@ class MailService
         $excessIds = Mail::query()
             ->where('city_id', $cityId)
             ->where('category', $category)
+            // A favourite stays until its star is removed, and takes no room from the others.
+            ->whereNull('starred_at')
             ->orderByDesc('id')
             ->skip($max)
             ->take(50)
