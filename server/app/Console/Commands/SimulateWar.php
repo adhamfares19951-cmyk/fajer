@@ -145,6 +145,29 @@ class SimulateWar extends Command
         $this->info('--- 6. A war hall as a proposed attack bonus, against a 30% wall ---');
         $this->table(['War hall bonus', 'Atk win%', 'Draw%', 'Losses'], $rows);
 
+        // 7. Loot (stage 5): one winning attack, against a defender holding 100k of each resource.
+        $won = WarSimulation::batch($army, 'balanced', $army, 'balanced', $cfg, $battles, ['all_attack' => 0.20], [], 0.0, $seed);
+        $rows = [];
+        foreach ([0, 5, 10, 15, 20, 25] as $warehouse) {
+            $loot = WarSimulation::loot(
+                [['type' => 'infantry', 'tier' => $tier, 'count' => (int) round($size * 0.8)]],
+                $warehouse,
+                100000,
+            );
+            $rows[] = [
+                (string) $warehouse,
+                (string) $loot['protected'],
+                (string) $loot['looted'],
+                sprintf('%.1f%%', $loot['share']),
+            ];
+        }
+        $this->info(sprintf(
+            '--- 7. Loot from one winning attack (attacker win%% here %.1f%%, 100k of each resource, 80%% of %d troops surviving) ---',
+            $won['win'],
+            $size,
+        ));
+        $this->table(['Warehouse level', 'Protected per resource', 'Looted total', 'Share of the store'], $rows);
+
         return self::SUCCESS;
     }
 }

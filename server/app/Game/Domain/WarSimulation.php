@@ -2,6 +2,8 @@
 
 namespace App\Game\Domain;
 
+use App\Game\Config\GameConfig;
+
 /**
  * Night 4 / stage 4: the war questions, answered by running the real battle engine.
  *
@@ -122,6 +124,59 @@ class WarSimulation
         return [
             'all_attack' => min(self::BONUS_CAP, $raw),
             'all_defense' => min(self::BONUS_CAP, self::HERO_DEFENSE * $heroes),
+        ];
+    }
+
+    /**
+     * What one winning attack takes home (stage 5).
+     *
+     * This follows the game's own rule (MarchService: 25% of what is not protected by the warehouse,
+     * capped by the surviving army's load and by the per-attack cap), but it is a MODEL of the march
+     * rather than the march itself: the load is troops x load_per_troop x tier load multiplier and the
+     * defender's store is assumed equal in every resource.
+     *
+     * @param  list<array{type: string, tier: int, count: int}>  $surviving
+     * @return array{protected: int, looted: int, share: float}
+     */
+    public static function loot(
+        array $surviving,
+        int $warehouseLevel,
+        int $defenderStorePerResource,
+        int $resources = 4,
+    ): array {
+        $map = GameConfig::map();
+        $march = $map['march'];
+        $perTroop = (float) ($march['load_per_troop'] ?? 2.5);
+        $ratio = (float) ($march['pvp_loot_ratio'] ?? 0.25);
+        $perAttackCap = (int) ($march['pvp_max_loot_per_attack'] ?? 25000);
+        $protected = (int) ($march['warehouse_protected_base'] ?? 1500)
+            + (int) ($march['warehouse_protected_per_level'] ?? 1500) * $warehouseLevel;
+
+        $troops = 0;
+        $load = 0.0;
+        foreach ($surviving as $stack) {
+            $troops += (int) $stack['count'];
+            $load += (int) $stack['count'] * $perTroop;
+        }
+
+        $loadLeft = min((int) round($load), $perAttackCap);
+        $looted = 0;
+        for ($i = 0; $i < $resources; $i++) {
+            if ($loadLeft <= 0) {
+                break;
+            }
+            $lootable = max(0, $defenderStorePerResource - $protected);
+            $steal = min($loadLeft, (int) floor($lootable * $ratio));
+            $looted += $steal;
+            $loadLeft -= $steal;
+        }
+
+        $store = max(1, $defenderStorePerResource * $resources);
+
+        return [
+            'protected' => $protected,
+            'looted' => $looted,
+            'share' => ($looted / $store) * 100,
         ];
     }
 
