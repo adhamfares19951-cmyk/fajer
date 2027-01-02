@@ -23,9 +23,11 @@ class SimulateGrowth extends Command
 
     /** Assumptions, not game rules: how each style plays one day. */
     private const PROFILES = [
-        'normal' => ['label' => 'عادي / normal', 'entries' => 2, 'builder' => 0.45, 'research' => 0.45, 'map_hours' => 4, 'gold_speedups' => 0],
-        'active' => ['label' => 'نشيط / active', 'entries' => 6, 'builder' => 0.85, 'research' => 0.85, 'map_hours' => 16, 'gold_speedups' => 0],
-        'spender' => ['label' => 'دافع / spender', 'entries' => 8, 'builder' => 0.97, 'research' => 0.97, 'map_hours' => 24, 'gold_speedups' => 1000],
+        // camps / camp_level: how many Big Raider Camps a style clears per day, and at what level.
+        // Books are never sold, so this is play time, not money.
+        'normal' => ['label' => 'عادي / normal', 'entries' => 2, 'builder' => 0.45, 'research' => 0.45, 'map_hours' => 4, 'gold_speedups' => 0, 'camps' => 2, 'camp_level' => 2],
+        'active' => ['label' => 'نشيط / active', 'entries' => 6, 'builder' => 0.85, 'research' => 0.85, 'map_hours' => 16, 'gold_speedups' => 0, 'camps' => 5, 'camp_level' => 3],
+        'spender' => ['label' => 'دافع / spender', 'entries' => 8, 'builder' => 0.97, 'research' => 0.97, 'map_hours' => 24, 'gold_speedups' => 1000, 'camps' => 5, 'camp_level' => 4],
     ];
 
     private const MILESTONES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
@@ -47,6 +49,12 @@ class SimulateGrowth extends Command
         $results = [];
         foreach (self::PROFILES as $key => $profile) {
             $results[$key] = $this->simulate($profile, $days, $buildings, $research);
+
+            // The hero question needs a longer horizon than the milestone table.
+            $long = $this->simulate($profile, 1000, $buildings, $research);
+            $results[$key]['hero_days'] = $long['hero_days'];
+            $results[$key]['hero_days_five'] = $this->simulate($profile, 1000, $buildings, $research, 5)['hero_days'];
+            $results[$key]['capped_days'] = $long['capped_days'];
         }
 
         $lines = $this->report($results, $days);
@@ -68,7 +76,7 @@ class SimulateGrowth extends Command
     }
 
     /** @param array<string, mixed> $profile */
-    private function simulate(array $profile, int $days, BuildingService $buildings, ResearchService $research): array
+    private function simulate(array $profile, int $days, BuildingService $buildings, ResearchService $research, int $heroCount = 1): array
     {
         $resources = GameConfig::startingResources();
         $levels = [];
@@ -86,6 +94,10 @@ class SimulateGrowth extends Command
 
         $troops = 0;
         $heroLevel = 1;
+        $heroXp = 0;
+        $booksPerDay = $this->booksXpPerDay($profile);
+        $heroDays = [];      // level => day it was reached (first hero)
+        $cappedDays = 0;     // days where xp was ready but the Hero Hall was the block
         $builderCarry = 0.0;
         $researchCarry = 0.0;
         $shortCounts = [];
@@ -173,15 +185,29 @@ class SimulateGrowth extends Command
                 $troops += $units;
             }
 
+            // Night 2, stage 8: hero levels come from dinar AND the camp books, and stop at the
+            // hall's own cap (level_cap_by_hall).
+            $heroXp += intdiv($booksPerDay, max(1, $heroCount));
             $heroCap = GameConfig::heroLevelCapForHall($levels['hero_hall'] ?? 0);
             $guard = 0;
-            while ($heroLevel < $heroCap && $guard++ < 100) {
+            while ($heroLevel < $heroCap && $guard++ < 500) {
                 $cost = $this->heroLevelUpCost($heroLevel);
-                if (($resources['dinar'] ?? 0) < $cost) {
+                if ($heroXp >= $cost) {
+                    $heroXp -= $cost;
+                } elseif (($resources['dinar'] ?? 0) >= $cost - $heroXp) {
+                    $resources['dinar'] -= $cost - $heroXp;
+                    $heroXp = 0;
+                } else {
                     break;
                 }
-                $resources['dinar'] -= $cost;
                 $heroLevel++;
+                $heroDays[$heroLevel] = $heroDays[$heroLevel] ?? $day;
+            }
+            if ($heroLevel >= $heroCap && $heroCap < 100) {
+                $need = $this->heroLevelUpCost($heroLevel);
+                if ($heroXp >= $need) {
+                    $cappedDays++;
+                }
             }
 
             if (in_array($day, self::MILESTONES, true)) {
@@ -197,7 +223,35 @@ class SimulateGrowth extends Command
             }
         }
 
-        return $rows;
+        return ['rows' => $rows, 'hero_days' => $heroDays, 'capped_days' => $cappedDays, 'books_per_day' => $booksPerDay];
+    }
+
+    /**
+     * Experience the camp books give one hero in a day: the rally loot for the profile's camp
+     * level, times the camps it clears, times the xp each book carries.
+     *
+     * @param  array<string, mixed>  $profile
+     */
+    private function booksXpPerDay(array $profile): int
+    {
+        $level = (int) ($profile['camp_level'] ?? 0);
+        $camps = (int) ($profile['camps'] ?? 0);
+        if ($level <= 0 || $camps <= 0) {
+            return 0;
+        }
+
+        $reward = GameConfig::rallyConfig()['rewards_by_level'][$level] ?? null;
+        if (! is_array($reward)) {
+            return 0;
+        }
+
+        $xp = 0;
+        foreach (($reward['items'] ?? []) as $row) {
+            $item = GameConfig::itemsConfig()['catalog'][(string) ($row['item_key'] ?? '')] ?? [];
+            $xp += (int) ($item['hero_xp'] ?? 0) * (int) ($row['quantity'] ?? 0);
+        }
+
+        return $xp * $camps;
     }
 
     /**
@@ -339,7 +393,7 @@ class SimulateGrowth extends Command
     {
         $rows = [];
         foreach ($results as $key => $milestones) {
-            foreach ($milestones as $day => $row) {
+            foreach (($milestones['rows'] ?? []) as $day => $row) {
                 $rows[] = [
                     $day,
                     $key,
@@ -371,7 +425,8 @@ class SimulateGrowth extends Command
                 .', builder duty '.($profile['builder'] * 100).'%'
                 .', research duty '.($profile['research'] * 100).'%'
                 .', map hours/day '.$profile['map_hours']
-                .', gold speedups/day '.$profile['gold_speedups'];
+                .', gold speedups/day '.$profile['gold_speedups']
+                .', camps/day '.$profile['camps'].' (level '.$profile['camp_level'].')';
         }
         $lines[] = '- Troop share of daily production: '.(self::TROOP_SHARE * 100).'%.';
         $lines[] = '- One map hour yields one hour of own production (x'.self::MAP_YIELD_FACTOR.').';
@@ -383,6 +438,26 @@ class SimulateGrowth extends Command
         $lines[] = '| --- | --- | --- | --- | --- | --- | --- | --- | --- |';
         foreach ($this->flatRows($results) as $row) {
             $lines[] = '| '.implode(' | ', $row).' |';
+        }
+        $lines[] = '';
+        $lines[] = '## Hero levels: dinar plus camp books (night 2)';
+        $lines[] = '';
+        $lines[] = 'Levels stop at the Hero Hall cap (`level_cap_by_hall`). Books are never sold, so the';
+        $lines[] = 'camp count is play time, not money.';
+        $lines[] = '';
+        $lines[] = '| style | book xp/day | one hero: day 50 | day 80 | day 100 | five heroes: day 100 | what blocks it |';
+        $lines[] = '| --- | --- | --- | --- | --- | --- | --- |';
+        foreach ($results as $key => $milestones) {
+            $one = $milestones['hero_days'] ?? [];
+            $five = $milestones['hero_days_five'] ?? [];
+            $lines[] = '| '.self::PROFILES[$key]['label']
+                .' | '.number_format((int) ($milestones['books_per_day'] ?? 0))
+                .' | '.($one[50] ?? '>'.$days)
+                .' | '.($one[80] ?? '>'.$days)
+                .' | '.($one[100] ?? '>'.$days)
+                .' | '.($five[100] ?? '>'.$days)
+                .' | '.((int) ($milestones['capped_days'] ?? 0) > 0 ? 'Hero Hall cap' : 'experience')
+                .' |';
         }
         $lines[] = '';
         $lines[] = '## Suggested curves (arithmetic only, nothing applied)';
