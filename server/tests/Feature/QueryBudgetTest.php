@@ -80,21 +80,31 @@ class QueryBudgetTest extends TestCase
         return $user->currentCity();
     }
 
-    /** @return array{status: int, queries: int, bytes: int} */
+    /** @return array{status: int, queries: int, bytes: int, top: array<string, int>} */
     private function measure(string $uri): array
     {
         DB::flushQueryLog();
         DB::enableQueryLog();
 
         $response = $this->getJson($uri);
-        $queries = count(DB::getQueryLog());
+        $log = DB::getQueryLog();
 
         DB::disableQueryLog();
 
+        // Fingerprints, so a repeated query shows up as one line with a count.
+        $top = [];
+        foreach ($log as $entry) {
+            $sql = (string) ($entry['query'] ?? '');
+            $fingerprint = substr(preg_replace('/\s+/', ' ', $sql) ?? $sql, 0, 70);
+            $top[$fingerprint] = ($top[$fingerprint] ?? 0) + 1;
+        }
+        arsort($top);
+
         return [
             'status' => $response->getStatusCode(),
-            'queries' => $queries,
+            'queries' => count($log),
             'bytes' => strlen((string) $response->getContent()),
+            'top' => array_slice($top, 0, 8),
         ];
     }
 
@@ -220,6 +230,9 @@ class QueryBudgetTest extends TestCase
                 'bytes' => $after[$uri]['bytes'],
                 'status' => $after[$uri]['status'],
             ];
+            if ($after[$uri]['queries'] > $before[$uri]['queries']) {
+                $report[$uri]['top'] = $after[$uri]['top'];
+            }
         }
 
         fwrite(STDERR, "\nPERF-REPORT ".json_encode($report, JSON_UNESCAPED_UNICODE)."\n");
