@@ -1389,6 +1389,8 @@ class MarchService
             'round_log' => $res['round_log'],
         ]);
 
+        app(BattleRecordService::class)->record($report);
+
         app(MailService::class)->sendBattleMail($city, $report, 'attacker', [
             'opponent' => $enemyKey,
             'attacker_name' => $city->name,
@@ -1841,6 +1843,8 @@ class MarchService
             ],
             'round_log' => $res['round_log'],
         ]);
+
+        app(BattleRecordService::class)->record($report);
 
         $mailMeta = [
             'attacker_name' => $attackerCity->name,

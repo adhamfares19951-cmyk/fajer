@@ -225,6 +225,8 @@ class BattleService
                 'round_log' => $result['round_log'],
             ]);
 
+            app(BattleRecordService::class)->record($report);
+
             app(MailService::class)->sendBattleMail($city, $report, 'attacker', [
                 'opponent' => $presetKey,
                 'attacker_name' => $city->name,

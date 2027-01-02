@@ -20,5 +20,8 @@ Artisan::command('game:prune-chat', function (\App\Game\Services\AllianceChatSer
 
 \Illuminate\Support\Facades\Schedule::command('game:prune-chat')->dailyAt('03:30')->withoutOverlapping();
 
+// Night 3 / stage 1: old battle reports leave, the per-city counters stay.
+\Illuminate\Support\Facades\Schedule::command('game:prune-battle-reports')->dailyAt('03:45')->withoutOverlapping();
+
 // Periodic Big Raider Camp spawner & 24h expiry cleanup across all kingdoms.
 \Illuminate\Support\Facades\Schedule::command('game:spawn-big-raider-camps')->everyFifteenMinutes()->withoutOverlapping();
