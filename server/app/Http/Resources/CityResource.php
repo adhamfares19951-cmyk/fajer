@@ -88,6 +88,11 @@ class CityResource extends JsonResource
             'palace_level' => $this->palace_level,
             'power' => $this->power,
             'hungry' => $this->hungry,
+            // Night 3 / stage 3: the unread private messages, so the badge needs no polling.
+            'social_unread' => (int) \App\Models\PrivateMessage::query()
+                ->where('recipient_city_id', $this->id)
+                ->whereNull('read_at')
+                ->count(),
             'shield_until' => $this->shield_until?->toIso8601String(),
             'shield' => app(ShieldService::class)->present($this->resource, $now),
             'equipped_title' => $this->equipped_title,

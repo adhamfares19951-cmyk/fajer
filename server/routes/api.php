@@ -95,6 +95,20 @@ Route::prefix('v1')->group(function () {
         Route::post('city/battle/practice', [BattleController::class, 'practice']);
         Route::get('city/battle/reports', [BattleController::class, 'reports']);
         // Night 3 / stage 2: sections, favourites and sharing come before the {mail} wildcards.
+        // Night 3 / stage 3: friends and private messages.
+        Route::get('social/search', [\App\Http\Controllers\Api\V1\SocialController::class, 'search']);
+        Route::get('social/friends', [\App\Http\Controllers\Api\V1\SocialController::class, 'friends']);
+        Route::post('social/friends/{city}', [\App\Http\Controllers\Api\V1\SocialController::class, 'request'])->whereNumber('city');
+        Route::post('social/friends/{city}/accept', [\App\Http\Controllers\Api\V1\SocialController::class, 'accept'])->whereNumber('city');
+        Route::post('social/friends/{city}/decline', [\App\Http\Controllers\Api\V1\SocialController::class, 'decline'])->whereNumber('city');
+        Route::delete('social/friends/{city}', [\App\Http\Controllers\Api\V1\SocialController::class, 'remove'])->whereNumber('city');
+        Route::get('social/messages', [\App\Http\Controllers\Api\V1\SocialController::class, 'conversations']);
+        Route::get('social/messages/{city}', [\App\Http\Controllers\Api\V1\SocialController::class, 'thread'])->whereNumber('city');
+        Route::post('social/messages/{city}', [\App\Http\Controllers\Api\V1\SocialController::class, 'send'])->whereNumber('city');
+        Route::post('social/messages/{city}/read', [\App\Http\Controllers\Api\V1\SocialController::class, 'markRead'])->whereNumber('city');
+        Route::get('social/settings', [\App\Http\Controllers\Api\V1\SocialController::class, 'settings']);
+        Route::put('social/settings', [\App\Http\Controllers\Api\V1\SocialController::class, 'saveSettings']);
+
         Route::get('mail/sections', [MailController::class, 'sections']);
         Route::get('mail', [MailController::class, 'index']);
         Route::post('mail/read-all', [MailController::class, 'markAllRead']);
