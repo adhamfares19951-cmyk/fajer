@@ -145,6 +145,12 @@ class _CityPageState extends State<CityPage> {
         showWorldMapScreen(context);
       case CityPlace.alliance:
         showAllianceScreen(context);
+      case CityPlace.quests:
+        showEventsScreen(context, initialTab: EventsTab.daily);
+      case CityPlace.tutorial:
+        if (to.key.isNotEmpty) {
+          context.read<CityCubit>().claimTutorialStep(to.key);
+        }
     }
   }
 

@@ -3,6 +3,7 @@ import '../../../core/clock/server_clock.dart';
 import 'alliance_chat_message.dart';
 import 'city.dart';
 import 'mail.dart';
+import 'next_step.dart';
 import 'social.dart';
 import 'player_profile.dart';
 import 'player_settings.dart';
@@ -846,6 +847,16 @@ class CityRepository {
 
   /// [battleReportId] finds the player's own mail of that battle, however old it is.
   // Night 3 / stage 4: who attacked me in the last three days.
+
+  // Night 3 / stage 5: what to do now, and one-tap speedups and cancels.
+
+  Future<List<NextStep>> fetchNextSteps() async {
+    final res = await _api.get('/city/next-steps');
+    return ((res['suggestions'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => NextStep.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
 
   Future<List<RevengeTarget>> fetchRevenge() async {
     final res = await _api.get('/city/revenge');

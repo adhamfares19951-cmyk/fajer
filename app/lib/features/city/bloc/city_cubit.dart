@@ -11,6 +11,7 @@ import '../data/city.dart';
 import '../data/affordability.dart';
 import '../data/city_destination.dart';
 import '../data/city_repository.dart';
+import '../data/next_step.dart';
 import '../data/mail.dart';
 import '../data/social.dart';
 import '../data/player_profile.dart';
@@ -554,6 +555,8 @@ class CityCubit extends Cubit<CityState> {
   Future<List<BagItem>> fetchInventory() => _repository.fetchInventory();
 
   Future<List<RevengeTarget>> fetchRevenge() => _repository.fetchRevenge();
+
+  Future<List<NextStep>> fetchNextSteps() => _repository.fetchNextSteps();
 
   Future<List<SocialPlayer>> searchPlayers(String query) =>
       _repository.searchPlayers(query);

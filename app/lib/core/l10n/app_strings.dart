@@ -1549,6 +1549,19 @@ class AppStrings {
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_open_report': 'اعرض التقرير',
+      'next_steps_title': 'شو أعمل هلأ؟',
+      'next_steps_empty': 'ما في شي مستعجل هلأ. ارتاح شوي.',
+      'next_steps_go': 'روح',
+      'next_steps_failed': 'ما قدرنا نجيب الاقتراحات.',
+      'ns_claim_reward': 'عندك {n} جائزة جاهزة للاستلام.',
+      'ns_upgrade_building': 'البنّاء فاضي: ارفع {b} للمستوى {n}.',
+      'ns_upgrade_for_palace': 'القصر الجاي بدو {b} مستوى {n}.',
+      'ns_free_builder': 'البنّاء فاضي وعندك مبنى جاهز للترقية.',
+      'ns_start_research': 'بيت الحكمة فاضي: ابدأ بحث.',
+      'ns_train_troops': 'المعسكر فاضي: درّب جنود.',
+      'ns_heal_wounded': 'عندك {n} جريح بالمستشفى.',
+      'ns_level_up_hero': 'بطلك جمع خبرة كفاية: اطلع مستوى.',
+      'ns_palace_requirement': 'قبل ترقية القصر: {b} لازم يوصل مستوى {n}.',
       'exposed_line': 'مدينتك مكشوفة: ما في درع ولا جندي بالبيت.',
       'exposed_shield': 'درع',
       'exposed_recall': 'رجّع الجيش',
@@ -3234,6 +3247,19 @@ class AppStrings {
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
       'mail_open_report': 'View report',
+      'next_steps_title': 'What now?',
+      'next_steps_empty': 'Nothing urgent right now. Take a breath.',
+      'next_steps_go': 'Go',
+      'next_steps_failed': 'Could not load the suggestions.',
+      'ns_claim_reward': 'You have {n} reward(s) ready to claim.',
+      'ns_upgrade_building': 'A builder is free: upgrade {b} to level {n}.',
+      'ns_upgrade_for_palace': 'The next Palace needs {b} at level {n}.',
+      'ns_free_builder': 'A builder is free and a building is ready to go up.',
+      'ns_start_research': 'The House of Wisdom is free: start a research.',
+      'ns_train_troops': 'Your camp is free: train soldiers.',
+      'ns_heal_wounded': 'You have {n} wounded in the hospital.',
+      'ns_level_up_hero': 'A hero has the experience: raise a level.',
+      'ns_palace_requirement': 'Before the Palace goes up: {b} must reach level {n}.',
       'exposed_line': 'Your city is exposed: no shield and no soldier at home.',
       'exposed_shield': 'Shield',
       'exposed_recall': 'Recall army',
@@ -4373,6 +4399,34 @@ class AppStrings {
   String get mailShared => get('mail_shared');
   String get mailOpenReport => get('mail_open_report');
   String get socialTitle => get('social_title');
+  String get nextStepsTitle => get('next_steps_title');
+  String get nextStepsEmpty => get('next_steps_empty');
+  String get nextStepsGo => get('next_steps_go');
+  String get nextStepsFailed => get('next_steps_failed');
+
+  /// One sentence for a next-steps suggestion, built from its kind and numbers.
+  String nextStepSentence(String kind, {String? building, int number = 0}) {
+    final key = switch (kind) {
+      'claim_reward' => 'ns_claim_reward',
+      'upgrade_building' => 'ns_upgrade_building',
+      'free_builder' => 'ns_free_builder',
+      'start_research' => 'ns_start_research',
+      'train_troops' => 'ns_train_troops',
+      'heal_wounded' => 'ns_heal_wounded',
+      'level_up_hero' => 'ns_level_up_hero',
+      'palace_requirement' => 'ns_palace_requirement',
+      _ => 'ns_free_builder',
+    };
+    return get(key)
+        .replaceAll('{n}', '$number')
+        .replaceAll('{b}', building ?? '');
+  }
+
+  String nextStepPalaceSentence(String building, int level) =>
+      get('ns_upgrade_for_palace')
+          .replaceAll('{b}', building)
+          .replaceAll('{n}', '$level');
+
   String get exposedLine => get('exposed_line');
   String get exposedShield => get('exposed_shield');
   String get exposedRecall => get('exposed_recall');

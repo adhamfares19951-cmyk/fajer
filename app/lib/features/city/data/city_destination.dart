@@ -15,6 +15,8 @@ enum CityPlace {
   inventory,
   map,
   alliance,
+  quests,
+  tutorial,
 }
 
 /// Where a "Go" button leads. The city page knows how to open each one.
@@ -41,6 +43,11 @@ class CityDestination extends Equatable {
   static const inventory = CityDestination(CityPlace.inventory);
   static const map = CityDestination(CityPlace.map);
   static const alliance = CityDestination(CityPlace.alliance);
+  static const quests = CityDestination(CityPlace.quests);
+
+  /// Claims the current step of the opening guide.
+  const CityDestination.tutorial(String stepKey)
+      : this(CityPlace.tutorial, key: stepKey);
 
   /// Where a daily quest is done, or null when there is nothing to open.
   static CityDestination? forQuest(String quest) => switch (quest) {
