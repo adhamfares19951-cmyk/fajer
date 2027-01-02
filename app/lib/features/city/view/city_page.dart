@@ -31,6 +31,7 @@ import 'events_screen.dart';
 import 'heroes_screen.dart';
 import 'inventory_screen.dart';
 import 'mail_screen.dart';
+import 'next_steps_sheet.dart';
 import 'pets_hunt_screen.dart';
 import 'power_breakdown_screen.dart';
 import 'rankings_screen.dart';
@@ -309,6 +310,27 @@ class _CityPageState extends State<CityPage> {
                         context.read<CityCubit>().claimTutorialStep(stepKey),
                     onTutorialSkip: () =>
                         context.read<CityCubit>().skipTutorial(),
+                  ),
+                ),
+                // Night 3 / stage 5: "what do I do now?" sits under the top bar, out of the way.
+                Positioned(
+                  right: 10,
+                  top: _topInset + 6,
+                  child: TextButton.icon(
+                    key: const ValueKey('city_next_steps'),
+                    onPressed: () => showNextStepsSheet(context, onGo: _goTo),
+                    icon: const Icon(Icons.lightbulb_outline, size: 15),
+                    label: Text(
+                      AppStrings.of(context).nextStepsTitle,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    style: TextButton.styleFrom(
+                      backgroundColor: const Color(0xCC17140F),
+                      foregroundColor: AppTheme.ivory,
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   ),
                 ),
               ],
