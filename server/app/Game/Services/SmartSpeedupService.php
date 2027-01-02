@@ -37,6 +37,12 @@ class SmartSpeedupService
 
         $remaining = max(0, (int) $now->diffInSeconds($action->finishes_at, false));
 
+        // Nothing left to speed: a timer whose time has come is finished, and a speedup on it is
+        // pure waste. The free-finish path handles those, not this one.
+        if ($remaining <= 0) {
+            throw new GameRuleViolation('action_done', 'This timer has already finished.');
+        }
+
         $catalog = GameConfig::itemsConfig()['catalog'] ?? [];
         $bag = InventoryItem::query()
             ->where('city_id', $city->id)
