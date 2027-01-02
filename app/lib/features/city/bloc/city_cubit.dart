@@ -595,6 +595,20 @@ class CityCubit extends Cubit<CityState> {
 
   Future<List<NextStep>> fetchNextSteps() => _repository.fetchNextSteps();
 
+  /// Night 3 / stage 6: a gift code pays once; the reward is shown by the caller.
+  Future<Reward?> redeemGiftCode(String code) async {
+    if (_mustWait()) return null;
+    emit(state.copyWith(busy: true, clearErrors: true));
+    try {
+      final result = await _repository.redeemGiftCode(code);
+      _show(result.city);
+      return result.reward;
+    } on ApiException catch (e) {
+      _fail(e);
+      rethrow;
+    }
+  }
+
   Future<List<SocialPlayer>> searchPlayers(String query) =>
       _repository.searchPlayers(query);
 

@@ -1564,6 +1564,12 @@ class AppStrings {
       'cancel_confirm_yes': 'إلغاء',
       'cancel_keep': 'خليه',
       'cancel_refund_full': 'بيرجعلك كل اللي دفعته على هالمؤقت.',
+      'gift_code': 'كود الهدية',
+      'gift_code_hint': 'اكتب الكود هون',
+      'gift_code_redeem': 'استلم',
+      'gift_code_invalid': 'الكود غلط أو منتهي.',
+      'gift_code_used': 'هاد الكود استعملته قبل.',
+      'gift_code_too_many': 'محاولات كتير. استنى شوي.',
       'next_steps_title': 'شو أعمل هلأ؟',
       'next_steps_empty': 'ما في شي مستعجل هلأ. ارتاح شوي.',
       'next_steps_go': 'روح',
@@ -3277,6 +3283,12 @@ class AppStrings {
       'cancel_confirm_yes': 'Cancel it',
       'cancel_keep': 'Keep it',
       'cancel_refund_full': 'Everything you paid for this timer comes back.',
+      'gift_code': 'Gift code',
+      'gift_code_hint': 'Type the code here',
+      'gift_code_redeem': 'Redeem',
+      'gift_code_invalid': 'That code is wrong or has ended.',
+      'gift_code_used': 'You already used this code.',
+      'gift_code_too_many': 'Too many tries. Wait a little.',
       'next_steps_title': 'What now?',
       'next_steps_empty': 'Nothing urgent right now. Take a breath.',
       'next_steps_go': 'Go',
@@ -4454,6 +4466,13 @@ class AppStrings {
 
   String cancelRefund(String refund) =>
       get('cancel_refund').replaceAll('{r}', refund);
+
+  String get giftCode => get('gift_code');
+  String get giftCodeHint => get('gift_code_hint');
+  String get giftCodeRedeem => get('gift_code_redeem');
+  String get giftCodeInvalid => get('gift_code_invalid');
+  String get giftCodeUsed => get('gift_code_used');
+  String get giftCodeTooMany => get('gift_code_too_many');
 
   String get nextStepsTitle => get('next_steps_title');
   String get nextStepsEmpty => get('next_steps_empty');

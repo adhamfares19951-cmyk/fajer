@@ -878,6 +878,12 @@ class CityRepository {
 
   // Night 3 / stage 5: what to do now, and one-tap speedups and cancels.
 
+  Future<({City city, Reward reward})> redeemGiftCode(String code) async {
+    final res = await _api.post('/gift-codes/redeem', {'code': code});
+    final city = _read(Map<String, dynamic>.from((res['city'] as Map?) ?? const {}));
+    return (city: city, reward: Reward.fromJson(res['granted']));
+  }
+
   Future<List<NextStep>> fetchNextSteps() async {
     final res = await _api.get('/city/next-steps');
     return ((res['suggestions'] as List?) ?? const [])

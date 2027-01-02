@@ -16,6 +16,7 @@ import '../../auth/bloc/auth_cubit.dart';
 import '../bloc/city_cubit.dart';
 import '../data/player_settings.dart';
 import 'delete_account.dart';
+import 'gift_code_dialog.dart';
 
 const _helpTopics = ['city', 'army', 'heroes', 'gear', 'map'];
 
@@ -206,6 +207,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
+                ),
+                _SettingsGridTile(
+                  icon: Icons.card_giftcard,
+                  label: s.giftCode,
+                  onTap: () => showGiftCodeDialog(context),
                 ),
                 _SettingsGridTile(
                   icon: Icons.logout,
