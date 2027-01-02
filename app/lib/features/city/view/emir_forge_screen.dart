@@ -819,6 +819,11 @@ class _EmirForgeScreenState extends State<EmirForgeScreen> {
                 ),
               // Passive skills grouped strictly by server stages 1, 2, 3
               for (final stage in [1, 2, 3]) ...[
+                if (stage > 1)
+                  _StageLink(
+                    points: skills.stageRequirements[stage] ?? 0,
+                    unlocked: skills.stageUnlocked(stage),
+                  ),
                 Builder(
                   builder: (context) {
                     final stageNodes =
@@ -1803,6 +1808,59 @@ BoxDecoration _box() => BoxDecoration(
       border: Border.all(color: const Color(0x44D9A441)),
     );
 
+/// The link between two stages: the requirement the server states in
+/// `stage_requirements`, drawn as a short vertical line. Green once the stage is open,
+/// grey with a lock before that.
+class _StageLink extends StatelessWidget {
+  const _StageLink({required this.points, required this.unlocked});
+
+  final int points;
+  final bool unlocked;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final color = unlocked ? Kit2Colors.mine : const Color(0xFF4F5E72);
+    return SizedBox(
+      height: 34,
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 2, height: 28, color: color),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A121C),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: color),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!unlocked) ...[
+                    Icon(Icons.lock, size: 11, color: color),
+                    const SizedBox(width: 3),
+                  ],
+                  Text(
+                    s.fill('points_few', points),
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// One stage of the emir's skills as a tree: a fixed three-column grid with the
 /// skills joined by lines, the stage header feeding the first one, so a player sees
 /// what leads to what instead of a loose pile of circles.
@@ -1828,6 +1886,7 @@ class _SkillStageTree extends StatelessWidget {
   Widget build(BuildContext context) {
     final cols = nodes.length < columns ? nodes.length : columns;
     final rows = (nodes.length / columns).ceil();
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return SizedBox(
       width: cellWidth * cols,
       height: cellHeight * rows,
@@ -1836,12 +1895,18 @@ class _SkillStageTree extends StatelessWidget {
         children: [
           Positioned.fill(
             child: CustomPaint(
-              painter: _SkillTreeLines(count: nodes.length, unlocked: unlocked),
+              painter: _SkillTreeLines(
+                count: nodes.length,
+                unlocked: unlocked,
+                rtl: rtl,
+              ),
             ),
           ),
+          // The first skill sits on the right in Arabic and on the left in English,
+          // which is what PositionedDirectional.start gives us.
           for (var i = 0; i < nodes.length; i++)
-            Positioned(
-              left: (i % columns) * cellWidth,
+            PositionedDirectional(
+              start: (i % columns) * cellWidth,
               top: (i ~/ columns) * cellHeight,
               width: cellWidth,
               child: _SkillCircleNode(
@@ -1857,20 +1922,31 @@ class _SkillStageTree extends StatelessWidget {
   }
 }
 
-/// The lines of a skill stage: the header into the first skill, then each skill
-/// into the next, going down and across between rows.
+/// The branches of one skill stage: a trunk from the stage title that forks once into
+/// every skill of the stage. No skill depends on the one beside it, so nothing joins
+/// two skills directly, and the fork mirrors with the language.
 class _SkillTreeLines extends CustomPainter {
-  const _SkillTreeLines({required this.count, required this.unlocked});
+  const _SkillTreeLines({
+    required this.count,
+    required this.unlocked,
+    required this.rtl,
+  });
 
   final int count;
   final bool unlocked;
+  final bool rtl;
 
-  static Offset _center(int i) => Offset(
-        (i % _SkillStageTree.columns) * _SkillStageTree.cellWidth +
-            _SkillStageTree.cellWidth / 2,
-        (i ~/ _SkillStageTree.columns) * _SkillStageTree.cellHeight +
-            _SkillStageTree.circleCenterY,
-      );
+  static const _trunkEnd = 16.0;
+
+  double _centerX(int i, double width) {
+    final column = i % _SkillStageTree.columns;
+    final fromStart = column * _SkillStageTree.cellWidth +
+        _SkillStageTree.cellWidth / 2;
+    return rtl ? width - fromStart : fromStart;
+  }
+
+  double _topY(int i) =>
+      (i ~/ _SkillStageTree.columns) * _SkillStageTree.cellHeight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1880,24 +1956,20 @@ class _SkillTreeLines extends CustomPainter {
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..color = unlocked ? const Color(0x8C7BE08A) : const Color(0x664F5E72);
-    final first = _center(0);
-    canvas.drawLine(Offset(first.dx, 0), first, paint);
-    for (var i = 1; i < count; i++) {
-      final a = _center(i - 1);
-      final b = _center(i);
-      if ((a.dy - b.dy).abs() < 1) {
-        canvas.drawLine(a, b, paint);
-      } else {
-        final elbow = Offset(a.dx, b.dy);
-        canvas.drawLine(a, elbow, paint);
-        canvas.drawLine(elbow, b, paint);
-      }
+    final trunkX = size.width / 2;
+    canvas.drawLine(Offset(trunkX, 0), Offset(trunkX, _trunkEnd), paint);
+    for (var i = 0; i < count; i++) {
+      final target = Offset(
+        _centerX(i, size.width),
+        _topY(i) + _SkillStageTree.circleCenterY - 29,
+      );
+      canvas.drawLine(Offset(trunkX, _trunkEnd), target, paint);
     }
   }
 
   @override
   bool shouldRepaint(_SkillTreeLines old) =>
-      old.count != count || old.unlocked != unlocked;
+      old.count != count || old.unlocked != unlocked || old.rtl != rtl;
 }
 
 class _SkillCircleNode extends StatelessWidget {
@@ -2267,13 +2339,15 @@ class _SlotTile extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (final gem in item!.gems.take(3))
+                  for (final gem in item!.gems)
                     Container(
                       width: 7,
                       height: 7,
                       margin: const EdgeInsets.symmetric(horizontal: 1),
                       decoration: BoxDecoration(
-                        color: _gemStoneColor(gem.grade),
+                        // Grade 1..5 wears the same colours as gear quality, from
+                        // config/game/gems.php; one colour table in the whole app.
+                        color: gradeColor(gem.grade),
                         shape: BoxShape.circle,
                         border: Border.all(
                             color: const Color(0xCC0A1220), width: 0.8),
@@ -2287,15 +2361,6 @@ class _SlotTile extends StatelessWidget {
     );
   }
 }
-
-/// Colour of a socketed stone by its grade: dull grey at one, warm gold at the top.
-Color _gemStoneColor(int grade) => switch (grade) {
-      <= 1 => const Color(0xFFB8C4D6),
-      2 => const Color(0xFF63B6FF),
-      3 => const Color(0xFFB478FF),
-      4 => const Color(0xFFFFC24A),
-      _ => const Color(0xFFFF7A59),
-    };
 
 class _SlotEquipModal extends StatelessWidget {
   const _SlotEquipModal({required this.slot, required this.slotType});
@@ -2979,11 +3044,13 @@ class _SetBonusTotal extends StatelessWidget {
     for (final entry in emir.setCounts.entries) {
       final set = sets.where((x) => x.key == entry.key).firstOrNull;
       if (set == null) continue;
-      final reached =
-          set.setBonuses.keys.where((k) => k <= entry.value).toList()..sort();
-      if (reached.isEmpty) continue;
-      for (final stat in set.setBonuses[reached.last]!.entries) {
-        totals[stat.key] = (totals[stat.key] ?? 0) + stat.value;
+      // EmirService::gearBonusesFor adds every threshold the player reached (2, then
+      // 4, then 6), not only the highest one. Same here, or the screen lies.
+      for (final threshold in set.setBonuses.entries) {
+        if (entry.value < threshold.key) continue;
+        for (final stat in threshold.value.entries) {
+          totals[stat.key] = (totals[stat.key] ?? 0) + stat.value;
+        }
       }
     }
     if (totals.isEmpty) return const SizedBox.shrink();

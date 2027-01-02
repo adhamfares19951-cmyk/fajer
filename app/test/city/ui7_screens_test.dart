@@ -1,0 +1,256 @@
+import 'package:fajr_andalus/core/l10n/app_strings.dart';
+import 'package:fajr_andalus/features/city/view/emir_forge_screen.dart';
+import 'package:fajr_andalus/features/city/view/heroes_screen.dart';
+import 'package:fajr_andalus/features/city/view/quality_color.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/city_harness.dart';
+
+/// UI-7: the emir screen and the heroes roster, checked against what the server says.
+/// Each of these fails on the screen as it was before the fix it guards.
+
+Map<String, dynamic> _gear(int id, String slot, {List<Map<String, dynamic>> gems = const []}) => {
+      'id': id,
+      'set_key': 'zahra_builders',
+      'slot_type': slot,
+      'quality': 'green',
+      'equipped_slot': slot,
+      'stats': {'all_attack': 0.01},
+      'power': 400,
+      'gems': gems,
+    };
+
+Map<String, dynamic> _gem(int socket, int grade) => {
+      'socket': socket,
+      'gem_key': 'ruby_infantry',
+      'grade': grade,
+      'stat': 'infantry_attack',
+      'bonus': 0.01 * grade,
+    };
+
+Map<String, dynamic> _skillNode(String key, int stage, int level) => {
+      'key': key,
+      'stage': stage,
+      'level': level,
+      'max_level': 5,
+      'stat': 'construction_speed',
+      'per_level': 0.02,
+    };
+
+Map<String, dynamic> _emir({
+  Map<String, int> setCounts = const {},
+  List<Map<String, dynamic>> items = const [],
+  List<Map<String, dynamic>> nodes = const [],
+}) =>
+    {
+      'level': 42,
+      'xp': 7400,
+      'xp_next': 10000,
+      'set_counts': setCounts,
+      'items': items,
+      'loadout_slots': 2,
+      'loadout_max_slots': 4,
+      'skills': {
+        'available_points': 6,
+        'spent_points': 4,
+        'stage_requirements': {'1': 0, '2': 5, '3': 10},
+        'nodes': nodes,
+        'active': [],
+      },
+    };
+
+/// The forge sets the client receives, with the server's own thresholds.
+final _forge = {
+  'level': 6,
+  'sets': [
+    {
+      'key': 'zahra_builders',
+      'enemy': 'caravan_events',
+      'recipe_materials': {},
+      'set_bonuses': {
+        '2': {'all_attack': 0.02},
+        '4': {'all_attack': 0.03},
+        '6': {'all_attack': 0.04},
+      },
+    },
+  ],
+};
+
+Map<String, dynamic> _hero(String key, String rarity, int level, int stars) => {
+      'id': key.hashCode.abs() % 1000,
+      'key': key,
+      'rarity': rarity,
+      'troop_type': 'infantry',
+      'specialty': 'infantry_attack',
+      'scope': 'march',
+      'recruited': true,
+      'level': level,
+      'stars': stars,
+      'shards': 0,
+      'recruit_shards': 10,
+      'next_star_shards': 20,
+      'level_up_dinar': 1500,
+      'stats': {'attack': 100, 'defense': 100, 'leadership': 100, 'power': 3000},
+      'skills': [],
+    };
+
+void main() {
+  testWidgets('the set total adds every threshold reached, like the server',
+      (tester) async {
+    phone(tester);
+    final city = testCity({
+      'gold': 28368,
+      'emir': _emir(
+        setCounts: {'zahra_builders': 4},
+        items: [
+          _gear(1, 'head'),
+          _gear(2, 'chest'),
+          _gear(3, 'weapon'),
+          _gear(4, 'gloves'),
+        ],
+      ),
+      'forge': _forge,
+    });
+    await tester.pumpWidget(arabicApp(const EmirForgeScreen(), cubit: mockCity(city)));
+    await tester.pump();
+
+    // Four pieces of one set: the server's 2-piece bonus and its 4-piece bonus both
+    // count, so the total is 5%, never just the last threshold's 3%.
+    expect(find.textContaining('+5%', skipOffstage: false), findsWidgets);
+    expect(find.textContaining('+3%', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('all four stones of a piece show, each in its grade colour',
+      (tester) async {
+    phone(tester);
+    final city = testCity({
+      'gold': 28368,
+      'emir': _emir(
+        setCounts: {'zahra_builders': 1},
+        items: [
+          _gear(1, 'head', gems: [
+            _gem(0, 1),
+            _gem(1, 2),
+            _gem(2, 3),
+            _gem(3, 4),
+          ]),
+        ],
+      ),
+      'forge': _forge,
+    });
+    await tester.pumpWidget(arabicApp(const EmirForgeScreen(), cubit: mockCity(city)));
+    await tester.pump();
+
+    for (final grade in [1, 2, 3, 4]) {
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+            (w.decoration as BoxDecoration).color == gradeColor(grade)),
+        findsOneWidget,
+        reason: 'the stone of grade $grade is missing its colour',
+      );
+    }
+  });
+
+  testWidgets('the first skill sits on the right in Arabic and the left in English',
+      (tester) async {
+    final nodes = [
+      _skillNode('emir_construction', 1, 4),
+      _skillNode('emir_research', 1, 3),
+      _skillNode('emir_infantry', 1, 2),
+    ];
+    final city = testCity({
+      'gold': 28368,
+      'emir': _emir(nodes: nodes),
+      'forge': _forge,
+    });
+
+    for (final (locale, firstIsRight) in [
+      (const Locale('ar'), true),
+      (const Locale('en'), false),
+    ]) {
+      phone(tester);
+      await tester.pumpWidget(arabicApp(
+        const EmirForgeScreen(initialTab: EmirForgeTab.skills),
+        cubit: mockCity(city),
+        locale: locale,
+      ));
+      await tester.pump();
+
+      final strings = AppStrings(locale);
+      final first = tester
+          .getCenter(find.text(strings.emirSkillName('emir_construction')))
+          .dx;
+      final last =
+          tester.getCenter(find.text(strings.emirSkillName('emir_infantry'))).dx;
+      expect(first > last, firstIsRight,
+          reason: 'skill order is mirrored the wrong way for $locale');
+    }
+  });
+
+  testWidgets('the roster sorts by level, stars or rarity from the real chips',
+      (tester) async {
+    phone(tester, const Size(420, 900));
+    final city = testCity({
+      'gold': 28368,
+      'heroes': {
+        'hall_level': 10,
+        'level_cap': 60,
+        'recruit': {
+          'advanced_pity': 22,
+          'pity_threshold': 40,
+          'summon_seals': 8,
+          'universal_shards': 5,
+          'legendary_universal_weekly_cap': 10,
+          'legendary_universal_weekly_used': 2,
+          'hero_of_the_month': 'tariq_ibn_ziyad',
+          'banners': [],
+        },
+        'roster': [
+          // Three different orders, so a screen that ignores the chip cannot pass:
+          // rarity gives B, A, C — level gives A, C, B — stars give B, C, A.
+          _hero('tariq_ibn_ziyad', 'rare', 30, 2),
+          _hero('al_mansur', 'legendary', 12, 5),
+          _hero('yusuf_ibn_tashfin', 'common', 20, 3),
+        ],
+      },
+    });
+
+    await tester.pumpWidget(arabicApp(const HeroesScreen(), cubit: mockCity(city)));
+    await tester.pump();
+
+    List<String> order() {
+      final names = [
+        ar.hero('tariq_ibn_ziyad'),
+        ar.hero('al_mansur'),
+        ar.hero('yusuf_ibn_tashfin'),
+      ];
+      // A four-column grid: same row shares a dy, so read the row first and then the
+      // column, and in Arabic the first column is the rightmost one.
+      int compare(String a, String b) {
+        final pa = tester.getTopLeft(find.text(a));
+        final pb = tester.getTopLeft(find.text(b));
+        final row = pa.dy.compareTo(pb.dy);
+        if (row.abs() > 8) return row;
+        return pb.dx.compareTo(pa.dx);
+      }
+
+      names.sort(compare);
+      return names;
+    }
+
+    expect(order(), [ar.hero('al_mansur'), ar.hero('tariq_ibn_ziyad'), ar.hero('yusuf_ibn_tashfin')],
+        reason: 'the default order is rarity');
+
+    await tester.tap(find.text(ar.sortByLevel));
+    await tester.pump();
+    expect(order(), [ar.hero('tariq_ibn_ziyad'), ar.hero('yusuf_ibn_tashfin'), ar.hero('al_mansur')]);
+
+    await tester.tap(find.text(ar.sortByStars));
+    await tester.pump();
+    expect(order(), [ar.hero('al_mansur'), ar.hero('yusuf_ibn_tashfin'), ar.hero('tariq_ibn_ziyad')]);
+  });
+}
