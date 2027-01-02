@@ -10,8 +10,10 @@ import '../../../core/ui/size_reporter.dart';
 import '../../../core/widgets/currency_icon.dart';
 import '../../../core/widgets/emir_portrait.dart';
 import '../../../core/widgets/game_asset_image.dart';
+import '../../rally/view/war_screen.dart';
 import '../bloc/city_cubit.dart';
 import '../data/city.dart';
+import 'exposed_banner.dart';
 import '../data/city_badges.dart';
 import '../data/city_destination.dart';
 import 'army_sheet.dart';
@@ -113,6 +115,13 @@ class CityHud extends StatelessWidget {
                 IncomingAttackBanner(
                   city: city,
                   now: now,
+                ),
+                // Night 3 / stage 4: no shield, no soldier at home, resources above the protected.
+                ExposedBanner(
+                  city: city,
+                  now: now,
+                  onShield: onShopTap,
+                  onRecall: () => showWarScreen(context, initialTab: 1),
                 ),
                 if (city.tutorial != null &&
                     (city.tutorial!['active'] as bool? ?? false)) ...[

@@ -1549,6 +1549,9 @@ class AppStrings {
       'mail_share': 'شارك مع الحلف',
       'mail_shared': 'التقرير اننشر بدردشة الحلف.',
       'mail_open_report': 'اعرض التقرير',
+      'exposed_line': 'مدينتك مكشوفة: ما في درع ولا جندي بالبيت.',
+      'exposed_shield': 'درع',
+      'exposed_recall': 'رجّع الجيش',
       'revenge_title': 'اللي هاجموني',
       'revenge_empty': 'ما حدا هاجمك بآخر ٣ أيام.',
       'revenge_attacks': 'هجمات: {n}',
@@ -3231,6 +3234,9 @@ class AppStrings {
       'mail_share': 'Share with alliance',
       'mail_shared': 'The report is now in the alliance chat.',
       'mail_open_report': 'View report',
+      'exposed_line': 'Your city is exposed: no shield and no soldier at home.',
+      'exposed_shield': 'Shield',
+      'exposed_recall': 'Recall army',
       'revenge_title': 'Who attacked me',
       'revenge_empty': 'Nobody attacked you in the last 3 days.',
       'revenge_attacks': 'Attacks: {n}',
@@ -4367,6 +4373,9 @@ class AppStrings {
   String get mailShared => get('mail_shared');
   String get mailOpenReport => get('mail_open_report');
   String get socialTitle => get('social_title');
+  String get exposedLine => get('exposed_line');
+  String get exposedShield => get('exposed_shield');
+  String get exposedRecall => get('exposed_recall');
   String get revengeTitle => get('revenge_title');
   String get revengeEmpty => get('revenge_empty');
   String get revengeTook => get('revenge_took');
