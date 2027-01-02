@@ -598,6 +598,9 @@ class CityCubit extends Cubit<CityState> {
   Future<Map<String, dynamic>> fetchAllianceDonations() =>
       _repository.fetchAllianceDonations();
 
+  Future<Map<String, dynamic>> fetchEventWeek() =>
+      _repository.fetchEventWeek();
+
   Future<Map<String, dynamic>> updateAllianceSettings(
     int allianceId, {
     String? description,

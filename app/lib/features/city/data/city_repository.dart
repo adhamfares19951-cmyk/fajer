@@ -474,6 +474,10 @@ class CityRepository {
         'min_power': minPower,
       });
 
+  /// Night 3 / stage 8: seven days from today, today first.
+  Future<Map<String, dynamic>> fetchEventWeek() async =>
+      await _api.get('/events/week');
+
   Future<Map<String, dynamic>> fetchAllianceDonations() async =>
       await _api.get('/alliance/donations');
 

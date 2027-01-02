@@ -18,7 +18,7 @@ import 'reward_dialog.dart';
 
 enum EventsTab { daily, starter, signIn, titles, calendar }
 
-enum EventsHubTab { running, upcoming, calendar }
+enum EventsHubTab { running, upcoming, calendar, week }
 
 enum _EventDetailTab { details, milestones, ranking }
 
@@ -269,6 +269,7 @@ class _EventsHubScreenState extends State<EventsHubScreen>
               count: 0,
             ),
             (value: EventsHubTab.calendar, label: s.tabCalendar, count: 0),
+            (value: EventsHubTab.week, label: s.eventsTabWeek, count: 0),
           ],
           onChanged: (t) => setState(() => _tab = t),
         ),
@@ -278,6 +279,7 @@ class _EventsHubScreenState extends State<EventsHubScreen>
                   _buildRunning(context, s, _data!, resetLeft),
                 EventsHubTab.upcoming => _buildUpcoming(context, s, _data!),
                 EventsHubTab.calendar => _buildCalendar(context, s, _data!),
+                EventsHubTab.week => const EventWeekPanel(),
               }
             : (_hasError && !_loading)
                 ? Kit2LoadError(
@@ -1944,4 +1946,169 @@ class _BottomActionFrame extends StatelessWidget {
         ),
         child: child,
       );
+}
+
+/// Night 3 / stage 8: seven days from today, today lit, with a tip for tomorrow's race target.
+class EventWeekPanel extends StatefulWidget {
+  const EventWeekPanel({super.key});
+
+  @override
+  State<EventWeekPanel> createState() => _EventWeekPanelState();
+}
+
+class _EventWeekPanelState extends State<EventWeekPanel> {
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await context.read<CityCubit>().fetchEventWeek();
+      if (!mounted) return;
+      setState(() {
+        _data = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = ApiException.of(e).message;
+        _loading = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get _days =>
+      ((_data?['days'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+  String _weekdayName(AppStrings s, int iso) => s.weekDay(iso);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+
+    if (_loading) {
+      return const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(_error!, style: const TextStyle(color: AppTheme.sand)),
+          TextButton(onPressed: _load, child: Text(s.retry)),
+        ],
+      );
+    }
+
+    final days = _days;
+    if (days.isEmpty) {
+      return Center(child: Text(s.weekEmpty));
+    }
+
+    final tomorrow = days.length > 1 ? days[1] : days.first;
+    final tipQuest = (tomorrow['race_quest'] as String?) ?? 'any';
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+      children: [
+        Kit2Card(
+          child: Text(
+            s.weekTip(tipQuest, _weekdayName(s, (tomorrow['weekday'] as num?)?.toInt() ?? 1)),
+            key: const ValueKey('week_tip'),
+            style: const TextStyle(fontSize: 12, color: AppTheme.ivory),
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final day in days)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              key: ValueKey('week_day_${day['date']}'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: (day['today'] as bool? ?? false)
+                    ? const Color(0x223F7D46)
+                    : Kit2Colors.card,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: (day['today'] as bool? ?? false)
+                      ? Kit2Colors.good
+                      : Kit2Colors.line,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        _weekdayName(s, (day['weekday'] as num?)?.toInt() ?? 1),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Kit2Colors.title,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        AppStrings.ltr((day['date'] as String?) ?? ''),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppTheme.sand,
+                        ),
+                      ),
+                      if (day['today'] as bool? ?? false) ...[
+                        const SizedBox(width: 8),
+                        Kit2Chip(s.weekToday, good: true),
+                      ],
+                    ],
+                  ),
+                  if ((day['race_quest'] as String?) != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      s.weekTip((day['race_quest'] as String),
+                          _weekdayName(s, (day['weekday'] as num?)?.toInt() ?? 1)),
+                      style: const TextStyle(fontSize: 11, color: AppTheme.sand),
+                    ),
+                  ],
+                  for (final ev in ((day['events'] as List?) ?? const [])
+                      .whereType<Map>())
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        s.weekEventLine(
+                          (ev['state'] as String?) ?? 'running',
+                          (ev['key'] as String?) ?? '',
+                        ),
+                        style:
+                            const TextStyle(fontSize: 11, color: AppTheme.ivory),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

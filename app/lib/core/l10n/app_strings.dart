@@ -1569,6 +1569,27 @@ class AppStrings {
       'alliance_lacks': 'بينقصك: {x}',
       'alliance_lacks_palace': '{n} مستوى قصر',
       'alliance_lacks_power': '{n} قوة',
+      'week_day_1': 'الإثنين',
+      'week_day_2': 'الثلاثاء',
+      'week_day_3': 'الأربعاء',
+      'week_day_4': 'الخميس',
+      'week_day_5': 'الجمعة',
+      'week_day_6': 'السبت',
+      'week_day_7': 'الأحد',
+      'week_empty': 'ما في جدول هلأ.',
+      'events_tab_week': 'جدول الأسبوع',
+      'week_today': 'اليوم',
+      'week_tip': 'بكرا {day}: {tip}',
+      'week_tip_upgrade_building': 'يوم البناء، وفّر تسريعاتك',
+      'week_tip_start_research': 'يوم البحث، خلّي بيت الحكمة فاضي',
+      'week_tip_hero_action': 'يوم الأبطال، جهّز خبرة بطلك',
+      'week_tip_train_troops': 'يوم التدريب، فاضي معسكرك',
+      'week_tip_alliance_action': 'يوم الحلف، ساعد رفاقك',
+      'week_tip_map_march': 'يوم المسير، جهّز جيشك',
+      'week_tip_any': 'يوم مفتوح، اعمل اللي بدك',
+      'week_event_starts': 'بيبلّش: {name}',
+      'week_event_ends': 'بيخلص: {name}',
+      'week_event_running': 'شغّال: {name}',
       'alliance_settings': 'إعدادات الحلف',
       'alliance_settings_desc': 'الوصف',
       'alliance_settings_mode': 'طريقة الانضمام',
@@ -3317,6 +3338,27 @@ class AppStrings {
       'alliance_lacks': 'You still need: {x}',
       'alliance_lacks_palace': '{n} palace levels',
       'alliance_lacks_power': '{n} power',
+      'week_day_1': 'Monday',
+      'week_day_2': 'Tuesday',
+      'week_day_3': 'Wednesday',
+      'week_day_4': 'Thursday',
+      'week_day_5': 'Friday',
+      'week_day_6': 'Saturday',
+      'week_day_7': 'Sunday',
+      'week_empty': 'Nothing scheduled right now.',
+      'events_tab_week': 'Week schedule',
+      'week_today': 'Today',
+      'week_tip': 'Tomorrow {day}: {tip}',
+      'week_tip_upgrade_building': 'building day, save your speedups',
+      'week_tip_start_research': 'research day, keep the House of Wisdom free',
+      'week_tip_hero_action': 'hero day, get your hero experience ready',
+      'week_tip_train_troops': 'training day, keep a camp free',
+      'week_tip_alliance_action': 'alliance day, help your mates',
+      'week_tip_map_march': 'march day, get your army ready',
+      'week_tip_any': 'open day, do as you like',
+      'week_event_starts': 'Starts: {name}',
+      'week_event_ends': 'Ends: {name}',
+      'week_event_running': 'Running: {name}',
       'alliance_settings': 'Alliance settings',
       'alliance_settings_desc': 'Description',
       'alliance_settings_mode': 'Join mode',
@@ -4524,6 +4566,25 @@ class AppStrings {
 
   String cancelRefund(String refund) =>
       get('cancel_refund').replaceAll('{r}', refund);
+
+  String get eventsTabWeek => get('events_tab_week');
+
+  /// ISO weekday: 1 is Monday.
+  String weekDay(int iso) => get('week_day_${iso.clamp(1, 7)}');
+
+  String get weekEmpty => get('week_empty');
+  String get weekToday => get('week_today');
+
+  /// The one-line tip under the week, from tomorrow's race target.
+  String weekTip(String quest, String dayName) => get('week_tip')
+      .replaceAll('{day}', dayName)
+      .replaceAll('{tip}', get('week_tip_$quest'));
+
+  String weekEventLine(String state, String name) => get(switch (state) {
+        'starts' => 'week_event_starts',
+        'ends' => 'week_event_ends',
+        _ => 'week_event_running',
+      }).replaceAll('{name}', name);
 
   String get allianceSettings => get('alliance_settings');
   String get allianceSettingsDesc => get('alliance_settings_desc');
